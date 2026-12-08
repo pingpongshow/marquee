@@ -175,6 +175,17 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 	br := bufio.NewReaderSize(r, 1<<20)
 	var header []byte // ftyp + moov
 	var trackID, timescale uint32
+	// HEVC: init.mp4 waits for the first fragment, whose keyframe may correct hvcC (fixHVCC).
+	initPending := false
+	var firstMoof []byte
+	writeInit := func(mdat []byte) error {
+		initPending = false
+		if mdat != nil && firstMoof != nil {
+			header = fixHVCC(header, firstMoof, mdat, trackID)
+		}
+		firstMoof = nil
+		return writeAtomic(filepath.Join(dir, "init.mp4"), header)
+	}
 	cur := -1
 	inSegment := 0 // fragments written to the current segment
 	var f *os.File
@@ -198,6 +209,12 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 	for {
 		b, err := readBox(br)
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			if initPending {
+				if err := writeInit(nil); err != nil {
+					finish(false)
+					return err
+				}
+			}
 			return finish(complete())
 		}
 		if err != nil {
@@ -211,7 +228,9 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 				if trackID, timescale, err = videoTrack(b.data); err != nil {
 					return err
 				}
-				if err := writeAtomic(filepath.Join(dir, "init.mp4"), header); err != nil {
+				if isHEVCInit(b.data) {
+					initPending = true
+				} else if err := writeInit(nil); err != nil {
 					return err
 				}
 			}
@@ -219,6 +238,9 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 		case "moof":
 			if trackID == 0 {
 				return errors.New("fragment before moov")
+			}
+			if initPending && firstMoof == nil {
+				firstMoof = append([]byte(nil), b.data...)
 			}
 			t, ok := fragmentTime(b.data, trackID, timescale)
 			if ok {
@@ -243,6 +265,13 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 				inSegment++
 				setFragmentSequence(b.data, uint32(cur*1000+inSegment))
 				clampNegativeDecodeTimes(b.data, trackID)
+			}
+		case "mdat":
+			if initPending && firstMoof != nil {
+				if err := writeInit(b.data); err != nil {
+					finish(false)
+					return err
+				}
 			}
 		case "mfra":
 			continue // end-of-file fragment index; not part of any segment
