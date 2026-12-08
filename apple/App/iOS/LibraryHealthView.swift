@@ -23,7 +23,7 @@ struct LibraryHealthView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(t("Library Health"))
+        .fittingNavigationTitle(t("Library Health"))
         .task { await load() }
         .refreshable { await load() }
     }
@@ -33,7 +33,8 @@ struct LibraryHealthView: View {
             Circle().fill(c.available == false ? Color.secondary : severityColor(c.severity)).frame(width: 10, height: 10).padding(.top, 6)
             VStack(alignment: .leading, spacing: 3) {
                 Text(c.title).font(.headline)
-                Text(c.description).font(.caption).foregroundStyle(.secondary)
+                // All of it: a List row can measure a longer language's a line short (USER-24).
+                Text(c.description).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if c.available == false { Text(t("Unavailable")).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                 if let n = c.repairing, n > 0 { Text(t("Repairing {count}…", ["count": n])).font(.caption.weight(.semibold)).foregroundStyle(.orange) }
             }
@@ -360,7 +361,7 @@ struct FixMatchSheet: View {
                     ProgressView()
                 }
             }
-            .navigationTitle(t("Fix Match"))
+            .fittingNavigationTitle(t("Fix Match"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             .task {
@@ -443,7 +444,7 @@ struct IntegrationsView: View {
                 if let message { Text(message).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle(t("Integrations"))
+        .fittingNavigationTitle(t("Integrations"))
         .task { await load() }
     }
 

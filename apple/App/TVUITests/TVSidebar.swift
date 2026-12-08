@@ -6,9 +6,10 @@ extension XCUIApplication {
     private var focusedElement: XCUIElement { descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true")) }
 
     /// The sidebar entry with this title while the sidebar is open (collapsed, its entries
-    /// are still in the tree, disabled and zero-sized).
+    /// are still in the tree, disabled and zero-sized). The title in English or in the test's
+    /// language (UITestLanguage); a library's name is the same in both.
     func sidebarItem(_ name: String) -> XCUIElement? {
-        buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+        buttons.matching(NSPredicate(format: "label IN %@", [name, L(name)])).allElementsBoundByIndex
             .first { $0.isEnabled && $0.frame.width > 0 && $0.frame.minX < 100 }
     }
 
@@ -49,7 +50,7 @@ extension XCUIApplication {
     /// A page title on the page itself (not the collapsed sidebar's button at the top left,
     /// which names the page).
     func pageTitleShows(_ name: String) -> Bool {
-        staticTexts.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+        staticTexts.matching(NSPredicate(format: "label IN %@", [name, L(name)])).allElementsBoundByIndex
             .contains { $0.frame.width > 0 && $0.frame.minX > 400 }
     }
 }

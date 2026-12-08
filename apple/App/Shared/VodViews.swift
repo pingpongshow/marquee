@@ -19,7 +19,7 @@ struct VodPage: View {
     var body: some View {
         VodBrowseView(shows: shows)
             // (No title on the TV: MainView hides it there, as the sidebar names the page.)
-            .navigationTitle(shows ? t("VOD Shows") : t("VOD Movies"))
+            .fittingNavigationTitle(shows ? t("VOD Shows") : t("VOD Movies"))
     }
 }
 
@@ -172,6 +172,8 @@ struct VodBrowseView: View {
                 Label(category.isEmpty ? (shows ? t("All Shows") : t("All Movies")) : category, systemImage: "square.grid.2x2").lineLimit(1)
             }
             .accessibilityIdentifier("vod.category")
+            // The category's name before the search field's placeholder (USER-24).
+            .layoutPriority(1)
             TextField(shows ? t("Search shows") : t("Search movies"), text: $text)
                 #if !os(tvOS)
                 .textFieldStyle(.roundedBorder)

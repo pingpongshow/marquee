@@ -413,7 +413,7 @@ struct MusicSongsView: View {
         }
         .listStyle(.plain)
         .macFocusList(tracks.map(\.id))
-        .navigationTitle(t("Songs"))
+        .fittingNavigationTitle(t("Songs"))
         #if os(tvOS)
         // The TV hides the navigation bar as the list scrolls: the sort menu stays pinned at
         // the top right (Right from the list reaches it).
@@ -498,7 +498,7 @@ struct MusicGenresView: View {
                 ContentUnavailableView(t("No genres"), systemImage: "guitars", description: Text(t("Your albums' tags don't name any genres.")))
             }
         }
-        .navigationTitle(t("Genres"))
+        .fittingNavigationTitle(t("Genres"))
         .toolbar {
             ToolbarItem {
                 Menu {
@@ -532,7 +532,7 @@ struct MoodsAndStylesPage: View {
         ScrollView {
             MoodsAndStyles(libraryID: libraryID, styles: styles).padding(.vertical)
         }
-        .navigationTitle(t("Moods & Styles"))
+        .fittingNavigationTitle(t("Moods & Styles"))
         .task {
             let f = try? await app.filters(library: libraryID, type: .album)
             styles = (f?.genres.sorted { $0.count > $1.count }.map(\.value) ?? []).prefix(30).map { $0 }
@@ -568,7 +568,7 @@ struct MusicDecadesView: View {
                 }
             }
         }
-        .navigationTitle(t("Decades"))
+        .fittingNavigationTitle(t("Decades"))
         .task {
             decades = ((try? await app.filters(library: libraryID, type: .album))?.decades ?? []).sorted { $0.value > $1.value }
             #if os(tvOS)
@@ -713,7 +713,7 @@ struct MusicFavoritesView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle(t("Favourites"))
+        .fittingNavigationTitle(t("Favourites"))
         .task(id: key) { await load() }
         .refreshable { await load(force: true) }
     }

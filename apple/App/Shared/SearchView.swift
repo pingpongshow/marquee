@@ -73,7 +73,7 @@ struct SearchView: View {
         }
         #if !os(tvOS)
         // On the TV no title: it sat under the keyboard, and the sidebar names the page.
-        .navigationTitle(t("Search"))
+        .fittingNavigationTitle(t("Search"))
         #endif
         #if !os(tvOS)
         .searchable(text: $search.query, prompt: mode == .muse ? t("Describe what you want to watch") : t("Movies, shows, music"))

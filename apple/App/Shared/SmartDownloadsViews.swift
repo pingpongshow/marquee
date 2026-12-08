@@ -52,7 +52,7 @@ struct SmartDownloadsSettingsView: View {
                 }
             }
         }
-        .navigationTitle(t("Smart Downloads"))
+        .fittingNavigationTitle(t("Smart Downloads"))
         .onChange(of: smart.settings) { Task { await smart.run(app) } }
     }
 

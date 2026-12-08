@@ -57,7 +57,7 @@ struct VodSeriesTile: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(series.title).font(.subheadline.weight(.medium)).lineLimit(1)
-            Text(series.tileLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(series.tileLine).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }

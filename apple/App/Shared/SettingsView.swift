@@ -220,7 +220,7 @@ struct SettingsView: View {
                 Text("Marquee \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
             }
         }
-        .navigationTitle(t("Settings"))
+        .fittingNavigationTitle(t("Settings"))
         .sheet(isPresented: $switching) { ProfileSwitcher().macSheetFrame(720, 560) }
         .task { await app.refreshInfo() } // the rating request switch (USER-19)
     }
@@ -233,7 +233,9 @@ struct ProfileSwitcher: View {
     var body: some View {
         NavigationStack {
             ProfilesPage(onSwitched: { dismiss() })
-                .navigationTitle(t("Switch Profile"))
+                // Apple TV's narrow sheet has no room for it beside Cancel in longer languages,
+                // and the page says "Who's watching?" (USER-24).
+                .fittingNavigationTitle(isTV ? "" : t("Switch Profile"))
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
         }
     }

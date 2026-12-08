@@ -44,7 +44,7 @@ struct MuseStationsView: View {
                 ProgressView().padding(.top, 80)
             }
         }
-        .navigationTitle(app.museOn ? t("Muse & Stations") : t("Stations"))
+        .fittingNavigationTitle(app.museOn ? t("Muse & Stations") : t("Stations"))
         .task { await load() }
     }
 

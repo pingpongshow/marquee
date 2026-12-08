@@ -65,7 +65,7 @@ struct SubtitleSearchSheet: View {
                     }
                 }
             }
-            .navigationTitle(t("Find Subtitles"))
+            .fittingNavigationTitle(t("Find Subtitles"))
             #if !os(tvOS)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { dismiss() } } }
             #endif
@@ -127,7 +127,7 @@ struct JourneySheet: View {
                 }
             }
             .searchable(text: $query, prompt: t("Search for the destination track"))
-            .navigationTitle(t("Sound Journey"))
+            .fittingNavigationTitle(t("Sound Journey"))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { dismiss() } } }
             .task(id: query) {
                 guard query.count >= 2 else { tracks = []; return }

@@ -54,7 +54,7 @@ struct MusicMatchSheet: View {
                     ProgressView()
                 }
             }
-            .navigationTitle(t("Fix Match"))
+            .fittingNavigationTitle(t("Fix Match"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             .overlay { if busy && results != nil { ProgressView().controlSize(.large) } }

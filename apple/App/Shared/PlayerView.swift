@@ -1018,7 +1018,7 @@ struct TimingSheet: View {
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding()
-            .navigationTitle(kind == .subtitle ? t("Subtitle Timing") : t("Audio Timing"))
+            .fittingNavigationTitle(kind == .subtitle ? t("Subtitle Timing") : t("Audio Timing"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
         }

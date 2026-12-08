@@ -62,7 +62,7 @@ struct CinemaSettingsView: View {
                 if let message { Text(message).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle(t("Cinema Trailers"))
+        .fittingNavigationTitle(t("Cinema Trailers"))
         .task { await load() }
         .task(id: query) {
             let q = query.trimmingCharacters(in: .whitespaces)
@@ -144,7 +144,7 @@ struct UsersView: View {
                 }
             }
         }
-        .navigationTitle(t("Users"))
+        .fittingNavigationTitle(t("Users"))
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $inviting, onDismiss: { Task { await load() } }) { InviteSheet() }
@@ -231,7 +231,7 @@ struct InviteSheet: View {
                     form
                 }
             }
-            .navigationTitle(t("Invite a Friend"))
+            .fittingNavigationTitle(t("Invite a Friend"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -114,7 +114,7 @@ struct HomeView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle(t("Home"))
+        .fittingNavigationTitle(t("Home"))
         #if !os(tvOS)
         .toolbar {
             // Muse for movies and shows (USER-15).

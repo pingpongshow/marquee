@@ -346,7 +346,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var sourceTitle: some View {
         VStack(spacing: 2) {
             Text((music.source == nil ? t("Now Playing") : t("Playing from")).uppercased(with: appLocale())).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(1).minimumScaleFactor(0.6)
             if let s = music.source { Text(s.title).font(.footnote.weight(.semibold)).lineLimit(1).truncationMode(.tail) }
             #if os(iOS)
             if music.remote != nil, let d = CastController.shared.device {

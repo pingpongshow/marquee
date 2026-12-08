@@ -920,7 +920,7 @@ struct TopSongsView: View {
             .padding(.vertical, 8)
             .macFocusList(songs.map(\.id))
         }
-        .navigationTitle(t("Top Songs"))
+        .fittingNavigationTitle(t("Top Songs"))
         .task { if !loaded { await loadMore() } }
     }
 

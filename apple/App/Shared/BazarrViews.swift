@@ -217,7 +217,7 @@ struct BazarrSheet: View {
                 }
                 BazarrPanel(itemID: item.id, onArrived: onArrived)
             }
-            .navigationTitle(t("Subtitles"))
+            .fittingNavigationTitle(t("Subtitles"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { dismiss() } } }
         }

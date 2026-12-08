@@ -32,10 +32,17 @@ struct MarqueeApp: App {
     init() {
         // Artwork responses are immutable, so a large cache makes browsing instant.
         URLCache.shared = URLCache(memoryCapacity: 128 << 20, diskCapacity: 2 << 30)
+        #if os(iOS)
+        // Segmented pickers' segments as wide as their text, so a longer language's ("All time"
+        // is "Desde siempre") isn't cut off beside short ones (USER-24).
+        UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true
+        #endif
         // UI tests start from a clean slate.
         if ProcessInfo.processInfo.arguments.contains("-marquee-reset") {
             for s in ServerStore.servers { ServerStore.forget(s.id) }
             for key in ["marquee.showAudioQuality", "marquee.dj", "marquee.downloads.songQuality", "marquee.downloads.videoQuality"] { UserDefaults.standard.removeObject(forKey: key) }
+            // The last account's language too: the app starts in the device's (USER-24).
+            I18n.shared.use(nil)
             // And the VOD pages' remembered category, sort and filters.
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("marquee.vod.") {
                 UserDefaults.standard.removeObject(forKey: key)

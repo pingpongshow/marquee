@@ -959,6 +959,37 @@ let isTV = true
 let isTV = false
 #endif
 
+extension View {
+    /// A page's navigation title, large when it fits the width and inline when a large one
+    /// would be cut off, as longer languages' titles can be (USER-24). For titles that stay the
+    /// same while the page is open: the other is a different view.
+    @ViewBuilder func fittingNavigationTitle(_ title: String) -> some View {
+        #if os(iOS)
+        if LargeTitle.fits(title) {
+            navigationTitle(title)
+        } else {
+            navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        }
+        #else
+        navigationTitle(title)
+        #endif
+    }
+}
+
+#if os(iOS)
+/// Whether a title fits as a large title: the bar's large title font, in the window's width
+/// less its margins.
+enum LargeTitle {
+    @MainActor static func fits(_ title: String) -> Bool {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        guard let width = scene?.windows.first?.bounds.width ?? scene?.screen.bounds.width else { return true }
+        let base = UIFont.preferredFont(forTextStyle: .largeTitle)
+        let font = UIFont(descriptor: base.fontDescriptor.withSymbolicTraits(.traitBold) ?? base.fontDescriptor, size: base.pointSize)
+        return (title as NSString).size(withAttributes: [.font: font]).width <= width - 40
+    }
+}
+#endif
+
 /// The navigation title of a page that shows its own title in its content (an item, a person,
 /// a playlist). In a bar it would stay at the top while the page, with the same title, scrolls
 /// under it, so the iPhone, iPad and Apple TV show none; the Mac keeps it as the window's title.

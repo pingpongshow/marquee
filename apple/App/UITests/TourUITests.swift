@@ -70,35 +70,42 @@ final class TourUITests: XCTestCase {
 
     // MARK: - App helpers
 
-    /// The admin from scripts/e2e (so the admin's Settings pages are listed).
+    /// The admin from scripts/e2e (so the admin's Settings pages are listed), or another admin with
+    /// the same password (MARQUEE_TEST_USERNAME, with its token as MARQUEE_TEST_ADMIN_TOKEN), so tours
+    /// in several languages can run at once.
     private func signIn() {
+        app.launchArguments += UITestLanguage.launchArguments
+        UITestLanguage.setAccountLanguage(server: server, token: adminToken)
         app.launch()
-        let address = app.textFields["Home address, e.g. 192.168.1.20:32500"]
-        _ = app.staticTexts["Welcome to Marquee"].waitForExistence(timeout: 10)
+        let address = app.textFields[L("Home address, e.g. 192.168.1.20:32500")]
+        _ = app.staticTexts[L("Welcome to Marquee")].waitForExistence(timeout: 10)
         for _ in 0..<4 where !address.exists { app.swipeUp() } // at large text sizes it's further down
         XCTAssertTrue(address.waitForExistence(timeout: 10))
         shot("00-connect")
         address.tap()
         address.typeText(server)
-        app.buttons["Connect"].tap()
-        let other = app.buttons["Sign in with username and password"]
+        app.buttons[L("Connect")].tap()
+        let other = app.buttons[L("Sign in with username and password")]
         XCTAssertTrue(other.waitForExistence(timeout: 15))
         shot("00-who-is-watching")
         other.tap()
-        let field = app.textFields["Username"]
+        let field = app.textFields[L("Username")]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText("e2eadmin")
-        app.secureTextFields["Password"].tap()
-        app.secureTextFields["Password"].typeText("e2e-local-test-pass")
+        field.typeText(ProcessInfo.processInfo.environment["MARQUEE_TEST_USERNAME"] ?? "e2eadmin")
+        app.secureTextFields[L("Password")].tap()
+        app.secureTextFields[L("Password")].typeText("e2e-local-test-pass")
         shot("00-sign-in")
-        app.buttons["Sign In"].tap()
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 15))
+        app.buttons[L("Sign In")].tap()
+        XCTAssertTrue(app.navigationBars[L("Home")].waitForExistence(timeout: 15))
         app.dismissSavePassword()
     }
 
     private func tab(_ name: String) {
-        let button = app.tabBars.buttons[name].firstMatch
+        // The search tab is the system's (role: .search), so the system names it: it's the last.
+        let button = name == L("Search") && !app.tabBars.buttons[name].exists
+            ? app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1)
+            : app.tabBars.buttons[name].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the \(name) tab")
         button.tap()
         // A second tap goes back to the tab's root.
@@ -107,15 +114,15 @@ final class TourUITests: XCTestCase {
 
     /// The Libraries tab at its root (tapping the selected tab again pops to it).
     private func openLibrariesTab() {
-        tab("Libraries")
-        for _ in 0..<2 where !app.navigationBars["Libraries"].waitForExistence(timeout: 2) {
-            app.tabBars.buttons["Libraries"].firstMatch.tap()
+        tab(L("Libraries"))
+        for _ in 0..<2 where !app.navigationBars[L("Libraries")].waitForExistence(timeout: 2) {
+            app.tabBars.buttons[L("Libraries")].firstMatch.tap()
         }
     }
 
     /// Closes an open menu or popover without choosing anything.
     private func dismissMenu() {
-        let region = app.otherElements["PopoverDismissRegion"].firstMatch
+        let region = app.otherElements[L("PopoverDismissRegion")].firstMatch
         if region.exists { region.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap() }
         sleep(1)
     }
@@ -144,7 +151,7 @@ final class TourUITests: XCTestCase {
     private var bottomEdge: CGFloat {
         let bar = app.tabBars.firstMatch
         var y = bar.exists ? bar.frame.minY : app.windows.firstMatch.frame.maxY
-        let mini = app.buttons["miniPlayer"]
+        let mini = app.buttons[L("miniPlayer")]
         if mini.exists { y = min(y, mini.frame.minY) }
         return y
     }
@@ -159,16 +166,16 @@ final class TourUITests: XCTestCase {
         let row = app.buttons[label].firstMatch
         guard reveal(row) else { return XCTFail("Settings lists \(label)") }
         row.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Settings"].waitForExistence(timeout: 10), "\(label) opens")
+        XCTAssertTrue(app.navigationBars.buttons[L("Settings")].waitForExistence(timeout: 10), "\(label) opens")
         sleep(UInt32(wait))
         shot(name)
         app.swipeUp()
         shot(name + "-scrolled")
-        app.navigationBars.buttons["Settings"].tap()
+        app.navigationBars.buttons[L("Settings")].tap()
     }
 
     private func skipTrailersIfAny() {
-        let skip = app.buttons["Skip All"]
+        let skip = app.buttons[L("Skip All")]
         if skip.waitForExistence(timeout: 4) { skip.tap() }
     }
 
@@ -186,16 +193,16 @@ final class TourUITests: XCTestCase {
         app.swipeDown(); app.swipeDown(); app.swipeDown()
 
         // The avatar: profiles, Account Settings, Sign Out.
-        let avatar = button("Profile:")
+        let avatar = button(L("Profile:"))
         XCTAssertTrue(avatar.waitForExistence(timeout: 5), "the avatar on Home")
         avatar.tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), "the profiles sheet")
+        XCTAssertTrue(app.buttons[L("Done")].waitForExistence(timeout: 5), "the profiles sheet")
         sleep(1)
         shot("02-profiles-sheet")
-        app.buttons["Done"].tap()
+        app.buttons[L("Done")].tap()
 
         // A Home row's See all.
-        let seeAll = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'See all' OR label BEGINSWITH 'View more' OR label == 'See All'")).firstMatch
+        let seeAll = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@ OR label == %@", L("See all"), L("View more"), L("See All"))).firstMatch
         if seeAll.waitForExistence(timeout: 3) {
             seeAll.tap()
             sleep(2)
@@ -218,11 +225,11 @@ final class TourUITests: XCTestCase {
             }
         }
 
-        tab("Playlists")
+        tab(L("Playlists"))
         sleep(2)
         shot("06-playlists")
 
-        tab("Search")
+        tab(L("Search"))
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the search field")
         shot("07-search-empty")
@@ -230,10 +237,10 @@ final class TourUITests: XCTestCase {
         field.typeText("Valley")
         sleep(3)
         shot("07-search-results")
-        app.buttons["Search"].firstMatch.tap() // the keyboard's
+        app.buttons[L("Search")].firstMatch.tap() // the keyboard's
         sleep(1)
         shot("07-search-results-no-keyboard")
-        let segment = app.buttons["Muse"].firstMatch
+        let segment = app.buttons[L("Muse")].firstMatch
         if segment.exists {
             segment.tap()
             sleep(1)
@@ -244,8 +251,8 @@ final class TourUITests: XCTestCase {
     /// Settings and every page under it.
     func testTour2Settings() {
         signIn()
-        tab("Settings")
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        tab(L("Settings"))
+        XCTAssertTrue(app.navigationBars[L("Settings")].waitForExistence(timeout: 10))
         sleep(1)
         shot("10-settings")
         for i in 1...4 {
@@ -253,27 +260,27 @@ final class TourUITests: XCTestCase {
             shot("10-settings-scrolled-\(i)")
         }
         app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown()
-        settingsPage("Your Stats", "11-stats", wait: 3)
-        settingsPage("Requests", "12-requests")
-        settingsPage("Users and Friends", "13-users")
-        settingsPage("Cinema Trailers", "14-cinema")
-        settingsPage("Library Settings", "15-library-settings")
-        settingsPage("Library Health", "16-library-health", wait: 4)
-        settingsPage("Integrations", "17-integrations")
-        settingsPage("Edit Home", "18-edit-home")
-        settingsPage("Subtitle Appearance", "19-subtitle-appearance")
-        settingsPage("settings.equalizer", "20-equalizer")
-        settingsPage("settings.smartDownloads", "21-smart-downloads")
+        settingsPage(L("Your Stats"), "11-stats", wait: 3)
+        settingsPage(L("Requests"), "12-requests")
+        settingsPage(L("Users and Friends"), "13-users")
+        settingsPage(L("Cinema Trailers"), "14-cinema")
+        settingsPage(L("Library Settings"), "15-library-settings")
+        settingsPage(L("Library Health"), "16-library-health", wait: 4)
+        settingsPage(L("Integrations"), "17-integrations")
+        settingsPage(L("Edit Home"), "18-edit-home")
+        settingsPage(L("Subtitle Appearance"), "19-subtitle-appearance")
+        settingsPage(L("settings.equalizer"), "20-equalizer")
+        settingsPage(L("settings.smartDownloads"), "21-smart-downloads")
 
         // Switch Profile (a sheet).
         app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown()
-        let sw = app.buttons["Switch Profile"].firstMatch
+        let sw = app.buttons[L("Switch Profile")].firstMatch
         if reveal(sw) {
             sw.tap()
-            XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5), "the profile switcher")
+            XCTAssertTrue(app.buttons[L("Cancel")].waitForExistence(timeout: 5), "the profile switcher")
             sleep(1)
             shot("22-switch-profile")
-            app.buttons["Cancel"].tap()
+            app.buttons[L("Cancel")].tap()
         }
     }
 
@@ -283,28 +290,28 @@ final class TourUITests: XCTestCase {
         openLibrary("Movies")
         sleep(2)
         shot("30-movies")
-        app.buttons["Sort and filter"].tap()
+        app.buttons[L("Sort and filter")].tap()
         sleep(1)
         shot("30-movies-sort-menu")
-        let collections = app.buttons["Collections"]
+        let collections = app.buttons[L("Collections")]
         XCTAssertTrue(collections.waitForExistence(timeout: 5))
         collections.tap()
-        let saga = button("Test Saga")
+        let saga = button(L("Test Saga"))
         XCTAssertTrue(saga.waitForExistence(timeout: 10))
         shot("31-collections")
         saga.tap()
-        XCTAssertTrue(app.staticTexts["In this collection"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[L("In this collection")].waitForExistence(timeout: 10))
         sleep(1)
         shot("32-collection")
-        button("20 Valley").tap()
-        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 10))
+        button(L("20 Valley")).tap()
+        XCTAssertTrue(app.buttons[L("Play")].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
         shot("33-film")
         app.swipeUp()
         shot("33-film-scrolled")
         app.swipeUp()
         shot("33-film-scrolled-2")
-        let more = app.buttons["itemMore"]
+        let more = app.buttons[L("itemMore")]
         if more.exists || reveal(more, max: 2) {
             app.swipeDown(); app.swipeDown(); app.swipeDown()
             if more.isHittable {
@@ -316,25 +323,25 @@ final class TourUITests: XCTestCase {
         }
 
         // Extras: 00 Preview Test has a featurette, a trailer and an Extended Cut.
-        tab("Search")
+        tab(L("Search"))
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("00 Preview")
-        let preview = button("00 Preview Test")
+        let preview = button(L("00 Preview Test"))
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
         preview.tap()
-        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[L("Play")].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
         shot("34-film-with-extras")
-        let extras = app.staticTexts["Extras"]
+        let extras = app.staticTexts[L("Extras")]
         reveal(extras)
         sleep(1)
         shot("34-extras")
         let chips = app.descendants(matching: .any)["trackChips"]
         if chips.exists {
             app.swipeDown(); app.swipeDown()
-            let version = app.buttons["trackChip.version"]
+            let version = app.buttons[L("trackChip.version")]
             if version.exists, version.isHittable {
                 version.tap()
                 sleep(1)
@@ -348,19 +355,19 @@ final class TourUITests: XCTestCase {
         sleep(2)
         shot("35-anime")
         app.scrollViews.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Seasons"].waitForExistence(timeout: 10) || app.staticTexts["Episodes"].waitForExistence(timeout: 2), "the show's page")
+        XCTAssertTrue(app.staticTexts[L("Seasons")].waitForExistence(timeout: 10) || app.staticTexts[L("Episodes")].waitForExistence(timeout: 2), "the show's page")
         sleep(2)
         shot("36-show")
         app.swipeUp()
         shot("36-show-scrolled")
         app.swipeDown(); app.swipeDown()
-        let season = button("Season")
+        let season = button(L("Season"))
         if reveal(season) {
             season.tap()
             sleep(2)
             shot("37-season")
         }
-        let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Episode' OR label BEGINSWITH 'E1' OR label BEGINSWITH '1.'")).firstMatch
+        let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label BEGINSWITH 'E1' OR label BEGINSWITH '1.'", L("Episode"))).firstMatch
         if reveal(episode) {
             episode.tap()
             sleep(2)
@@ -375,37 +382,37 @@ final class TourUITests: XCTestCase {
     func testTour4Player() {
         signIn()
         openLibrary("Movies")
-        tab("Search")
+        tab(L("Search"))
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("00 Long Test")
-        let film = button("00 Long Test")
+        let film = button(L("00 Long Test"))
         XCTAssertTrue(film.waitForExistence(timeout: 10))
         film.tap()
-        let play = app.buttons.matching(NSPredicate(format: "label IN {'Play', 'Resume'}")).firstMatch
+        let play = app.buttons.matching(NSPredicate(format: "label IN %@", [L("Play"), L("Resume"), L("Continue")])).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
         skipTrailersIfAny()
         sleep(4)
         app.revealPlayerControls()
         shot("40-player")
-        let settings = app.playerControl("Playback settings")
+        let settings = app.playerControl(L("Playback settings"))
         if settings.waitForExistence(timeout: 5) {
             settings.tap()
             sleep(1)
             shot("41-player-settings-menu")
-            let speed = app.buttons["Speed"].firstMatch
+            let speed = app.buttons[L("Speed")].firstMatch
             if speed.waitForExistence(timeout: 3) {
                 speed.tap()
                 sleep(1)
                 shot("42-player-speed")
-                app.buttons["Normal (1×)"].firstMatch.tap()
+                app.buttons[L("Normal (1×)")].firstMatch.tap()
             }
         }
         // AVKit's own audio and subtitle menu.
         app.revealPlayerControls()
-        let media = app.buttons["Legible Options"].firstMatch
+        let media = app.buttons[L("Legible Options")].firstMatch
         if media.waitForExistence(timeout: 3), media.isHittable {
             media.tap()
             sleep(1)
@@ -413,12 +420,12 @@ final class TourUITests: XCTestCase {
             dismissMenu()
         }
         // Cast's device picker (Watch together isn't pressed: it starts a group on the server).
-        let cast = app.playerControl("Cast")
+        let cast = app.playerControl(L("Cast"))
         if cast.exists, cast.isHittable {
             cast.tap()
             sleep(1)
             shot("44-player-cast")
-            let cancel = app.buttons["Cancel"].firstMatch
+            let cancel = app.buttons[L("Cancel")].firstMatch
             if cancel.exists { cancel.tap() } else { dismissMenu() }
             sleep(1)
         }
@@ -449,9 +456,9 @@ final class TourUITests: XCTestCase {
         for (id, name) in [("artists", "51-artists"), ("albums", "52-albums"), ("songs", "53-songs"), ("playlists", "54-playlists"),
                            ("favorites", "55-favourites"), ("genres", "56-genres"), ("moods", "57-moods"), ("decades", "58-decades"),
                            ("muse", "59-muse")] {
-            let shortcut = app.buttons["musicShowLibrary"]
+            let shortcut = app.buttons[L("musicShowLibrary")]
             if shortcut.waitForExistence(timeout: 5), shortcut.isHittable { shortcut.tap() }
-            let row = app.buttons["musicLibrary.\(id)"]
+            let row = app.buttons[L("musicLibrary.\(id)")]
             guard reveal(row) else { continue } // Moods and Muse only with Soundprint
             row.tap()
             sleep(2)
@@ -470,30 +477,30 @@ final class TourUITests: XCTestCase {
         }
 
         // An artist (round artwork), an album, play.
-        let shortcut = app.buttons["musicShowLibrary"]
+        let shortcut = app.buttons[L("musicShowLibrary")]
         if shortcut.waitForExistence(timeout: 5), shortcut.isHittable { shortcut.tap() }
-        let artists = app.buttons["musicLibrary.artists"]
+        let artists = app.buttons[L("musicLibrary.artists")]
         reveal(artists)
         artists.tap()
         let artist = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calm Pads'")).firstMatch
         XCTAssertTrue(artist.waitForExistence(timeout: 10))
         reveal(artist)
         artist.tap()
-        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[L("Play")].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
         shot("60-artist")
         app.swipeUp()
         shot("60-artist-scrolled")
         app.swipeDown(); app.swipeDown()
-        let album = button("Floating")
+        let album = button(L("Floating"))
         XCTAssertTrue(album.waitForExistence(timeout: 10))
         reveal(album)
         album.tap()
-        XCTAssertTrue(app.buttons["Radio"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[L("Radio")].waitForExistence(timeout: 10))
         sleep(2)
         shot("61-album")
-        app.buttons["Play"].firstMatch.tap()
-        let mini = app.buttons["miniPlayer"]
+        app.buttons[L("Play")].firstMatch.tap()
+        let mini = app.buttons[L("miniPlayer")]
         XCTAssertTrue(mini.waitForExistence(timeout: 10))
         sleep(2)
         shot("62-album-playing-mini-player")
@@ -509,24 +516,24 @@ final class TourUITests: XCTestCase {
         }
 
         mini.tap()
-        XCTAssertTrue(app.staticTexts["PLAYING FROM"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[L("Playing from").uppercased(with: Locale(identifier: UITestLanguage.tag ?? "en"))].waitForExistence(timeout: 5))
         sleep(2)
         shot("64-now-playing")
-        let lyrics = app.buttons["Lyrics"]
+        let lyrics = app.buttons[L("Lyrics")]
         if lyrics.exists {
             lyrics.tap()
             sleep(3)
             shot("65-lyrics")
         }
-        let upNext = app.buttons["Up Next"].firstMatch.exists ? app.buttons["Up Next"].firstMatch : app.buttons["Show Up Next"].firstMatch
+        let upNext = app.buttons[L("Up Next")].firstMatch.exists ? app.buttons[L("Up Next")].firstMatch : app.buttons[L("Show Up Next")].firstMatch
         if upNext.exists {
             upNext.tap()
             sleep(1)
             shot("66-up-next")
         }
-        let np = app.buttons["Now Playing"].firstMatch
+        let np = app.buttons[L("Now Playing")].firstMatch
         if np.exists { np.tap() }
-        let more = app.buttons["np.more"]
+        let more = app.buttons[L("np.more")]
         if more.waitForExistence(timeout: 3) {
             more.tap()
             sleep(1)
@@ -537,52 +544,52 @@ final class TourUITests: XCTestCase {
         app.swipeDown(velocity: .fast)
         sleep(1)
         shot("68-mini-player-on-music")
-        tab("Home")
+        tab(L("Home"))
         sleep(1)
         shot("69-mini-player-on-home")
-        tab("Settings")
+        tab(L("Settings"))
         app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp()
         shot("69-settings-end-above-mini-player")
-        app.buttons["Pause"].firstMatch.tap()
+        app.buttons[L("Pause")].firstMatch.tap()
     }
 
     /// Live TV: the guide, What's On, Recordings and the live player.
     func testTour6LiveTV() {
         signIn()
         openLibrariesTab()
-        let entry = app.buttons["libraries.liveTV"]
+        let entry = app.buttons[L("libraries.liveTV")]
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "Live TV is listed")
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Live TV"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars[L("Live TV")].waitForExistence(timeout: 10))
         sleep(6)
         shot("70-guide")
         app.swipeUp()
         shot("70-guide-scrolled")
         app.swipeDown()
-        let filters = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'All Channels'")).firstMatch
+        let filters = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", L("All Channels"))).firstMatch
         if filters.exists, filters.isHittable {
             filters.tap()
             sleep(1)
             shot("71-guide-filter-menu")
             dismissMenu()
         }
-        app.buttons["What's On"].firstMatch.tap()
+        app.buttons[L("What's On")].firstMatch.tap()
         sleep(2)
         shot("72-whats-on")
-        app.buttons["Recordings"].firstMatch.tap()
+        app.buttons[L("Recordings")].firstMatch.tap()
         sleep(2)
         shot("73-recordings")
-        app.buttons["What's On"].firstMatch.tap()
-        let watch = button("Watch ")
+        app.buttons[L("What's On")].firstMatch.tap()
+        let watch = button(L("Watch "))
         XCTAssertTrue(watch.waitForExistence(timeout: 10))
         watch.tap()
-        XCTAssertTrue(app.buttons["Close Live TV"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons[L("Close Live TV")].waitForExistence(timeout: 15))
         sleep(6)
         shot("74-live-player")
         app.tap()
         sleep(1)
         shot("74-live-player-overlay")
-        app.buttons["Close Live TV"].tap()
+        app.buttons[L("Close Live TV")].tap()
     }
 
     /// VOD Movies and VOD Shows: the pages, their menus, a film, a show and a season.
@@ -590,7 +597,7 @@ final class TourUITests: XCTestCase {
         try ensureVod()
         signIn()
         openLibrariesTab()
-        let movies = app.buttons["libraries.vod"]
+        let movies = app.buttons[L("libraries.vod")]
         XCTAssertTrue(movies.waitForExistence(timeout: 15), "VOD Movies is listed")
         shot("80-libraries-with-vod")
         movies.tap()
@@ -599,14 +606,14 @@ final class TourUITests: XCTestCase {
         app.swipeUp()
         shot("80-vod-movies-scrolled")
         app.swipeDown(); app.swipeDown()
-        let filter = app.buttons["vod.filter"]
+        let filter = app.buttons[L("vod.filter")]
         if filter.exists, filter.isHittable {
             filter.tap()
             sleep(1)
             shot("81-vod-filter-menu")
             dismissMenu()
         }
-        let sort = app.buttons["vod.sort"]
+        let sort = app.buttons[L("vod.sort")]
         if sort.exists, sort.isHittable {
             sort.tap()
             sleep(1)
@@ -616,49 +623,49 @@ final class TourUITests: XCTestCase {
         let tile = app.buttons.matching(identifier: "vod.tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
-        XCTAssertTrue(app.buttons["vod.play"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[L("vod.play")].waitForExistence(timeout: 10))
         sleep(2)
         shot("82-vod-film")
         app.swipeUp()
         shot("82-vod-film-scrolled")
         app.swipeDown(); app.swipeDown()
         // The VOD player.
-        app.buttons["vod.play"].tap()
+        app.buttons[L("vod.play")].tap()
         XCTAssertTrue(app.videoPlayer.waitForExistence(timeout: 15), "the VOD player opens")
         sleep(4)
         app.revealPlayerControls()
         shot("82-vod-player")
         app.closePlayer()
-        XCTAssertTrue(app.buttons["vod.play"].waitForExistence(timeout: 10), "back on the film's page")
+        XCTAssertTrue(app.buttons[L("vod.play")].waitForExistence(timeout: 10), "back on the film's page")
         back()
         back()
 
         openLibrariesTab()
-        let shows = app.buttons["libraries.vodShows"]
+        let shows = app.buttons[L("libraries.vodShows")]
         XCTAssertTrue(shows.waitForExistence(timeout: 15), "VOD Shows is listed")
         shows.tap()
         sleep(3)
         shot("83-vod-shows")
         let show = app.buttons.matching(identifier: "vod.showTile").matching(NSPredicate(format: "label == 'Apple Test Show'")).firstMatch
         if !show.waitForExistence(timeout: 5) {
-            let field = app.textFields["vod.search"]
+            let field = app.textFields[L("vod.search")]
             field.tap()
             field.typeText("Apple Test Show")
         }
         XCTAssertTrue(show.waitForExistence(timeout: 10))
         show.tap()
-        XCTAssertTrue(app.buttons["vod.show.play"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons[L("vod.show.play")].waitForExistence(timeout: 30))
         sleep(2)
         shot("84-vod-show")
         app.swipeUp()
         shot("84-vod-show-scrolled")
-        let season = app.buttons["vod.season"].firstMatch
+        let season = app.buttons[L("vod.season")].firstMatch
         if season.exists, season.isHittable {
             season.tap()
             sleep(1)
             shot("85-vod-season")
         }
-        let episode = app.buttons["vod.episode"].firstMatch
+        let episode = app.buttons[L("vod.episode")].firstMatch
         if episode.exists, episode.isHittable {
             episode.press(forDuration: 1.2)
             sleep(1)
@@ -676,11 +683,11 @@ final class TourUITests: XCTestCase {
         openLibrary("Music")
         sleep(2)
         shot("91-music-large-text")
-        tab("Settings")
+        tab(L("Settings"))
         sleep(1)
         shot("92-settings-large-text")
         openLibrary("Movies")
-        button("00 Long").firstMatch.tap()
+        button(L("00 Long")).firstMatch.tap()
         sleep(2)
         shot("93-film-large-text")
     }

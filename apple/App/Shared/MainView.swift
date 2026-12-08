@@ -494,7 +494,7 @@ struct LibrariesList: View {
             }
             #endif
         }
-        .navigationTitle(t("Libraries"))
+        .fittingNavigationTitle(t("Libraries"))
         .refreshable {
             await reload()
             await loadDiscover()

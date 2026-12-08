@@ -17,7 +17,7 @@ struct HomeEditView: View {
 
     var body: some View {
         content
-            .navigationTitle(t("Edit Home"))
+            .fittingNavigationTitle(t("Edit Home"))
             .task { await load() }
     }
 
