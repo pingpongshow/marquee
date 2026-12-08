@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Dialog, Field, Input } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { locale, t, tn } from "@/i18n";
 
 const MAX = 500;
 
@@ -14,7 +15,7 @@ export function playlistIds(ids: number[]) {
 
 /** "Queue – 2 Oct 2026" for a queue with no station or album behind it. */
 export function queueTitle(date = new Date()) {
-  return `Queue – ${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+  return t("Queue – {date}", { date: date.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) });
 }
 
 /**
@@ -29,7 +30,7 @@ export function SaveAsPlaylistDialog({ defaultTitle, itemIds, onClose }: { defau
     mutationFn: () => unwrap(api.POST("/playlists", { body: { title: title.trim(), kind: "audio", itemIds: ids } })),
     onSuccess: (pl) => {
       qc.invalidateQueries({ queryKey: ["playlists"] });
-      toast(`Saved “${pl.title}”.`, { link: { label: "Open playlist", to: "/playlist/$playlistId", params: { playlistId: String(pl.id) } } });
+      toast(t("Saved “{title}”.", { title: pl.title }), { link: { label: t("Open playlist"), to: "/playlist/$playlistId", params: { playlistId: String(pl.id) } } });
       onClose();
     },
   });
@@ -38,18 +39,18 @@ export function SaveAsPlaylistDialog({ defaultTitle, itemIds, onClose }: { defau
     if (title.trim()) save.mutate();
   };
   return (
-    <Dialog open onClose={onClose} title="Save as playlist">
+    <Dialog open onClose={onClose} title={t("Save as playlist")}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Title" help={ids.length === 1 ? "1 track" : `${ids.length} tracks`}>
+        <Field label={t("Title")} help={tn("{count} track", "{count} tracks", ids.length)}>
           {(id) => <Input id={id} autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />}
         </Field>
         {save.isError && <Alert tone="error">{save.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" variant="primary" loading={save.isPending} disabled={!title.trim() || !ids.length}>
-            <ListPlus className="size-4" /> Save playlist
+            <ListPlus className="size-4" /> {t("Save playlist")}
           </Button>
         </div>
       </form>

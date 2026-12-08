@@ -6,6 +6,7 @@ import { api, unwrap } from "@/api/client";
 import { librariesQuery, playlistFoldersQuery, playlistsQuery } from "@/api/queries";
 import type { Playlist, PlaylistFolder } from "@/api/types";
 import { Alert, Button, Dialog, Field, Input, Spinner, Toggle } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { formatDuration } from "../browse/format";
 import { PlaylistMosaic } from "./PlaylistMosaic";
 import { defaultRules, RulesEditor, rulesValid } from "./RulesEditor";
@@ -47,22 +48,22 @@ function NewPlaylistDialog({ folderId, onClose }: { folderId?: number; onClose: 
       open
       wide={smart}
       onClose={onClose}
-      title="New playlist"
+      title={t("New playlist")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!ready} loading={create.isPending} onClick={go}>
-            Create
+            {t("Create")}
           </Button>
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4">
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
-        <Field label="Name">{(id) => <Input id={id} autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-        <Toggle label="Smart playlist" help="Fills itself from rules and stays up to date as you add music and listen." checked={smart} onChange={setSmart} />
+        <Field label={t("Name")}>{(id) => <Input id={id} autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+        <Toggle label={t("Smart playlist")} help={t("Fills itself from rules and stays up to date as you add music and listen.")} checked={smart} onChange={setSmart} />
         {smart && <RulesEditor value={rules} onChange={setRules} />}
       </form>
     </Dialog>
@@ -79,7 +80,7 @@ function PlaylistTile({ playlist: p, onMove }: { playlist: Playlist; onMove: () 
           <SharedIcon playlist={p} />
         </div>
         <div className="truncate text-xs text-muted">
-          {p.itemCount} tracks
+          {tn("{count} track", "{count} tracks", p.itemCount)}
           {p.durationMs ? ` · ${formatDuration(p.durationMs)}` : ""}
         </div>
         {p.readOnly && <div className="truncate text-xs text-muted">{sharedByText(p)}</div>}
@@ -87,8 +88,8 @@ function PlaylistTile({ playlist: p, onMove }: { playlist: Playlist; onMove: () 
       <button
         type="button"
         onClick={onMove}
-        title={p.folderId ? "Move to another folder, or out of this one" : "Put in a folder"}
-        aria-label={`Folder for ${p.title}`}
+        title={p.folderId ? t("Move to another folder, or out of this one") : t("Put in a folder")}
+        aria-label={t("Folder for {title}", { title: p.title })}
         className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
       >
         <FolderInput className="size-4" aria-hidden />
@@ -105,7 +106,7 @@ function FolderTile({ folder, count, onOpen }: { folder: PlaylistFolder; count: 
           <Folder className="size-16 text-faint" aria-hidden />
         </div>
         <div className="mt-2 truncate text-sm font-medium">{folder.name}</div>
-        <div className="truncate text-xs text-muted">{count === 1 ? "1 playlist" : `${count} playlists`}</div>
+        <div className="truncate text-xs text-muted">{tn("{count} playlist", "{count} playlists", count)}</div>
       </button>
     </li>
   );
@@ -158,51 +159,51 @@ export function PlaylistsPage({ library }: { library?: { id: number; name: strin
         {folder ? (
           <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold">
             <button type="button" onClick={() => openFolder()} className="text-muted hover:text-text">
-              Playlists
+              {t("Playlists")}
             </button>
             <ChevronRight className="size-5 shrink-0 text-faint" aria-hidden />
             <span className="truncate">{folder.name}</span>
           </h1>
         ) : (
-          <h1 className="text-2xl font-bold">Playlists</h1>
+          <h1 className="text-2xl font-bold">{t("Playlists")}</h1>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           {folder ? (
             <>
               <Button size="sm" variant="ghost" onClick={() => setNaming("rename")}>
-                <Pencil className="size-4" /> Rename folder
+                <Pencil className="size-4" /> {t("Rename folder")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-4" /> Delete folder
+                <Trash2 className="size-4" /> {t("Delete folder")}
               </Button>
             </>
           ) : (
             <Button size="sm" variant="ghost" onClick={() => setNaming("new")}>
-              <FolderPlus className="size-4" /> New folder
+              <FolderPlus className="size-4" /> {t("New folder")}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={() => setCombining(true)} disabled={(lists.data?.length ?? 0) < 2} data-testid="combine-playlists">
-            <Combine className="size-4" /> Combine playlists
+            <Combine className="size-4" /> {t("Combine playlists")}
           </Button>
           <Button size="sm" variant="primary" onClick={() => setCreating(true)}>
-            <Plus className="size-4" /> New playlist
+            <Plus className="size-4" /> {t("New playlist")}
           </Button>
         </div>
       </div>
       {!folder && <PlaylistInvites />}
       {(lists.isPending || (folderId && folders.isPending)) && <Spinner />}
       {(lists.isError || folders.isError) && <Alert tone="error">{(lists.error ?? folders.error)?.message}</Alert>}
-      {folderId && folders.isSuccess && !folder && <Alert tone="error">This folder is gone.</Alert>}
+      {folderId && folders.isSuccess && !folder && <Alert tone="error">{t("This folder is gone.")}</Alert>}
       {lists.isSuccess && !folder && !folderId && lists.data.length === 0 && shownFolders.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-16 text-center text-muted">
           <ListMusic className="size-12 text-faint" aria-hidden />
-          <p>No playlists yet. Create one, or use “Add to playlist” from any song, album or artist.</p>
+          <p>{t("No playlists yet. Create one, or use “Add to playlist” from any song, album or artist.")}</p>
         </div>
       )}
       {folder && lists.isSuccess && shown.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-16 text-center text-muted">
           <Folder className="size-12 text-faint" aria-hidden />
-          <p>Nothing in this folder yet. Use the folder button on a playlist, or “Folder” on its page, to put it here.</p>
+          <p>{t("Nothing in this folder yet. Use the folder button on a playlist, or “Folder” on its page, to put it here.")}</p>
         </div>
       )}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-6">

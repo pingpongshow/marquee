@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { Loader2, Play, Radio } from "lucide-react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { Poster } from "../browse/Poster";
 import { useMusicActions } from "../player/MusicPlayer";
 import { formatTrackTime } from "../browse/format";
@@ -18,6 +19,8 @@ export function MoodStylePage() {
   // The router has already decoded the parameter (decoding again breaks names with "%").
   const value = name;
   const isMood = kind === "mood";
+  // A mood is one of Discover's, shown in the app's language; a style is the library's own.
+  const shown = isMood ? t(value) : value;
   const seed = isMood
     ? ({ seed: "mood", value: value.toLowerCase(), libraryId: lib } as const)
     : ({ seed: "genre", value, libraryId: lib } as const);
@@ -57,9 +60,9 @@ export function MoodStylePage() {
       <header className="flex flex-wrap items-end gap-4">
         <div>
           <div className="text-xs font-semibold tracking-wider text-accent uppercase">
-            {isMood ? "Mood" : "Style"}
+            {isMood ? t("Mood") : t("Style")}
           </div>
-          <h1 className="text-3xl font-bold">{value}</h1>
+          <h1 className="text-3xl font-bold">{shown}</h1>
         </div>
         <button
           onClick={() => radio.mutate(seed)}
@@ -71,7 +74,7 @@ export function MoodStylePage() {
           ) : (
             <Radio className="size-4" />
           )}{" "}
-          Play {value} Radio
+          {t("Play {name} Radio", { name: shown })}
         </button>
       </header>
       {(radio.error ?? sampler.error) && (
@@ -80,7 +83,7 @@ export function MoodStylePage() {
 
       {!isMood && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Albums</h2>
+          <h2 className="mb-3 text-lg font-semibold">{t("Albums")}</h2>
           {albums.isPending ? (
             <Spinner />
           ) : (
@@ -103,7 +106,7 @@ export function MoodStylePage() {
                 </li>
               ))}
               {albums.data?.items.length === 0 && (
-                <p className="text-muted">No albums are tagged {value}.</p>
+                <p className="text-muted">{t("No albums are tagged {name}.", { name: value })}</p>
               )}
             </ul>
           )}
@@ -112,7 +115,7 @@ export function MoodStylePage() {
 
       {isMood && moodAlbums.length > 0 && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Albums with this feel</h2>
+          <h2 className="mb-3 text-lg font-semibold">{t("Albums with this feel")}</h2>
           <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
             {moodAlbums.map((t) => (
               <li key={t.parentId} className="w-40 shrink-0">
@@ -145,18 +148,18 @@ export function MoodStylePage() {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">
-          {isMood ? "Tracks" : `A taste of ${value}`}
+          {isMood ? t("Tracks") : t("A taste of {name}", { name: value })}
         </h2>
         {sampler.isPending ? (
           <Spinner />
         ) : (
           <ol className="divide-y divide-border rounded-lg bg-surface">
-            {tracks.map((t, i) => (
-              <li key={t.id} className="flex items-center gap-1 pr-3 hover:bg-surface-2">
+            {tracks.map((track, i) => (
+              <li key={track.id} className="flex items-center gap-1 pr-3 hover:bg-surface-2">
                 <button
                   onClick={() =>
                     music.play(tracks, i, {
-                      source: `${value}${isMood ? "" : " Radio"}`,
+                      source: isMood ? shown : t("{name} Radio", { name: value }),
                       station: true,
                     })
                   }
@@ -166,7 +169,7 @@ export function MoodStylePage() {
                     {i + 1}
                   </span>
                   <Poster
-                    item={t}
+                    item={track}
                     shape="square"
                     width={80}
                     compact
@@ -174,18 +177,18 @@ export function MoodStylePage() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
-                      {t.title}
+                      {track.title}
                     </span>
                     <span className="block truncate text-xs text-muted">
-                      {t.artistCredit ?? t.grandparentTitle} · {t.parentTitle}
+                      {track.artistCredit ?? track.grandparentTitle} · {track.parentTitle}
                     </span>
                   </span>
                   <span className="text-xs text-faint">
-                    {t.durationMs ? formatTrackTime(t.durationMs) : ""}
+                    {track.durationMs ? formatTrackTime(track.durationMs) : ""}
                   </span>
                   <Play className="size-4 text-muted" aria-hidden />
                 </button>
-                <TrackRadioButton item={t} />
+                <TrackRadioButton item={track} />
               </li>
             ))}
           </ol>

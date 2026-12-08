@@ -1,10 +1,11 @@
 import type { ItemSummary } from "@/api/types";
+import { languageName as i18nLanguageName, t, tn } from "@/i18n";
 
 export function formatDuration(ms?: number) {
   if (!ms) return "";
   const m = Math.round(ms / 60000);
-  if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} hr ${m % 60} min`;
+  if (m < 60) return t("{minutes} min", { minutes: m });
+  return t("{hours} hr {minutes} min", { hours: Math.floor(m / 60), minutes: m % 60 });
 }
 
 export function formatTrackTime(ms?: number) {
@@ -27,28 +28,22 @@ export function formatBytes(n: number) {
 export function subtitleFor(item: ItemSummary) {
   switch (item.type) {
     case "show":
-      return item.childCount === 1 ? "1 season" : `${item.childCount} seasons`;
+      return tn("{count} season", "{count} seasons", item.childCount ?? 0);
     case "season":
-      return `${item.leafCount} episodes`;
+      return tn("{count} episode", "{count} episodes", item.leafCount ?? 0);
     case "artist":
-      return item.childCount === 1 ? "1 album" : `${item.childCount} albums`;
+      return tn("{count} album", "{count} albums", item.childCount ?? 0);
     case "album":
-      return item.year ? String(item.year) : `${item.childCount} tracks`;
+      return item.year ? String(item.year) : tn("{count} track", "{count} tracks", item.childCount ?? 0);
     case "collection":
-      return item.childCount === 1 ? "1 title" : `${item.childCount} titles`;
+      return tn("{count} title", "{count} titles", item.childCount ?? 0);
     default:
       return item.year ? String(item.year) : "";
   }
 }
 
-const langNames: Record<string, string> = {
-  eng: "English", spa: "Spanish", fre: "French", fra: "French", ger: "German", deu: "German", ita: "Italian", jpn: "Japanese",
-  kor: "Korean", chi: "Chinese", zho: "Chinese", por: "Portuguese", rus: "Russian", dut: "Dutch", nld: "Dutch", swe: "Swedish",
-  dan: "Danish", nor: "Norwegian", nob: "Norwegian", fin: "Finnish", pol: "Polish", cze: "Czech", ces: "Czech", hun: "Hungarian",
-  gre: "Greek", ell: "Greek", tur: "Turkish", ara: "Arabic", heb: "Hebrew", hin: "Hindi", tha: "Thai", vie: "Vietnamese",
-  ind: "Indonesian", may: "Malay", msa: "Malay", ukr: "Ukrainian", rum: "Romanian", ron: "Romanian", ice: "Icelandic", isl: "Icelandic",
-};
-export const languageName = (code?: string) => (code && code !== "und" ? (langNames[code] ?? code.toUpperCase()) : "Unknown");
+/** A language's name in the app's language (see languageName in @/i18n). */
+export const languageName = (code?: string) => i18nLanguageName(code);
 
 /** Names a version for pickers: its edition label, else resolution, HDR and codec (LIB-7). */
 export function versionLabel(v: { label?: string; files: { height?: number; width?: number; hdrFormat?: string; videoCodec?: string }[] }) {
@@ -57,7 +52,7 @@ export function versionLabel(v: { label?: string; files: { height?: number; widt
   const hdr = hdrLabel(f?.hdrFormat);
   const codec = codecLabel(f?.videoCodec);
   const tech = [res, hdr, codec].filter(Boolean).join(" · ");
-  return v.label ? (tech ? `${v.label} (${tech})` : v.label) : tech || "Version";
+  return v.label ? (tech ? `${v.label} (${tech})` : v.label) : tech || t("Version");
 }
 
 /** 4K, 1080p, 720p or SD from a file's frame size ("" when unknown). */
@@ -79,7 +74,7 @@ export function codecLabel(c?: string) {
 /** 2 → "2.0", 6 → "5.1", 8 → "7.1". */
 export function channelsLabel(n?: number) {
   if (!n) return "";
-  if (n === 1) return "Mono";
+  if (n === 1) return t("Mono");
   return n >= 6 ? `${n - 1}.1` : `${n}.0`;
 }
 
@@ -105,12 +100,12 @@ const usefulTrackTitle = /commentary|descripti|narrat|isolated|score|brazil|lati
  */
 export function trackLanguage(s: { language?: string; languageDetected?: boolean }) {
   const name = languageName(s.language);
-  return name && s.languageDetected ? `${name} (detected)` : name;
+  return name && s.languageDetected ? t("{language} (detected)", { language: name }) : name;
 }
 
 /** An audio track on a title's page: "English · Dolby TrueHD 7.1 · Commentary". */
 export function audioTrackLabel(s: { language?: string; languageDetected?: boolean; codec: string; profile?: string; channels?: number; title?: string }) {
-  const codec = [audioCodecName(s.codec, s.profile), s.channels === 2 ? "Stereo" : channelsLabel(s.channels)].filter(Boolean).join(" ");
+  const codec = [audioCodecName(s.codec, s.profile), s.channels === 2 ? t("Stereo") : channelsLabel(s.channels)].filter(Boolean).join(" ");
   const title = s.title?.trim();
   return [trackLanguage(s), codec, title && usefulTrackTitle.test(title) ? title : ""].filter(Boolean).join(" · ");
 }
@@ -120,8 +115,8 @@ export function subtitleLanguages(streams: { kind: string; language?: string; la
   const out: string[] = [];
   for (const s of streams) {
     if (s.kind !== "subtitle") continue;
-    const flags = [s.forced ? "Forced" : "", s.hearingImpaired ? "SDH" : ""].filter(Boolean).join(", ");
-    const label = trackLanguage(s) + (flags ? ` (${flags})` : "");
+    const flags = [s.forced ? t("Forced") : "", s.hearingImpaired ? t("SDH") : ""].filter(Boolean).join(", ");
+    const label = flags ? t("{language} ({flags})", { language: trackLanguage(s), flags }) : trackLanguage(s);
     if (!out.includes(label)) out.push(label);
   }
   return out;

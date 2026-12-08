@@ -14,9 +14,10 @@ import {
   Toggle,
 } from "@/components/ui";
 import type { components } from "@/api/schema.gen";
+import { t, tk, tn, tr } from "@/i18n";
 
 type SoundModelScore = components["schemas"]["SoundModelScore"];
-const modelName = { general: "general", music: "music" } as const;
+const modelName = { general: tk("general"), music: tk("music") } as const;
 const percent = (v: number | undefined) => (v === undefined ? "—" : `${Math.round(v * 100)}%`);
 import { InTownSettings } from "./InTownSettings";
 import { SaveBar } from "./SaveBar";
@@ -53,8 +54,8 @@ export function MusicSettings() {
     <>
       <div className="space-y-6">
         <Card
-          title="Soundprint analysis"
-          description="Marquee listens to every track on this server's GPU to power radios, “sounds like” suggestions, Sound Journey, Muse and daily mixes. Audio never leaves the server."
+          title={t("Soundprint analysis")}
+          description={t("Marquee listens to every track on this server's GPU to power radios, “sounds like” suggestions, Sound Journey, Muse and daily mixes. Audio never leaves the server.")}
         >
           {st && (
             <div className="space-y-2 rounded-lg bg-surface-2 p-4 text-sm">
@@ -62,12 +63,14 @@ export function MusicSettings() {
                 <span className="flex items-center gap-2">
                   <Cpu className="size-4 text-muted" aria-hidden />
                   {st.available
-                    ? `${st.model?.split("#")[0]} on ${st.device === "cuda" ? "the GPU" : "the CPU"}`
-                    : "The analysis service isn't running"}
+                    ? st.device === "cuda"
+                      ? t("{model} on the GPU", { model: st.model?.split("#")[0] })
+                      : t("{model} on the CPU", { model: st.model?.split("#")[0] })
+                    : t("The analysis service isn't running")}
                 </span>
                 <span className="text-muted">
-                  {st.analyzed.toLocaleString()} of {st.total.toLocaleString()}{" "}
-                  tracks analysed{st.failed ? ` · ${st.failed} unreadable` : ""}
+                  {tn("{analyzed} of {count} track analysed", "{analyzed} of {count} tracks analysed", st.total, { analyzed: st.analyzed })}
+                  {st.failed ? ` · ${tn("{count} unreadable", "{count} unreadable", st.failed)}` : ""}
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-surface-3">
@@ -78,27 +81,29 @@ export function MusicSettings() {
               </div>
               {st.running && st.runTotal ? (
                 <div className="text-xs text-muted">
-                  {st.phase || "Analysing new tracks"}: {(st.progress ?? 0).toLocaleString()} of{" "}
-                  {st.runTotal.toLocaleString()}
+                  {t("{phase}: {done} of {total}", { phase: st.phase || t("Analysing new tracks"), done: st.progress ?? 0, total: st.runTotal })}
                 </div>
               ) : null}
               {st.analyzed > 0 && (
                 <div className="text-xs text-muted">
-                  What tracks are like (happy, sad, danceable, sung…) measured for {(st.traits ?? 0).toLocaleString()};
-                  language read from the lyrics of {(st.languages ?? 0).toLocaleString()}
+                  {t("What tracks are like (happy, sad, danceable, sung…) measured for {traits}; language read from the lyrics of {languages}", {
+                    traits: st.traits ?? 0,
+                    languages: st.languages ?? 0,
+                  })}
                 </div>
               )}
             </div>
           )}
           {!st?.available && st?.enabled && (
             <Alert tone="info">
-              Start the <code>soundprint</code> container (it's in the compose file)
-              to enable radios and Muse.
+              {tr("Start the <code>soundprint</code> container (it's in the compose file) to enable radios and Muse.", {
+                code: (c) => <code>{c}</code>,
+              })}
             </Alert>
           )}
           <Toggle
-            label="Analyse music"
-            help="New tracks are analysed within the hour, and right after a music scan."
+            label={t("Analyse music")}
+            help={t("New tracks are analysed within the hour, and right after a music scan.")}
             checked={!!s.draft.soundprintAnalysis}
             onChange={(v) => s.update({ soundprintAnalysis: v })}
           />
@@ -109,36 +114,39 @@ export function MusicSettings() {
               disabled={!st?.available || st?.running}
               loading={run.isPending && run.variables === "soundprint"}
             >
-              <Play className="size-4" /> Analyse new tracks now
+              <Play className="size-4" /> {t("Analyse new tracks now")}
             </Button>
           </div>
         </Card>
         <Card
-          title="Sound model"
-          description="How Soundprint hears music. The general model knows all kinds of sound; the music model was trained on music alone. Choosing the other one analyses the library with it alongside the one in use (radios keep working), compares the two on your music, and switches only when you say so."
+          title={t("Sound model")}
+          description={t("How Soundprint hears music. The general model knows all kinds of sound; the music model was trained on music alone. Choosing the other one analyses the library with it alongside the one in use (radios keep working), compares the two on your music, and switches only when you say so.")}
         >
-          <Field label="Model">
+          <Field label={t("Model")}>
             {(id) => (
               <Select
                 id={id}
                 value={s.draft?.soundModel ?? "general"}
                 onChange={(e) => s.update({ soundModel: e.target.value as "general" | "music" })}
               >
-                <option value="general">General (all kinds of sound)</option>
-                <option value="music">Music (trained on music alone)</option>
+                <option value="general">{t("General (all kinds of sound)")}</option>
+                <option value="music">{t("Music (trained on music alone)")}</option>
               </Select>
             )}
           </Field>
           {st?.soundModel && (
-            <p className="text-sm text-muted">In use: the {modelName[st.soundModel]} model.</p>
+            <p className="text-sm text-muted">{t("In use: the {model} model.", { model: t(modelName[st.soundModel]) })}</p>
           )}
           {st?.trial && (
             <div className="space-y-3 rounded-lg bg-surface-2 p-4 text-sm">
               {!st.trial.tried ? (
                 <>
                   <p>
-                    Trying the {modelName[st.trial.model]} model: {st.trial.analyzed.toLocaleString()} of{" "}
-                    {st.trial.total.toLocaleString()} tracks analysed with it. It's compared once it covers the library.
+                    {t("Trying the {model} model: {analyzed} of {total} tracks analysed with it. It's compared once it covers the library.", {
+                      model: t(modelName[st.trial.model]),
+                      analyzed: st.trial.analyzed,
+                      total: st.trial.total,
+                    })}
                   </p>
                   <div>
                     <Button
@@ -147,39 +155,40 @@ export function MusicSettings() {
                       disabled={!st.available || st.running}
                       loading={run.isPending && run.variables === "soundprint"}
                     >
-                      <Play className="size-4" /> Continue now
+                      <Play className="size-4" /> {t("Continue now")}
                     </Button>
                   </div>
                 </>
               ) : (
                 <>
                   <p>
-                    The {modelName[st.trial.model]} model has been tried on the whole library. How often each model's
-                    closest-sounding tracks share a genre with the track (and were played in the same sitting, with
-                    enough history), and how well it finds music from words, which Muse and the moods depend on.
-                    Higher is better:
+                    {t(
+                      "The {model} model has been tried on the whole library. How often each model's closest-sounding tracks share a genre with the track (and were played in the same sitting, with enough history), and how well it finds music from words, which Muse and the moods depend on. Higher is better:",
+                      { model: t(modelName[st.trial.model]) },
+                    )}
                   </p>
                   <ModelComparison
                     current={st.trial.current}
                     tried={st.trial.tried}
-                    currentName={modelName[st.soundModel ?? "general"]}
-                    triedName={modelName[st.trial.model]}
+                    currentName={t(modelName[st.soundModel ?? "general"])}
+                    triedName={t(modelName[st.trial.model])}
                   />
                   {(st.trial.current?.textMatch ?? 0) > 0 &&
                     (st.trial.tried?.textMatch ?? 0) < 0.6 * (st.trial.current?.textMatch ?? 0) && (
                       <Alert tone="error">
-                        The {modelName[st.trial.model]} model finds music from words much less well, so Muse and the
-                        mood stations would get worse with it.
+                        {t("The {model} model finds music from words much less well, so Muse and the mood stations would get worse with it.", {
+                          model: t(modelName[st.trial.model]),
+                        })}
                       </Alert>
                     )}
                   <div className="flex flex-wrap gap-2">
                     <Button variant="primary" size="sm" loading={choose.isPending && choose.variables === "switch"}
                       onClick={() => choose.mutate("switch")}>
-                      Switch to the {modelName[st.trial.model]} model
+                      {t("Switch to the {model} model", { model: t(modelName[st.trial.model]) })}
                     </Button>
                     <Button size="sm" variant="ghost" loading={choose.isPending && choose.variables === "keep"}
                       onClick={() => choose.mutate("keep")}>
-                      Keep the {modelName[st.soundModel ?? "general"]} model
+                      {t("Keep the {model} model", { model: t(modelName[st.soundModel ?? "general"]) })}
                     </Button>
                   </div>
                 </>
@@ -189,12 +198,12 @@ export function MusicSettings() {
           {choose.error && <Alert tone="error">{choose.error.message}</Alert>}
         </Card>
         <Card
-          title="Similar artists and tags"
-          description="What listeners elsewhere say about your music: which artists they consider alike, and how they tag artists and tracks (melancholic, chill, female vocals…). Artist radios and Discovery reach further, and moods and Muse understand more."
+          title={t("Similar artists and tags")}
+          description={t("What listeners elsewhere say about your music: which artists they consider alike, and how they tag artists and tracks (melancholic, chill, female vocals…). Artist radios and Discovery reach further, and moods and Muse understand more.")}
         >
           <Toggle
-            label="Look up similar artists and tags"
-            help="Asks ListenBrainz (free and open) about artists with a MusicBrainz id, a few requests a second, and Last.fm too once a Last.fm API key is set below. Only artist and track names and MusicBrainz ids are sent. The first run takes a while for a large library (an hour or more with Last.fm); later runs cover new music and refresh old lookups."
+            label={t("Look up similar artists and tags")}
+            help={t("Asks ListenBrainz (free and open) about artists with a MusicBrainz id, a few requests a second, and Last.fm too once a Last.fm API key is set below. Only artist and track names and MusicBrainz ids are sent. The first run takes a while for a large library (an hour or more with Last.fm); later runs cover new music and refresh old lookups.")}
             checked={!!s.draft.communityData}
             onChange={(v) => s.update({ communityData: v })}
           />
@@ -205,28 +214,27 @@ export function MusicSettings() {
               disabled={!s.draft.communityData}
               loading={run.isPending && run.variables === "music-community"}
             >
-              <Play className="size-4" /> Look up now
+              <Play className="size-4" /> {t("Look up now")}
             </Button>
             <Button
               size="sm"
               onClick={() => run.mutate("music-listening")}
               loading={run.isPending && run.variables === "music-listening"}
             >
-              <Play className="size-4" /> Learn from listening now
+              <Play className="size-4" /> {t("Learn from listening now")}
             </Button>
           </div>
           <p className="text-xs text-muted">
-            Learning from listening pairs the tracks people play in one sitting or keep in one playlist, so radios and
-            mixes play them together. It runs nightly in the maintenance window.
+            {t("Learning from listening pairs the tracks people play in one sitting or keep in one playlist, so radios and mixes play them together. It runs nightly in the maintenance window.")}
           </p>
         </Card>
         <Card
-          title="Artist and album details"
-          description="Bios, styles and facts that help artist pages and Muse."
+          title={t("Artist and album details")}
+          description={t("Bios, styles and facts that help artist pages and Muse.")}
         >
           <Toggle
-            label="Look up artists and albums online"
-            help="Asks MusicBrainz (an open music database) about each artist and album, about one a second, and Wikipedia for artist bios: styles, solo artist or band, country, active years, album types and labels. Only names and MusicBrainz ids are sent. The first run takes a few hours for a large library; later runs cover new music."
+            label={t("Look up artists and albums online")}
+            help={t("Asks MusicBrainz (an open music database) about each artist and album, about one a second, and Wikipedia for artist bios: styles, solo artist or band, country, active years, album types and labels. Only names and MusicBrainz ids are sent. The first run takes a few hours for a large library; later runs cover new music.")}
             checked={!!s.draft.artistDetails}
             onChange={(v) => s.update({ artistDetails: v })}
           />
@@ -237,28 +245,27 @@ export function MusicSettings() {
               disabled={!s.draft.artistDetails}
               loading={run.isPending && run.variables === "musicbrainz"}
             >
-              <Play className="size-4" /> Look up new artists and albums now
+              <Play className="size-4" /> {t("Look up new artists and albums now")}
             </Button>
           </div>
         </Card>
         <Card
-          title="Lyrics"
-          description="Lyrics come from the files themselves and from .lrc files next to them."
+          title={t("Lyrics")}
+          description={t("Lyrics come from the files themselves and from .lrc files next to them.")}
         >
           <Toggle
-            label="Look up lyrics online"
-            help="When a track has none, ask LRCLIB (a free, open lyrics database). Only the artist, title, album and length are sent."
+            label={t("Look up lyrics online")}
+            help={t("When a track has none, ask LRCLIB (a free, open lyrics database). Only the artist, title, album and length are sent.")}
             checked={!!s.draft.onlineLyrics}
             onChange={(v) => s.update({ onlineLyrics: v })}
           />
         </Card>
         <Card
-          title="Volume levelling"
-          description="Every track plays at an even volume."
+          title={t("Volume levelling")}
+          description={t("Every track plays at an even volume.")}
         >
           <p className="text-sm text-muted">
-            Volume levelling is always on. Tracks without ReplayGain tags have their loudness measured once, in the
-            maintenance window, a few at a time at low priority.
+            {t("Volume levelling is always on. Tracks without ReplayGain tags have their loudness measured once, in the maintenance window, a few at a time at low priority.")}
           </p>
           <div>
             <Button
@@ -266,7 +273,7 @@ export function MusicSettings() {
               onClick={() => run.mutate("loudness")}
               loading={run.isPending && run.variables === "loudness"}
             >
-              <Play className="size-4" /> Measure now
+              <Play className="size-4" /> {t("Measure now")}
             </Button>
           </div>
         </Card>
@@ -297,30 +304,30 @@ function LastFmSettings() {
     <Card
       title="Last.fm"
       description={
-        <>
-          Lets people send what they play to their Last.fm accounts (each
-          connects under Account), and adds Last.fm's similar artists and tags
-          to the ones from ListenBrainz. Create an API account at{" "}
-          <a
-            className="underline"
-            href="https://www.last.fm/api/account/create"
-            target="_blank"
-            rel="noreferrer"
-          >
-            last.fm/api/account/create
-          </a>{" "}
-          — the callback URL can be left empty — then enter its key and shared
-          secret here.
-        </>
+        tr(
+          "Lets people send what they play to their Last.fm accounts (each connects under Account), and adds Last.fm's similar artists and tags to the ones from ListenBrainz. Create an API account at <a>last.fm/api/account/create</a> — the callback URL can be left empty — then enter its key and shared secret here.",
+          {
+            a: (s) => (
+              <a
+                className="underline"
+                href="https://www.last.fm/api/account/create"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {s}
+              </a>
+            ),
+          },
+        )
       }
     >
       {on && (
         <p className="text-sm">
-          Last.fm is set up. Enter new values to replace them.
+          {t("Last.fm is set up. Enter new values to replace them.")}
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="API key">
+        <Field label={t("API key")}>
           {(id) => (
             <Input
               id={id}
@@ -331,7 +338,7 @@ function LastFmSettings() {
             />
           )}
         </Field>
-        <Field label="Shared secret">
+        <Field label={t("Shared secret")}>
           {(id) => (
             <Input
               id={id}
@@ -362,7 +369,7 @@ function LastFmSettings() {
             )
           }
         >
-          Save
+          {t("Save")}
         </Button>
         {on && (
           <Button
@@ -374,7 +381,7 @@ function LastFmSettings() {
               })
             }
           >
-            Turn off
+            {t("Turn off")}
           </Button>
         )}
       </div>
@@ -401,15 +408,15 @@ function ModelComparison({
     <table className="w-full max-w-md text-left text-sm">
       <thead className="text-xs text-muted">
         <tr>
-          <th className="py-1 font-medium">Model</th>
-          <th className="py-1 font-medium">Same genre</th>
-          {played && <th className="py-1 font-medium">Played together</th>}
-          {words && <th className="py-1 font-medium">Found by description</th>}
+          <th className="py-1 font-medium">{t("Model")}</th>
+          <th className="py-1 font-medium">{t("Same genre")}</th>
+          {played && <th className="py-1 font-medium">{t("Played together")}</th>}
+          {words && <th className="py-1 font-medium">{t("Found by description")}</th>}
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td className="py-1">{currentName} (in use)</td>
+          <td className="py-1">{t("{model} (in use)", { model: currentName })}</td>
           <td className="py-1 tabular-nums">{percent(current?.genreMatch)}</td>
           {played && <td className="py-1 tabular-nums">{percent(current?.playedMatch)}</td>}
           {words && <td className="py-1 tabular-nums">{percent(current?.textMatch)}</td>}

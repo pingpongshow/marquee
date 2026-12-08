@@ -4,10 +4,11 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { meQuery } from "@/api/queries";
 import { Alert, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { settingsGroups, type SettingsSection } from "./sections";
 
 function matches(s: SettingsSection, q: string) {
-  const hay = `${s.label} ${s.description} ${s.keywords ?? ""}`.toLowerCase();
+  const hay = `${t(s.label)} ${t(s.description)} ${s.label} ${s.description} ${s.keywords ?? ""}`.toLowerCase();
   return q
     .toLowerCase()
     .split(/\s+/)
@@ -24,12 +25,12 @@ export function SettingsLayout() {
   if (!me.data?.isAdmin)
     return (
       <div className="p-8">
-        <Alert tone="error">Only administrators can change server settings.</Alert>
+        <Alert tone="error">{t("Only administrators can change server settings.")}</Alert>
       </div>
     );
   return (
     <div className="flex min-h-full flex-col md:flex-row">
-      <nav aria-label="Settings" className="shrink-0 theme-settings-nav border-b border-border p-3 md:sticky md:top-0 md:h-[calc(100vh-3.5rem)] md:w-56 md:overflow-y-auto md:border-r md:border-b-0">
+      <nav aria-label={t("Settings")} className="shrink-0 theme-settings-nav border-b border-border p-3 md:sticky md:top-0 md:h-[calc(100vh-3.5rem)] md:w-56 md:overflow-y-auto md:border-r md:border-b-0">
         <div className="relative mb-4">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" aria-hidden />
           <input
@@ -44,8 +45,8 @@ export function SettingsLayout() {
                 setQuery("");
               }
             }}
-            placeholder="Search settings"
-            aria-label="Search settings"
+            placeholder={t("Search settings")}
+            aria-label={t("Search settings")}
             className="h-8 w-full rounded-md border border-border bg-surface-2 pr-2 pl-8 text-sm focus:border-accent focus:outline-none"
           />
         </div>
@@ -53,7 +54,7 @@ export function SettingsLayout() {
           .filter((g) => g.sections.length)
           .map((g) => (
           <div key={g.label} className="mb-4">
-            <div className="mb-1 px-3 text-xs font-semibold tracking-wider text-faint uppercase">{g.label}</div>
+            <div className="mb-1 px-3 text-xs font-semibold tracking-wider text-faint uppercase">{t(g.label)}</div>
             <ul className="flex flex-wrap gap-1 md:block md:space-y-0.5">
               {g.sections.map((s) => (
                 <li key={s.id}>
@@ -64,7 +65,7 @@ export function SettingsLayout() {
                     activeProps={{ className: "bg-surface-2 !text-text font-medium" }}
                   >
                     <s.icon className="size-4" aria-hidden />
-                    {s.label}
+                    {t(s.label)}
                     {s.milestone && <span className="ml-auto text-[10px] text-faint">{s.milestone}</span>}
                   </Link>
                 </li>

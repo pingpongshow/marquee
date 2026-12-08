@@ -5,6 +5,7 @@ import { api, imageUrl, unwrap } from "@/api/client";
 import { searchQuery } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Dialog, Input, Spinner } from "@/components/ui";
+import { t, tr } from "@/i18n";
 import { useMusicActions } from "../player/MusicPlayer";
 
 /** Sound Journey (MUSIC-4): pick a destination track and travel there through music that sounds in between. */
@@ -36,42 +37,44 @@ export function JourneyDialog({
     },
   });
   return (
-    <Dialog open onClose={onClose} title="Sound Journey">
+    <Dialog open onClose={onClose} title={t("Sound Journey")}>
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          From <strong className="text-text">{from.title}</strong>, travel to
-          any track through music that sounds in between. Where to?
+          {tr("From <b>{title}</b>, travel to any track through music that sounds in between. Where to?", {
+            b: (s) => <strong className="text-text">{s}</strong>,
+            title: from.title,
+          })}
         </p>
         {go.isError && <Alert tone="error">{go.error.message}</Alert>}
         <Input
           autoFocus
-          placeholder="Search for a track"
+          placeholder={t("Search for a track")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          aria-label="Destination track"
+          aria-label={t("Destination track")}
         />
         {results.isFetching && <Spinner />}
         <ul className="max-h-80 space-y-1 overflow-y-auto">
-          {tracks.map((t) => (
-            <li key={t.id}>
+          {tracks.map((track) => (
+            <li key={track.id}>
               <button
-                onClick={() => go.mutate(t)}
+                onClick={() => go.mutate(track)}
                 disabled={go.isPending}
                 className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-surface-2 disabled:opacity-50"
               >
                 <span className="size-10 shrink-0 overflow-hidden rounded bg-surface-3">
-                  {t.images?.poster && (
+                  {track.images?.poster && (
                     <img
-                      src={imageUrl(t.images.poster, 40)}
+                      src={imageUrl(track.images.poster, 40)}
                       alt=""
                       className="size-full object-cover"
                     />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{t.title}</span>
+                  <span className="block truncate text-sm">{track.title}</span>
                   <span className="block truncate text-xs text-muted">
-                    {t.artistCredit ?? t.grandparentTitle}
+                    {track.artistCredit ?? track.grandparentTitle}
                   </span>
                 </span>
                 <Compass className="size-4 text-muted" aria-hidden />

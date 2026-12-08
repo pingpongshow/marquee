@@ -7,6 +7,7 @@ import { api, unwrap } from "@/api/client";
 import type { ContinueEntry, Hub, ItemSummary } from "@/api/types";
 import { Menu, MenuItem } from "@/components/Menu";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { toast } from "@/components/Toast";
 import { useTileMenu } from "../browse/ItemMenu";
 import { Poster } from "../browse/Poster";
@@ -39,7 +40,7 @@ export function HubItem({
   const title = it.type === "episode" ? it.grandparentTitle : it.title;
   const sub =
     it.type === "episode"
-      ? `${it.parentTitle ?? ""} · E${it.index ?? ""}${it.title ? ` · ${it.title}` : ""}`
+      ? `${it.parentTitle ?? ""} · ${t("E{episode}", { episode: it.index ?? "" })}${it.title ? ` · ${it.title}` : ""}`
       : subtitleFor(it);
   const body = (
     <>
@@ -155,7 +156,7 @@ function VodTile({ e, className }: { e: ContinueEntry; className?: string }) {
   const sub = m
     ? ["VOD", m.year ? String(m.year) : ""].filter(Boolean).join(" · ")
     : ep
-      ? `VOD · S${ep.season} · E${ep.episode}${ep.title ? ` · ${ep.title}` : ""}`
+      ? `VOD · ${t("S{season} · E{episode}", { season: ep.season, episode: ep.episode })}${ep.title ? ` · ${ep.title}` : ""}`
       : "";
   // Wide artwork: the film's backdrop (its poster's sibling), the episode's still.
   const art = m ? `/api/v1/livetv/vod/movies/${m.id}/image?kind=backdrop` : (ep?.stillUrl ?? e.seriesPosterUrl);
@@ -199,15 +200,15 @@ function VodTile({ e, className }: { e: ContinueEntry; className?: string }) {
           open ? "opacity-100" : "opacity-0 group-hover/tile:opacity-100 focus-within:opacity-100",
         )}
       >
-        <Menu label={`More actions for ${title}`} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
+        <Menu label={t("More actions for {title}", { title })} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
           <MenuItem icon={<CircleCheck />} onClick={() => mark.mutate({ e, watched: true })}>
-            Mark as watched
+            {t("Mark as watched")}
           </MenuItem>
           <MenuItem icon={<CircleSlash />} onClick={() => mark.mutate({ e, watched: false })}>
-            Mark as unwatched
+            {t("Mark as unwatched")}
           </MenuItem>
           <MenuItem icon={<EyeOff />} onClick={() => remove.mutate(e)}>
-            Remove from Continue Watching
+            {t("Remove from Continue Watching")}
           </MenuItem>
           <MenuItem
             icon={m ? <Film /> : <Tv />}
@@ -217,7 +218,7 @@ function VodTile({ e, className }: { e: ContinueEntry; className?: string }) {
                 : navigate({ to: "/vod/shows/$seriesId", params: { seriesId: String(ep?.seriesId ?? 0) } })
             }
           >
-            {m ? "Go to film" : "Go to show"}
+            {m ? t("Go to film") : t("Go to show")}
           </MenuItem>
         </Menu>
       </div>
@@ -239,8 +240,8 @@ export function ViewMoreTile({ total }: { total: number }) {
         to="/continue-watching"
         className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-md bg-surface-2 text-sm font-medium text-muted shadow-md hover:text-text hover:ring-2 hover:ring-accent"
       >
-        View more
-        <span className="text-xs text-faint">{total} in all</span>
+        {t("View more")}
+        <span className="text-xs text-faint">{t("{count} in all", { count: total })}</span>
         <ChevronRight className="size-5" aria-hidden />
       </Link>
     </li>
@@ -273,11 +274,11 @@ export function ContinueWatchingPage() {
   return (
     <div className="space-y-6 p-6 lg:p-8">
       <div className="flex items-baseline gap-3">
-        <h1 className="text-2xl font-bold">Continue Watching</h1>
+        <h1 className="text-2xl font-bold">{t("Continue Watching")}</h1>
         <span className="text-sm text-muted">{total}</span>
       </div>
       {entries.length === 0 ? (
-        <p className="text-muted">Nothing in progress. Titles you stop part-way through show up here.</p>
+        <p className="text-muted">{t("Nothing in progress. Titles you stop part-way through show up here.")}</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-x-4 gap-y-6">
           {entries.map((e) => (
@@ -288,7 +289,7 @@ export function ContinueWatchingPage() {
       {q.hasNextPage && (
         <div className="flex justify-center">
           <Button onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>
-            Load more
+            {t("Load more")}
           </Button>
         </div>
       )}

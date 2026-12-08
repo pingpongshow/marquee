@@ -22,6 +22,7 @@ import { Menu, MenuItem } from "@/components/Menu";
 import { Alert, Badge, Button, Spinner } from "@/components/ui";
 import { toast } from "@/components/Toast";
 import { languageName } from "@/features/browse/format";
+import { t, tk, tn } from "@/i18n";
 import {
   saveActive,
   useSaveAction,
@@ -46,23 +47,23 @@ export function useIsAdmin() {
 export function saveLabel(s?: VodSaveState | null): string {
   switch (s?.state) {
     case "queued":
-      return "Queued";
+      return t("Queued");
     case "downloading":
-      return `Saving ${Math.floor((s.progress ?? 0) * 100)}%`;
+      return t("Saving {percent}%", { percent: Math.floor((s.progress ?? 0) * 100) });
     case "processing":
-      return `Converting ${Math.floor((s.progress ?? 0) * 100)}%`;
+      return t("Converting {percent}%", { percent: Math.floor((s.progress ?? 0) * 100) });
     case "verifying":
-      return "Verifying";
+      return t("Verifying");
     case "paused":
-      return "Paused";
+      return t("Paused");
     case "done":
-      return "Saved";
+      return t("Saved");
     case "skipped":
-      return "In library";
+      return t("In library");
     case "failed":
-      return "Save failed";
+      return t("Save failed");
     default:
-      return "Save to library";
+      return t("Save to library");
   }
 }
 
@@ -79,8 +80,8 @@ export function shortQuality(q?: VodLibraryMatch["quality"]) {
 export function libraryTitle(l?: VodLibraryMatch | null) {
   if (!l || l.verdict === "none") return "";
   return [
-    `This copy: ${l.quality?.summary || "quality not known yet"}`,
-    `Library: ${l.libraryQuality?.summary || "quality not known"}`,
+    t("This copy: {quality}", { quality: l.quality?.summary || t("quality not known yet") }),
+    t("Library: {quality}", { quality: l.libraryQuality?.summary || t("quality not known") }),
     l.reason,
   ].join("\n");
 }
@@ -92,26 +93,34 @@ export function libraryTitle(l?: VodLibraryMatch | null) {
 export function libraryAction(l?: VodLibraryMatch | null, admin = true): { can: boolean; upgrade: boolean; label: string } {
   switch (l?.verdict) {
     case "better": {
-      if (!admin) return { can: false, upgrade: false, label: "In library (an admin can upgrade it)" };
+      if (!admin) return { can: false, upgrade: false, label: t("In library (an admin can upgrade it)") };
       const from = shortQuality(l.libraryQuality);
-      return { can: true, upgrade: true, label: `Upgrade (${shortQuality(l.quality) || "better"}${from ? ` → replaces ${from}` : ""})` };
+      const quality = shortQuality(l.quality) || t("better");
+      return {
+        can: true,
+        upgrade: true,
+        label: from ? t("Upgrade ({quality} → replaces {from})", { quality, from }) : t("Upgrade ({quality})", { quality }),
+      };
     }
     case "same":
-      return { can: false, upgrade: false, label: l.pending ? "In library (checking quality…)" : "In library (same quality)" };
+      return { can: false, upgrade: false, label: l.pending ? t("In library (checking quality…)") : t("In library (same quality)") };
     case "worse":
-      return { can: false, upgrade: false, label: "In library (better quality)" };
+      return { can: false, upgrade: false, label: t("In library (better quality)") };
   }
-  return { can: true, upgrade: false, label: "Save to library" };
+  return { can: true, upgrade: false, label: t("Save to library") };
 }
 
 /** The result of queueing saves; admins get a link to the download queue. */
 export function toastResult(r: { queued: number; already: number; skipped: number; upgrades?: number }, admin = true) {
   const parts = [
-    r.queued && `${r.queued} queued${r.upgrades ? ` (${r.upgrades} upgrade${r.upgrades === 1 ? "" : "s"})` : ""}`,
-    r.already && `${r.already} already queued or saved`,
-    r.skipped && `${r.skipped} already in the library`,
+    r.queued &&
+      (r.upgrades
+        ? tn("{queued} queued ({count} upgrade)", "{queued} queued ({count} upgrades)", r.upgrades, { queued: r.queued })
+        : tn("{count} queued", "{count} queued", r.queued)),
+    r.already && tn("{count} already queued or saved", "{count} already queued or saved", r.already),
+    r.skipped && tn("{count} already in the library", "{count} already in the library", r.skipped),
   ].filter(Boolean);
-  toast(parts.length ? parts.join(", ") : "Nothing to save", admin ? { link: { to: "/vod/saves", label: "Downloads" } } : undefined);
+  toast(parts.length ? parts.join(", ") : t("Nothing to save"), admin ? { link: { to: "/vod/saves", label: t("Downloads") } } : undefined);
 }
 
 /** Where a film's or episode's page can save to: the default folder and the extra save folders. */
@@ -125,11 +134,12 @@ function saveOptions(t?: SaveTargets): SaveOption[] {
   return [...(t?.saveDefault === false ? [] : [{}]), ...(t?.saveDestinations ?? [])];
 }
 
-const upgradeNote = "Upgrade replaces the copy in its current folder";
+// Shown with t(upgradeNote).
+const upgradeNote = tk("Upgrade replaces the copy in its current folder");
 
 /** "Save to Anime" for a save folder, the label as it is for the default one. */
 function withDest(label: string, o?: SaveOption) {
-  return o?.name ? `${label} to ${o.name}` : label;
+  return o?.name ? t("{action} to {folder}", { action: label, folder: o.name }) : label;
 }
 
 /**
@@ -153,7 +163,7 @@ function SaveToMenu({
 }) {
   if (options.length === 0) return null;
   return (
-    <Menu label="Save to another folder" trigger={<ChevronDown className="size-4" />} align="left" floating={floating}>
+    <Menu label={t("Save to another folder")} trigger={<ChevronDown className="size-4" />} align="left" floating={floating}>
       {options.map((o) => (
         <MenuItem
           key={o.id ?? ""}
@@ -162,8 +172,10 @@ function SaveToMenu({
           icon={upgrade ? <ArrowUpCircle className="text-accent" /> : <HardDriveDownload />}
         >
           <span className="min-w-0">
-            <span className="block">{o.name ? `${verb} to ${o.name}` : `${verb} to the default folder`}</span>
-            {upgrade && <span className="block text-xs text-muted">{upgradeNote}</span>}
+            <span className="block">
+              {o.name ? t("{action} to {folder}", { action: verb, folder: o.name }) : t("{action} to the default folder", { action: verb })}
+            </span>
+            {upgrade && <span className="block text-xs text-muted">{t(upgradeNote)}</span>}
           </span>
         </MenuItem>
       ))}
@@ -198,7 +210,7 @@ export function SaveMovieButton({
   const showSave = busy || state === "failed" || (done && action.can && !action.upgrade);
   const label = showSave
     ? state === "failed"
-      ? "Save failed — try again"
+      ? t("Save failed — try again")
       : saveLabel(save)
     : action.upgrade
       ? action.label
@@ -217,12 +229,12 @@ export function SaveMovieButton({
         disabled={disabled}
         title={
           save?.error ||
-          [libraryTitle(library), action.upgrade ? upgradeNote : ""].filter(Boolean).join("\n") ||
+          [libraryTitle(library), action.upgrade ? t(upgradeNote) : ""].filter(Boolean).join("\n") ||
           (done
-            ? "Already in the library"
+            ? t("Already in the library")
             : main?.name
-              ? `Save a copy into the ${main.name} folder`
-              : "Save a copy into the library's movies folder")
+              ? t("Save a copy into the {folder} folder", { folder: main.name })
+              : t("Save a copy into the library's movies folder"))
         }
       >
         {showSave && done ? (
@@ -240,7 +252,7 @@ export function SaveMovieButton({
         )}
         {label}
       </Button>
-      <SaveToMenu options={more} verb={action.upgrade ? "Upgrade" : "Save"} upgrade={action.upgrade} disabled={disabled} onPick={run} />
+      <SaveToMenu options={more} verb={action.upgrade ? t("Upgrade") : t("Save")} upgrade={action.upgrade} disabled={disabled} onPick={run} />
       {library?.addsLanguage && <SaveLanguageButton movieId={movieId} language={library.addsLanguage} disabled={busy} />}
     </div>
   );
@@ -265,10 +277,13 @@ export function SaveLanguageButton({ movieId, language, disabled }: { movieId: n
       }
       loading={m.isPending}
       disabled={disabled}
-      title={`The library's copy has no ${name} audio. Save this copy beside it as another version, which plays for people who listen in ${name}.`}
+      title={t(
+        "The library's copy has no {language} audio. Save this copy beside it as another version, which plays for people who listen in {language}.",
+        { language: name },
+      )}
     >
       {!m.isPending && <Languages className="size-4" />}
-      Save {name} version
+      {t("Save {language} version", { language: name })}
     </Button>
   );
 }
@@ -299,8 +314,7 @@ export function SaveSeriesButton({
       { seriesId, season, includeUpgrades, destination: o?.id },
       { onSuccess: (r) => toastResult(r, admin), onError: (e) => toast(e.message, { tone: "error" }) },
     );
-  const what = season == null ? "show" : "season";
-  const into = main?.name ? `the ${main.name} folder` : "the library's shows folder";
+  const folder = main?.name;
   if (!library)
     return (
       <div className="inline-flex items-center">
@@ -309,7 +323,11 @@ export function SaveSeriesButton({
           variant="ghost"
           onClick={() => run(false, main)}
           loading={m.isPending}
-          title={`Save copies of the episodes into ${into}`}
+          title={
+            folder
+              ? t("Save copies of the episodes into the {folder} folder", { folder })
+              : t("Save copies of the episodes into the library's shows folder")
+          }
         >
           {!m.isPending && <HardDriveDownload className="size-4" />} {withDest(label, main)}
         </Button>
@@ -317,8 +335,56 @@ export function SaveSeriesButton({
       </div>
     );
   const have = library.same + library.worse;
-  const checking = library.pending ? ` ${library.pending} still being checked.` : "";
-  const missing = library.none ? `Save missing (${library.none})` : "Nothing missing";
+  const checking = library.pending ? ` ${tn("{count} still being checked.", "{count} still being checked.", library.pending)}` : "";
+  const missing = library.none ? t("Save missing ({count})", { count: library.none }) : t("Nothing missing");
+  const none = library.none;
+  // Save the N episodes this show or season lacks, into the save folder or the default one.
+  const saveMissing =
+    season == null
+      ? folder
+        ? tn(
+            "Save the {count} episode of this show the library doesn't have into the {folder} folder.",
+            "Save the {count} episodes of this show the library doesn't have into the {folder} folder.",
+            none,
+            { folder },
+          )
+        : tn(
+            "Save the {count} episode of this show the library doesn't have into the library's shows folder.",
+            "Save the {count} episodes of this show the library doesn't have into the library's shows folder.",
+            none,
+          )
+      : folder
+        ? tn(
+            "Save the {count} episode of this season the library doesn't have into the {folder} folder.",
+            "Save the {count} episodes of this season the library doesn't have into the {folder} folder.",
+            none,
+            { folder },
+          )
+        : tn(
+            "Save the {count} episode of this season the library doesn't have into the library's shows folder.",
+            "Save the {count} episodes of this season the library doesn't have into the library's shows folder.",
+            none,
+          );
+  const better = library.better;
+  const replace = !none
+    ? tn(
+        "Replace the library's copies of {count} episode with better ones. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+        "Replace the library's copies of {count} episodes with better ones. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+        better,
+      )
+    : folder
+      ? tn(
+          "Replace the library's copies of {count} episode with better ones, and save the {missing} missing into the {folder} folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+          "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the {folder} folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+          better,
+          { missing: none, folder },
+        )
+      : tn(
+          "Replace the library's copies of {count} episode with better ones, and save the {missing} missing into the library's shows folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+          "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the library's shows folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.",
+          better,
+          { missing: none },
+        );
   return (
     <>
       <div className="inline-flex items-center">
@@ -330,15 +396,15 @@ export function SaveSeriesButton({
           disabled={library.none === 0}
           title={
             library.none
-              ? `Save the ${library.none} episode${library.none === 1 ? "" : "s"} of this ${what} the library doesn't have into ${into}.${have ? ` ${have} already in the library as well or better.` : ""}${checking}`
-              : `The library has every episode of this ${what}.${checking}`
+              ? `${saveMissing}${have ? ` ${tn("{count} already in the library as well or better.", "{count} already in the library as well or better.", have)}` : ""}${checking}`
+              : `${season == null ? t("The library has every episode of this show.") : t("The library has every episode of this season.")}${checking}`
           }
         >
           {!m.isPending && <HardDriveDownload className="size-4" />} {library.none ? withDest(missing, main) : missing}
         </Button>
         <SaveToMenu
           options={more}
-          verb={`Save missing (${library.none})`}
+          verb={t("Save missing ({count})", { count: library.none })}
           disabled={m.isPending || library.none === 0}
           onPick={(o) => run(false, o)}
         />
@@ -349,9 +415,9 @@ export function SaveSeriesButton({
           variant="ghost"
           onClick={() => run(true, main)}
           disabled={m.isPending}
-          title={`Replace the library's copies of ${library.better} episode${library.better === 1 ? "" : "s"} with better ones${library.none ? `, and save the ${library.none} missing into ${into}` : ""}. ${upgradeNote}; the old files go to the media trash.`}
+          title={replace}
         >
-          <ArrowUpCircle className="size-4 text-accent" /> Upgrade ({library.better})
+          <ArrowUpCircle className="size-4 text-accent" /> {t("Upgrade ({count})", { count: library.better })}
         </Button>
       )}
     </>
@@ -408,7 +474,7 @@ export function SaveEpisodeIcon({
       <Menu label={label} trigger={<span className="inline-flex items-center gap-1 text-xs">{icon}</span>} floating>
         {options.map((o) => (
           <MenuItem key={o.id ?? ""} onClick={() => run(o)} icon={<HardDriveDownload />}>
-            {withDest("Save", o)}
+            {withDest(t("Save"), o)}
           </MenuItem>
         ))}
       </Menu>
@@ -419,7 +485,7 @@ export function SaveEpisodeIcon({
       disabled={!can || m.isPending}
       className="inline-flex items-center gap-1 rounded-full p-1.5 text-xs hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
       aria-label={idle && !action.upgrade ? withDest(label, options[0]) : label}
-      title={[save?.error, idle && !action.upgrade ? withDest(label, options[0]) : label, action.upgrade && idle ? upgradeNote : "", libraryTitle(library)]
+      title={[save?.error, idle && !action.upgrade ? withDest(label, options[0]) : label, action.upgrade && idle ? t(upgradeNote) : "", libraryTitle(library)]
         .filter(Boolean)
         .join("\n")}
     >
@@ -434,7 +500,7 @@ export function SavesLink() {
   if (!admin) return null;
   return (
     <Link to="/settings/$section" params={{ section: "vod" }} hash="downloads" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
-      <HardDriveDownload className="size-4" /> Downloads
+      <HardDriveDownload className="size-4" /> {t("Downloads")}
     </Link>
   );
 }
@@ -449,19 +515,24 @@ function eta(s?: number) {
   if (!s) return "";
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return h ? `${h} h ${m} min left` : m ? `${m} min left` : `${s} s left`;
+  return h
+    ? t("{hours} h {minutes} min left", { hours: h, minutes: m })
+    : m
+      ? t("{minutes} min left", { minutes: m })
+      : t("{seconds} s left", { seconds: s });
 }
 
+// Shown with t(stateText[state]).
 const stateText: Record<VodSave["state"], string> = {
-  queued: "Queued",
-  downloading: "Downloading",
-  processing: "Converting",
-  verifying: "Verifying",
-  paused: "Paused",
-  done: "Saved",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  skipped: "Skipped",
+  queued: tk("Queued"),
+  downloading: tk("Downloading"),
+  processing: tk("Converting"),
+  verifying: tk("Verifying"),
+  paused: tk("Paused"),
+  done: tk("Saved"),
+  failed: tk("Failed"),
+  cancelled: tk("Cancelled"),
+  skipped: tk("Skipped"),
 };
 
 function SaveRow({ v }: { v: VodSave }) {
@@ -477,7 +548,7 @@ function SaveRow({ v }: { v: VodSave }) {
   const running = v.state === "downloading" || v.state === "processing" || v.state === "verifying";
   const details = [
     v.sourceName,
-    v.bytesTotal ? `${bytes(v.bytesDone)} of ${bytes(v.bytesTotal)}` : v.bytesDone ? bytes(v.bytesDone) : "",
+    v.bytesTotal ? t("{done} of {total}", { done: bytes(v.bytesDone), total: bytes(v.bytesTotal) }) : v.bytesDone ? bytes(v.bytesDone) : "",
     v.state === "downloading" && v.speedBps ? `${bytes(v.speedBps)}/s` : "",
     v.state === "downloading" ? eta(v.etaSeconds) : "",
     v.quality !== "original" ? v.quality : "",
@@ -495,22 +566,22 @@ function SaveRow({ v }: { v: VodSave }) {
             )}
             <Badge tone={v.state === "failed" ? "danger" : running || v.state === "done" ? "accent" : "muted"}>
               {v.state === "done" && v.replacedPath
-                ? "Upgraded"
+                ? t("Upgraded")
                 : v.state === "downloading" && (v.connections ?? 0) > 1
-                  ? `Downloading (${v.connections} connections)`
-                  : stateText[v.state]}
+                  ? tn("Downloading ({count} connection)", "Downloading ({count} connections)", v.connections ?? 0)
+                  : t(stateText[v.state])}
             </Badge>
             {v.upgrade && v.state !== "done" && (
               <span
                 className="inline-flex items-center gap-1 text-xs text-accent"
-                title="Replaces the library's copy, which goes to the media trash once this one is verified"
+                title={t("Replaces the library's copy, which goes to the media trash once this one is verified")}
               >
-                <ArrowUpCircle className="size-3.5" /> Upgrade
+                <ArrowUpCircle className="size-3.5" /> {t("Upgrade")}
               </span>
             )}
             {v.verified && (
               <span className="inline-flex items-center gap-1 text-xs text-success" title={v.verifyNote}>
-                <ShieldCheck className="size-3.5" /> Verified
+                <ShieldCheck className="size-3.5" /> {t("Verified")}
               </span>
             )}
           </div>
@@ -519,14 +590,14 @@ function SaveRow({ v }: { v: VodSave }) {
           </div>
           {v.replacedPath && (
             <div className="mt-0.5 truncate text-xs text-muted" title={v.replacedPath}>
-              Replaced {v.replacedPath} (moved to the media trash)
+              {t("Replaced {path} (moved to the media trash)", { path: v.replacedPath })}
             </div>
           )}
           {details.length > 0 && <div className="mt-0.5 text-xs text-muted">{details.join(" · ")}</div>}
           {v.noLibrary && (
             <div className="mt-0.5 flex items-center gap-1 text-xs text-accent">
-              <AlertTriangle className="size-3.5 shrink-0" /> No library includes this folder, so saved titles won&apos;t appear in
-              Marquee until you add it to a library.
+              <AlertTriangle className="size-3.5 shrink-0" />{" "}
+              {t("No library includes this folder, so saved titles won't appear in Marquee until you add it to a library.")}
             </div>
           )}
           {v.state === "queued" && v.pauseReason && <div className="mt-0.5 text-xs text-muted">{v.pauseReason}</div>}
@@ -537,27 +608,27 @@ function SaveRow({ v }: { v: VodSave }) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {v.state === "queued" && (
-            <Button size="sm" variant="ghost" onClick={() => run("top")} title="Move to top" aria-label="Move to top">
+            <Button size="sm" variant="ghost" onClick={() => run("top")} title={t("Move to top")} aria-label={t("Move to top")}>
               <ArrowUpToLine className="size-4" />
             </Button>
           )}
           {(v.state === "queued" || running) && (
-            <Button size="sm" variant="ghost" onClick={() => run("pause")} title="Pause" aria-label="Pause">
+            <Button size="sm" variant="ghost" onClick={() => run("pause")} title={t("Pause")} aria-label={t("Pause")}>
               <Pause className="size-4" />
             </Button>
           )}
           {v.state === "paused" && (
-            <Button size="sm" variant="ghost" onClick={() => run("resume")} title="Resume" aria-label="Resume">
+            <Button size="sm" variant="ghost" onClick={() => run("resume")} title={t("Resume")} aria-label={t("Resume")}>
               <Play className="size-4" />
             </Button>
           )}
           {(v.state === "failed" || v.state === "cancelled") && (
-            <Button size="sm" variant="ghost" onClick={() => run("retry")} title="Retry" aria-label="Retry">
+            <Button size="sm" variant="ghost" onClick={() => run("retry")} title={t("Retry")} aria-label={t("Retry")}>
               <RotateCcw className="size-4" />
             </Button>
           )}
           {(v.state === "queued" || v.state === "paused" || v.state === "failed" || running) && (
-            <Button size="sm" variant="ghost" onClick={() => run("cancel")} title="Cancel" aria-label="Cancel">
+            <Button size="sm" variant="ghost" onClick={() => run("cancel")} title={t("Cancel")} aria-label={t("Cancel")}>
               <X className="size-4" />
             </Button>
           )}
@@ -589,20 +660,20 @@ export function VodDownloadsPanel() {
   return (
     <section id="downloads" className="scroll-mt-4 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">Downloads</h2>
+        <h2 className="text-lg font-semibold">{t("Downloads")}</h2>
         <div className="ml-auto flex gap-2">
           <Button size="sm" onClick={() => act.mutate({ action: d.paused ? "resume" : "pause" })}>
-            {d.paused ? <Play className="size-4" /> : <Pause className="size-4" />} {d.paused ? "Resume queue" : "Pause queue"}
+            {d.paused ? <Play className="size-4" /> : <Pause className="size-4" />} {d.paused ? t("Resume queue") : t("Pause queue")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => act.mutate({ action: "clear" })} disabled={finished.length === 0}>
-            Clear finished
+            {t("Clear finished")}
           </Button>
         </div>
       </div>
-      {!d.moviesFolderSet && !d.showsFolderSet && <Alert>Choose where saves go under Saving to library, below.</Alert>}
-      {d.paused && <Alert>The queue is paused. Saves keep what they downloaded and continue when it resumes.</Alert>}
+      {!d.moviesFolderSet && !d.showsFolderSet && <Alert>{t("Choose where saves go under Saving to library, below.")}</Alert>}
+      {d.paused && <Alert>{t("The queue is paused. Saves keep what they downloaded and continue when it resumes.")}</Alert>}
       {waiting.length === 0 ? (
-        <p className="text-sm text-muted">Nothing waiting. Save films and episodes from their pages on VOD Movies and VOD Shows.</p>
+        <p className="text-sm text-muted">{t("Nothing waiting. Save films and episodes from their pages on VOD Movies and VOD Shows.")}</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg bg-surface px-4">
           {waiting.map((v) => (
@@ -613,12 +684,14 @@ export function VodDownloadsPanel() {
       {failed.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-semibold text-danger">Failed ({failed.length})</h3>
+            <h3 className="text-sm font-semibold text-danger">{t("Failed ({count})", { count: failed.length })}</h3>
             <Button size="sm" variant="ghost" className="ml-auto" onClick={() => act.mutate({ action: "clearFailed" })}>
-              Clear failed
+              {t("Clear failed")}
             </Button>
           </div>
-          <p className="text-xs text-muted">Failed downloads stay here until you retry or clear them; they keep what they downloaded, so Retry continues from there.</p>
+          <p className="text-xs text-muted">
+            {t("Failed downloads stay here until you retry or clear them; they keep what they downloaded, so Retry continues from there.")}
+          </p>
           <ul className="divide-y divide-border rounded-lg bg-surface px-4">
             {failed.map((v) => (
               <SaveRow key={v.id} v={v} />
@@ -628,7 +701,7 @@ export function VodDownloadsPanel() {
       )}
       {finished.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm text-muted hover:text-text">Finished ({finished.length})</summary>
+          <summary className="cursor-pointer text-sm text-muted hover:text-text">{t("Finished ({count})", { count: finished.length })}</summary>
           <ul className="mt-2 divide-y divide-border rounded-lg bg-surface px-4">
             {finished.map((v) => (
               <SaveRow key={v.id} v={v} />

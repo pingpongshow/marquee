@@ -7,6 +7,7 @@ import { api, unwrap } from "@/api/client";
 import { librariesQuery, playlistItemsQuery } from "@/api/queries";
 import type { ItemSummary, Playlist } from "@/api/types";
 import { Alert, Button, Dialog, Input, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { subtitleFor } from "../browse/format";
 import { useTileMenu } from "../browse/ItemMenu";
 import { Poster } from "../browse/Poster";
@@ -27,7 +28,7 @@ function Tile({ item: it, shape }: { item: ItemSummary; shape: "poster" | "wide"
         <div className="mt-2 truncate text-sm font-medium" title={it.title}>
           {episode ? (it.grandparentTitle ?? it.title) : it.title}
         </div>
-        <div className="truncate text-xs text-muted">{episode ? `${it.parentTitle ?? ""} · E${it.index ?? ""} · ${it.title}` : subtitleFor(it)}</div>
+        <div className="truncate text-xs text-muted">{episode ? `${it.parentTitle ?? ""} · ${t("E{episode}", { episode: it.index ?? "" })} · ${it.title}` : subtitleFor(it)}</div>
       </Link>
       {tile.menu}
     </li>
@@ -76,19 +77,19 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
     <div className="p-6 lg:p-8" data-testid="collection-page">
       {c.libraryId && (
         <Link to="/library/$libraryId" params={{ libraryId: String(c.libraryId) }} search={{ show: "collections" }} className="mb-1 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-          <ChevronLeft className="size-4" aria-hidden /> {library?.name ?? "Library"}
+          <ChevronLeft className="size-4" aria-hidden /> {library?.name ?? t("Library")}
         </Link>
       )}
       <header className="mb-6 flex flex-col gap-5 sm:flex-row sm:items-end">
         {/* Its own picture when it has one (MUSIC-30); the grid below already shows what's in it. */}
         {c.imageVersion && <PlaylistMosaic playlist={c} size={400} className={clsx("shadow-xl", shape === "wide" ? "aspect-video w-56" : "aspect-[2/3] w-32")} />}
         <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold tracking-wider text-faint uppercase">Collection</div>
+        <div className="text-xs font-semibold tracking-wider text-faint uppercase">{t("Collection")}</div>
         {renaming === null ? (
           <h1 className="mt-1 flex items-center gap-2 text-3xl font-bold">
             <span className="truncate">{c.title}</span>
             {!c.readOnly && (
-              <button onClick={() => setRenaming(c.title)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Rename collection">
+              <button onClick={() => setRenaming(c.title)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Rename collection")}>
                 <Pencil className="size-4" />
               </button>
             )}
@@ -101,12 +102,12 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
               if (renaming.trim()) rename.mutate(renaming.trim());
             }}
           >
-            <Input aria-label="Collection name" autoFocus value={renaming} maxLength={200} onChange={(e) => setRenaming(e.target.value)} />
+            <Input aria-label={t("Collection name")} autoFocus value={renaming} maxLength={200} onChange={(e) => setRenaming(e.target.value)} />
             <Button type="submit" variant="primary" loading={rename.isPending}>
-              Save
+              {t("Save")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </form>
         )}
@@ -125,32 +126,32 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
               className="inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
               data-testid="edit-playlist"
             >
-              <ListChecks className="size-4" /> Edit
+              <ListChecks className="size-4" /> {t("Edit")}
             </Link>
           )}
           {!c.readOnly && c.libraryId && (
             <Button variant="ghost" onClick={() => setCombining(true)}>
-              <Combine className="size-4" /> Combine
+              <Combine className="size-4" /> {t("Combine")}
             </Button>
           )}
           {!c.readOnly && (
             <Button variant="ghost" onClick={() => setPicturing(true)}>
-              <ImagePlus className="size-4" /> Change picture
+              <ImagePlus className="size-4" /> {t("Change picture")}
             </Button>
           )}
           <PinToHomeButton kind="playlist" id={id} />
           {!c.readOnly && (
             <Button variant="ghost" onClick={() => setSharing(true)}>
-              <Share2 className="size-4" /> Share
+              <Share2 className="size-4" /> {t("Share")}
             </Button>
           )}
           {c.readOnly ? (
             <Button variant="ghost" onClick={() => setRemoving(true)}>
-              <Trash2 className="size-4" /> Remove
+              <Trash2 className="size-4" /> {t("Remove")}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" /> Delete
+              <Trash2 className="size-4" /> {t("Delete")}
             </Button>
           )}
         </div>
@@ -160,7 +161,11 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
       {entries.isPending && <Spinner />}
       {entries.isError && <Alert tone="error">{entries.error.message}</Alert>}
       {entries.isSuccess && items.length === 0 && (
-        <p className="text-muted">{c.readOnly ? "This collection is empty." : `This collection is empty. Use “Add to my collection” on any title in ${library?.name ?? "its library"}.`}</p>
+        <p className="text-muted">{c.readOnly
+            ? t("This collection is empty.")
+            : library?.name
+              ? t("This collection is empty. Use “Add to my collection” on any title in {library}.", { library: library.name })
+              : t("This collection is empty. Use “Add to my collection” on any title in its library.")}</p>
       )}
       <ul className={clsx("grid gap-x-4 gap-y-6", shape === "wide" ? "grid-cols-[repeat(auto-fill,minmax(240px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(150px,1fr))]")}>
         {items.map((it) => (
@@ -170,14 +175,14 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Delete collection?"
+        title={t("Delete collection?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="danger" loading={del.isPending} onClick={() => del.mutate()}>
-              Delete
+              {t("Delete")}
             </Button>
           </>
         }
@@ -187,7 +192,7 @@ export function CollectionPage({ collection: c }: { collection: Playlist }) {
             <Alert tone="error">{del.error.message}</Alert>
           </div>
         )}
-        <p className="text-sm text-muted">“{c.title}” will be deleted. The titles in it aren’t affected.</p>
+        <p className="text-sm text-muted">{t("“{title}” will be deleted. The titles in it aren’t affected.", { title: c.title })}</p>
       </Dialog>
       {combining && c.libraryId && <CombinePlaylistsDialog scope={{ kind: "video", libraryId: c.libraryId }} initial={[id]} onClose={() => setCombining(false)} />}
       {picturing && <PictureDialog playlist={c} onClose={() => setPicturing(false)} />}

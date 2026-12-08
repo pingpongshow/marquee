@@ -23,6 +23,7 @@ import { api, unwrap } from "@/api/client";
 import { meQuery, playlistsQuery, useMuseOn } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Spinner } from "@/components/ui";
+import { locale, t, tk, tn } from "@/i18n";
 import { Poster } from "../browse/Poster";
 import { subtitleFor } from "../browse/format";
 import { fetchHubs, hubsKey } from "../browse/watched";
@@ -47,15 +48,15 @@ import { useRadio } from "./useRadio";
 /** Pages behind the music home's Library list (/library/{id}/{section}). */
 export type MusicSection = "artists" | "albums" | "songs" | "playlists" | "genres" | "decades" | "moods" | "muse" | "favorites";
 export const musicSectionTitles: Record<MusicSection, string> = {
-  artists: "Artists",
-  albums: "Albums",
-  songs: "Songs",
-  playlists: "Playlists",
-  genres: "Genres",
-  decades: "Decades",
-  moods: "Moods & Styles",
-  muse: "Muse & Stations",
-  favorites: "Favourites",
+  artists: tk("Artists"),
+  albums: tk("Albums"),
+  songs: tk("Songs"),
+  playlists: tk("Playlists"),
+  genres: tk("Genres"),
+  decades: tk("Decades"),
+  moods: tk("Moods & Styles"),
+  muse: tk("Muse & Stations"),
+  favorites: tk("Favourites"),
 };
 export const isMusicSection = (s: unknown): s is MusicSection => typeof s === "string" && s in musicSectionTitles;
 
@@ -152,7 +153,7 @@ function ItemCard({ it }: { it: ItemSummary }) {
 function SeeAll({ libraryId, section, sort }: { libraryId: number; section: MusicSection; sort?: "-added" | "-viewed" }) {
   return (
     <Link to="/library/$libraryId/$section" params={{ libraryId: String(libraryId), section }} search={{ sort }}>
-      See all
+      {t("See all")}
     </Link>
   );
 }
@@ -181,7 +182,7 @@ function useShuffleAll(libraryId: number) {
   return useMutation({
     mutationFn: () =>
       unwrap(api.GET("/libraries/{libraryId}/items", { params: { path: { libraryId }, query: { type: "track", sort: "random", limit: 200 } } })),
-    onSuccess: (p) => p.items.length && music.play(p.items, 0, { source: "Shuffle All" }),
+    onSuccess: (p) => p.items.length && music.play(p.items, 0, { source: t("Shuffle All") }),
   });
 }
 
@@ -195,7 +196,7 @@ function LibraryRow({ icon, title, count, libraryId, section }: { icon: ReactNod
       >
         {icon}
         <span className="flex-1 font-medium">{title}</span>
-        {count !== undefined && <span className="text-sm text-muted tabular-nums">{count.toLocaleString()}</span>}
+        {count !== undefined && <span className="text-sm text-muted tabular-nums">{count.toLocaleString(locale())}</span>}
         <ChevronRight className="size-4 text-faint" aria-hidden />
       </Link>
     </li>
@@ -232,40 +233,40 @@ export function MusicHome({ libraryId, name }: { libraryId: number; name: string
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-bold">{name}</h1>
         <a href="#music-library" className="ml-auto text-sm text-muted hover:text-text lg:hidden">
-          Library
+          {t("Library")}
         </a>
       </div>
 
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick actions">
-          {ready && <QuickAction icon={<Radio />} label="Library Radio" busy={radio.isPending} onClick={() => radio.mutate({ seed: "library", libraryId })} />}
-          <QuickAction icon={<Shuffle />} label="Shuffle All" busy={shuffle.isPending} onClick={() => shuffle.mutate()} />
-          <QuickAction icon={<ListMusic />} label="Playlists" to={{ libraryId, section: "playlists" }} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("Quick actions")}>
+          {ready && <QuickAction icon={<Radio />} label={t("Library Radio")} busy={radio.isPending} onClick={() => radio.mutate({ seed: "library", libraryId })} />}
+          <QuickAction icon={<Shuffle />} label={t("Shuffle All")} busy={shuffle.isPending} onClick={() => shuffle.mutate()} />
+          <QuickAction icon={<ListMusic />} label={t("Playlists")} to={{ libraryId, section: "playlists" }} />
           {ready && museOn && <QuickAction icon={<Sparkles />} label="Muse" to={{ libraryId, section: "muse" }} />}
-          {inTownOn && <QuickAction icon={<Ticket />} label="In Town" inTown />}
+          {inTownOn && <QuickAction icon={<Ticket />} label={t("In Town")} inTown />}
         </div>
         {error && <Alert tone="error">{error.message}</Alert>}
         <AnalysisNote />
       </div>
 
       {played.length > 0 && (
-        <Shelf title="Recently Played" testId="shelf-played" seeAll={<SeeAll libraryId={libraryId} section="albums" sort="-viewed" />}>
+        <Shelf title={t("Recently Played")} testId="shelf-played" seeAll={<SeeAll libraryId={libraryId} section="albums" sort="-viewed" />}>
           {played.map((it) => <ItemCard key={it.id} it={it} />)}
         </Shelf>
       )}
       {!!mixes.data?.length && (
-        <Shelf title="Mixes for You" testId="shelf-mixes" seeAll={ready && <SeeAll libraryId={libraryId} section="muse" />}>
+        <Shelf title={t("Mixes for You")} testId="shelf-mixes" seeAll={ready && <SeeAll libraryId={libraryId} section="muse" />}>
           {mixes.data.map((m) => <MixCard key={m.id} mix={m} />)}
         </Shelf>
       )}
       <RecapCard />
       {!!added.data?.items.length && (
-        <Shelf title="Recently Added" testId="shelf-added" seeAll={<SeeAll libraryId={libraryId} section="albums" sort="-added" />}>
+        <Shelf title={t("Recently Added")} testId="shelf-added" seeAll={<SeeAll libraryId={libraryId} section="albums" sort="-added" />}>
           {added.data.items.map((it) => <ItemCard key={it.id} it={it} />)}
         </Shelf>
       )}
       {!!playlists.data?.length && (
-        <Shelf title="Your Playlists" testId="shelf-playlists" seeAll={<SeeAll libraryId={libraryId} section="playlists" />}>
+        <Shelf title={t("Your Playlists")} testId="shelf-playlists" seeAll={<SeeAll libraryId={libraryId} section="playlists" />}>
           {playlists.data.map((p) => (
             <li key={p.id} className="w-36 shrink-0">
               <Link to="/playlist/$playlistId" params={{ playlistId: String(p.id) }} className="group block">
@@ -274,7 +275,7 @@ export function MusicHome({ libraryId, name }: { libraryId: number; name: string
                   <span className="truncate text-sm font-medium">{p.title}</span>
                   <SharedIcon playlist={p} />
                 </div>
-                <div className="truncate text-xs text-muted">{p.readOnly ? sharedByText(p) : `${p.itemCount} tracks`}</div>
+                <div className="truncate text-xs text-muted">{p.readOnly ? sharedByText(p) : tn("{count} track", "{count} tracks", p.itemCount)}</div>
               </Link>
             </li>
           ))}
@@ -282,25 +283,25 @@ export function MusicHome({ libraryId, name }: { libraryId: number; name: string
       )}
       <FavoritesShelf libraryId={libraryId} tracks={favTracks.data?.items ?? []} albums={favAlbums.data?.items ?? []} artists={favArtists.data?.items ?? []} />
       {!!top.data?.length && (
-        <Shelf title="Top Artists" testId="shelf-top-artists" seeAll={<SeeAll libraryId={libraryId} section="artists" sort="-viewed" />}>
+        <Shelf title={t("Top Artists")} testId="shelf-top-artists" seeAll={<SeeAll libraryId={libraryId} section="artists" sort="-viewed" />}>
           {top.data.map((it) => <ItemCard key={it.id} it={it} />)}
         </Shelf>
       )}
 
       <section id="music-library" aria-labelledby="music-library-title" className="scroll-mt-4">
         <h2 id="music-library-title" className="mb-3 text-lg font-semibold">
-          Library
+          {t("Library")}
         </h2>
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface" data-testid="music-library-list">
-          <LibraryRow icon={<Mic2 />} title="Artists" count={artists.data} libraryId={libraryId} section="artists" />
-          <LibraryRow icon={<Disc3 />} title="Albums" count={albums.data} libraryId={libraryId} section="albums" />
-          <LibraryRow icon={<Music2 />} title="Songs" count={songs.data} libraryId={libraryId} section="songs" />
-          <LibraryRow icon={<ListMusic />} title="Playlists" count={playlists.data?.length} libraryId={libraryId} section="playlists" />
-          <LibraryRow icon={<Heart />} title="Favourites" count={favTracks.data?.total} libraryId={libraryId} section="favorites" />
-          <LibraryRow icon={<Guitar />} title="Genres" libraryId={libraryId} section="genres" />
-          {(ready || !!facets.data?.genres.length) && <LibraryRow icon={<Palette />} title="Moods & Styles" libraryId={libraryId} section="moods" />}
-          {!!facets.data?.decades.length && <LibraryRow icon={<CalendarDays />} title="Decades" libraryId={libraryId} section="decades" />}
-          {(ready || status?.enabled) && <LibraryRow icon={<Sparkles />} title={museOn ? "Muse & Stations" : "Stations"} libraryId={libraryId} section="muse" />}
+          <LibraryRow icon={<Mic2 />} title={t("Artists")} count={artists.data} libraryId={libraryId} section="artists" />
+          <LibraryRow icon={<Disc3 />} title={t("Albums")} count={albums.data} libraryId={libraryId} section="albums" />
+          <LibraryRow icon={<Music2 />} title={t("Songs")} count={songs.data} libraryId={libraryId} section="songs" />
+          <LibraryRow icon={<ListMusic />} title={t("Playlists")} count={playlists.data?.length} libraryId={libraryId} section="playlists" />
+          <LibraryRow icon={<Heart />} title={t("Favourites")} count={favTracks.data?.total} libraryId={libraryId} section="favorites" />
+          <LibraryRow icon={<Guitar />} title={t("Genres")} libraryId={libraryId} section="genres" />
+          {(ready || !!facets.data?.genres.length) && <LibraryRow icon={<Palette />} title={t("Moods & Styles")} libraryId={libraryId} section="moods" />}
+          {!!facets.data?.decades.length && <LibraryRow icon={<CalendarDays />} title={t("Decades")} libraryId={libraryId} section="decades" />}
+          {(ready || status?.enabled) && <LibraryRow icon={<Sparkles />} title={museOn ? t("Muse & Stations") : t("Stations")} libraryId={libraryId} section="muse" />}
         </ul>
       </section>
     </div>
@@ -312,7 +313,7 @@ function FavoritesShelf({ libraryId, tracks, albums, artists }: { libraryId: num
   const music = useMusicActions();
   if (!tracks.length && !albums.length && !artists.length) return null;
   return (
-    <Shelf title="Favourites" testId="shelf-favorites" seeAll={<SeeAll libraryId={libraryId} section="favorites" />}>
+    <Shelf title={t("Favourites")} testId="shelf-favorites" seeAll={<SeeAll libraryId={libraryId} section="favorites" />}>
       {[...albums, ...artists].map((it) => (
         <li key={it.id} className="w-36 shrink-0">
           <Link to="/item/$itemId" params={{ itemId: String(it.id) }} className="group block">
@@ -323,13 +324,13 @@ function FavoritesShelf({ libraryId, tracks, albums, artists }: { libraryId: num
           </Link>
         </li>
       ))}
-      {tracks.map((t, i) => (
-        <li key={t.id} className="w-36 shrink-0">
-          <button type="button" onClick={() => music.play(tracks, i, { source: "Favorites" })} className="group block w-full text-left" aria-label={`Play ${t.title}`}>
-            <Poster item={t} shape="square" width={180} className="group-hover:ring-2 group-hover:ring-accent" />
-            <div className="mt-2 truncate text-sm font-medium">{t.title}</div>
-            <div className="truncate text-xs text-muted">{subtitleFor(t)}</div>
-            <RatingStars value={t.userRating} className="mt-0.5" />
+      {tracks.map((track, i) => (
+        <li key={track.id} className="w-36 shrink-0">
+          <button type="button" onClick={() => music.play(tracks, i, { source: t("Favorites") })} className="group block w-full text-left" aria-label={t("Play {title}", { title: track.title })}>
+            <Poster item={track} shape="square" width={180} className="group-hover:ring-2 group-hover:ring-accent" />
+            <div className="mt-2 truncate text-sm font-medium">{track.title}</div>
+            <div className="truncate text-xs text-muted">{subtitleFor(track)}</div>
+            <RatingStars value={track.userRating} className="mt-0.5" />
           </button>
         </li>
       ))}
@@ -359,22 +360,22 @@ export function MusicSectionPage({ libraryId, name, section }: { libraryId: numb
   const { ready } = useMusicStatus();
   const mixes = useMixes(libraryId);
   const museOn = useMuseOn();
-  const title = section === "muse" && !museOn ? "Stations" : musicSectionTitles[section];
+  const title = section === "muse" && !museOn ? t("Stations") : t(musicSectionTitles[section]);
   if (facets.isPending && (section === "genres" || section === "decades")) return <Spinner />;
   return (
     <div className="p-6 lg:p-8">
       <SectionHeader libraryId={libraryId} name={name} title={title} />
       {section === "genres" && (
         <FacetList
-          empty="No genres yet."
+          empty={t("No genres yet.")}
           rows={[...(facets.data?.genres ?? [])].sort((a, b) => a.value.localeCompare(b.value)).map((g) => ({ key: g.value, label: g.value, count: g.count, search: { genre: g.value } }))}
           libraryId={libraryId}
         />
       )}
       {section === "decades" && (
         <FacetList
-          empty="No decades yet."
-          rows={(facets.data?.decades ?? []).map((d) => ({ key: String(d.value), label: `${d.value}s`, count: Number(d.count), search: { decade: Number(d.value) } }))}
+          empty={t("No decades yet.")}
+          rows={(facets.data?.decades ?? []).map((d) => ({ key: String(d.value), label: t("{decade}s", { decade: String(d.value) }), count: Number(d.count), search: { decade: Number(d.value) } }))}
           libraryId={libraryId}
         />
       )}
@@ -385,16 +386,16 @@ export function MusicSectionPage({ libraryId, name, section }: { libraryId: numb
           {museOn && <MusePanel libraryId={libraryId} />}
           {ready && (
             <div>
-              <h2 className="mb-3 text-lg font-semibold">Stations</h2>
+              <h2 className="mb-3 text-lg font-semibold">{t("Stations")}</h2>
               <StationChips libraryId={libraryId} />
             </div>
           )}
           {!!mixes.data?.length && (
-            <Shelf title="Mixes for You">
+            <Shelf title={t("Mixes for You")}>
               {mixes.data.map((m) => <MixCard key={m.id} mix={m} />)}
             </Shelf>
           )}
-          {!ready && <p className="text-muted">{museOn ? "Radios and Muse need" : "Radios need"} Soundprint, which hasn't analysed this library yet.</p>}
+          {!ready && <p className="text-muted">{museOn ? t("Radios and Muse need Soundprint, which hasn't analysed this library yet.") : t("Radios need Soundprint, which hasn't analysed this library yet.")}</p>}
         </div>
       )}
     </div>
@@ -409,7 +410,7 @@ function FacetList({ rows, libraryId, empty }: { rows: { key: string; label: str
         <li key={r.key}>
           <Link to="/library/$libraryId/$section" params={{ libraryId: String(libraryId), section: "albums" }} search={r.search} className={clsx(facetRow)}>
             <span className="flex-1 font-medium">{r.label}</span>
-            <span className="text-sm text-muted tabular-nums">{r.count.toLocaleString()} albums</span>
+            <span className="text-sm text-muted tabular-nums">{tn("{count} album", "{count} albums", r.count)}</span>
             <ChevronRight className="size-4 text-faint" aria-hidden />
           </Link>
         </li>

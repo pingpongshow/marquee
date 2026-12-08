@@ -24,6 +24,7 @@ import {
   Tv,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { tk } from "@/i18n";
 import { AiSettings } from "./AiSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { CinemaSettings } from "./CinemaSettings";
@@ -66,232 +67,232 @@ export type SettingsSection = {
 export const settingsGroups: { label: string; sections: SettingsSection[] }[] =
   [
     {
-      label: "Server",
+      label: tk("Server"),
       sections: [
         {
           id: "general",
-          label: "General",
+          label: tk("General"),
           icon: Server,
           component: GeneralSettings,
           keywords: "server name language restart reboot rating prompt rate stars ask muse",
-          description: "Server identity and defaults.",
+          description: tk("Server identity and defaults."),
         },
         {
           id: "appearance",
-          label: "Appearance",
+          label: tk("Appearance"),
           icon: Palette,
           component: AppearanceSettings,
           keywords:
             "theme themes colours colors background image pattern wallpaper dark light holiday holidays season seasons halloween christmas tile fill dim",
-          description: "The web app's theme and page background, for everyone.",
+          description: tk("The web app's theme and page background, for everyone."),
         },
         {
           id: "libraries",
-          label: "Libraries",
+          label: tk("Libraries"),
           icon: Library,
           component: LibrariesSettings,
           keywords:
             "folders paths scan add library ignore patterns watcher file watching empty trash refresh metadata trickplay seek previews thumbnails delete media files duplicates",
           description:
-            "Add and manage the folders Marquee organises, and how they are scanned.",
+            tk("Add and manage the folders Marquee organises, and how they are scanned."),
         },
         {
           id: "network",
-          label: "Network",
+          label: tk("Network"),
           icon: Network,
           component: NetworkSettings,
           keywords: "lan subnets local port discovery bonjour address",
           description:
-            "Which devices count as local, and how local apps find this server.",
+            tk("Which devices count as local, and how local apps find this server."),
         },
         {
           id: "remote-access",
-          label: "Remote Access",
+          label: tk("Remote Access"),
           icon: Globe,
           component: RemoteAccessSettings,
           keywords:
             "tailscale remote wan upload speed bandwidth limit internet",
           description:
-            "Streaming to devices away from home over Tailscale, and how bandwidth is shared.",
+            tk("Streaming to devices away from home over Tailscale, and how bandwidth is shared."),
         },
         {
           id: "transcoder",
-          label: "Transcoder",
+          label: tk("Transcoder"),
           icon: Cpu,
           component: TranscoderSettings,
           keywords:
             "nvenc qsv quick sync gpu hardware encoder hevc tone mapping quality ladder preset max transcodes throttle",
           description:
-            "Hardware encoders, quality and the automatic remote quality ladder.",
+            tk("Hardware encoders, quality and the automatic remote quality ladder."),
         },
         {
           id: "metadata",
-          label: "Metadata",
+          label: tk("Metadata"),
           icon: Database,
           component: MetadataSettings,
           keywords:
             "tmdb omdb api key ratings imdb rotten tomatoes artwork posters deezer",
-          description: "Online metadata providers and their API keys.",
+          description: tk("Online metadata providers and their API keys."),
         },
         {
           id: "music",
-          label: "Music",
+          label: tk("Music"),
           icon: AudioLines,
           component: MusicSettings,
           keywords:
             "soundprint analysis sound journey radio sage mixes lyrics lrclib loudness replaygain volume levelling gpu in town concerts shows tickets ticketmaster",
-          description: "Soundprint analysis, lyrics and volume levelling.",
+          description: tk("Soundprint analysis, lyrics and volume levelling."),
         },
         {
           id: "ai",
-          label: "AI",
+          label: tk("AI"),
           icon: Sparkles,
           component: AiSettings,
           keywords:
             "ai ollama llm language model muse prompts re-rank rerank recommendations reasons why lyrics themes embeddings qwen gpu unload skips learning",
           description:
-            "Optional local AI (Ollama) for smarter Muse and recommendations.",
+            tk("Optional local AI (Ollama) for smarter Muse and recommendations."),
         },
         {
           id: "cinema",
-          label: "Cinema Trailers",
+          label: tk("Cinema Trailers"),
           icon: Popcorn,
           component: CinemaSettings,
           keywords: "trailers preroll pre-roll intro cinema before movie extras",
           description:
-            "Trailers and a pre-roll video before movies, like at the cinema.",
+            tk("Trailers and a pre-roll video before movies, like at the cinema."),
         },
         {
           id: "scheduled-tasks",
-          label: "Scheduled Tasks",
+          label: tk("Scheduled Tasks"),
           icon: CalendarClock,
           component: ScheduledTasksSettings,
           keywords:
             "maintenance window backup restore database optimize tasks run now retention",
           description:
-            "Maintenance window, background tasks and database backups.",
+            tk("Maintenance window, background tasks and database backups."),
         },
         {
           id: "live-tv",
-          label: "Live TV",
+          label: tk("Live TV"),
           icon: Tv,
           component: LiveTvSettings,
           keywords:
             "live tv iptv m3u xmltv epg guide dispatcharr pluto channels tuner",
           description:
-            "Channels and the guide from Dispatcharr or an M3U playlist.",
+            tk("Channels and the guide from Dispatcharr or an M3U playlist."),
         },
         {
           id: "vod",
-          label: "VOD",
+          label: tk("VOD"),
           icon: Film,
           component: VodSettings,
           keywords:
             "vod movies on demand pluto films m3u live tv tmdb free streaming save download library queue",
           description:
-            "Movies and shows from Dispatcharr (Xtream Codes) or an M3U playlist such as Pluto TV's, saving them to the library, and the download queue.",
+            tk("Movies and shows from Dispatcharr (Xtream Codes) or an M3U playlist such as Pluto TV's, saving them to the library, and the download queue."),
         },
         {
           id: "requests",
-          label: "Requests",
+          label: tk("Requests"),
           icon: Inbox,
           component: RequestsSettings,
           keywords:
             "seerr overseerr jellyseerr requests approve decline radarr sonarr discover bazarr subtitles integrations",
           description:
-            "Connect Seerr and Bazarr, and approve what people request.",
+            tk("Connect Seerr and Bazarr, and approve what people request."),
         },
         {
           id: "webhooks",
-          label: "Webhooks",
+          label: tk("Webhooks"),
           icon: Webhook,
           component: WebhooksSettings,
           keywords:
             "webhooks notifications home assistant discord integrations events play stop new",
           description:
-            "Tell other services when something plays or new titles arrive.",
+            tk("Tell other services when something plays or new titles arrive."),
         },
         {
           id: "notifications",
-          label: "Notifications",
+          label: tk("Notifications"),
           icon: Bell,
           component: NotificationsSettings,
           keywords:
             "email smtp mail alerts notifications disk space task failed backup recording sign-in password reset forgot pin link",
           description:
-            "Email for password resets, and alerts when something goes wrong.",
+            tk("Email for password resets, and alerts when something goes wrong."),
         },
         {
           id: "plex-import",
-          label: "Plex",
+          label: tk("Plex"),
           icon: Download,
           component: PlexImportSettings,
           keywords: "plex import sync two-way watch history ratings resume scrobble migrate accounts path mapping",
           description:
-            "Keep watch status and ratings in step with Plex, and import from it.",
+            tk("Keep watch status and ratings in step with Plex, and import from it."),
         },
       ],
     },
     {
-      label: "Manage",
+      label: tk("Manage"),
       sections: [
         {
           id: "library-health",
-          label: "Library Health",
+          label: tk("Library Health"),
           icon: HeartPulse,
           component: LibraryHealthSettings,
           keywords:
             "health duplicates unmatched missing files unavailable unplayable upgrades playback errors artwork posters subtitles bazarr ignore problems",
           description:
-            "Duplicates, unmatched titles, missing files and other things worth fixing.",
+            tk("Duplicates, unmatched titles, missing files and other things worth fixing."),
         },
         {
           id: "users",
-          label: "Users",
+          label: tk("Users"),
           icon: Users,
           component: UsersSettings,
           keywords:
             "accounts managed profiles pin password restrictions content rating sign-in profile pictures",
-          description: "Accounts, managed profiles, PINs and library access.",
+          description: tk("Accounts, managed profiles, PINs and library access."),
         },
         {
           id: "devices",
-          label: "Devices",
+          label: tk("Devices"),
           icon: MonitorSmartphone,
           component: DevicesSettings,
           keywords: "sign out revoke sessions apps browsers",
-          description: "Signed-in apps and browsers. Sign devices out here.",
+          description: tk("Signed-in apps and browsers. Sign devices out here."),
         },
       ],
     },
     {
-      label: "Activity",
+      label: tk("Activity"),
       sections: [
         {
           id: "dashboard",
-          label: "Dashboard",
+          label: tk("Dashboard"),
           icon: Activity,
           component: DashboardSettings,
           keywords: "now playing streams bandwidth graph cpu memory gpu server stats watch statistics top users stop",
-          description: "Now playing, bandwidth, the server's CPU, memory and GPU, and watch stats.",
+          description: tk("Now playing, bandwidth, the server's CPU, memory and GPU, and watch stats."),
         },
         {
           id: "statistics",
-          label: "Statistics",
+          label: tk("Statistics"),
           icon: BarChart3,
           component: StatisticsSettings,
           keywords:
             "stats plays history most watched top movies shows artists users tautulli year in music",
           description:
-            "What's been played, by whom, on which apps, and how it was delivered.",
+            tk("What's been played, by whom, on which apps, and how it was delivered."),
         },
         {
           id: "logs",
-          label: "Logs",
+          label: tk("Logs"),
           icon: ScrollText,
           component: LogsSettings,
           keywords: "errors troubleshooting debug",
-          description: "What the server has been doing, for troubleshooting.",
+          description: tk("What the server has been doing, for troubleshooting."),
         },
       ],
     },

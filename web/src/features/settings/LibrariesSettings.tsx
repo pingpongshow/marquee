@@ -1,32 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
 import { Folder, Pencil, Plus, RefreshCw, Square, Trash2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { manageLibrariesQuery, useCancelScan, useDeleteLibrary, useRemoveMissingTitles, useScanAll, useScanLibrary } from "@/api/queries";
 import type { Library } from "@/api/types";
 import { libraryIcons } from "@/app/Shell";
 import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Dialog, Field, Input, Spinner, StringListEditor, Toggle } from "@/components/ui";
+import { locale, t, tk, tn, tr } from "@/i18n";
 import { LibraryDialog } from "./LibraryDialog";
 import { SaveBar } from "./SaveBar";
 import { useSectionDraft } from "./useSectionDraft";
 
-const titles = (n: number) => `${n.toLocaleString()} title${n === 1 ? "" : "s"}`;
+const typeLabels: Record<Library["type"], string> = { movies: tk("Movies"), shows: tk("TV Shows"), anime: tk("Anime"), music: tk("Music"), videos: tk("Other Videos"), photos: tk("Photos") };
 
-const typeLabels: Record<Library["type"], string> = { movies: "Movies", shows: "TV Shows", anime: "Anime", music: "Music", videos: "Other Videos", photos: "Photos" };
+/** Text from tn() with {name} left unfilled, and an element where it was. */
+function withName(text: string, name: ReactNode) {
+  const [before, after] = text.split("{name}");
+  return (
+    <>
+      {before}
+      {name}
+      {after}
+    </>
+  );
+}
 
 function ScanStatus({ lib }: { lib: Library }) {
   const p = lib.scanProgress;
-  if (lib.scanStatus === "queued") return <div className="mt-2 text-xs text-accent">Waiting to scan…</div>;
+  if (lib.scanStatus === "queued") return <div className="mt-2 text-xs text-accent">{t("Waiting to scan…")}</div>;
   if (lib.scanStatus === "scanning") {
     const pct = p && p.total > 0 ? Math.round((p.done / p.total) * 100) : null;
     const label =
       p?.phase === "walking"
-        ? "Finding files…"
+        ? t("Finding files…")
         : p?.phase === "cleanup"
-          ? "Finishing up…"
+          ? t("Finishing up…")
           : p?.phase === "metadata"
-            ? `Getting metadata ${p.done} of ${p.total}`
-            : `Scanning ${p?.done ?? 0} of ${p?.total ?? 0}`;
+            ? t("Getting metadata {done} of {total}", { done: p.done, total: p.total })
+            : t("Scanning {done} of {total}", { done: p?.done ?? 0, total: p?.total ?? 0 });
     return (
       <div className="mt-2 space-y-1">
         <div className="flex justify-between text-xs text-accent">
@@ -42,8 +53,8 @@ function ScanStatus({ lib }: { lib: Library }) {
   }
   return (
     <div className="mt-1 text-xs text-faint">
-      {lib.itemCount} items · {lib.lastScannedAt ? `Scanned ${new Date(lib.lastScannedAt).toLocaleString()}` : "Not scanned yet"}
-      {lib.lastScanError && <div className="text-danger">Last scan failed: {lib.lastScanError}</div>}
+      {tn("{count} item", "{count} items", lib.itemCount)} · {lib.lastScannedAt ? t("Scanned {date}", { date: new Date(lib.lastScannedAt).toLocaleString(locale()) }) : t("Not scanned yet")}
+      {lib.lastScanError && <div className="text-danger">{t("Last scan failed: {error}", { error: lib.lastScanError })}</div>}
       {lib.lastScanResult && !lib.lastScanError && <div>{lib.lastScanResult}</div>}
     </div>
   );
@@ -64,23 +75,23 @@ export function LibrariesSettings() {
   return (
     <div className="space-y-6">
       <Card
-        title="Libraries"
+        title={t("Libraries")}
         actions={
           <div className="flex gap-2">
             {!!libraries.data?.length && (
               <Button size="sm" variant="ghost" onClick={() => scanAll.mutate()} loading={scanAll.isPending}>
-                <RefreshCw className="size-4" /> Scan all
+                <RefreshCw className="size-4" /> {t("Scan all")}
               </Button>
             )}
             <Button variant="primary" size="sm" onClick={() => setDialog({ key: Date.now() })}>
-              <Plus className="size-4" /> Add library
+              <Plus className="size-4" /> {t("Add library")}
             </Button>
           </div>
         }
       >
         {libraries.isPending && <Spinner />}
         {libraries.isError && <Alert tone="error">{libraries.error.message}</Alert>}
-        {libraries.data?.length === 0 && <p className="text-sm text-muted">No libraries yet. Add one to get started.</p>}
+        {libraries.data?.length === 0 && <p className="text-sm text-muted">{t("No libraries yet. Add one to get started.")}</p>}
         <ul className="-my-2 divide-y divide-border">
           {libraries.data?.map((lib) => {
             const Icon = libraryIcons[lib.type];
@@ -92,9 +103,9 @@ export function LibrariesSettings() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="font-medium">{lib.name}</span>
-                    <span className="text-xs text-faint">{typeLabels[lib.type]}</span>
+                    <span className="text-xs text-faint">{t(typeLabels[lib.type])}</span>
                   </div>
-                  {lib.recordings && <div className="mt-0.5 text-xs text-accent">Live TV recordings, shown only under Live TV</div>}
+                  {lib.recordings && <div className="mt-0.5 text-xs text-accent">{t("Live TV recordings, shown only under Live TV")}</div>}
                   <ul className="mt-1 space-y-0.5">
                     {lib.paths.map((p) => (
                       <li key={p} className="flex items-center gap-1.5 truncate font-mono text-xs text-muted">
@@ -107,14 +118,16 @@ export function LibrariesSettings() {
                     <div role="alert" className="mt-1 flex items-start gap-1.5 text-xs text-danger">
                       <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
                       <span>
-                        Can&apos;t be read: <span className="font-mono">{lib.unreadablePaths.join(", ")}</span>. Its titles are kept until the folder can be read again. Check that
-                        the drive is mounted and that Marquee may read it.
+                        {tr("Can't be read: <x>{paths}</x>. Its titles are kept until the folder can be read again. Check that the drive is mounted and that Marquee may read it.", {
+                          x: (s) => <span className="font-mono">{s}</span>,
+                          paths: lib.unreadablePaths.join(", "),
+                        })}
                       </span>
                     </div>
                   )}
                   {!!lib.missingCount && lib.scanStatus === "idle" && (
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                      <span>{titles(lib.missingCount)} with files gone</span>
+                      <span>{tn("{count} title with files gone", "{count} titles with files gone", lib.missingCount)}</span>
                       <button
                         type="button"
                         className="text-accent hover:underline"
@@ -123,25 +136,25 @@ export function LibrariesSettings() {
                           setConfirmRemove(lib);
                         }}
                       >
-                        Remove missing titles
+                        {t("Remove missing titles")}
                       </button>
                     </div>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">
                   {lib.scanStatus === "idle" ? (
-                    <Button size="sm" variant="ghost" aria-label={`Scan ${lib.name}`} title="Scan library files" onClick={() => scan.mutate(lib.id)}>
+                    <Button size="sm" variant="ghost" aria-label={t("Scan {name}", { name: lib.name })} title={t("Scan library files")} onClick={() => scan.mutate(lib.id)}>
                       <RefreshCw className="size-4" />
                     </Button>
                   ) : (
-                    <Button size="sm" variant="ghost" aria-label={`Stop scanning ${lib.name}`} title="Stop scan" onClick={() => cancel.mutate(lib.id)}>
+                    <Button size="sm" variant="ghost" aria-label={t("Stop scanning {name}", { name: lib.name })} title={t("Stop scan")} onClick={() => cancel.mutate(lib.id)}>
                       <Square className="size-4" />
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${lib.name}`} onClick={() => setDialog({ library: lib, key: Date.now() })}>
+                  <Button size="sm" variant="ghost" aria-label={t("Edit {name}", { name: lib.name })} onClick={() => setDialog({ library: lib, key: Date.now() })}>
                     <Pencil className="size-4" />
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${lib.name}`} onClick={() => setConfirmDelete(lib)}>
+                  <Button size="sm" variant="ghost" aria-label={t("Delete {name}", { name: lib.name })} onClick={() => setConfirmDelete(lib)}>
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
@@ -153,35 +166,35 @@ export function LibrariesSettings() {
 
       {scanning.draft && (
         <>
-          <Card title="Scanning" description="Applies to all libraries.">
-            <Toggle label="Scan automatically when files change" help="Watches library folders and picks up new, renamed and deleted files within seconds." checked={!!scanning.draft.watchFilesystem} onChange={(v) => scanning.update({ watchFilesystem: v })} />
-            <Toggle label="Scan all libraries when the server starts" checked={!!scanning.draft.scanOnStartup} onChange={(v) => scanning.update({ scanOnStartup: v })} />
+          <Card title={t("Scanning")} description={t("Applies to all libraries.")}>
+            <Toggle label={t("Scan automatically when files change")} help={t("Watches library folders and picks up new, renamed and deleted files within seconds.")} checked={!!scanning.draft.watchFilesystem} onChange={(v) => scanning.update({ watchFilesystem: v })} />
+            <Toggle label={t("Scan all libraries when the server starts")} checked={!!scanning.draft.scanOnStartup} onChange={(v) => scanning.update({ scanOnStartup: v })} />
             <Toggle
-              label="Find intros and credits"
-              help="Compares the audio of episodes in each season, in the maintenance window, so Skip Intro and Skip Credits work on new episodes. Markers imported from Plex are kept."
+              label={t("Find intros and credits")}
+              help={t("Compares the audio of episodes in each season, in the maintenance window, so Skip Intro and Skip Credits work on new episodes. Markers imported from Plex are kept.")}
               checked={!!scanning.draft.detectIntros}
               onChange={(v) => scanning.update({ detectIntros: v })}
             />
             <Toggle
-              label="Make seek previews"
-              help="Thumbnails shown while seeking through videos, made in the maintenance window. Uses roughly 3–7 MB per movie; a large library takes a few nights."
+              label={t("Make seek previews")}
+              help={t("Thumbnails shown while seeking through videos, made in the maintenance window. Uses roughly 3–7 MB per movie; a large library takes a few nights.")}
               checked={!!scanning.draft.trickplay}
               onChange={(v) => scanning.update({ trickplay: v })}
             />
-            <Field label="Mark as watched after (%)" help="Progress past this point counts as watched.">
+            <Field label={t("Mark as watched after (%)")} help={t("Progress past this point counts as watched.")}>
               {(id) => <Input id={id} type="number" min={50} max={100} value={scanning.draft!.watchedThresholdPercent ?? 90} onChange={(e) => scanning.update({ watchedThresholdPercent: Number(e.target.value) })} />}
             </Field>
-            <Field label="Ignore files matching" help="Temporary and partial downloads are skipped. Patterns use * and ? wildcards.">
-              {() => <StringListEditor values={scanning.draft!.ignorePatterns ?? []} onChange={(v) => scanning.update({ ignorePatterns: v })} placeholder="*_staging.*" addLabel="Add pattern" />}
+            <Field label={t("Ignore files matching")} help={t("Temporary and partial downloads are skipped. Patterns use * and ? wildcards.")}>
+              {() => <StringListEditor values={scanning.draft!.ignorePatterns ?? []} onChange={(v) => scanning.update({ ignorePatterns: v })} placeholder="*_staging.*" addLabel={t("Add pattern")} />}
             </Field>
-            <Field label="Folders the folder picker can browse" help="Paths inside the Marquee container (e.g. /media).">
-              {() => <StringListEditor values={scanning.draft!.browseRoots ?? []} onChange={(v) => scanning.update({ browseRoots: v })} placeholder="/media" addLabel="Add folder" />}
+            <Field label={t("Folders the folder picker can browse")} help={t("Paths inside the Marquee container (e.g. /media).")}>
+              {() => <StringListEditor values={scanning.draft!.browseRoots ?? []} onChange={(v) => scanning.update({ browseRoots: v })} placeholder="/media" addLabel={t("Add folder")} />}
             </Field>
           </Card>
-          <Card title="Media files">
+          <Card title={t("Media files")}>
             <Toggle
-              label="Allow deleting media files"
-              help="Lets admins delete media files from Library Health, and titles from their pages. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good by the nightly Empty media trash task."
+              label={t("Allow deleting media files")}
+              help={t("Lets admins delete media files from Library Health, and titles from their pages. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good by the nightly Empty media trash task.")}
               checked={!!scanning.draft.allowMediaDeletion}
               onChange={(v) => scanning.update({ allowMediaDeletion: v })}
             />
@@ -195,11 +208,11 @@ export function LibrariesSettings() {
       <Dialog
         open={!!confirmRemove}
         onClose={() => setConfirmRemove(null)}
-        title="Remove missing titles?"
+        title={t("Remove missing titles?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmRemove(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="danger"
@@ -209,18 +222,25 @@ export function LibrariesSettings() {
                 removeMissing.mutate(confirmRemove.id, {
                   onSuccess: (r) => {
                     setConfirmRemove(null);
-                    toast(`Removed ${titles(r.removed)}.`);
+                    toast(tn("Removed {count} title.", "Removed {count} titles.", r.removed));
                   },
                 })
               }
             >
-              Remove
+              {t("Remove")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-muted">
-          {titles(confirmRemove?.missingCount ?? 0)} in <strong className="text-text">{confirmRemove?.name}</strong> whose files are gone will be removed, with their watch history. Files on a drive that&apos;s offline are left alone.
+          {withName(
+            tn(
+              "{count} title in {name} whose files are gone will be removed, with their watch history. Files on a drive that's offline are left alone.",
+              "{count} titles in {name} whose files are gone will be removed, with their watch history. Files on a drive that's offline are left alone.",
+              confirmRemove?.missingCount ?? 0,
+            ),
+            <strong className="text-text">{confirmRemove?.name}</strong>,
+          )}
         </p>
         {removeMissing.isError && (
           <div className="mt-3">
@@ -232,24 +252,27 @@ export function LibrariesSettings() {
       <Dialog
         open={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
-        title="Delete library?"
+        title={t("Delete library?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="danger"
               loading={del.isPending}
               onClick={() => confirmDelete && del.mutate(confirmDelete.id, { onSuccess: () => setConfirmDelete(null) })}
             >
-              Delete library
+              {t("Delete library")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-muted">
-          <strong className="text-text">{confirmDelete?.name}</strong> and its metadata, artwork and watch history will be removed from Marquee. Your media files are not touched.
+          {tr("<b>{name}</b> and its metadata, artwork and watch history will be removed from Marquee. Your media files are not touched.", {
+            b: (s) => <strong className="text-text">{s}</strong>,
+            name: confirmDelete?.name,
+          })}
         </p>
         {del.isError && (
           <div className="mt-3">

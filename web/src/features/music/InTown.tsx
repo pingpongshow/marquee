@@ -7,6 +7,7 @@ import { itemQuery, meQuery, systemInfoQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import type { ItemDetail } from "@/api/types";
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner } from "@/components/ui";
+import { locale, t, tn, tr } from "@/i18n";
 import { Poster } from "../browse/Poster";
 import {
   formatDistance,
@@ -72,7 +73,7 @@ export function ArtistShowsBanner({ item }: { item: ItemDetail }) {
         <span className="font-medium">{showsHeadline(item.title, list.length)}</span>
         <span className="text-muted">
           {" "}
-          · Next: {formatShowDate(next.localDate)}, {next.city}
+          · {t("Next: {date}, {city}", { date: formatShowDate(next.localDate), city: next.city })}
           {near && ` · ${near}`}
         </span>
       </span>
@@ -84,10 +85,15 @@ export function ArtistShowsBanner({ item }: { item: ItemDetail }) {
 function Attribution({ a }: { a: InTownAttribution }) {
   return (
     <p className="text-xs text-faint">
-      <a href={a.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
-        {a.text}
-      </a>
-      . Tickets are sold on {a.name}'s site.
+      {tr("<a>{text}</a>. Tickets are sold on {name}'s site.", {
+        a: (s) => (
+          <a href={a.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
+            {s}
+          </a>
+        ),
+        text: a.text,
+        name: a.name,
+      })}
     </p>
   );
 }
@@ -120,15 +126,15 @@ function ShowRow({ show, attribution, showArtist = true }: { show: InTownShow; a
             ) : (
               show.artistName
             )}
-            {headliner && <span className="font-normal text-muted"> supporting {headliner}</span>}
+            {headliner && <span className="font-normal text-muted"> {t("supporting {headliner}", { headliner })}</span>}
           </div>
         )}
-        {!showArtist && headliner && <div className="text-xs text-muted">Supporting {headliner}</div>}
+        {!showArtist && headliner && <div className="text-xs text-muted">{t("Supporting {headliner}", { headliner })}</div>}
         <div className="text-sm">
           {when}
           {show.status !== "scheduled" && (
             <span className="ml-2">
-              <Badge>{show.status === "postponed" ? "Postponed" : "Rescheduled"}</Badge>
+              <Badge>{show.status === "postponed" ? t("Postponed") : t("Rescheduled")}</Badge>
             </span>
           )}
         </div>
@@ -144,7 +150,7 @@ function ShowRow({ show, attribution, showArtist = true }: { show: InTownShow; a
         rel="noreferrer"
         className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-surface-3"
       >
-        Tickets on {attribution} <ExternalLink className="size-3.5" aria-hidden />
+        {t("Tickets on {name}", { name: attribution })} <ExternalLink className="size-3.5" aria-hidden />
       </a>
     </li>
   );
@@ -163,7 +169,7 @@ function ArtistCard({ row, attribution }: { row: InTownArtist; attribution: stri
             {row.artist.title}
           </Link>
           <div className="text-sm text-muted">
-            {row.showCount} upcoming {row.showCount === 1 ? "show" : "shows"}
+            {tn("{count} upcoming show", "{count} upcoming shows", row.showCount)}
             {row.nearCount > 0 && ` · ${nearLine(row.nearCount)}`}
           </div>
           {row.reason && <div className="text-xs text-accent">{row.reason}</div>}
@@ -176,7 +182,7 @@ function ArtistCard({ row, attribution }: { row: InTownArtist; attribution: stri
       </ul>
       {more > 0 && (
         <Link to="/in-town" search={{ artist: row.artist.id }} className="flex items-center gap-1 border-t border-border px-4 py-2 text-sm text-muted hover:text-text">
-          {more} more <ChevronRight className="size-4" aria-hidden />
+          {t("{count} more", { count: more })} <ChevronRight className="size-4" aria-hidden />
         </Link>
       )}
     </li>
@@ -214,17 +220,17 @@ export function LocationForm({ onSaved }: { onSaved?: () => void }) {
     mutationFn: () => unwrap(api.DELETE("/me/location")),
     onSuccess: done,
   });
-  const names = new Intl.DisplayNames(undefined, { type: "region" });
+  const names = new Intl.DisplayNames([locale()], { type: "region" });
   return (
     <div className="space-y-4" data-testid="in-town-location">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Postcode or ZIP">
+        <Field label={t("Postcode or ZIP")}>
           {(id) => <Input id={id} maxLength={12} autoComplete="off" value={postalCode} onChange={(e) => setEdit((x) => ({ ...x, postalCode: e.target.value, ...(e.target.value && { city: "" }) }))} />}
         </Field>
-        <Field label="Or city">
+        <Field label={t("Or city")}>
           {(id) => <Input id={id} maxLength={80} autoComplete="off" value={city} onChange={(e) => setEdit((x) => ({ ...x, city: e.target.value, ...(e.target.value && { postalCode: "" }) }))} />}
         </Field>
-        <Field label="Country">
+        <Field label={t("Country")}>
           {(id) => (
             <Select
               id={id}
@@ -240,7 +246,7 @@ export function LocationForm({ onSaved }: { onSaved?: () => void }) {
             </Select>
           )}
         </Field>
-        <Field label="How far you'd go">
+        <Field label={t("How far you'd go")}>
           {(id) => (
             <div className="flex gap-2">
               <Input
@@ -251,8 +257,8 @@ export function LocationForm({ onSaved }: { onSaved?: () => void }) {
                 value={distance}
                 onChange={(e) => setEdit((x) => ({ ...x, distance: Number(e.target.value) }))}
               />
-              <Select aria-label="Unit" value={unit} onChange={(e) => setEdit((x) => ({ ...x, unit: e.target.value as "miles" | "km" }))}>
-                <option value="miles">miles</option>
+              <Select aria-label={t("Unit")} value={unit} onChange={(e) => setEdit((x) => ({ ...x, unit: e.target.value as "miles" | "km" }))}>
+                <option value="miles">{t("miles")}</option>
                 <option value="km">km</option>
               </Select>
             </div>
@@ -260,18 +266,19 @@ export function LocationForm({ onSaved }: { onSaved?: () => void }) {
         </Field>
       </div>
       <p className="text-sm text-muted">
-        To find shows, this server sends your postcode or city to Ticketmaster, without your name. It never uses GPS, and only you can see what you enter here. In the UK,
-        Ireland, Canada and the Netherlands only the first part of a postcode is kept. If a postcode finds nothing, try your city.
+        {t(
+          "To find shows, this server sends your postcode or city to Ticketmaster, without your name. It never uses GPS, and only you can see what you enter here. In the UK, Ireland, Canada and the Netherlands only the first part of a postcode is kept. If a postcode finds nothing, try your city.",
+        )}
       </p>
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
       {remove.error && <Alert tone="error">{remove.error.message}</Alert>}
       <div className="flex gap-2">
         <Button variant="primary" size="sm" loading={save.isPending} disabled={!postalCode.trim() && !city.trim()} onClick={() => save.mutate()}>
-          Save
+          {t("Save")}
         </Button>
         {saved && (
           <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>
-            Remove
+            {t("Remove")}
           </Button>
         )}
       </div>
@@ -284,7 +291,7 @@ export function LocationCard() {
   const on = useInTownOn();
   if (!on) return null;
   return (
-    <Card title="In Town" description="Where you are, for concerts near you.">
+    <Card title={t("In Town")} description={t("Where you are, for concerts near you.")}>
       <LocationForm />
     </Card>
   );
@@ -299,11 +306,11 @@ function FocusedArtist({ itemId, attribution }: { itemId: number; attribution: s
   if (shows.isError) return <Alert tone="error">{shows.error.message}</Alert>;
   const list = shows.data.shows;
   return (
-    <section aria-label="This artist's shows" data-testid="in-town-focus">
+    <section aria-label={t("This artist's shows")} data-testid="in-town-focus">
       <div className="mb-3 flex items-baseline gap-3">
-        <h2 className="text-lg font-semibold">{artist.data ? showsHeadline(artist.data.title, list.length) : "Upcoming shows"}</h2>
+        <h2 className="text-lg font-semibold">{artist.data ? showsHeadline(artist.data.title, list.length) : t("Upcoming shows")}</h2>
         <button type="button" className="ml-auto text-sm text-muted hover:text-text" onClick={() => navigate({ to: "/in-town", search: {} })}>
-          All artists
+          {t("All artists")}
         </button>
       </div>
       {list.length ? (
@@ -313,7 +320,7 @@ function FocusedArtist({ itemId, attribution }: { itemId: number; attribution: s
           ))}
         </ul>
       ) : (
-        <p className="text-muted">No upcoming shows found.</p>
+        <p className="text-muted">{t("No upcoming shows found.")}</p>
       )}
     </section>
   );
@@ -325,7 +332,7 @@ export function InTownPage() {
   const page = useQuery(inTownQuery);
   const me = useQuery(meQuery);
   const [editing, setEditing] = useState(false);
-  if (page.isPending) return <Spinner label="Looking for shows" />;
+  if (page.isPending) return <Spinner label={t("Looking for shows")} />;
   if (page.isError) {
     return (
       <div className="p-6 lg:p-8">
@@ -337,8 +344,8 @@ export function InTownPage() {
   if (!d.enabled) {
     return (
       <div className="p-6 lg:p-8">
-        <h1 className="mb-4 text-2xl font-bold">In Town</h1>
-        <p className="text-muted">{me.data?.isAdmin ? "In Town isn't turned on. You can turn it on in Settings → Music." : "In Town isn't available."}</p>
+        <h1 className="mb-4 text-2xl font-bold">{t("In Town")}</h1>
+        <p className="text-muted">{me.data?.isAdmin ? t("In Town isn't turned on. You can turn it on in Settings → Music.") : t("In Town isn't available.")}</p>
       </div>
     );
   }
@@ -346,11 +353,11 @@ export function InTownPage() {
   const where = d.location ? d.location.city || d.location.postalCode : "";
   return (
     <div className="space-y-10 p-6 lg:p-8">
-      <h1 className="text-2xl font-bold">In Town</h1>
+      <h1 className="text-2xl font-bold">{t("In Town")}</h1>
       {artist !== undefined && <FocusedArtist itemId={artist} attribution={name} />}
 
-      <section aria-label="Your artists on tour" data-testid="in-town-artists">
-        <h2 className="mb-3 text-lg font-semibold">Your artists on tour</h2>
+      <section aria-label={t("Your artists on tour")} data-testid="in-town-artists">
+        <h2 className="mb-3 text-lg font-semibold">{t("Your artists on tour")}</h2>
         {d.artists.length ? (
           <ul className="grid gap-4 lg:grid-cols-2">
             {d.artists.map((a) => (
@@ -358,27 +365,29 @@ export function InTownPage() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted">No shows found yet for artists in your libraries. The server looks them up a few at a time, so check back later.</p>
+          <p className="text-muted">{t("No shows found yet for artists in your libraries. The server looks them up a few at a time, so check back later.")}</p>
         )}
       </section>
 
-      <section aria-label="Shows near you" data-testid="in-town-near">
+      <section aria-label={t("Shows near you")} data-testid="in-town-near">
         <div className="mb-3 flex flex-wrap items-baseline gap-3">
-          <h2 className="text-lg font-semibold">{where ? `Near ${where}` : "Near you"}</h2>
+          <h2 className="text-lg font-semibold">{where ? t("Near {place}", { place: where }) : t("Near you")}</h2>
           {d.location && (
             <span className="text-sm text-muted">
-              Within {d.location.distance} {d.location.unit}
+              {d.location.unit === "km"
+                ? t("Within {distance} km", { distance: d.location.distance })
+                : t("Within {distance} miles", { distance: d.location.distance })}
             </span>
           )}
           {d.location && (
             <button type="button" className="ml-auto inline-flex items-center gap-1 text-sm text-muted hover:text-text" onClick={() => setEditing((v) => !v)}>
-              <MapPin className="size-4" aria-hidden /> Change
+              <MapPin className="size-4" aria-hidden /> {t("Change")}
             </button>
           )}
         </div>
         {(d.needsLocation || editing) && (
           <div className="mb-4 rounded-lg border border-border bg-surface p-5">
-            {d.needsLocation && <p className="mb-4 font-medium">Where are you? Set a location to see shows near you.</p>}
+            {d.needsLocation && <p className="mb-4 font-medium">{t("Where are you? Set a location to see shows near you.")}</p>}
             <LocationForm onSaved={() => setEditing(false)} />
           </div>
         )}
@@ -388,7 +397,7 @@ export function InTownPage() {
           </div>
         )}
         {!d.needsLocation && d.locationFound === false && !d.near.length && (
-          <p className="text-muted">Ticketmaster doesn't recognise that location. Try your nearest city instead.</p>
+          <p className="text-muted">{t("Ticketmaster doesn't recognise that location. Try your nearest city instead.")}</p>
         )}
         {d.near.length > 0 && (
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
@@ -397,7 +406,7 @@ export function InTownPage() {
             ))}
           </ul>
         )}
-        {!d.needsLocation && d.locationFound !== false && !d.near.length && !d.nearError && <p className="text-muted">No shows found near you right now.</p>}
+        {!d.needsLocation && d.locationFound !== false && !d.near.length && !d.nearError && <p className="text-muted">{t("No shows found near you right now.")}</p>}
       </section>
 
       <Attribution a={d.attribution} />

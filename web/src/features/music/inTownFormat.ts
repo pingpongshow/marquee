@@ -1,3 +1,5 @@
+import { locale, t, tn } from "@/i18n";
+
 /** In Town's wording and dates (MUSIC-27). A show's date and time are the venue's, whichever zone
  *  the person is in, so they're read as they are rather than converted. */
 
@@ -6,7 +8,7 @@ export function formatShowDate(localDate: string, today = new Date()): string {
   const [y, m, d] = localDate.split("-").map(Number);
   if (!y || !m || !d) return localDate;
   const at = new Date(y, m - 1, d);
-  return at.toLocaleDateString(undefined, {
+  return at.toLocaleDateString(locale(), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -19,25 +21,28 @@ export function formatShowTime(localTime: string | undefined): string {
   if (!localTime) return "";
   const [h, m] = localTime.split(":").map(Number);
   if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return localTime;
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 }
 
 /** "<Artist> has 3 upcoming shows". */
 export function showsHeadline(artist: string, count: number): string {
-  return `${artist} has ${count} upcoming ${count === 1 ? "show" : "shows"}`;
+  return tn("{artist} has {count} upcoming show", "{artist} has {count} upcoming shows", count, { artist });
 }
 
 /** How many of someone's shows are near them, for the artist banner. */
 export function nearLine(nearCount: number): string {
   if (nearCount === 0) return "";
-  return nearCount === 1 ? "One near you" : `${nearCount} near you`;
+  return tn("One near you", "{count} near you", nearCount);
 }
 
 /** The distance a show is away, in the person's unit. */
 export function formatDistance(distance: number | undefined, unit: string | undefined): string {
   if (distance === undefined || !unit) return "";
-  const rounded = distance < 10 ? distance.toFixed(1) : String(Math.round(distance));
-  return unit === "km" ? `${rounded} km away` : `${rounded} ${rounded === "1.0" ? "mile" : "miles"} away`;
+  const n = distance < 10 ? Math.round(distance * 10) / 10 : Math.round(distance);
+  const rounded = n.toLocaleString(locale(), distance < 10 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : undefined);
+  return unit === "km"
+    ? t("{distance} km away", { distance: rounded })
+    : tn("{distance} mile away", "{distance} miles away", n, { distance: rounded });
 }
 
 /** The countries offered for a location, those Ticketmaster covers most. */

@@ -5,6 +5,7 @@ import { api, unwrap } from "@/api/client";
 import { meQuery, usersQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { Alert, Button, Card, Field, Input, Select, Spinner, Toggle } from "@/components/ui";
+import { t, tk } from "@/i18n";
 import { SaveBar } from "./SaveBar";
 import { SecretField } from "./ServerSections";
 import { portForSecurity, type SmtpSecurity } from "./smtp";
@@ -14,16 +15,16 @@ type AlertType = components["schemas"]["AlertType"];
 type Draft = components["schemas"]["NotificationSettings"] & { smtpPassword?: string };
 
 export const alertTypes: { id: AlertType; label: string; help: string }[] = [
-  { id: "task_failed", label: "A scheduled task failed", help: "Including the nightly database backup." },
-  { id: "disk_low", label: "Disk space is low", help: "The config, transcode or recordings folder, or a library folder. Checked every 15 minutes." },
-  { id: "recording_failed", label: "A recording failed", help: "Live TV DVR recordings." },
-  { id: "source_failed", label: "A Live TV or movie source couldn't be loaded", help: "Checked whenever the channel and film lists refresh." },
-  { id: "integration_down", label: "A connected service isn't answering", help: "Seerr, Bazarr, Ollama (AI) and Soundprint, if set up. Reported after two checks in a row fail." },
-  { id: "failed_signins", label: "Repeated failed sign-ins", help: "Five wrong passwords for one account within 15 minutes." },
-  { id: "new_admin_device", label: "An administrator signed in from a new device", help: "A browser or app that account hasn't used before." },
-  { id: "playback_failed", label: "Playback failed", help: "The transcoder couldn't produce video for a stream." },
-  { id: "vod_save_failed", label: "VOD download failed", help: "Saving a movie or episode on demand into the library failed after its retries; see Settings → VOD → Downloads. Emailed by default." },
-  { id: "vod_save_done", label: "Saving to the library finished", help: "One summary when the save queue empties, not one per episode." },
+  { id: "task_failed", label: tk("A scheduled task failed"), help: tk("Including the nightly database backup.") },
+  { id: "disk_low", label: tk("Disk space is low"), help: tk("The config, transcode or recordings folder, or a library folder. Checked every 15 minutes.") },
+  { id: "recording_failed", label: tk("A recording failed"), help: tk("Live TV DVR recordings.") },
+  { id: "source_failed", label: tk("A Live TV or movie source couldn't be loaded"), help: tk("Checked whenever the channel and film lists refresh.") },
+  { id: "integration_down", label: tk("A connected service isn't answering"), help: tk("Seerr, Bazarr, Ollama (AI) and Soundprint, if set up. Reported after two checks in a row fail.") },
+  { id: "failed_signins", label: tk("Repeated failed sign-ins"), help: tk("Five wrong passwords for one account within 15 minutes.") },
+  { id: "new_admin_device", label: tk("An administrator signed in from a new device"), help: tk("A browser or app that account hasn't used before.") },
+  { id: "playback_failed", label: tk("Playback failed"), help: tk("The transcoder couldn't produce video for a stream.") },
+  { id: "vod_save_failed", label: tk("VOD download failed"), help: tk("Saving a movie or episode on demand into the library failed after its retries; see Settings → VOD → Downloads. Emailed by default.") },
+  { id: "vod_save_done", label: tk("Saving to the library finished"), help: tk("One summary when the save queue empties, not one per episode.") },
 ];
 
 /** Email (SMTP) for reset links, and which alerts administrators get. */
@@ -61,16 +62,16 @@ export function NotificationsSettings() {
   return (
     <>
       <div className="space-y-6">
-        <Card title="Email" description="Marquee sends password and PIN reset links, and alerts, through your mail server or provider (SMTP).">
+        <Card title={t("Email")} description={t("Marquee sends password and PIN reset links, and alerts, through your mail server or provider (SMTP).")}>
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-            <Field label="Mail server" help="Empty turns email off.">
+            <Field label={t("Mail server")} help={t("Empty turns email off.")}>
               {(id) => <Input id={id} autoComplete="off" placeholder="smtp.example.com" value={d.smtpHost ?? ""} onChange={(e) => update({ smtpHost: e.target.value })} />}
             </Field>
-            <Field label="Port">
+            <Field label={t("Port")}>
               {(id) => <Input id={id} type="number" min={1} max={65535} value={d.smtpPort || ""} onChange={(e) => update({ smtpPort: Number(e.target.value) || 0 })} />}
             </Field>
           </div>
-          <Field label="Security" help="STARTTLS is usual on port 587, TLS on 465. Without either, a password can't be sent.">
+          <Field label={t("Security")} help={t("STARTTLS is usual on port 587, TLS on 465. Without either, a password can't be sent.")}>
             {(id) => (
               <Select
                 id={id}
@@ -82,37 +83,37 @@ export function NotificationsSettings() {
               >
                 <option value="starttls">STARTTLS</option>
                 <option value="tls">TLS</option>
-                <option value="none">None</option>
+                <option value="none">{t("None")}</option>
               </Select>
             )}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Username" help="Optional; leave empty if the server doesn't need a sign-in.">
+            <Field label={t("Username")} help={t("Optional; leave empty if the server doesn't need a sign-in.")}>
               {(id) => <Input id={id} autoComplete="off" value={d.smtpUsername ?? ""} onChange={(e) => update({ smtpUsername: e.target.value })} />}
             </Field>
             <SecretField
-              label="Password"
-              help="Stored on the server and only sent to the mail server."
-              placeholder="Password or app password"
+              label={t("Password")}
+              help={t("Stored on the server and only sent to the mail server.")}
+              placeholder={t("Password or app password")}
               isSet={!!d.smtpPasswordSet}
               value={d.smtpPassword}
               onChange={(v) => update({ smtpPassword: v })}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From address">
+            <Field label={t("From address")}>
               {(id) => <Input id={id} type="email" autoComplete="off" placeholder="marquee@example.com" value={d.fromAddress ?? ""} onChange={(e) => update({ fromAddress: e.target.value })} />}
             </Field>
-            <Field label="From name">
+            <Field label={t("From name")}>
               {(id) => <Input id={id} placeholder="Marquee" value={d.fromName ?? ""} onChange={(e) => update({ fromName: e.target.value })} />}
             </Field>
           </div>
           <Field
-            label="Link address"
+            label={t("Link address")}
             help={
-              <>
-                Links in mail (reset links) start with this. Empty uses the Remote Access address{remoteUrl ? ` (${remoteUrl})` : ", which isn't set, so reset links can't be sent"}.
-              </>
+              remoteUrl
+                ? t("Links in mail (reset links) start with this. Empty uses the Remote Access address ({url}).", { url: remoteUrl })
+                : t("Links in mail (reset links) start with this. Empty uses the Remote Access address, which isn't set, so reset links can't be sent.")
             }
           >
             {(id) => <Input id={id} placeholder={remoteUrl || "https://marquee.example.com"} value={d.linkUrl ?? ""} onChange={(e) => update({ linkUrl: e.target.value })} />}
@@ -121,45 +122,45 @@ export function NotificationsSettings() {
         </Card>
 
         <Card
-          title="Email alerts"
-          description="Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures and unreadable library folders are chosen by default. The same alert is raised at most once an hour."
+          title={t("Email alerts")}
+          description={t("Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures and unreadable library folders are chosen by default. The same alert is raised at most once an hour.")}
         >
           <div className="space-y-3">
             {alertTypes.map((a) => (
-              <Toggle key={a.id} label={a.label} help={a.help} checked={alerts.includes(a.id)} onChange={(v) => toggleAlert(a.id, v)} />
+              <Toggle key={a.id} label={t(a.label)} help={t(a.help)} checked={alerts.includes(a.id)} onChange={(v) => toggleAlert(a.id, v)} />
             ))}
             <Toggle
-              label="Someone is over their recording quota"
-              help="A recording wasn't made, or their oldest watched recordings went to the media trash to make room."
+              label={t("Someone is over their recording quota")}
+              help={t("A recording wasn't made, or their oldest watched recordings went to the media trash to make room.")}
               checked={!!d.dvrQuotaAlert}
               onChange={(v) => update({ dvrQuotaAlert: v })}
             />
             <Toggle
-              label="Plex sync is failing"
-              help="Plex rejects the token, or hasn't been reachable for three sync runs in a row."
+              label={t("Plex sync is failing")}
+              help={t("Plex rejects the token, or hasn't been reachable for three sync runs in a row.")}
               checked={!!d.plexSyncAlert}
               onChange={(v) => update({ plexSyncAlert: v })}
             />
             <Toggle
-              label="Large files conversion failed"
-              help="A conversion in Library Health → Large files failed (not one skipped for saving too little); the original is unchanged. Emailed by default."
+              label={t("Large files conversion failed")}
+              help={t("A conversion in Library Health → Large files failed (not one skipped for saving too little); the original is unchanged. Emailed by default.")}
               checked={!!d.optimizeFailedAlert}
               onChange={(v) => update({ optimizeFailedAlert: v })}
             />
             <Toggle
-              label="Library folder can't be read"
-              help="A scan couldn't read one of a library's folders (a drive that's offline, permissions). Its titles are kept until it can be read again; another notice says when it can. Emailed by default."
+              label={t("Library folder can't be read")}
+              help={t("A scan couldn't read one of a library's folders (a drive that's offline, permissions). Its titles are kept until it can be read again; another notice says when it can. Emailed by default.")}
               checked={!!d.libraryUnreadableAlert}
               onChange={(v) => update({ libraryUnreadableAlert: v })}
             />
             <Toggle
-              label="New file is damaged"
-              help="A newly added file failed its playback check (its start or end doesn't decode); it's listed in Library Health → Unplayable files."
+              label={t("New file is damaged")}
+              help={t("A newly added file failed its playback check (its start or end doesn't decode); it's listed in Library Health → Unplayable files.")}
               checked={!!d.fileDamagedAlert}
               onChange={(v) => update({ fileDamagedAlert: v })}
             />
           </div>
-          <Field label="Low disk space threshold" help="Alert when a volume has less free space than this.">
+          <Field label={t("Low disk space threshold")} help={t("Alert when a volume has less free space than this.")}>
             {(id) => (
               <div className="relative w-32">
                 <Input id={id} type="number" min={1} max={50} value={d.diskThresholdPercent ?? 10} onChange={(e) => update({ diskThresholdPercent: Number(e.target.value) })} className="pr-8" />
@@ -181,11 +182,11 @@ function Recipients({ draft, update }: { draft: Draft; update: (p: Partial<Draft
   const admins = (users.data ?? []).filter((u) => u.isAdmin);
   const chosen = draft.recipients ?? [];
   return (
-    <Card title="Alert email recipients" description="Administrators with an email address (set it in Users or on their Account page).">
-      <Toggle label="All administrators with an email address" checked={!!draft.recipientsAllAdmins} onChange={(v) => update({ recipientsAllAdmins: v })} />
+    <Card title={t("Alert email recipients")} description={t("Administrators with an email address (set it in Users or on their Account page).")}>
+      <Toggle label={t("All administrators with an email address")} checked={!!draft.recipientsAllAdmins} onChange={(v) => update({ recipientsAllAdmins: v })} />
       {!draft.recipientsAllAdmins && (
         <fieldset className="space-y-2">
-          <legend className="sr-only">Recipients</legend>
+          <legend className="sr-only">{t("Recipients")}</legend>
           {users.isPending && <Spinner />}
           {admins.map((u) => (
             <label key={u.id} className="flex items-center gap-2 text-sm">
@@ -197,7 +198,7 @@ function Recipients({ draft, update }: { draft: Draft; update: (p: Partial<Draft
                 onChange={(e) => update({ recipients: e.target.checked ? [...chosen.filter((x) => x !== u.id), u.id] : chosen.filter((x) => x !== u.id) })}
               />
               {u.displayName}
-              <span className="text-muted">{u.email || "no email address"}</span>
+              <span className="text-muted">{u.email || t("no email address")}</span>
             </label>
           ))}
         </fieldset>
@@ -214,16 +215,16 @@ function TestEmail({ disabled, configured }: { disabled: boolean; configured: bo
   return (
     <div className="space-y-2 rounded-md border border-border bg-surface-2/50 p-3">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Send a test email to">
+        <Field label={t("Send a test email to")}>
           {(id) => <Input id={id} type="email" className="w-72 max-w-full" value={address} placeholder="you@example.com" onChange={(e) => setTo(e.target.value)} />}
         </Field>
         <Button size="sm" onClick={() => test.mutate()} loading={test.isPending} disabled={disabled || !configured || !address.includes("@")}>
-          <Send className="size-4" /> Send test
+          <Send className="size-4" /> {t("Send test")}
         </Button>
       </div>
-      {disabled && <p className="text-xs text-muted">Save your changes first; the test uses the saved settings.</p>}
-      {!disabled && !configured && <p className="text-xs text-muted">Enter a mail server, port and from address, and save.</p>}
-      {test.data && (test.data.ok ? <Alert tone="success">Sent. Check the inbox (and the spam folder).</Alert> : <Alert tone="error">Couldn't send: {test.data.error}</Alert>)}
+      {disabled && <p className="text-xs text-muted">{t("Save your changes first; the test uses the saved settings.")}</p>}
+      {!disabled && !configured && <p className="text-xs text-muted">{t("Enter a mail server, port and from address, and save.")}</p>}
+      {test.data && (test.data.ok ? <Alert tone="success">{t("Sent. Check the inbox (and the spam folder).")}</Alert> : <Alert tone="error">{t("Couldn't send: {error}", { error: test.data.error ?? "" })}</Alert>)}
       {test.isError && <Alert tone="error">{test.error.message}</Alert>}
     </div>
   );

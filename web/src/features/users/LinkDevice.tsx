@@ -3,6 +3,7 @@ import { MonitorSmartphone } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Card, Input } from "@/components/ui";
+import { t } from "@/i18n";
 
 /** Approve a TV's Quick Connect code (USER-4). */
 export function LinkDeviceCard() {
@@ -18,16 +19,16 @@ export function LinkDeviceCard() {
   };
   return (
     <Card
-      title="Link a device"
-      description="Signing in on an Apple TV or another device? Choose Quick Connect there and enter the code it shows. The device signs in as you."
+      title={t("Link a device")}
+      description={t("Signing in on an Apple TV or another device? Choose Quick Connect there and enter the code it shows. The device signs in as you.")}
     >
       {link.isSuccess && (
-        <Alert tone="success">{link.data.deviceName} is now signed in.</Alert>
+        <Alert tone="success">{t("{name} is now signed in.", { name: link.data.deviceName })}</Alert>
       )}
       {link.isError && <Alert tone="error">{link.error.message}</Alert>}
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <Input
-          aria-label="Code"
+          aria-label={t("Code")}
           value={code}
           onChange={(e) =>
             setCode(
@@ -48,7 +49,7 @@ export function LinkDeviceCard() {
           disabled={code.replace(/\s/g, "").length !== 6}
           loading={link.isPending}
         >
-          <MonitorSmartphone className="size-4" /> Link
+          <MonitorSmartphone className="size-4" /> {t("Link")}
         </Button>
       </form>
     </Card>
@@ -59,7 +60,7 @@ export function LinkDeviceCard() {
 export function LinkPage() {
   return (
     <div className="mx-auto max-w-xl p-6 lg:p-8">
-      <h1 className="mb-6 text-2xl font-bold">Link a device</h1>
+      <h1 className="mb-6 text-2xl font-bold">{t("Link a device")}</h1>
       <LinkDeviceCard />
     </div>
   );

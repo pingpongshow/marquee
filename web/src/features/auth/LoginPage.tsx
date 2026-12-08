@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { Avatar } from "@/features/users/Avatar";
 import { AuthLayout } from "./AuthLayout";
 import { ForgotForm, type ResetKind } from "./ResetPages";
+import { t } from "@/i18n";
 
 function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () => void }) {
   const { signIn } = useAuth();
@@ -46,8 +47,8 @@ function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () 
         ) && <Alert tone="error">{login.error.message}</Alert>}
       {needsCode && (
         <Field
-          label="Authentication code"
-          help="From your authenticator app, or one of your recovery codes."
+          label={t("Authentication code")}
+          help={t("From your authenticator app, or one of your recovery codes.")}
         >
           {(id) => (
             <Input
@@ -62,7 +63,7 @@ function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () 
           )}
         </Field>
       )}
-      <Field label="Username">
+      <Field label={t("Username")}>
         {(id) => (
           <Input
             id={id}
@@ -74,7 +75,7 @@ function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () 
           />
         )}
       </Field>
-      <Field label="Password">
+      <Field label={t("Password")}>
         {(id) => (
           <Input
             id={id}
@@ -92,14 +93,14 @@ function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () 
         className="w-full"
         loading={login.isPending}
       >
-        Sign in
+        {t("Sign in")}
       </Button>
       <button
         type="button"
         onClick={onForgot}
         className="w-full text-center text-sm text-muted hover:text-text"
       >
-        Forgot password?
+        {t("Forgot password?")}
       </button>
       {onBack && (
         <button
@@ -107,7 +108,7 @@ function PasswordForm({ onBack, onForgot }: { onBack?: () => void; onForgot: () 
           onClick={onBack}
           className="w-full text-center text-sm text-muted hover:text-text"
         >
-          Back to profiles
+          {t("Back to profiles")}
         </button>
       )}
     </form>
@@ -168,7 +169,7 @@ function ProfilePicker({
                   {p.requires !== "none" && (
                     <Lock
                       className="absolute -right-0.5 -bottom-0.5 size-5 rounded-full bg-surface p-1 text-muted"
-                      aria-label="Locked"
+                      aria-label={t("Locked")}
                     />
                   )}
                 </Avatar>
@@ -183,7 +184,7 @@ function ProfilePicker({
           onClick={onUsePassword}
           className="w-full text-center text-sm text-muted hover:text-text"
         >
-          Sign in with username and password
+          {t("Sign in with username and password")}
         </button>
       </div>
     );
@@ -216,8 +217,8 @@ function ProfilePicker({
         >
           <Input
             type="password"
-            aria-label="Password"
-            placeholder="Password"
+            aria-label={t("Password")}
+            placeholder={t("Password")}
             autoFocus
             autoComplete="current-password"
             value={password}
@@ -225,8 +226,8 @@ function ProfilePicker({
           />
           {code !== null && (
             <Input
-              aria-label="Authentication code"
-              placeholder="Authentication code"
+              aria-label={t("Authentication code")}
+              placeholder={t("Authentication code")}
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
@@ -240,22 +241,22 @@ function ProfilePicker({
             className="w-full"
             loading={login.isPending}
           >
-            Sign in
+            {t("Sign in")}
           </Button>
         </form>
       )}
-      {login.isPending && <Spinner label="Signing in" />}
+      {login.isPending && <Spinner label={t("Signing in")} />}
       <button
         onClick={() => onForgot(chosen.requires === "pin" ? "pin" : "password")}
         className="w-full text-center text-sm text-muted hover:text-text"
       >
-        {chosen.requires === "pin" ? "Forgot PIN?" : "Forgot password?"}
+        {chosen.requires === "pin" ? t("Forgot PIN?") : t("Forgot password?")}
       </button>
       <button
         onClick={() => (setChosen(null), setPassword(""), setCode(null), login.reset())}
         className="w-full text-center text-sm text-muted hover:text-text"
       >
-        Choose a different profile
+        {t("Choose a different profile")}
       </button>
     </div>
   );
@@ -280,7 +281,7 @@ export function LoginPage({
   if (forgot)
     return (
       <AuthLayout
-        title={forgot === "pin" ? "Forgot your PIN?" : "Forgot your password?"}
+        title={forgot === "pin" ? t("Forgot your PIN?") : t("Forgot your password?")}
         subtitle={serverName}
       >
         <ForgotForm kind={forgot} onBack={() => setForgot(null)} />
@@ -288,7 +289,7 @@ export function LoginPage({
     );
   return (
     <AuthLayout
-      title={showPicker ? "Who's watching?" : `Sign in to ${serverName}`}
+      title={showPicker ? t("Who's watching?") : t("Sign in to {name}", { name: serverName })}
       subtitle={showPicker ? serverName : undefined}
     >
       {pinSignIn && profiles.isPending ? (

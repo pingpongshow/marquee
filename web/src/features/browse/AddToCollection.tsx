@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, unwrap } from "@/api/client";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Button, Dialog, Input, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { Poster } from "./Poster";
 import { subtitleFor } from "./format";
 
@@ -37,14 +38,14 @@ export function AddToCollectionDialog({ item, onClose }: { item: Pick<ItemSummar
     if (title.trim()) add.mutate({ name: title.trim() });
   };
   return (
-    <Dialog open onClose={onClose} title={`Add “${item.title}” to a library collection`}>
+    <Dialog open onClose={onClose} title={t("Add “{title}” to a library collection", { title: item.title })}>
       <div className="space-y-4">
-        {done && <Alert tone="success">Added to {done}.</Alert>}
+        {done && <Alert tone="success">{t("Added to {name}.", { name: done })}</Alert>}
         {add.isError && <Alert tone="error">{add.error.message}</Alert>}
         <form onSubmit={create} className="flex gap-2">
-          <Input aria-label="New collection name" placeholder="New collection" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <Input aria-label={t("New collection name")} placeholder={t("New collection")} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!title.trim()} loading={add.isPending && !!title}>
-            <Plus className="size-4" /> Create
+            <Plus className="size-4" /> {t("Create")}
           </Button>
         </form>
         {lists.isPending && <Spinner />}
@@ -64,7 +65,7 @@ export function AddToCollectionDialog({ item, onClose }: { item: Pick<ItemSummar
             </li>
           ))}
         </ul>
-        {lists.data?.items.length === 0 && <p className="text-center text-sm text-muted">No collections yet. Create one above.</p>}
+        {lists.data?.items.length === 0 && <p className="text-center text-sm text-muted">{t("No collections yet. Create one above.")}</p>}
       </div>
     </Dialog>
   );

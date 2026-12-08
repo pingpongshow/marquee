@@ -5,14 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { imageUrl } from "@/api/client";
 import { searchQuery } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
+import { t, tk } from "@/i18n";
 import { TrackRadioButton } from "../music/RadioButtons";
 
-export const groupLabels: Record<string, string> = { movie: "Movies", show: "Shows", episode: "Episodes", artist: "Artists", album: "Albums", track: "Tracks", video: "Videos" };
+export const groupLabels: Record<string, string> = { movie: tk("Movies"), show: tk("Shows"), episode: tk("Episodes"), artist: tk("Artists"), album: tk("Albums"), track: tk("Tracks"), video: tk("Videos") };
 
 export function resultSubtitle(it: ItemSummary) {
   switch (it.type) {
     case "episode":
-      return `${it.grandparentTitle ?? ""} · S${it.parentTitle?.replace(/\D/g, "") || "?"} E${it.index ?? "?"}`;
+      return `${it.grandparentTitle ?? ""} · ${t("S{season} E{episode}", { season: it.parentTitle?.replace(/\D/g, "") || "?", episode: it.index ?? "?" })}`;
     case "album":
       return it.artistCredit ?? it.parentTitle ?? "";
     case "track":
@@ -70,16 +71,16 @@ export function SearchBox() {
           }
           if (e.key === "Escape") setOpen(false);
         }}
-        placeholder="Search"
-        aria-label="Search"
+        placeholder={t("Search")}
+        aria-label={t("Search")}
         className="h-9 w-full rounded-full border border-border bg-surface-2 pr-4 pl-9 text-sm placeholder:text-faint focus:border-accent focus:outline-none"
       />
       {open && debounced && (
         <div className="absolute inset-x-0 z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-surface shadow-2xl">
-          {groups.length === 0 && !results.isFetching && <p className="px-4 py-6 text-center text-sm text-muted">No results for “{debounced}”.</p>}
+          {groups.length === 0 && !results.isFetching && <p className="px-4 py-6 text-center text-sm text-muted">{t("No results for “{query}”.", { query: debounced })}</p>}
           {groups.map((g) => (
             <div key={g.type} className="py-1">
-              <div className="px-4 py-1 text-[11px] font-semibold tracking-wider text-faint uppercase">{groupLabels[g.type]}</div>
+              <div className="px-4 py-1 text-[11px] font-semibold tracking-wider text-faint uppercase">{t(groupLabels[g.type] ?? "")}</div>
               {g.items.map((it) => (
                 <div key={it.id} className="flex items-center hover:bg-surface-2">
                   <button onClick={() => go(it)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-1.5 text-left">

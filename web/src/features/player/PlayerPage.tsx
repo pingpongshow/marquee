@@ -6,39 +6,40 @@ import { itemQuery } from "@/api/queries";
 import type { ItemDetail, ItemSummary } from "@/api/types";
 import { toast } from "@/components/Toast";
 import { Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 
 // hls.js is large; load the player only when something is played.
 const VideoPlayer = lazy(() =>
   import("./VideoPlayer").then((m) => ({ default: m.VideoPlayer })),
 );
 
-const loading = (
+const loading = () => (
   <div className="on-black fixed inset-0 z-50 flex items-center justify-center bg-black">
-    <Spinner label="Loading player" />
+    <Spinner label={t("Loading player")} />
   </div>
 );
 
 export function PlayerPage() {
   const { itemId } = useParams({ from: "/play/$itemId" });
-  const { t, f, g, vm, vs, ve } = useSearch({ from: "/play/$itemId" });
+  const { t: start, f, g, vm, vs, ve } = useSearch({ from: "/play/$itemId" });
   const navigate = useNavigate();
   // Started from a film or episode on demand that the library has: if the library's copy
   // can't be played (gone, or it fails), the stream on demand plays instead.
   const onDemand =
     vm || (vs && ve)
       ? () => {
-          toast("The library's copy couldn't be played, so this plays on VOD.");
+          toast(t("The library's copy couldn't be played, so this plays on VOD."));
           if (vm) navigate({ to: "/vod/$movieId/play", params: { movieId: String(vm) }, replace: true });
           else navigate({ to: "/vod/shows/$seriesId/play/$episodeId", params: { seriesId: String(vs), episodeId: String(ve) }, replace: true });
         }
       : undefined;
   return (
-    <Suspense fallback={loading}>
+    <Suspense fallback={loading()}>
       {/* Keyed by item so Up Next starts a fresh player (and its own trailers). */}
       <PlayerFlow
         key={itemId}
         itemId={Number(itemId)}
-        startMs={t}
+        startMs={start}
         fileId={f}
         groupId={g}
         onUnplayable={onDemand}
@@ -55,7 +56,7 @@ function wantsPrerolls(d: ItemDetail, startMs?: number, groupId?: string) {
 
 function prerollLabel(p: ItemSummary) {
   return p.extraType === "trailer"
-    ? `Trailer · ${p.parentTitle ?? p.title}`
+    ? t("Trailer · {title}", { title: p.parentTitle ?? p.title })
     : p.title;
 }
 
@@ -92,7 +93,7 @@ function PlayerFlow({
   });
   const [index, setIndex] = useState(0);
 
-  if (eligible === null || (eligible && prerolls.isPending)) return loading;
+  if (eligible === null || (eligible && prerolls.isPending)) return loading();
   const list = (eligible && prerolls.data) || [];
   const pre = list[index];
   if (pre)

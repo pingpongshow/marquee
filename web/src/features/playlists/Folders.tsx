@@ -4,6 +4,7 @@ import { api, unwrap } from "@/api/client";
 import { playlistFoldersQuery } from "@/api/queries";
 import type { Playlist, PlaylistFolder } from "@/api/types";
 import { Alert, Button, Dialog, Field, Input, Select } from "@/components/ui";
+import { t } from "@/i18n";
 
 // Playlist folders (MUSIC-28): optional, and each person's own.
 
@@ -55,34 +56,34 @@ export function MoveToFolderDialog({ playlist, onClose }: { playlist: Playlist; 
     <Dialog
       open
       onClose={onClose}
-      title="Folder"
+      title={t("Folder")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!ready} loading={save.isPending} onClick={() => save.mutate()}>
-            Save
+            {t("Save")}
           </Button>
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4">
         {(save.isError || folders.isError) && <Alert tone="error">{(save.error ?? folders.error)?.message}</Alert>}
-        <Field label={`Put “${playlist.title}” in`}>
+        <Field label={t("Put “{title}” in", { title: playlist.title })}>
           {(id) => (
             <Select id={id} value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
-              <option value={0}>No folder</option>
+              <option value={0}>{t("No folder")}</option>
               {folders.data?.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
               ))}
-              <option value={NEW}>New folder…</option>
+              <option value={NEW}>{t("New folder…")}</option>
             </Select>
           )}
         </Field>
-        {choice === NEW && <Field label="Folder name">{(id) => <Input id={id} autoFocus maxLength={200} value={name} placeholder="Electronic" onChange={(e) => setName(e.target.value)} />}</Field>}
+        {choice === NEW && <Field label={t("Folder name")}>{(id) => <Input id={id} autoFocus maxLength={200} value={name} placeholder={t("Electronic")} onChange={(e) => setName(e.target.value)} />}</Field>}
       </form>
     </Dialog>
   );
@@ -111,21 +112,21 @@ export function FolderNameDialog({ folder, onClose, onSaved }: { folder?: Playli
     <Dialog
       open
       onClose={onClose}
-      title={folder ? "Rename folder" : "New folder"}
+      title={folder ? t("Rename folder") : t("New folder")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate()}>
-            {folder ? "Rename" : "Create"}
+            {folder ? t("Rename") : t("Create")}
           </Button>
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4">
         {save.isError && <Alert tone="error">{save.error.message}</Alert>}
-        <Field label="Name">{(id) => <Input id={id} autoFocus maxLength={200} value={name} placeholder="Electronic" onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label={t("Name")}>{(id) => <Input id={id} autoFocus maxLength={200} value={name} placeholder={t("Electronic")} onChange={(e) => setName(e.target.value)} />}</Field>
       </form>
     </Dialog>
   );
@@ -144,20 +145,20 @@ export function DeleteFolderDialog({ folder, onClose, onDeleted }: { folder: Pla
     <Dialog
       open
       onClose={onClose}
-      title="Delete folder?"
+      title={t("Delete folder?")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="danger" loading={del.isPending} onClick={() => del.mutate()}>
-            Delete folder
+            {t("Delete folder")}
           </Button>
         </>
       }
     >
       {del.isError && <Alert tone="error">{del.error.message}</Alert>}
-      <p className="text-sm text-muted">“{folder.name}” will be deleted. Its playlists aren’t: they go back to Playlists.</p>
+      <p className="text-sm text-muted">{t("“{name}” will be deleted. Its playlists aren’t: they go back to Playlists.", { name: folder.name })}</p>
     </Dialog>
   );
 }

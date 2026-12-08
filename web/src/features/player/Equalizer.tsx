@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { X } from "lucide-react";
 import { useEffect } from "react";
+import { t } from "@/i18n";
 import { EQ_BANDS, EQ_MAX_DB, EQ_PRESETS } from "./eqDsp";
 import { useMusicState } from "./MusicPlayer";
 
@@ -28,16 +29,16 @@ export function EqualizerSheet({ onClose }: { onClose: () => void }) {
     >
       <div
         role="dialog"
-        aria-label="Equaliser"
+        aria-label={t("Equaliser")}
         className="w-full max-w-xl rounded-t-2xl border border-white/15 bg-neutral-900/95 p-5 text-white shadow-2xl backdrop-blur sm:rounded-2xl"
       >
         <div className="mb-4 flex items-center gap-3">
-          <h2 className="flex-1 text-lg font-semibold">Equaliser</h2>
+          <h2 className="flex-1 text-lg font-semibold">{t("Equaliser")}</h2>
           <button
             type="button"
             role="switch"
             aria-checked={eq.enabled}
-            aria-label="Equaliser on"
+            aria-label={t("Equaliser on")}
             disabled={!m.eqSupported}
             onClick={() => setEq({ ...eq, enabled: !eq.enabled })}
             className={clsx(
@@ -55,20 +56,19 @@ export function EqualizerSheet({ onClose }: { onClose: () => void }) {
           <button
             onClick={onClose}
             className="rounded-full p-1.5 hover:bg-white/10"
-            aria-label="Close equaliser"
+            aria-label={t("Close equaliser")}
           >
             <X className="size-5" />
           </button>
         </div>
         {!m.eqSupported && (
           <p className="mb-3 text-sm text-white/70">
-            This browser can't adjust the sound, so the equaliser is
-            unavailable.
+            {t("This browser can't adjust the sound, so the equaliser is unavailable.")}
           </p>
         )}
         <div className="mb-4 flex items-center gap-3">
           <select
-            aria-label="Equaliser preset"
+            aria-label={t("Equaliser preset")}
             value={eq.preset in EQ_PRESETS ? eq.preset : "Custom"}
             onChange={(e) =>
               EQ_PRESETS[e.target.value] &&
@@ -82,11 +82,11 @@ export function EqualizerSheet({ onClose }: { onClose: () => void }) {
           >
             {Object.keys(EQ_PRESETS).map((p) => (
               <option key={p} value={p}>
-                {p}
+                {t(p)}
               </option>
             ))}
             <option value="Custom" disabled>
-              Custom
+              {t("Custom")}
             </option>
           </select>
           <button
@@ -95,7 +95,7 @@ export function EqualizerSheet({ onClose }: { onClose: () => void }) {
             }
             className="rounded-md px-3 py-1.5 text-sm text-white/80 hover:bg-white/10"
           >
-            Reset
+            {t("Reset")}
           </button>
         </div>
         <div
@@ -135,7 +135,7 @@ export function EqualizerSheet({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <p className="mt-3 text-xs text-white/50">
-          Saved in this browser. ±{EQ_MAX_DB} dB per band.
+          {t("Saved in this browser. ±{max} dB per band.", { max: EQ_MAX_DB })}
         </p>
       </div>
     </div>

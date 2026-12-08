@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { Heart } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { api, unwrap } from "@/api/client";
+import { t } from "@/i18n";
 
 /** What can be a favourite (the heart). */
 export const favoriteTypes = new Set(["movie", "show", "episode", "track", "album", "artist"]);
@@ -59,8 +60,8 @@ export function FavoriteButton({
       type="button"
       onClick={toggle}
       aria-pressed={local}
-      aria-label={local ? `Remove ${item.title} from favourites` : `Add ${item.title} to favourites`}
-      title={local ? "Remove from favourites" : "Add to favourites"}
+      aria-label={local ? t("Remove {title} from favourites", { title: item.title }) : t("Add {title} to favourites", { title: item.title })}
+      title={local ? t("Remove from favourites") : t("Add to favourites")}
       data-testid="favorite-button"
       data-favorite={local}
       className={clsx(

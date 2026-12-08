@@ -1,15 +1,16 @@
 import type { ItemSummary, PlaylistEntry } from "@/api/types";
+import { locale, tk } from "@/i18n";
 
 /** The playlist editor's ways of sorting (MUSIC-29). */
 export type SortKey = "title" | "artist" | "album" | "duration" | "added" | "libraryAdded";
 
 export const sortLabels: Record<SortKey, string> = {
-  title: "Title",
-  artist: "Artist",
-  album: "Album",
-  duration: "Length",
-  added: "Order added",
-  libraryAdded: "Date added to the library",
+  title: tk("Title"),
+  artist: tk("Artist"),
+  album: tk("Album"),
+  duration: tk("Length"),
+  added: tk("Order added"),
+  libraryAdded: tk("Date added to the library"),
 };
 
 /** The sorts a list offers: a collection (kind video, USER-23) has no artists, albums or lengths. */
@@ -19,7 +20,7 @@ export const sortKeysFor = (kind: "audio" | "video"): SortKey[] =>
 /** The artist a row shows: the track's credit, else its album artist (or an episode's show). */
 export const artistOf = (it: ItemSummary) => it.artistCredit ?? it.grandparentTitle ?? "";
 
-const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+const text = (a: string, b: string) => a.localeCompare(b, locale(), { sensitivity: "base", numeric: true });
 
 /**
  * The entries sorted by key (a stable sort: equal ones keep their order). Artist then album keep

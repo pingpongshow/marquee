@@ -5,6 +5,7 @@ import { api, unwrap } from "@/api/client";
 import { meQuery } from "@/api/queries";
 import type { ItemDetail } from "@/api/types";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { timeAgo } from "@/lib/time";
 import { Rating, RatingStars, starsText } from "../music/Rating";
 import { Avatar } from "../users/Avatar";
@@ -27,24 +28,24 @@ export function ItemRatings({ item }: { item: ItemDetail }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-medium tracking-wide text-muted uppercase">Your rating</span>
+        <span className="text-xs font-medium tracking-wide text-muted uppercase">{t("Your rating")}</span>
         <Rating key={item.id} itemId={item.id} value={item.userRating} song={item.type === "track" ? item : undefined} />
       </div>
       {reviewable(item.type) && (
         <button type="button" onClick={open} className="flex items-center gap-2 rounded-md text-left hover:text-text" data-testid="community-rating">
-          <span className="text-xs font-medium tracking-wide text-muted uppercase">Community</span>
+          <span className="text-xs font-medium tracking-wide text-muted uppercase">{t("Community")}</span>
           {c?.count ? (
             <>
-              <RatingStars value={Math.round(c.average)} label={`Community rating ${starsText(c.average)} stars`} testId="community-stars" />
+              <RatingStars value={Math.round(c.average)} label={t("Community rating {stars} stars", { stars: starsText(c.average) })} testId="community-stars" />
               <span className="text-sm text-muted tabular-nums">
-                {starsText(c.average)} · {c.count} rating{c.count === 1 ? "" : "s"}
+                {starsText(c.average)} · {tn("{count} rating", "{count} ratings", c.count)}
               </span>
             </>
           ) : (
-            <span className="text-sm text-muted">Not rated yet</span>
+            <span className="text-sm text-muted">{t("Not rated yet")}</span>
           )}
           <span className="flex items-center gap-1 text-sm text-accent">
-            <MessageSquare className="size-4" aria-hidden /> Ratings & comments
+            <MessageSquare className="size-4" aria-hidden /> {t("Ratings & comments")}
           </span>
         </button>
       )}
@@ -82,40 +83,40 @@ export function Reviews({ item }: { item: ItemDetail }) {
     <section id="ratings" className="mt-10 max-w-3xl scroll-mt-4" aria-labelledby="ratings-title">
       <div className="mb-4 flex flex-wrap items-baseline gap-3">
         <h2 id="ratings-title" className="text-lg font-semibold">
-          Ratings & comments
+          {t("Ratings & comments")}
         </h2>
         {!!list.data?.count && list.data.average !== undefined && (
           <span className="text-sm text-muted tabular-nums">
-            ★ {starsText(list.data.average)} · {list.data.count} rating{list.data.count === 1 ? "" : "s"}
+            ★ {starsText(list.data.average)} · {tn("{count} rating", "{count} ratings", list.data.count)}
           </span>
         )}
       </div>
       <div className="rounded-lg border border-border bg-surface p-4">
         <div className="mb-2 flex items-center gap-3">
-          <span className="text-sm font-medium">Your rating</span>
-          <Rating itemId={item.id} value={item.userRating} size="sm" label="Rate it" song={item.type === "track" ? item : undefined} />
+          <span className="text-sm font-medium">{t("Your rating")}</span>
+          <Rating itemId={item.id} value={item.userRating} size="sm" label={t("Rate it")} song={item.type === "track" ? item : undefined} />
         </div>
         <textarea
-          aria-label="Your comment"
+          aria-label={t("Your comment")}
           value={text}
           maxLength={2000}
           rows={3}
-          placeholder="What did you think?"
+          placeholder={t("What did you think?")}
           onChange={(e) => setDraft(e.target.value)}
           className="w-full resize-y rounded-md border border-border bg-surface-2 p-2 text-sm placeholder:text-faint focus:border-accent focus:outline-none"
         />
         <div className="mt-2 flex items-center gap-2">
           <Button size="sm" variant="primary" disabled={!changed || !text.trim()} loading={save.isPending} onClick={() => save.mutate(text.trim())}>
-            {mine?.comment ? "Save" : "Post"}
+            {mine?.comment ? t("Save") : t("Post")}
           </Button>
           {mine?.comment && (
             <Button size="sm" variant="ghost" loading={save.isPending && !text} onClick={() => save.mutate("")}>
-              <Trash2 className="size-4" /> Delete
+              <Trash2 className="size-4" /> {t("Delete")}
             </Button>
           )}
           {draft !== null && changed && (
             <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           )}
           <span className="ml-auto text-xs text-faint tabular-nums">{text.length}/2000</span>
@@ -124,24 +125,32 @@ export function Reviews({ item }: { item: ItemDetail }) {
       </div>
       {list.isPending && <Spinner />}
       {list.isError && <Alert tone="error">{list.error.message}</Alert>}
-      {list.data && others.length === 0 && <p className="mt-4 text-sm text-muted">No one else has rated this yet.</p>}
+      {list.data && others.length === 0 && <p className="mt-4 text-sm text-muted">{t("No one else has rated this yet.")}</p>}
       {reviews.length > 0 && (
         <ul className="mt-4 divide-y divide-border" data-testid="reviews">
           {reviews.map((r) => (
-            <li key={r.userId} className="flex gap-3 py-3" aria-label={`${r.mine ? "You" : r.userName}${r.rating ? `, ${r.rating / 2} stars` : ""}`}>
+            <li key={r.userId} className="flex gap-3 py-3" aria-label={
+                r.mine
+                  ? r.rating
+                    ? t("You, {stars} stars", { stars: r.rating / 2 })
+                    : t("You")
+                  : r.rating
+                    ? t("{name}, {stars} stars", { name: r.userName, stars: r.rating / 2 })
+                    : r.userName
+              }>
               <Avatar name={r.userName} url={r.avatarUrl} className="size-9 text-sm" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{r.userName}</span>
-                  {r.mine && <span className="rounded bg-accent/15 px-1.5 text-xs text-accent">You</span>}
-                  <RatingStars value={r.rating} label={`${r.rating ? r.rating / 2 : 0} stars`} testId="review-stars" />
+                  {r.mine && <span className="rounded bg-accent/15 px-1.5 text-xs text-accent">{t("You")}</span>}
+                  <RatingStars value={r.rating} label={t("{stars} stars", { stars: r.rating ? r.rating / 2 : 0 })} testId="review-stars" />
                   <span className="text-xs text-faint">{timeAgo(r.updatedAt)}</span>
                   {isAdmin && !r.mine && r.comment && (
                     <button
                       type="button"
                       onClick={() => remove.mutate(r.userId)}
                       className="ml-auto rounded p-1 text-muted hover:text-danger"
-                      aria-label={`Delete ${r.userName}'s comment`}
+                      aria-label={t("Delete {name}'s comment", { name: r.userName })}
                     >
                       <Trash2 className="size-4" />
                     </button>

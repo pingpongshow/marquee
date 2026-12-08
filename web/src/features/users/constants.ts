@@ -1,6 +1,8 @@
+import { tk } from "@/i18n";
+
 export const ratingOptions = [
-  { value: "", label: "No limit" },
-  { value: "TV-Y", label: "TV-Y (all children)" },
+  { value: "", label: tk("No limit") },
+  { value: "TV-Y", label: tk("TV-Y (all children)") },
   { value: "G", label: "G / TV-G" },
   { value: "PG", label: "PG / TV-PG" },
   { value: "PG-13", label: "PG-13 / TV-14" },
@@ -8,7 +10,7 @@ export const ratingOptions = [
 ] as const;
 
 export const remoteQualityOptions = [
-  { value: 0, label: "Server default (automatic)" },
+  { value: 0, label: tk("Server default (automatic)") },
   { value: 12000, label: "1080p · 12 Mbps" },
   { value: 8000, label: "1080p · 8 Mbps" },
   { value: 4000, label: "720p · 4 Mbps" },
@@ -17,19 +19,24 @@ export const remoteQualityOptions = [
 ];
 
 export const localQualityOptions = [
-  { value: 0, label: "Original (no transcoding)" },
+  { value: 0, label: tk("Original (no transcoding)") },
   ...remoteQualityOptions.slice(1),
 ];
 
+/** Audio and subtitle languages offered, by ISO 639-2 code ("" is the default); show with languageName(). */
 export const languageOptions = [
-  ["", "Default"],
-  ["eng", "English"],
-  ["jpn", "Japanese"],
-  ["spa", "Spanish"],
-  ["fre", "French"],
-  ["ger", "German"],
-  ["ita", "Italian"],
-  ["kor", "Korean"],
-  ["chi", "Chinese"],
-  ["por", "Portuguese"],
+  "",
+  "eng",
+  "jpn",
+  "spa",
+  "fre",
+  "ger",
+  "ita",
+  "kor",
+  "chi",
+  "por",
+  "dut",
+  "pol",
+  "rus",
+  "ukr", "tgl",
 ] as const;

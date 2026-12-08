@@ -7,6 +7,7 @@ import { api, imageUrl, unwrap } from "@/api/client";
 import { playlistItemsQuery, playlistQuery } from "@/api/queries";
 import type { Playlist, PlaylistEntry } from "@/api/types";
 import { Alert, Button, Dialog, Input, Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { formatDuration, formatTrackTime } from "../browse/format";
 import { CollectionPage } from "./CollectionPage";
 import { PictureDialog } from "./Picture";
@@ -114,20 +115,20 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
   return (
     <div className="p-6 lg:p-8">
       <Link to="/playlists" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ChevronLeft className="size-4" aria-hidden /> Playlists
+        <ChevronLeft className="size-4" aria-hidden /> {t("Playlists")}
       </Link>
       <header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end">
         <PlaylistMosaic playlist={p} size={400} className="size-48 shadow-xl" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-faint uppercase">
             {p.rules && <Sparkles className="size-3.5 text-accent" aria-hidden />}
-            {p.rules ? "Smart playlist" : "Playlist"}
+            {p.rules ? t("Smart playlist") : t("Playlist")}
           </div>
           {renaming === null ? (
             <h1 className="mt-1 flex items-center gap-2 text-3xl font-bold">
               <span className="truncate">{p.title}</span>
               {!p.readOnly && (
-                <button onClick={() => setRenaming(p.title)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Rename playlist">
+                <button onClick={() => setRenaming(p.title)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Rename playlist")}>
                   <Pencil className="size-4" />
                 </button>
               )}
@@ -140,17 +141,17 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
                 if (renaming.trim()) rename.mutate(renaming.trim());
               }}
             >
-              <Input aria-label="Playlist name" autoFocus value={renaming} maxLength={200} onChange={(e) => setRenaming(e.target.value)} />
+              <Input aria-label={t("Playlist name")} autoFocus value={renaming} maxLength={200} onChange={(e) => setRenaming(e.target.value)} />
               <Button type="submit" variant="primary" loading={rename.isPending}>
-                Save
+                {t("Save")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </form>
           )}
           <div className="mt-2 text-sm text-muted">
-            {p.itemCount} tracks · {formatDuration(p.durationMs)}
+            {tn("{count} track", "{count} tracks", p.itemCount)} · {formatDuration(p.durationMs)}
           </div>
           {(p.readOnly || sharedText(p)) && (
             <div className="mt-1 flex items-center gap-1.5 text-sm text-muted" data-testid="playlist-sharing-note">
@@ -160,14 +161,14 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             <Button variant="primary" disabled={!items.length} onClick={() => play(0)}>
-              <Play className="size-4 fill-current" /> Play
+              <Play className="size-4 fill-current" /> {t("Play")}
             </Button>
             <Button disabled={!items.length} onClick={() => play(0, true)}>
-              <Shuffle className="size-4" /> Shuffle
+              <Shuffle className="size-4" /> {t("Shuffle")}
             </Button>
             {p.rules && !p.readOnly && (
               <Button variant="ghost" onClick={() => setEditingRules(p.rules!)}>
-                <Sparkles className="size-4" /> Edit rules
+                <Sparkles className="size-4" /> {t("Edit rules")}
               </Button>
             )}
             {!fixedTracks && (
@@ -177,33 +178,33 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
                 className="inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
                 data-testid="edit-playlist"
               >
-                <ListChecks className="size-4" /> Edit tracks
+                <ListChecks className="size-4" /> {t("Edit tracks")}
               </Link>
             )}
             <Button variant="ghost" onClick={() => setCombining(true)}>
-              <Combine className="size-4" /> Combine
+              <Combine className="size-4" /> {t("Combine")}
             </Button>
             <PinToHomeButton kind="playlist" id={id} />
             {!p.readOnly && (
               <Button variant="ghost" onClick={() => setSharing(true)}>
-                <Share2 className="size-4" /> Share
+                <Share2 className="size-4" /> {t("Share")}
               </Button>
             )}
             {!p.readOnly && (
               <Button variant="ghost" onClick={() => setPicturing(true)}>
-                <ImagePlus className="size-4" /> Change picture
+                <ImagePlus className="size-4" /> {t("Change picture")}
               </Button>
             )}
             <Button variant="ghost" onClick={() => setFiling(true)}>
-              <FolderInput className="size-4" /> Folder
+              <FolderInput className="size-4" /> {t("Folder")}
             </Button>
             {p.readOnly ? (
               <Button variant="ghost" onClick={() => setRemoving(true)}>
-                <Trash2 className="size-4" /> Remove
+                <Trash2 className="size-4" /> {t("Remove")}
               </Button>
             ) : (
               <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
-                <Trash2 className="size-4" /> Delete
+                <Trash2 className="size-4" /> {t("Delete")}
               </Button>
             )}
           </div>
@@ -213,7 +214,11 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
       {entries.isPending && <Spinner />}
       {list.length === 0 && entries.isSuccess && (
         <p className="text-muted">
-          {p.readOnly ? "This playlist is empty." : p.rules ? "No tracks match these rules yet. Try loosening them with “Edit rules”." : "This playlist is empty. Use “Add to playlist” on songs, albums or artists."}
+          {p.readOnly
+            ? t("This playlist is empty.")
+            : p.rules
+              ? t("No tracks match these rules yet. Try loosening them with “Edit rules”.")
+              : t("This playlist is empty. Use “Add to playlist” on songs, albums or artists.")}
         </p>
       )}
       <ol className="empty:hidden divide-y divide-border rounded-lg border border-border bg-surface">
@@ -258,14 +263,14 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
                 </span>
               </button>
               <Link to="/item/$itemId" params={{ itemId: String(it.parentId ?? it.id) }} className="hidden text-xs text-muted hover:underline md:block">
-                Album
+                {t("Album")}
               </Link>
               <RowFavorite item={it} />
               <RowRating item={it} className="max-sm:hidden" />
               <TrackRadioButton item={it} />
               <span className="w-14 shrink-0 text-right text-sm text-muted tabular-nums max-sm:hidden">{formatTrackTime(it.durationMs)}</span>
               <ItemMenu item={it} />
-              <button hidden={fixedTracks} onClick={() => remove.mutate(e.entryId)} className="rounded p-1 text-muted opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100" aria-label={`Remove ${it.title}`}>
+              <button hidden={fixedTracks} onClick={() => remove.mutate(e.entryId)} className="rounded p-1 text-muted opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100" aria-label={t("Remove {title}", { title: it.title })}>
                 <X className="size-4" />
               </button>
             </li>
@@ -276,14 +281,14 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
         open={!!editingRules}
         wide
         onClose={() => setEditingRules(null)}
-        title="Smart playlist rules"
+        title={t("Smart playlist rules")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditingRules(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="primary" disabled={!editingRules || !rulesValid(editingRules)} loading={saveRules.isPending} onClick={() => editingRules && saveRules.mutate(editingRules)}>
-              Save
+              {t("Save")}
             </Button>
           </>
         }
@@ -294,19 +299,19 @@ function MusicPlaylistPage({ playlist: p }: { playlist: Playlist }) {
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Delete playlist?"
+        title={t("Delete playlist?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="danger" loading={del.isPending} onClick={() => del.mutate()}>
-              Delete
+              {t("Delete")}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-muted">“{p.title}” will be deleted. The media in it isn’t affected.</p>
+        <p className="text-sm text-muted">{t("“{title}” will be deleted. The media in it isn’t affected.", { title: p.title })}</p>
       </Dialog>
       {picturing && <PictureDialog playlist={p} onClose={() => setPicturing(false)} />}
       {filing && <MoveToFolderDialog playlist={p} onClose={() => setFiling(false)} />}

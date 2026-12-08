@@ -5,31 +5,32 @@ import { api, unwrap } from "@/api/client";
 import type { BazarrCandidate } from "@/api/types";
 import { Alert, Button, Dialog, Select, Spinner } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { t, tk } from "@/i18n";
 
 /** Common subtitle languages, as Bazarr's ISO 639-1 codes. */
 const bazarrLanguages: [string, string][] = [
-  ["en", "English"],
-  ["es", "Spanish"],
-  ["fr", "French"],
-  ["de", "German"],
-  ["it", "Italian"],
-  ["pt", "Portuguese"],
-  ["nl", "Dutch"],
-  ["sv", "Swedish"],
-  ["no", "Norwegian"],
-  ["da", "Danish"],
-  ["fi", "Finnish"],
-  ["pl", "Polish"],
-  ["ru", "Russian"],
-  ["uk", "Ukrainian"],
-  ["el", "Greek"],
-  ["tr", "Turkish"],
-  ["ar", "Arabic"],
-  ["he", "Hebrew"],
-  ["hi", "Hindi"],
-  ["ja", "Japanese"],
-  ["ko", "Korean"],
-  ["zh", "Chinese"],
+  ["en", tk("English")],
+  ["es", tk("Spanish")],
+  ["fr", tk("French")],
+  ["de", tk("German")],
+  ["it", tk("Italian")],
+  ["pt", tk("Portuguese")],
+  ["nl", tk("Dutch")],
+  ["sv", tk("Swedish")],
+  ["no", tk("Norwegian")],
+  ["da", tk("Danish")],
+  ["fi", tk("Finnish")],
+  ["pl", tk("Polish")],
+  ["ru", tk("Russian")],
+  ["uk", tk("Ukrainian")],
+  ["el", tk("Greek")],
+  ["tr", tk("Turkish")],
+  ["ar", tk("Arabic")],
+  ["he", tk("Hebrew")],
+  ["hi", tk("Hindi")],
+  ["ja", tk("Japanese")],
+  ["ko", tk("Korean")],
+  ["zh", tk("Chinese")],
 ];
 
 export const bazarrStatusQuery = (itemId: number) => ({
@@ -46,7 +47,7 @@ export const bazarrStatusQuery = (itemId: number) => ({
 function useAfterRequested(itemId: number, onRequested?: () => void) {
   const qc = useQueryClient();
   return () => {
-    toast("Bazarr is fetching the subtitle. It'll appear in a moment.");
+    toast(t("Bazarr is fetching the subtitle. It'll appear in a moment."));
     onRequested?.();
     for (const ms of [20_000, 40_000])
       window.setTimeout(() => {
@@ -115,28 +116,30 @@ export function BazarrSection({ itemId, onRequested }: { itemId: number; onReque
       {s.managed && (
         <>
           {s.languages.length > 0 && (
-            <ul className="space-y-1" aria-label="Bazarr languages">
+            <ul className="space-y-1" aria-label={t("Bazarr languages")}>
               {s.languages.map((l) => {
                 const key = `${l.code2}-${l.forced}-${l.hi}`;
-                const label = `${l.name}${l.forced ? " (forced)" : ""}${l.hi ? " (SDH)" : ""}`;
+                let label = l.name;
+                if (l.forced) label = t("{language} (forced)", { language: label });
+                if (l.hi) label = t("{language} (SDH)", { language: label });
                 return (
                   <li key={key} className="flex items-center gap-3 rounded-md px-2 py-1 text-sm">
                     <span className="min-w-0 flex-1 truncate">{label}</span>
                     {l.have ? (
                       <span className="flex items-center gap-1 text-success">
-                        <Check className="size-4" aria-hidden /> Have it
+                        <Check className="size-4" aria-hidden /> {t("Have it")}
                       </span>
                     ) : (
                       <>
-                        <span className="text-xs text-muted">Wanted</span>
+                        <span className="text-xs text-muted">{t("Wanted")}</span>
                         <Button
                           size="sm"
-                          aria-label={`Download ${label}`}
+                          aria-label={t("Download {name}", { name: label })}
                           loading={download.isPending && download.variables?.key === key}
                           disabled={download.isPending}
                           onClick={() => download.mutate({ language: l.code2, forced: l.forced, hi: l.hi, key })}
                         >
-                          <Download className="size-4" /> Download
+                          <Download className="size-4" /> {t("Download")}
                         </Button>
                       </>
                     )}
@@ -147,10 +150,10 @@ export function BazarrSection({ itemId, onRequested }: { itemId: number; onReque
           )}
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-44">
-              <Select aria-label="Another language" className="h-8" value={other} onChange={(e) => setOther(e.target.value)}>
+              <Select aria-label={t("Another language")} className="h-8" value={other} onChange={(e) => setOther(e.target.value)}>
                 {bazarrLanguages.map(([code, name]) => (
                   <option key={code} value={code}>
-                    {name}
+                    {t(name)}
                   </option>
                 ))}
               </Select>
@@ -161,23 +164,25 @@ export function BazarrSection({ itemId, onRequested }: { itemId: number; onReque
               disabled={download.isPending}
               onClick={() => download.mutate({ language: other, key: "other" })}
             >
-              <Download className="size-4" /> Download this language
+              <Download className="size-4" /> {t("Download this language")}
             </Button>
             <Button size="sm" variant="ghost" className="ml-auto" loading={search.isPending} onClick={() => search.mutate()}>
-              <Search className="size-4" /> Search all providers
+              <Search className="size-4" /> {t("Search all providers")}
             </Button>
           </div>
           {search.isPending && (
             <div className="space-y-1" role="status">
-              <p className="text-sm text-muted">Asking Bazarr's providers… this can take up to a minute ({elapsed} s).</p>
+              <p className="text-sm text-muted">
+                {t("Asking Bazarr's providers… this can take up to a minute ({seconds} s).", { seconds: elapsed })}
+              </p>
               <div className="h-1 overflow-hidden rounded-full bg-surface-3">
                 <div className="h-full bg-accent transition-[width] duration-1000" style={{ width: `${Math.min(100, (elapsed / 60) * 100)}%` }} />
               </div>
             </div>
           )}
-          {search.data?.length === 0 && <p className="text-sm text-muted">Bazarr's providers found nothing.</p>}
+          {search.data?.length === 0 && <p className="text-sm text-muted">{t("Bazarr's providers found nothing.")}</p>}
           {!!search.data?.length && (
-            <ul className="max-h-72 space-y-1 overflow-y-auto" aria-label="Bazarr results">
+            <ul className="max-h-72 space-y-1 overflow-y-auto" aria-label={t("Bazarr results")}>
               {search.data.map((c) => (
                 <li key={`${c.provider}-${c.subtitle}`} className="flex items-center gap-3 rounded-md p-2 hover:bg-surface-2">
                   <span className="min-w-0 flex-1">
@@ -187,23 +192,23 @@ export function BazarrSection({ itemId, onRequested }: { itemId: number; onReque
                     <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
                       <span>{c.provider}</span>
                       <span>{c.language}</span>
-                      <span>Score {c.score}</span>
+                      <span>{t("Score {score}", { score: c.score })}</span>
                       {c.hi && (
                         <span className="flex items-center gap-1">
-                          <Ear className="size-3.5" /> SDH
+                          <Ear className="size-3.5" /> {t("SDH")}
                         </span>
                       )}
-                      {c.forced && <span>Forced</span>}
+                      {c.forced && <span>{t("Forced")}</span>}
                     </span>
                   </span>
                   <Button
                     size="sm"
-                    aria-label={`Download from ${c.provider}: ${c.release || c.subtitle}`}
+                    aria-label={t("Download from {provider}: {release}", { provider: c.provider, release: c.release || c.subtitle })}
                     loading={pick.isPending && pick.variables?.subtitle === c.subtitle}
                     disabled={pick.isPending}
                     onClick={() => pick.mutate(c)}
                   >
-                    <Download className="size-4" /> Download
+                    <Download className="size-4" /> {t("Download")}
                   </Button>
                 </li>
               ))}
@@ -219,9 +224,9 @@ export function BazarrSection({ itemId, onRequested }: { itemId: number; onReque
 export function BazarrDialog({ itemId, title, onClose }: { itemId: number; title: string; onClose: () => void }) {
   const status = useQuery(bazarrStatusQuery(itemId));
   return (
-    <Dialog open wide onClose={onClose} title={`Subtitles for ${title}`}>
+    <Dialog open wide onClose={onClose} title={t("Subtitles for {title}", { title })}>
       {status.isPending && <Spinner />}
-      {status.data && !status.data.managed && !status.data.error && <p className="text-sm text-muted">Bazarr doesn't manage this title.</p>}
+      {status.data && !status.data.managed && !status.data.error && <p className="text-sm text-muted">{t("Bazarr doesn't manage this title.")}</p>}
       <BazarrSection itemId={itemId} />
     </Dialog>
   );

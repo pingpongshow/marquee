@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "./schema.gen";
+import { locale } from "../i18n";
 
 const TOKEN_KEY = "marquee.token";
 const CLIENT_ID_KEY = "marquee.clientId";
@@ -111,6 +112,8 @@ export function endsSession(sentAuthorization: string | null, current: string | 
 const authMiddleware: Middleware = {
   onRequest({ request }) {
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
+    // Text the server writes (errors, row titles) comes back in the app's language.
+    request.headers.set("Accept-Language", locale());
     return request;
   },
   async onResponse({ response, request }) {

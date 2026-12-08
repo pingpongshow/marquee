@@ -7,6 +7,7 @@ import { api, imageUrl, personPhotoUrl, unwrap } from "@/api/client";
 import { itemChildrenQuery, itemQuery, meQuery } from "@/api/queries";
 import type { Credit, FileProblem, ItemDetail, ItemSummary, MediaStream } from "@/api/types";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t, tk, tn } from "@/i18n";
 import { PinToHomeButton } from "../home/EditHome";
 import { describeRules, SmartRulesDialog } from "./SmartCollection";
 import { useMusicState } from "../player/MusicPlayer";
@@ -32,7 +33,7 @@ function Breadcrumbs({ item }: { item: ItemDetail }) {
   if (item.parentId) crumbs.push({ id: item.parentId, title: item.parentTitle ?? "" });
   if (!crumbs.length) return null;
   return (
-    <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1 text-sm text-muted">
+    <nav aria-label={t("Breadcrumb")} className="mb-2 flex items-center gap-1 text-sm text-muted">
       {crumbs.map((c) => (
         <span key={c.id} className="flex items-center gap-1">
           <Link to="/item/$itemId" params={{ itemId: String(c.id) }} className="hover:text-text">
@@ -48,14 +49,16 @@ function Breadcrumbs({ item }: { item: ItemDetail }) {
 function streamLabel(s: MediaStream) {
   if (s.kind === "video") return [s.height ? `${s.height}p` : "", s.codec.toUpperCase(), s.bitDepth === 10 ? "10-bit" : "", s.frameRate ? `${s.frameRate} fps` : ""].filter(Boolean).join(" · ");
   if (s.kind === "audio")
-    return [trackLanguage(s), s.codec.toUpperCase(), s.channelLayout ?? (s.channels ? `${s.channels} ch` : ""), s.title ?? ""].filter(Boolean).join(" · ");
-  return [trackLanguage(s), s.codec.toUpperCase(), s.forced ? "Forced" : "", s.hearingImpaired ? "SDH" : "", s.external ? "External" : "", s.title ?? ""].filter(Boolean).join(" · ");
+    return [trackLanguage(s), s.codec.toUpperCase(), s.channelLayout ?? (s.channels ? t("{channels} ch", { channels: s.channels }) : ""), s.title ?? ""].filter(Boolean).join(" · ");
+  return [trackLanguage(s), s.codec.toUpperCase(), s.forced ? t("Forced") : "", s.hearingImpaired ? t("SDH") : "", s.external ? t("External") : "", s.title ?? ""].filter(Boolean).join(" · ");
 }
 
 const problemText: Record<FileProblem["check"], string> = {
-  frameTiming: "Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired.",
-  unplayable: "The file is damaged and may not play properly.",
+  frameTiming: tk("Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired."),
+  unplayable: tk("The file is damaged and may not play properly."),
 };
+
+const streamKinds: Record<MediaStream["kind"], string> = { video: tk("Video"), audio: tk("Audio"), subtitle: tk("Subtitle") };
 
 /** What Library Health found wrong with this title's files (admins only: the server sends
  * problems to them alone), with a link to the check that can fix it. */
@@ -68,10 +71,10 @@ function FileProblems({ item }: { item: ItemDetail }) {
         <div key={i} className="flex gap-2.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
           <div className="min-w-0 space-y-0.5">
-            <div>{problemText[p.check]}</div>
+            <div>{t(problemText[p.check])}</div>
             <div className="text-xs text-muted">{p.detail}</div>
             <Link to="/settings/$section" params={{ section: "library-health" }} hash={`check-${p.check}`} className="inline-block pt-0.5 text-xs font-medium text-accent hover:underline">
-              {p.check === "frameTiming" ? "Repair in Library Health" : "Open in Library Health"}
+              {p.check === "frameTiming" ? t("Repair in Library Health") : t("Open in Library Health")}
             </Link>
           </div>
         </div>
@@ -84,11 +87,11 @@ function MediaInfo({ item, isAdmin }: { item: ItemDetail; isAdmin: boolean }) {
   if (!item.versions.length) return null;
   return (
     <details className="mt-8 rounded-lg border border-border bg-surface">
-      <summary className="cursor-pointer px-5 py-3 text-sm font-medium">Media info</summary>
+      <summary className="cursor-pointer px-5 py-3 text-sm font-medium">{t("Media info")}</summary>
       <div className="space-y-5 border-t border-border px-5 py-4 text-sm">
         {item.versions.map((v, vi) => (
           <div key={v.id} className="space-y-3">
-            {item.versions.length > 1 && <div className="font-semibold">{v.label || `Version ${vi + 1}`}</div>}
+            {item.versions.length > 1 && <div className="font-semibold">{v.label || t("Version {number}", { number: vi + 1 })}</div>}
             {v.files.map((f) => (
               <div key={f.id} className="space-y-2">
                 {isAdmin && f.path && <div className="font-mono text-xs break-all text-muted">{f.path}</div>}
@@ -96,7 +99,7 @@ function MediaInfo({ item, isAdmin }: { item: ItemDetail; isAdmin: boolean }) {
                   {[f.container?.toUpperCase(), f.width && f.height ? `${f.width}×${f.height}` : "", f.bitrateKbps ? `${(f.bitrateKbps / 1000).toFixed(1)} Mbps` : "", formatBytes(f.size), f.hdrFormat?.toUpperCase().replace("_", " ")]
                     .filter(Boolean)
                     .join(" · ")}
-                  {!f.available && <span className="ml-2 text-danger">File unavailable</span>}
+                  {!f.available && <span className="ml-2 text-danger">{t("File unavailable")}</span>}
                 </div>
                 {f.problems?.map((p, i) => (
                   <div key={i} className="flex items-center gap-1.5 text-accent">
@@ -106,7 +109,7 @@ function MediaInfo({ item, isAdmin }: { item: ItemDetail; isAdmin: boolean }) {
                 <ul className="space-y-1">
                   {f.streams.map((s) => (
                     <li key={s.id} className="flex gap-3">
-                      <span className="w-20 shrink-0 text-xs tracking-wide text-faint uppercase">{s.kind}</span>
+                      <span className="w-20 shrink-0 text-xs tracking-wide text-faint uppercase">{streamKinds[s.kind] ? t(streamKinds[s.kind]) : s.kind}</span>
                       <span>{streamLabel(s)}</span>
                     </li>
                   ))}
@@ -128,10 +131,10 @@ function Tracks({ item }: { item: ItemDetail }) {
   const subs = subtitleLanguages(streams);
   return (
     <dl className="mt-5 grid max-w-3xl grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm" data-testid="tracks">
-      <dt className="text-faint">Audio</dt>
-      <dd className="space-y-0.5">{audio.length ? audio.map((a) => <div key={a}>{a}</div>) : <span className="text-muted">None</span>}</dd>
-      <dt className="text-faint">Subtitles</dt>
-      <dd className={subs.length ? "" : "text-muted"}>{subs.length ? subs.join(", ") : "None"}</dd>
+      <dt className="text-faint">{t("Audio")}</dt>
+      <dd className="space-y-0.5">{audio.length ? audio.map((a) => <div key={a}>{a}</div>) : <span className="text-muted">{t("None")}</span>}</dd>
+      <dt className="text-faint">{t("Subtitles")}</dt>
+      <dd className={subs.length ? "" : "text-muted"}>{subs.length ? subs.join(", ") : t("None")}</dd>
     </dl>
   );
 }
@@ -139,11 +142,11 @@ function Tracks({ item }: { item: ItemDetail }) {
 function RatingBadges({ item }: { item: ItemDetail }) {
   const r = item.ratings;
   const badges: { label: string; value: string; title: string }[] = [];
-  if (r?.imdb) badges.push({ label: "IMDb", value: r.imdb.toFixed(1), title: r.imdbVotes ? `${r.imdbVotes.toLocaleString()} votes` : "IMDb rating" });
-  if (r?.rottenTomatoes != null) badges.push({ label: r.rottenTomatoes >= 60 ? "🍅" : "🤢", value: `${r.rottenTomatoes}%`, title: "Rotten Tomatoes critics" });
+  if (r?.imdb) badges.push({ label: "IMDb", value: r.imdb.toFixed(1), title: r.imdbVotes ? tn("{count} vote", "{count} votes", r.imdbVotes) : t("IMDb rating") });
+  if (r?.rottenTomatoes != null) badges.push({ label: r.rottenTomatoes >= 60 ? "🍅" : "🤢", value: `${r.rottenTomatoes}%`, title: t("Rotten Tomatoes critics") });
   if (r?.metacritic != null) badges.push({ label: "Metacritic", value: String(r.metacritic), title: "Metacritic" });
-  if (r?.anilist != null) badges.push({ label: "AniList", value: `${r.anilist}%`, title: "AniList average score" });
-  if (item.audienceRating) badges.push({ label: "TMDB", value: item.audienceRating.toFixed(1), title: "TMDB user score" });
+  if (r?.anilist != null) badges.push({ label: "AniList", value: `${r.anilist}%`, title: t("AniList average score") });
+  if (item.audienceRating) badges.push({ label: "TMDB", value: item.audienceRating.toFixed(1), title: t("TMDB user score") });
   if (!badges.length) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2">
@@ -169,7 +172,7 @@ function Cast({ credits }: { credits: Credit[] }) {
             const people = crew.filter((c) => c.role === role).slice(0, 4);
             return people.length ? (
               <div key={role}>
-                <span className="text-faint capitalize">{role === "writer" ? "Writers" : role + (people.length > 1 ? "s" : "")}</span>{" "}
+                <span className="text-faint capitalize">{role === "writer" ? t("Writers") : role === "director" ? tn("Director", "Directors", people.length) : tn("Creator", "Creators", people.length)}</span>{" "}
                 {people.map((c, i) => (
                   <span key={c.personId}>
                     {i > 0 && ", "}
@@ -185,7 +188,7 @@ function Cast({ credits }: { credits: Credit[] }) {
       )}
       {people.length > 0 && (
         <>
-          <h2 className="mb-4 text-lg font-semibold">Cast</h2>
+          <h2 className="mb-4 text-lg font-semibold">{t("Cast")}</h2>
           <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
             {people.map((c) => (
               <li key={c.personId} className="w-24 shrink-0 text-center">
@@ -213,7 +216,7 @@ function Children({ item }: { item: ItemDetail }) {
   const showQuality = useShowAudioQuality();
   if (!children.data?.items.length) return null;
   const list = children.data.items;
-  const heading = { show: "Seasons", season: "Episodes", artist: "Albums", album: "Tracks", collection: "In this collection" }[item.type as string] ?? "Contents";
+  const heading = { show: t("Seasons"), season: t("Episodes"), artist: t("Albums"), album: t("Tracks"), collection: t("In this collection") }[item.type as string] ?? t("Contents");
 
   if (item.type === "artist")
     return (
@@ -294,13 +297,13 @@ function Children({ item }: { item: ItemDetail }) {
 function EpisodeWatchState({ episode: e }: { episode: ItemSummary }) {
   if ((e.viewOffsetMs ?? 0) > 0 && e.durationMs)
     return (
-      <span className="h-1 w-12 shrink-0 overflow-hidden rounded bg-surface-3" title="In progress" data-testid="episode-progress">
+      <span className="h-1 w-12 shrink-0 overflow-hidden rounded bg-surface-3" title={t("In progress")} data-testid="episode-progress">
         <span className="block h-full bg-accent" style={{ width: `${Math.min(100, ((e.viewOffsetMs ?? 0) / e.durationMs) * 100)}%` }} />
       </span>
     );
   if (isWatched(e))
     return (
-      <span className="shrink-0 text-success" title="Watched" aria-label="Watched" data-testid="episode-watched">
+      <span className="shrink-0 text-success" title={t("Watched")} aria-label={t("Watched")} data-testid="episode-watched">
         <Check className="size-4" />
       </span>
     );
@@ -325,14 +328,14 @@ function CardGrid({ list }: { list: ItemSummary[] }) {
 
 /** Sections of an artist's releases, by MusicBrainz release type (META-3). */
 const releaseSections: [string, string[]][] = [
-  ["Albums", ["album", ""]],
-  ["Singles & EPs", ["ep", "single"]],
-  ["Live Albums", ["live"]],
-  ["Compilations", ["compilation"]],
-  ["Soundtracks", ["soundtrack"]],
-  ["Remixes", ["remix"]],
-  ["Demos", ["demo"]],
-  ["Other", ["other"]],
+  [tk("Albums"), ["album", ""]],
+  [tk("Singles & EPs"), ["ep", "single"]],
+  [tk("Live Albums"), ["live"]],
+  [tk("Compilations"), ["compilation"]],
+  [tk("Soundtracks"), ["soundtrack"]],
+  [tk("Remixes"), ["remix"]],
+  [tk("Demos"), ["demo"]],
+  [tk("Other"), ["other"]],
 ];
 
 function ArtistReleases({ list }: { list: ItemSummary[] }) {
@@ -341,15 +344,15 @@ function ArtistReleases({ list }: { list: ItemSummary[] }) {
     .filter(([, l]) => l.length > 0);
   return groups.map(([title, l]) => (
     <section key={title} className="mt-10">
-      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{t(title)}</h2>
       <CardGrid list={l} />
     </section>
   ));
 }
 
 const extraNames: Record<string, string> = {
-  trailer: "Trailer", featurette: "Featurette", behind_the_scenes: "Behind the scenes", deleted_scene: "Deleted scene",
-  interview: "Interview", scene: "Scene", short: "Short", other: "Extra",
+  trailer: tk("Trailer"), featurette: tk("Featurette"), behind_the_scenes: tk("Behind the scenes"), deleted_scene: tk("Deleted scene"),
+  interview: tk("Interview"), scene: tk("Scene"), short: tk("Short"), other: tk("Extra"),
 };
 
 /** Trailers, featurettes and other extras (LIB-8); they play like any video. */
@@ -357,7 +360,7 @@ function Extras({ item }: { item: ItemDetail }) {
   if (!item.extras?.length) return null;
   return (
     <section className="mt-10">
-      <h2 className="mb-4 text-lg font-semibold">Extras</h2>
+      <h2 className="mb-4 text-lg font-semibold">{t("Extras")}</h2>
       <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
         {item.extras.map((x) => (
           <li key={x.id} className="w-60 shrink-0">
@@ -365,7 +368,7 @@ function Extras({ item }: { item: ItemDetail }) {
               <Poster item={x} shape="wide" width={300} className="group-hover:ring-2 group-hover:ring-accent" />
               <div className="mt-2 truncate text-sm font-medium">{x.title}</div>
               <div className="truncate text-xs text-muted">
-                {extraNames[x.extraType ?? "other"]}
+                {t(extraNames[x.extraType ?? "other"] ?? "")}
                 {x.durationMs ? ` · ${formatTrackTime(x.durationMs)}` : ""}
               </div>
             </Link>
@@ -421,7 +424,7 @@ function Related({ item }: { item: ItemDetail }) {
   const square = music;
   return (
     <section className="mt-10">
-      <h2 className="mb-4 text-lg font-semibold">{square ? "Sounds like this" : "More like this"}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{square ? t("Sounds like this") : t("More like this")}</h2>
       <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
         {related.data.map((r) => (
           <li key={r.id} className="w-36 shrink-0">
@@ -447,7 +450,7 @@ export function ItemPage() {
   const d = item.data;
   const square = d.type === "album" || d.type === "artist" || d.type === "track";
   const meta = [
-    d.type === "episode" && d.parentTitle ? `${d.parentTitle} · Episode ${d.index}` : "",
+    d.type === "episode" && d.parentTitle ? `${d.parentTitle} · ${t("Episode {number}", { number: d.index })}` : "",
     d.year ? String(d.year) : "",
     d.contentRating ?? "",
     formatDuration(d.durationMs),
@@ -473,7 +476,7 @@ export function ItemPage() {
           <Breadcrumbs item={d} />
           {d.smartRules && (
             <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-faint uppercase">
-              <Sparkles className="size-3.5 text-accent" aria-hidden /> Smart collection
+              <Sparkles className="size-3.5 text-accent" aria-hidden /> {t("Smart collection")}
             </div>
           )}
           <h1 className="text-3xl font-bold">{d.title}</h1>
@@ -493,7 +496,7 @@ export function ItemPage() {
             {d.type === "collection" && <PinToHomeButton kind="collection" id={d.id} />}
             {d.smartRules && me.data?.isAdmin && (
               <Button variant="ghost" onClick={() => setEditingRules(true)}>
-                <Sparkles className="size-4" /> Edit rules
+                <Sparkles className="size-4" /> {t("Edit rules")}
               </Button>
             )}
           </div>
@@ -502,7 +505,7 @@ export function ItemPage() {
           {d.tagline && <p className="mt-4 text-lg text-muted italic">{d.tagline}</p>}
           {!d.available && (
             <div className="mt-4 flex items-center gap-2 text-sm text-danger">
-              <AlertTriangle className="size-4" aria-hidden /> The files for this item are currently unavailable.
+              <AlertTriangle className="size-4" aria-hidden /> {t("The files for this item are currently unavailable.")}
             </div>
           )}
           <FileProblems item={d} />
@@ -512,7 +515,7 @@ export function ItemPage() {
             (d.matchState === "unmatched" || d.matchState === "failed") &&
             (d.type === "movie" || d.type === "show") && (
               <p className="mt-5 text-sm text-faint">
-                {d.matchState === "failed" ? "No metadata match found. Use ⋯ → Fix match to choose the right title." : "Not matched yet. Add a TMDB API key in Settings → Metadata."}
+                {d.matchState === "failed" ? t("No metadata match found. Use ⋯ → Fix match to choose the right title.") : t("Not matched yet. Add a TMDB API key in Settings → Metadata.")}
               </p>
             )
           )}
@@ -542,9 +545,9 @@ function NotInterestedNote({ itemId }: { itemId: number }) {
   });
   return (
     <p className="mt-3 text-sm text-muted">
-      You said you're not interested, so it isn't suggested to you.{" "}
+      {t("You said you're not interested, so it isn't suggested to you.")}{" "}
       <button className="text-accent hover:underline" onClick={() => undo.mutate()} disabled={undo.isPending}>
-        Suggest it again
+        {t("Suggest it again")}
       </button>
     </p>
   );

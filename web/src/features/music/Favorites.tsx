@@ -5,6 +5,7 @@ import { Play, Shuffle } from "lucide-react";
 import { useState } from "react";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t, tk, tn } from "@/i18n";
 import { ItemMenu } from "../browse/ItemMenu";
 import { Poster } from "../browse/Poster";
 import { formatTrackTime, subtitleFor } from "../browse/format";
@@ -15,14 +16,14 @@ import { TrackRadioButton } from "./RadioButtons";
 import { CommunityScore, RatingStars, RowRating } from "./Rating";
 
 const tabs: { kind: FavoriteKind; label: string }[] = [
-  { kind: "track", label: "Songs" },
-  { kind: "album", label: "Albums" },
-  { kind: "artist", label: "Artists" },
+  { kind: "track", label: tk("Songs") },
+  { kind: "album", label: tk("Albums") },
+  { kind: "artist", label: tk("Artists") },
 ];
 
 const sources: { source: FavoriteSource; label: string }[] = [
-  { source: "hearts", label: "Favourites" },
-  { source: "rated", label: "Rated 4★+" },
+  { source: "hearts", label: tk("Favourites") },
+  { source: "rated", label: tk("Rated 4★+") },
 ];
 
 /**
@@ -35,51 +36,52 @@ export function FavoritesPage({ libraryId, name }: { libraryId: number; name: st
   const list = useQuery(favoritesQuery(libraryId, kind, 500, source));
   const music = useMusicState();
   const items = list.data?.items ?? [];
-  const what = kind === "track" ? "Songs" : kind === "album" ? "Albums" : "Artists";
-  const playSource = source === "hearts" ? "Favourite songs" : "Rated 4★+";
+  const playSource = source === "hearts" ? t("Favourite songs") : t("Rated 4★+");
   return (
     <div className="p-6 lg:p-8">
-      <SectionHeader libraryId={libraryId} name={name} title={kind === "track" && source === "hearts" ? "Favourite songs" : "Favourites"}>
+      <SectionHeader libraryId={libraryId} name={name} title={kind === "track" && source === "hearts" ? t("Favourite songs") : t("Favourites")}>
         {list.data && (
           <span className="text-sm text-muted">
-            {list.data.total.toLocaleString()} {source === "hearts" ? (list.data.total === 1 ? "favourite" : "favourites") : "rated 4★ or more"}
+            {source === "hearts"
+              ? tn("{count} favourite", "{count} favourites", list.data.total)
+              : t("{count} rated 4★ or more", { count: list.data.total })}
           </span>
         )}
       </SectionHeader>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label="Which favourites">
-          {sources.map((t) => (
+        <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label={t("Which favourites")}>
+          {sources.map((s) => (
             <button
-              key={t.source}
+              key={s.source}
               role="tab"
-              aria-selected={source === t.source}
-              onClick={() => setSource(t.source)}
-              className={clsx("rounded px-3 py-1", source === t.source ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
+              aria-selected={source === s.source}
+              onClick={() => setSource(s.source)}
+              className={clsx("rounded px-3 py-1", source === s.source ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
             >
-              {t.label}
+              {t(s.label)}
             </button>
           ))}
         </div>
-        <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label="Favourites">
-          {tabs.map((t) => (
+        <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label={t("Favourites")}>
+          {tabs.map((k) => (
             <button
-              key={t.kind}
+              key={k.kind}
               role="tab"
-              aria-selected={kind === t.kind}
-              onClick={() => setKind(t.kind)}
-              className={clsx("rounded px-3 py-1", kind === t.kind ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
+              aria-selected={kind === k.kind}
+              onClick={() => setKind(k.kind)}
+              className={clsx("rounded px-3 py-1", kind === k.kind ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
             >
-              {t.label}
+              {t(k.label)}
             </button>
           ))}
         </div>
         {kind === "track" && items.length > 0 && (
           <div className="flex gap-2">
             <Button size="sm" variant="primary" onClick={() => music.play(items, 0, { source: playSource })}>
-              <Play className="size-4 fill-current" /> Play
+              <Play className="size-4 fill-current" /> {t("Play")}
             </Button>
             <Button size="sm" onClick={() => music.play(items, 0, { shuffle: true, source: playSource })}>
-              <Shuffle className="size-4" /> Shuffle
+              <Shuffle className="size-4" /> {t("Shuffle")}
             </Button>
           </div>
         )}
@@ -89,8 +91,16 @@ export function FavoritesPage({ libraryId, name }: { libraryId: number; name: st
       {list.data && items.length === 0 && (
         <p className="text-muted">
           {source === "hearts"
-            ? `Nothing here yet. ${what} you heart show up here; tap the heart on a page, a song or in Now Playing.`
-            : `Nothing here yet. ${what} you rate 4 stars or more show up here; rate with the stars on a page or in Now Playing.`}
+            ? kind === "track"
+              ? t("Nothing here yet. Songs you heart show up here; tap the heart on a page, a song or in Now Playing.")
+              : kind === "album"
+                ? t("Nothing here yet. Albums you heart show up here; tap the heart on a page, a song or in Now Playing.")
+                : t("Nothing here yet. Artists you heart show up here; tap the heart on a page, a song or in Now Playing.")
+            : kind === "track"
+              ? t("Nothing here yet. Songs you rate 4 stars or more show up here; rate with the stars on a page or in Now Playing.")
+              : kind === "album"
+                ? t("Nothing here yet. Albums you rate 4 stars or more show up here; rate with the stars on a page or in Now Playing.")
+                : t("Nothing here yet. Artists you rate 4 stars or more show up here; rate with the stars on a page or in Now Playing.")}
         </p>
       )}
       {kind === "track" && items.length > 0 && (

@@ -14,6 +14,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The translations are shared with the apps, at the top of the repository (i18n/).
+    fs: { allow: [".", "../i18n"] },
     proxy: { "/api": "http://localhost:32500" },
   },
 });

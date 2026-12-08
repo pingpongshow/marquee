@@ -6,6 +6,7 @@ import { api, onTimeLimit, unwrap } from "@/api/client";
 import { toast } from "@/components/Toast";
 import { Button } from "@/components/ui";
 import { formatMinutes } from "@/features/users/timeLimits";
+import { t, tn } from "@/i18n";
 import { exitFullscreen } from "@/lib/fullscreen";
 import { isPlayerPath } from "./playerPaths";
 
@@ -33,7 +34,7 @@ function subscribe(fn: () => void) {
 /** Shows the time's-up screen with the server's reason, and stops any video playing. */
 export function showTimeUp(reason: string) {
   if (Date.now() - closedAt < 10_000) return;
-  shown = reason || "Time's up for today";
+  shown = reason || t("Time's up for today");
   document.querySelectorAll("video").forEach((v) => v.pause());
   exitFullscreen(document.querySelector("video"));
   emit();
@@ -67,22 +68,19 @@ export function TimeUpHost() {
 
   // While a video plays, look at the time left once a minute; warn once a day at 5 minutes.
   useEffect(() => {
-    const t = window.setInterval(async () => {
+    const timer = window.setInterval(async () => {
       if (!isWatching()) return;
       const st = await qc.fetchQuery({ ...timeLimitQuery, staleTime: 0 }).catch(() => undefined);
       if (!st?.limited || !st.allowedNow || st.minutesLeft == null) return;
       const day = new Date().toDateString();
       if (st.minutesLeft <= 5 && st.minutesLeft > 0 && warned.current !== day) {
         warned.current = day;
-        toast(
-          st.minutesLeft === 1
-            ? "1 minute of watching left today"
-            : `${st.minutesLeft} minutes of watching left today`,
-          { ms: 8000 },
-        );
+        toast(tn("{count} minute of watching left today", "{count} minutes of watching left today", st.minutesLeft), {
+          ms: 8000,
+        });
       }
     }, 60_000);
-    return () => window.clearInterval(t);
+    return () => window.clearInterval(timer);
   }, [qc]);
 
   if (!reason) return null;
@@ -103,11 +101,11 @@ export function TimeUpHost() {
       <div className="max-w-md space-y-5">
         <Hourglass className="mx-auto size-14 text-accent" aria-hidden />
         <h2 id="time-up-title" className="text-2xl font-semibold text-white">
-          That's all for now
+          {t("That's all for now")}
         </h2>
         <p className="text-lg text-white/80">{reason}</p>
         <Button variant="primary" onClick={close} autoFocus>
-          OK
+          {t("OK")}
         </Button>
       </div>
     </div>
@@ -119,9 +117,9 @@ export function TimeLeftNote({ className }: { className?: string }) {
   const st = useQuery({ ...timeLimitQuery, refetchInterval: 5 * 60_000 }).data;
   if (!st?.limited) return null;
   let text: string;
-  if (!st.allowedNow) text = st.reason ?? "No more watching today";
-  else if (st.minutesLeft != null) text = `${formatMinutes(st.minutesLeft)} left today`;
-  else if (st.allowedFrom && st.allowedUntil) text = `Watching ${st.allowedFrom}–${st.allowedUntil}`;
+  if (!st.allowedNow) text = st.reason ?? t("No more watching today");
+  else if (st.minutesLeft != null) text = t("{time} left today", { time: formatMinutes(st.minutesLeft) });
+  else if (st.allowedFrom && st.allowedUntil) text = t("Watching {from}–{until}", { from: st.allowedFrom, until: st.allowedUntil });
   else return null;
   return (
     <p className={className}>

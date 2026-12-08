@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Card } from "@/components/ui";
+import { t, tr } from "@/i18n";
 
 /**
  * Send music plays to Last.fm (MUSIC-12). Connect goes to last.fm to approve Marquee, which
@@ -46,27 +47,26 @@ export function LastFmCard() {
   return (
     <Card
       title="Last.fm"
-      description="Scrobble what you listen to on any device to your Last.fm profile."
+      description={t("Scrobble what you listen to on any device to your Last.fm profile.")}
     >
       {!s.available ? (
         <p className="text-sm text-muted">
-          Last.fm isn't set up on this server yet. An admin can add it in
-          Settings → Music.
+          {t("Last.fm isn't set up on this server yet. An admin can add it in Settings → Music.")}
         </p>
       ) : s.connected ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm">
-            Connected as <span className="font-medium">{s.username}</span>
+            {tr("Connected as <b>{name}</b>", { b: (x) => <span className="font-medium">{x}</span>, name: s.username })}
           </span>
           <Button
             variant="ghost"
             loading={disconnect.isPending}
             onClick={() => disconnect.mutate()}
           >
-            Disconnect
+            {t("Disconnect")}
           </Button>
           {s.error && (
-            <Alert tone="error">Last scrobble wasn't sent: {s.error}</Alert>
+            <Alert tone="error">{t("Last scrobble wasn't sent: {error}", { error: s.error })}</Alert>
           )}
         </div>
       ) : (
@@ -75,7 +75,7 @@ export function LastFmCard() {
           loading={start.isPending || finish.isPending}
           onClick={() => start.mutate()}
         >
-          Connect Last.fm
+          {t("Connect Last.fm")}
         </Button>
       )}
       {(start.error || finish.error) && (

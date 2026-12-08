@@ -1,21 +1,23 @@
 /** Ten-band graphic equaliser for music, built from Web Audio biquad filters. */
 
+import { tk } from "@/i18n";
+
 export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 export const EQ_MAX_DB = 12;
 
-/** Band gains in dB, lowest band first. */
+/** Band gains in dB, lowest band first. The names are shown with t(). */
 export const EQ_PRESETS: Record<string, number[]> = {
-  Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  "Bass Boost": [6, 5, 4, 2.5, 1, 0, 0, 0, 0, 0],
-  "Bass Reducer": [-6, -5, -4, -2.5, -1, 0, 0, 0, 0, 0],
-  "Treble Boost": [0, 0, 0, 0, 0, 1, 2.5, 4, 5, 6],
-  Vocal: [-2, -3, -3, 1.5, 3.5, 3.5, 3, 1.5, 0, -1.5],
-  Rock: [5, 4, 3, 1.5, -0.5, -1, 0.5, 2.5, 3.5, 4.5],
-  Pop: [-1.5, -1, 0, 2, 4, 4, 2, 0, -1, -1.5],
-  Jazz: [4, 3, 1.5, 2, -1.5, -1.5, 0, 1.5, 3, 3.5],
-  Classical: [4.5, 3.5, 3, 2.5, -1.5, -1.5, 0, 2, 3, 3.5],
-  Electronic: [4.5, 4, 1, 0, -2, 2, 1, 1, 4, 5],
-  Loudness: [6, 4, 0, 0, -2, 0, -1, -5, 5, 1],
+  [tk("Flat")]: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [tk("Bass Boost")]: [6, 5, 4, 2.5, 1, 0, 0, 0, 0, 0],
+  [tk("Bass Reducer")]: [-6, -5, -4, -2.5, -1, 0, 0, 0, 0, 0],
+  [tk("Treble Boost")]: [0, 0, 0, 0, 0, 1, 2.5, 4, 5, 6],
+  [tk("Vocal")]: [-2, -3, -3, 1.5, 3.5, 3.5, 3, 1.5, 0, -1.5],
+  [tk("Rock")]: [5, 4, 3, 1.5, -0.5, -1, 0.5, 2.5, 3.5, 4.5],
+  [tk("Pop")]: [-1.5, -1, 0, 2, 4, 4, 2, 0, -1, -1.5],
+  [tk("Jazz")]: [4, 3, 1.5, 2, -1.5, -1.5, 0, 1.5, 3, 3.5],
+  [tk("Classical")]: [4.5, 3.5, 3, 2.5, -1.5, -1.5, 0, 2, 3, 3.5],
+  [tk("Electronic")]: [4.5, 4, 1, 0, -2, 2, 1, 1, 4, 5],
+  [tk("Loudness")]: [6, 4, 0, 0, -2, 0, -1, -5, 5, 1],
 };
 
 export type EqSettings = {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { UserRestrictions } from "@/api/types";
 import { Field, Input, Toggle } from "@/components/ui";
 import { formatAllowance, parseAllowance } from "./timeLimits";
+import { t } from "@/i18n";
 
 /** An allowance typed as minutes or h:mm; empty means none. */
 function AllowanceInput({
@@ -25,7 +26,7 @@ function AllowanceInput({
     <Field
       label={label}
       help={help}
-      error={parsed === undefined ? "Enter minutes (90) or hours and minutes (1:30), up to 24 hours." : undefined}
+      error={parsed === undefined ? t("Enter minutes (90) or hours and minutes (1:30), up to 24 hours.") : undefined}
     >
       {(id) => (
         <Input
@@ -59,21 +60,20 @@ export function TimeLimitsEditor({
   const hoursOn = !!(value.allowedFrom || value.allowedUntil);
   return (
     <fieldset className="space-y-4 rounded-lg border border-border p-4">
-      <legend className="px-1 text-sm font-semibold text-text">Time limits</legend>
+      <legend className="px-1 text-sm font-semibold text-text">{t("Time limits")}</legend>
       <p className="-mt-1 text-sm text-muted">
-        Off unless set. Counts movies, shows, home videos, on demand and Live TV, on the
-        server's clock; music doesn't count. When time's up, video stops with a message.
+        {t("Off unless set. Counts movies, shows, home videos, on demand and Live TV, on the server's clock; music doesn't count. When time's up, video stops with a message.")}
       </p>
       <AllowanceInput
-        label="Daily limit"
-        help="Minutes of video a day, e.g. 90 or 1:30. Empty = no limit."
-        emptyLabel="No limit"
+        label={t("Daily limit")}
+        help={t("Minutes of video a day, e.g. 90 or 1:30. Empty = no limit.")}
+        emptyLabel={t("No limit")}
         value={value.dailyLimitMinutes}
         onChange={(m) => onChange({ ...value, dailyLimitMinutes: m })}
       />
       <Toggle
-        label="Different limit at weekends"
-        help="Saturdays and Sundays."
+        label={t("Different limit at weekends")}
+        help={t("Saturdays and Sundays.")}
         checked={weekendOn}
         onChange={(on) => {
           const next = { ...value };
@@ -84,16 +84,16 @@ export function TimeLimitsEditor({
       />
       {weekendOn && (
         <AllowanceInput
-          label="Weekend limit"
-          help="Empty = no limit at weekends."
-          emptyLabel="No limit"
+          label={t("Weekend limit")}
+          help={t("Empty = no limit at weekends.")}
+          emptyLabel={t("No limit")}
           value={value.weekendLimitMinutes}
           onChange={(m) => onChange({ ...value, weekendLimitMinutes: m ?? 0 })}
         />
       )}
       <Toggle
-        label="Viewing hours"
-        help="Video only plays between these times. They may cross midnight."
+        label={t("Viewing hours")}
+        help={t("Video only plays between these times. They may cross midnight.")}
         checked={hoursOn}
         onChange={(on) => {
           const next = { ...value };
@@ -109,7 +109,7 @@ export function TimeLimitsEditor({
       />
       {hoursOn && (
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="From">
+          <Field label={t("From")}>
             {(id) => (
               <Input
                 id={id}
@@ -120,7 +120,7 @@ export function TimeLimitsEditor({
               />
             )}
           </Field>
-          <Field label="Until">
+          <Field label={t("Until")}>
             {(id) => (
               <Input
                 id={id}

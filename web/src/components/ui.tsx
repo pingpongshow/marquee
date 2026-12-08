@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { t } from "@/i18n";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -142,11 +143,11 @@ export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "
   );
 }
 
-export function Spinner({ label = "Loading" }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex items-center gap-2 p-8 text-muted" role="status">
       <Loader2 className="size-5 animate-spin" aria-hidden />
-      <span className="text-sm">{label}…</span>
+      <span className="text-sm">{label ?? t("Loading")}…</span>
     </div>
   );
 }
@@ -181,7 +182,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
-            <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Close">
+            <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Close")}>
               <X className="size-5" />
             </button>
           </header>
@@ -194,7 +195,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
 }
 
 /** Editable list of short strings (subnets, ignore patterns, browse roots). */
-export function StringListEditor({ values, onChange, placeholder, addLabel = "Add" }: { values: string[]; onChange: (v: string[]) => void; placeholder?: string; addLabel?: string }) {
+export function StringListEditor({ values, onChange, placeholder, addLabel }: { values: string[]; onChange: (v: string[]) => void; placeholder?: string; addLabel?: string }) {
   return (
     <div className="space-y-2">
       {values.map((v, i) => (
@@ -203,15 +204,15 @@ export function StringListEditor({ values, onChange, placeholder, addLabel = "Ad
             value={v}
             placeholder={placeholder}
             onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
-            aria-label={`${placeholder ?? "Value"} ${i + 1}`}
+            aria-label={`${placeholder ?? t("Value")} ${i + 1}`}
           />
-          <Button variant="ghost" type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} aria-label="Remove">
+          <Button variant="ghost" type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} aria-label={t("Remove")}>
             <X className="size-4" />
           </Button>
         </div>
       ))}
       <Button variant="ghost" size="sm" type="button" onClick={() => onChange([...values, ""])}>
-        + {addLabel}
+        + {addLabel ?? t("Add")}
       </Button>
     </div>
   );

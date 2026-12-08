@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { systemInfoQuery } from "@/api/queries";
 import { Alert, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { JoinPage } from "@/features/auth/JoinPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ResetPage } from "@/features/auth/ResetPages";
@@ -96,12 +97,12 @@ function Gate() {
     select: (s) => s.location.pathname === "/reset",
   });
   if (joining || resetting) return <Outlet />;
-  if (info.isPending) return <Spinner label="Connecting to server" />;
+  if (info.isPending) return <Spinner label={t("Connecting to server")} />;
   if (info.isError)
     return (
       <div className="mx-auto max-w-md p-8">
         <Alert tone="error">
-          Can’t reach the Marquee server. {info.error.message}
+          {t("Can’t reach the Marquee server. {error}", { error: info.error.message })}
         </Alert>
       </div>
     );
@@ -425,7 +426,7 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultNotFoundComponent: () => (
-    <div className="p-8 text-muted">Page not found.</div>
+    <div className="p-8 text-muted">{t("Page not found.")}</div>
   ),
 });
 

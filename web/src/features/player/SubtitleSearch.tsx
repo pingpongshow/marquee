@@ -3,33 +3,35 @@ import { BadgeCheck, Download, Ear } from "lucide-react";
 import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Dialog, Select, Spinner } from "@/components/ui";
+import { t, tk, tn } from "@/i18n";
 import { BazarrSection } from "./Bazarr";
 
 const languages: [string, string][] = [
-  ["en", "English"],
-  ["es", "Spanish"],
-  ["fr", "French"],
-  ["de", "German"],
-  ["it", "Italian"],
-  ["pt-BR", "Portuguese (Brazil)"],
-  ["pt-PT", "Portuguese"],
-  ["nl", "Dutch"],
-  ["sv", "Swedish"],
-  ["no", "Norwegian"],
-  ["da", "Danish"],
-  ["fi", "Finnish"],
-  ["pl", "Polish"],
-  ["ru", "Russian"],
-  ["uk", "Ukrainian"],
-  ["el", "Greek"],
-  ["tr", "Turkish"],
-  ["ar", "Arabic"],
-  ["he", "Hebrew"],
-  ["hi", "Hindi"],
-  ["ja", "Japanese"],
-  ["ko", "Korean"],
-  ["zh-CN", "Chinese (simplified)"],
-  ["zh-TW", "Chinese (traditional)"],
+  ["en", tk("English")],
+  ["es", tk("Spanish")],
+  ["fr", tk("French")],
+  ["de", tk("German")],
+  ["it", tk("Italian")],
+  ["pt-BR", tk("Portuguese (Brazil)")],
+  ["pt-PT", tk("Portuguese")],
+  ["nl", tk("Dutch")],
+  ["sv", tk("Swedish")],
+  ["no", tk("Norwegian")],
+  ["da", tk("Danish")],
+  ["fi", tk("Finnish")],
+  ["pl", tk("Polish")],
+  ["ru", tk("Russian")],
+  ["uk", tk("Ukrainian")],
+  ["el", tk("Greek")],
+  ["tr", tk("Turkish")],
+  ["ar", tk("Arabic")],
+  ["he", tk("Hebrew")],
+  ["hi", tk("Hindi")],
+  ["ja", tk("Japanese")],
+  ["ko", tk("Korean")],
+  ["tl", tk("Tagalog")],
+  ["zh-CN", tk("Chinese (simplified)")],
+  ["zh-TW", tk("Chinese (traditional)")],
 ];
 
 // User preferences store three-letter codes; OpenSubtitles wants two.
@@ -50,6 +52,9 @@ const fromPref: Record<string, string> = {
   chi: "zh-CN",
   zho: "zh-CN",
   rus: "ru",
+  ukr: "uk",
+  pol: "pl",
+  tgl: "tl",
 };
 
 /**
@@ -98,18 +103,18 @@ export function SubtitleSearchDialog({
     },
   });
   return (
-    <Dialog open wide onClose={onClose} title="Find subtitles">
+    <Dialog open wide onClose={onClose} title={t("Find subtitles")}>
       <div className="space-y-4">
         <BazarrSection itemId={itemId} />
         <h3 className="text-sm font-semibold">OpenSubtitles</h3>
         <Select
-          aria-label="Language"
+          aria-label={t("Language")}
           value={lang}
           onChange={(e) => setLang(e.target.value)}
         >
           {languages.map(([code, name]) => (
             <option key={code} value={code}>
-              {name}
+              {t(name)}
             </option>
           ))}
         </Select>
@@ -120,7 +125,7 @@ export function SubtitleSearchDialog({
         )}
         {results.data?.length === 0 && (
           <p className="text-sm text-muted">
-            No subtitles found in this language.
+            {t("No subtitles found in this language.")}
           </p>
         )}
         <ul className="max-h-96 space-y-1 overflow-y-auto">
@@ -139,21 +144,21 @@ export function SubtitleSearchDialog({
                     {r.release || r.fileName}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                    <span>{r.downloads.toLocaleString()} downloads</span>
+                    <span>{tn("{count} download", "{count} downloads", r.downloads)}</span>
                     {r.hashMatch && (
                       <span className="flex items-center gap-1 text-success">
-                        <BadgeCheck className="size-3.5" /> Made for this file
+                        <BadgeCheck className="size-3.5" /> {t("Made for this file")}
                       </span>
                     )}
                     {r.hearingImpaired && (
                       <span className="flex items-center gap-1">
-                        <Ear className="size-3.5" /> SDH
+                        <Ear className="size-3.5" /> {t("SDH")}
                       </span>
                     )}
                     {r.aiTranslated && (
-                      <span className="text-accent">Machine translated</span>
+                      <span className="text-accent">{t("Machine translated")}</span>
                     )}
-                    {r.foreignPartsOnly && <span>Foreign parts only</span>}
+                    {r.foreignPartsOnly && <span>{t("Foreign parts only")}</span>}
                   </span>
                 </span>
                 {download.isPending &&
@@ -168,7 +173,7 @@ export function SubtitleSearchDialog({
         </ul>
         <div className="flex justify-end">
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         </div>
       </div>

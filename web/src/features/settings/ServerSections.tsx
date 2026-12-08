@@ -5,21 +5,22 @@ import { api, unwrap } from "@/api/client";
 import { systemInfoQuery, useUpdateSettings } from "@/api/queries";
 import type { ServerSettings, ServerSettingsUpdate } from "@/api/types";
 import { Alert, Button, Card, Field, Input, Select, Spinner, StringListEditor, Toggle } from "@/components/ui";
+import { locale, t, tk, tr } from "@/i18n";
 import { SaveBar } from "./SaveBar";
 import { RestartServer } from "./TasksSettings";
 import { useSectionDraft } from "./useSectionDraft";
 
 export const languages = [
-  ["en-US", "English (US)"],
-  ["en-GB", "English (UK)"],
-  ["ja-JP", "Japanese"],
-  ["es-ES", "Spanish"],
-  ["fr-FR", "French"],
-  ["de-DE", "German"],
-  ["it-IT", "Italian"],
-  ["pt-BR", "Portuguese (Brazil)"],
-  ["ko-KR", "Korean"],
-  ["zh-CN", "Chinese (Simplified)"],
+  ["en-US", tk("English (US)")],
+  ["en-GB", tk("English (UK)")],
+  ["ja-JP", tk("Japanese")],
+  ["es-ES", tk("Spanish")],
+  ["fr-FR", tk("French")],
+  ["de-DE", tk("German")],
+  ["it-IT", tk("Italian")],
+  ["pt-BR", tk("Portuguese (Brazil)")],
+  ["ko-KR", tk("Korean")],
+  ["zh-CN", tk("Chinese (Simplified)")],
 ] as const;
 
 /** Number input that edits a kbps value in Mbps. Empty or 0 means "not set / unlimited". */
@@ -48,29 +49,29 @@ export function GeneralSettings() {
   return (
     <>
       <Card>
-        <Field label="Server name" help="Shown in every Marquee app.">
+        <Field label={t("Server name")} help={t("Shown in every Marquee app.")}>
           {(id) => <Input id={id} maxLength={64} value={s.draft!.serverName ?? ""} onChange={(e) => s.update({ serverName: e.target.value })} />}
         </Field>
-        <Field label="Default metadata language" help="Titles, summaries and artwork are fetched in this language. Libraries can override it.">
+        <Field label={t("Default metadata language")} help={t("Titles, summaries and artwork are fetched in this language. Libraries can override it.")}>
           {(id) => (
             <Select id={id} value={s.draft!.metadataLanguage} onChange={(e) => s.update({ metadataLanguage: e.target.value })}>
               {languages.map(([v, l]) => (
                 <option key={v} value={v}>
-                  {l}
+                  {t(l)}
                 </option>
               ))}
             </Select>
           )}
         </Field>
         <Toggle
-          label="Ask people to rate movies and episodes when they finish them"
-          help="A small card with stars when a movie or episode ends. Each person can turn it off for themselves."
+          label={t("Ask people to rate movies and episodes when they finish them")}
+          help={t("A small card with stars when a movie or episode ends. Each person can turn it off for themselves.")}
           checked={!!s.draft.ratingPrompt}
           onChange={(v) => s.update({ ratingPrompt: v })}
         />
         <Toggle
           label="Muse"
-          help="Lets people describe the music, movies and shows they want in words. Turning it off hides Muse in the web app and every other app on this server. Radios, mixes and recommendations keep working."
+          help={t("Lets people describe the music, movies and shows they want in words. Turning it off hides Muse in the web app and every other app on this server. Radios, mixes and recommendations keep working.")}
           checked={!!s.draft.muse}
           onChange={(v) => s.update({ muse: v })}
         />
@@ -92,19 +93,21 @@ export function NetworkSettings() {
       <div className="space-y-6">
         {info.data && (
           <Alert tone="info">
-            This browser is connected as <strong className="text-text">{info.data.networkClass === "local" ? "Local" : "Remote"}</strong>.
+            {info.data.networkClass === "local"
+              ? tr("This browser is connected as <b>Local</b>.", { b: (x) => <strong className="text-text">{x}</strong> })
+              : tr("This browser is connected as <b>Remote</b>.", { b: (x) => <strong className="text-text">{x}</strong> })}
           </Alert>
         )}
-        <Card title="Local network" description="Devices on these networks connect directly and always get full quality. Everything else, including Tailscale, is treated as remote.">
-          <Field label="LAN subnets" help="CIDR notation, e.g. 192.168.1.0/24. Tailscale addresses (100.64.0.0/10) are always remote.">
-            {() => <StringListEditor values={s.draft!.lanSubnets ?? []} onChange={(v) => s.update({ lanSubnets: v })} placeholder="192.168.1.0/24" addLabel="Add subnet" />}
+        <Card title={t("Local network")} description={t("Devices on these networks connect directly and always get full quality. Everything else, including Tailscale, is treated as remote.")}>
+          <Field label={t("LAN subnets")} help={t("CIDR notation, e.g. 192.168.1.0/24. Tailscale addresses (100.64.0.0/10) are always remote.")}>
+            {() => <StringListEditor values={s.draft!.lanSubnets ?? []} onChange={(v) => s.update({ lanSubnets: v })} placeholder="192.168.1.0/24" addLabel={t("Add subnet")} />}
           </Field>
-          <Field label="Local server address" help="The address local apps use, e.g. http://192.168.1.20:32500.">
+          <Field label={t("Local server address")} help={t("The address local apps use, e.g. http://192.168.1.20:32500.")}>
             {(id) => <Input id={id} placeholder="http://192.168.1.20:32500" value={s.draft!.lanUrl ?? ""} onChange={(e) => s.update({ lanUrl: e.target.value })} />}
           </Field>
           <Toggle
-            label="Advertise on the local network (Bonjour)"
-            help="Lets iPhone, iPad and Apple TV apps find this server automatically."
+            label={t("Advertise on the local network (Bonjour)")}
+            help={t("Lets iPhone, iPad and Apple TV apps find this server automatically.")}
             checked={!!s.draft.bonjourEnabled}
             onChange={(v) => s.update({ bonjourEnabled: v })}
           />
@@ -122,29 +125,32 @@ export function RemoteAccessSettings() {
   return (
     <>
       <div className="space-y-6">
-        <Card title="Tailscale" description="Remote devices reach this server through your tailnet. Local devices never use Tailscale.">
-          <Toggle label="Allow remote streaming" checked={!!d.enabled} onChange={(v) => s.update({ enabled: v })} />
-          <Field label="Remote server address" help={<>The HTTPS address from <code className="text-text">tailscale serve</code>, e.g. https://tower.your-tailnet.ts.net.</>}>
+        <Card title="Tailscale" description={t("Remote devices reach this server through your tailnet. Local devices never use Tailscale.")}>
+          <Toggle label={t("Allow remote streaming")} checked={!!d.enabled} onChange={(v) => s.update({ enabled: v })} />
+          <Field
+            label={t("Remote server address")}
+            help={tr("The HTTPS address from <code>{command}</code>, e.g. https://tower.your-tailnet.ts.net.", { code: (x) => <code className="text-text">{x}</code>, command: "tailscale serve" })}
+          >
             {(id) => <Input id={id} placeholder="https://tower.your-tailnet.ts.net" value={d.remoteUrl ?? ""} onChange={(e) => s.update({ remoteUrl: e.target.value })} />}
           </Field>
         </Card>
         <Card
-          title="Bandwidth"
-          description="Remote quality is chosen automatically: the lowest of the app’s quality setting, the user’s limit, the measured connection speed, and this server’s fair share of upload bandwidth."
+          title={t("Bandwidth")}
+          description={t("Remote quality is chosen automatically: the lowest of the app’s quality setting, the user’s limit, the measured connection speed, and this server’s fair share of upload bandwidth.")}
         >
-          <Field label="Internet upload speed" help="Your server’s upload speed. Shared fairly between remote streams. Leave empty if unknown.">
-            {(id) => <MbpsInput id={id} kbps={d.uploadSpeedKbps} onChange={(v) => s.update({ uploadSpeedKbps: v })} placeholder="e.g. 40" />}
+          <Field label={t("Internet upload speed")} help={t("Your server’s upload speed. Shared fairly between remote streams. Leave empty if unknown.")}>
+            {(id) => <MbpsInput id={id} kbps={d.uploadSpeedKbps} onChange={(v) => s.update({ uploadSpeedKbps: v })} placeholder={t("e.g. {example}", { example: 40 })} />}
           </Field>
           <SpeedTest draft={d} onUse={(kbps) => s.update({ uploadSpeedKbps: kbps })} />
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Total remote limit" help="Across all remote streams. Empty = no limit.">
-              {(id) => <MbpsInput id={id} kbps={d.totalRemoteLimitKbps} onChange={(v) => s.update({ totalRemoteLimitKbps: v })} placeholder="Unlimited" />}
+            <Field label={t("Total remote limit")} help={t("Across all remote streams. Empty = no limit.")}>
+              {(id) => <MbpsInput id={id} kbps={d.totalRemoteLimitKbps} onChange={(v) => s.update({ totalRemoteLimitKbps: v })} placeholder={t("Unlimited")} />}
             </Field>
-            <Field label="Per-stream remote limit" help="Empty = no limit.">
-              {(id) => <MbpsInput id={id} kbps={d.perStreamRemoteLimitKbps} onChange={(v) => s.update({ perStreamRemoteLimitKbps: v })} placeholder="Unlimited" />}
+            <Field label={t("Per-stream remote limit")} help={t("Empty = no limit.")}>
+              {(id) => <MbpsInput id={id} kbps={d.perStreamRemoteLimitKbps} onChange={(v) => s.update({ perStreamRemoteLimitKbps: v })} placeholder={t("Unlimited")} />}
             </Field>
           </div>
-          <Field label="Minimum per-stream bandwidth" help="Floor when many remote streams share the upload. Below this, new streams start at the lowest quality.">
+          <Field label={t("Minimum per-stream bandwidth")} help={t("Floor when many remote streams share the upload. Below this, new streams start at the lowest quality.")}>
             {(id) => <MbpsInput id={id} kbps={d.minStreamKbps} onChange={(v) => s.update({ minStreamKbps: v })} />}
           </Field>
         </Card>
@@ -154,7 +160,7 @@ export function RemoteAccessSettings() {
   );
 }
 
-export function SecretField({ label, help, isSet, value, onChange, placeholder = "Paste API key" }: { label: string; help: React.ReactNode; isSet: boolean; value: string | undefined; onChange: (v: string | undefined) => void; placeholder?: string }) {
+export function SecretField({ label, help, isSet, value, onChange, placeholder = t("Paste API key") }: { label: string; help: React.ReactNode; isSet: boolean; value: string | undefined; onChange: (v: string | undefined) => void; placeholder?: string }) {
   const [editing, setEditing] = useState(false);
   // After a save (the draft's value cleared) or a change on the server, show the state again.
   const [seen, setSeen] = useState({ isSet, value });
@@ -184,15 +190,15 @@ export function SecretField({ label, help, isSet, value, onChange, placeholder =
         ) : (
           <div className="flex items-center gap-3">
             {value === "" ? (
-              <span className="rounded bg-danger/15 px-2 py-1 text-xs font-medium text-danger">Removed when you save</span>
+              <span className="rounded bg-danger/15 px-2 py-1 text-xs font-medium text-danger">{t("Removed when you save")}</span>
             ) : (
-              <span className="rounded bg-success/15 px-2 py-1 text-xs font-medium text-success">Configured</span>
+              <span className="rounded bg-success/15 px-2 py-1 text-xs font-medium text-success">{t("Configured")}</span>
             )}
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-              Replace
+              {t("Replace")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => onChange("")}>
-              Remove
+              {t("Remove")}
             </Button>
           </div>
         )
@@ -222,43 +228,43 @@ export function MetadataSettings() {
   return (
     <>
       <div className="space-y-6">
-        <Card title="Providers" description="Movies, TV and anime use TMDB, with AniList for anime. Music uses MusicBrainz (no key needed).">
-          <SecretField label="TMDB API key" help={<>Free at themoviedb.org → Settings → API. Required for movie and TV metadata.</>} isSet={!!d.tmdbApiKeySet} value={d.tmdbApiKey} onChange={set("tmdbApiKey")} />
-          <SecretField label="Fanart.tv API key" help="Optional. Adds logos, clear art and artist images." isSet={!!d.fanartApiKeySet} value={d.fanartApiKey} onChange={set("fanartApiKey")} />
+        <Card title={t("Providers")} description={t("Movies, TV and anime use TMDB, with AniList for anime. Music uses MusicBrainz (no key needed).")}>
+          <SecretField label={t("TMDB API key")} help={t("Free at themoviedb.org → Settings → API. Required for movie and TV metadata.")} isSet={!!d.tmdbApiKeySet} value={d.tmdbApiKey} onChange={set("tmdbApiKey")} />
+          <SecretField label={t("Fanart.tv API key")} help={t("Optional. Adds logos, clear art and artist images.")} isSet={!!d.fanartApiKeySet} value={d.fanartApiKey} onChange={set("fanartApiKey")} />
           <SecretField
-            label="OpenSubtitles API key"
-            help="Optional. Enables “Find subtitles” in the player. Get one at opensubtitles.com → API consumers."
+            label={t("OpenSubtitles API key")}
+            help={t("Optional. Enables “Find subtitles” in the player. Get one at opensubtitles.com → API consumers.")}
             isSet={!!d.openSubtitlesApiKeySet}
             value={d.openSubtitlesApiKey}
             onChange={set("openSubtitlesApiKey")}
           />
           {(d.openSubtitlesApiKeySet || d.openSubtitlesApiKey) && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="OpenSubtitles username" help="Optional. Signing in allows more downloads a day.">
+              <Field label={t("OpenSubtitles username")} help={t("Optional. Signing in allows more downloads a day.")}>
                 {(id) => <Input id={id} autoComplete="off" value={d.openSubtitlesUsername ?? ""} onChange={(e) => s.update({ openSubtitlesUsername: e.target.value })} />}
               </Field>
-              <SecretField label="OpenSubtitles password" help="Stored on the server and only sent to OpenSubtitles." isSet={!!d.openSubtitlesPasswordSet} value={d.openSubtitlesPassword} onChange={set("openSubtitlesPassword")} />
+              <SecretField label={t("OpenSubtitles password")} help={t("Stored on the server and only sent to OpenSubtitles.")} isSet={!!d.openSubtitlesPasswordSet} value={d.openSubtitlesPassword} onChange={set("openSubtitlesPassword")} />
             </div>
           )}
         </Card>
-        <Card title="Ratings" description="IMDb, Rotten Tomatoes and Metacritic scores for movies and shows, from OMDb.">
+        <Card title={t("Ratings")} description={t("IMDb, Rotten Tomatoes and Metacritic scores for movies and shows, from OMDb.")}>
           <SecretField
-            label="OMDb API key"
-            help="Optional. Free keys (omdbapi.com) allow 1,000 lookups a day; a large library fills in over a few days."
+            label={t("OMDb API key")}
+            help={t("Optional. Free keys (omdbapi.com) allow {count} lookups a day; a large library fills in over a few days.", { count: 1000 })}
             isSet={!!d.omdbApiKeySet}
             value={d.omdbApiKey}
             onChange={set("omdbApiKey")}
           />
-          <Field label="Daily lookup limit" help="Keep below your key's daily allowance. Ratings refresh every 30 days.">
+          <Field label={t("Daily lookup limit")} help={t("Keep below your key's daily allowance. Ratings refresh every 30 days.")}>
             {(id) => <Input id={id} type="number" min={1} value={d.omdbDailyLimit ?? 950} onChange={(e) => s.update({ omdbDailyLimit: Number(e.target.value) })} />}
           </Field>
         </Card>
-        <Card title="Anime">
-          <Field label="Default episode numbering" help="Seasonal matches TVDB-style seasons. Absolute numbers episodes 1…n. Each show can override this.">
+        <Card title={t("Anime")}>
+          <Field label={t("Default episode numbering")} help={t("Seasonal matches TVDB-style seasons. Absolute numbers episodes 1…n. Each show can override this.")}>
             {(id) => (
               <Select id={id} value={d.animeEpisodeOrdering} onChange={(e) => s.update({ animeEpisodeOrdering: e.target.value as "seasonal" | "absolute" })}>
-                <option value="seasonal">Seasonal</option>
-                <option value="absolute">Absolute</option>
+                <option value="seasonal">{t("Seasonal")}</option>
+                <option value="absolute">{t("Absolute")}</option>
               </Select>
             )}
           </Field>
@@ -270,7 +276,7 @@ export function MetadataSettings() {
 }
 
 
-const fmtMbps = (v: number) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1));
+const fmtMbps = (v: number) => (v >= 100 ? Math.round(v).toLocaleString(locale()) : v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
 /**
  * "Test internet speed": the server measures against Cloudflare's speed test (~20 s),
@@ -299,11 +305,11 @@ function SpeedTest({ draft, onUse }: { draft: ServerSettings["remoteAccess"]; on
             test.mutate();
           }}
         >
-          {!test.isPending && <Gauge className="size-4" />} {r ? "Test again" : "Test internet speed"}
+          {!test.isPending && <Gauge className="size-4" />} {r ? t("Test again") : t("Test internet speed")}
         </Button>
         {test.isPending && (
           <span className="text-sm text-muted" role="status">
-            Testing… about 20 seconds
+            {t("Testing… about 20 seconds")}
           </span>
         )}
       </div>
@@ -311,23 +317,24 @@ function SpeedTest({ draft, onUse }: { draft: ServerSettings["remoteAccess"]; on
       {r && !test.isPending && (
         <div className="space-y-2">
           <p className="text-sm text-text" data-testid="speed-result">
-            Download {fmtMbps(r.downloadMbps)} Mbps · Upload {fmtMbps(r.uploadMbps)} Mbps · Latency {Math.round(r.latencyMs)} ms{r.server ? ` · via ${r.server}` : ""}
+            {t("Download {download} Mbps · Upload {upload} Mbps · Latency {latency} ms", { download: fmtMbps(r.downloadMbps), upload: fmtMbps(r.uploadMbps), latency: Math.round(r.latencyMs) })}
+            {r.server ? ` · ${t("via {server}", { server: r.server })}` : ""}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="primary" type="button" onClick={use} loading={update.isPending} disabled={suggested <= 0}>
-              Use as upload speed
+              {t("Use as upload speed")}
             </Button>
             {savedKbps !== null && !update.isPending && (
               <span className="text-sm text-success" role="status">
-                Saved {fmtMbps(savedKbps / 1000)} Mbps
+                {t("Saved {speed} Mbps", { speed: fmtMbps(savedKbps / 1000) })}
               </span>
             )}
           </div>
-          <p className="text-xs text-muted">Uses {fmtMbps(suggested / 1000)} Mbps, 90% of the measured upload, to leave headroom for everything else on your connection.</p>
+          <p className="text-xs text-muted">{t("Uses {speed} Mbps, 90% of the measured upload, to leave headroom for everything else on your connection.", { speed: fmtMbps(suggested / 1000) })}</p>
           {update.isError && <Alert tone="error">{update.error.message}</Alert>}
         </div>
       )}
-      <p className="text-xs text-faint">The test runs from the server against Cloudflare’s speed test, so it measures the server’s own connection.</p>
+      <p className="text-xs text-faint">{t("The test runs from the server against Cloudflare’s speed test, so it measures the server’s own connection.")}</p>
     </div>
   );
 }

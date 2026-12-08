@@ -8,6 +8,7 @@ import { librariesQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { Alert, Badge, Button, Dialog, Field, Input, Select, Spinner, Toggle } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { t, tk, tn, tr } from "@/i18n";
 
 type LargeFile = components["schemas"]["LargeFile"];
 type Job = components["schemas"]["OptimizeJob"];
@@ -41,29 +42,29 @@ const codecLabels: Record<string, string> = { h264: "H.264", hevc: "HEVC", mpeg2
 
 function duration(ms: number) {
   const m = Math.round(ms / 60000);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+  return m >= 60 ? t("{hours} h {minutes} min", { hours: Math.floor(m / 60), minutes: m % 60 }) : tn("{count} min", "{count} min", m);
 }
 
 function eta(s: number) {
-  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min left`;
-  if (s >= 60) return `${Math.round(s / 60)} min left`;
-  return `${s} s left`;
+  if (s >= 3600) return t("{hours} h {minutes} min left", { hours: Math.floor(s / 3600), minutes: Math.round((s % 3600) / 60) });
+  if (s >= 60) return tn("{count} min left", "{count} min left", Math.round(s / 60));
+  return tn("{count} s left", "{count} s left", s);
 }
 
 const stateLabel: Record<JobState, string> = {
-  queued: "Queued",
-  running: "Optimizing",
-  verifying: "Checking",
-  done: "Optimized",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  skipped: "Skipped",
-  restored: "Restored",
+  queued: tk("Queued"),
+  running: tk("Optimizing"),
+  verifying: tk("Checking"),
+  done: tk("Optimized"),
+  failed: tk("Failed"),
+  cancelled: tk("Cancelled"),
+  skipped: tk("Skipped"),
+  restored: tk("Restored"),
 };
 
 function StateBadge({ state }: { state: JobState }) {
   const tone = state === "failed" ? "danger" : state === "running" || state === "verifying" || state === "done" ? "accent" : "muted";
-  return <Badge tone={tone}>{stateLabel[state]}</Badge>;
+  return <Badge tone={tone}>{t(stateLabel[state])}</Badge>;
 }
 
 const configQuery = { queryKey: ["optimize", "settings"], queryFn: () => unwrap(api.GET("/optimize/settings")) };
@@ -84,13 +85,13 @@ export function LargeFilesEntry({ onOpen }: { onOpen: () => void }) {
       data-testid="large-files-entry"
     >
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">Large files</span>
-        <span className="block text-sm text-muted">Movies and episodes bigger than they need to be. Queue them to be re-encoded smaller, on the GPU where possible.</span>
+        <span className="block font-medium">{t("Large files")}</span>
+        <span className="block text-sm text-muted">{t("Movies and episodes bigger than they need to be. Queue them to be re-encoded smaller, on the GPU where possible.")}</span>
       </span>
       {s && s.optimized > 0 && (
         <span className="text-right text-sm">
-          <span className="block font-semibold text-success">{size(s.savedBytes)} saved</span>
-          <span className="block text-xs text-muted">{s.optimized.toLocaleString()} optimized</span>
+          <span className="block font-semibold text-success">{t("{size} saved", { size: size(s.savedBytes) })}</span>
+          <span className="block text-xs text-muted">{tn("{count} optimized", "{count} optimized", s.optimized)}</span>
         </span>
       )}
     </button>
@@ -116,17 +117,17 @@ export function LargeFilesTool({ onBack }: { onBack: () => void }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft className="size-4" /> All checks
+          <ArrowLeft className="size-4" /> {t("All checks")}
         </Button>
-        <h2 className="text-lg font-semibold">Large files</h2>
+        <h2 className="text-lg font-semibold">{t("Large files")}</h2>
       </div>
       <div role="tablist" className="flex gap-1 border-b border-border">
         {(
           [
-            ["files", "Files"],
-            ["queue", "Queue"],
-            ["history", "History"],
-            ["settings", "Settings"],
+            ["files", t("Files")],
+            ["queue", t("Queue")],
+            ["history", t("History")],
+            ["settings", t("Settings")],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -145,9 +146,9 @@ export function LargeFilesTool({ onBack }: { onBack: () => void }) {
       {config.data?.settings.paused && (
         <Alert tone="info">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>The queue is paused: nothing is converted until you resume it.</span>
+            <span>{t("The queue is paused: nothing is converted until you resume it.")}</span>
             <Button size="sm" variant="secondary" loading={resume.isPending} onClick={() => config.data && resume.mutate(config.data)}>
-              <Play className="size-4" /> Resume queue
+              <Play className="size-4" /> {t("Resume queue")}
             </Button>
           </div>
         </Alert>
@@ -235,7 +236,11 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
       return unwrap(api.POST("/optimize/jobs", { body: allMatching ? { presetId, filter } : { presetId, fileIds: [...selected] } }));
     },
     onSuccess: (r) => {
-      toast(`Queued ${r.queued.toLocaleString()} file${r.queued === 1 ? "" : "s"}${r.skipped ? ` (${r.skipped} already queued or not available)` : ""}.`);
+      toast(
+        r.skipped
+          ? tn("Queued {count} file ({skipped} already queued or not available).", "Queued {count} files ({skipped} already queued or not available).", r.queued, { skipped: r.skipped })
+          : tn("Queued {count} file.", "Queued {count} files.", r.queued),
+      );
       setSelected(new Set());
       setAllMatching(false);
       qc.invalidateQueries({ queryKey: ["optimize"] });
@@ -273,10 +278,10 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Field label="Library">
+        <Field label={t("Library")}>
           {(id) => (
             <Select id={id} value={filters.libraryId ?? ""} onChange={(e) => update({ libraryId: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">All video libraries</option>
+              <option value="">{t("All video libraries")}</option>
               {videoLibraries.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -285,21 +290,21 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
             </Select>
           )}
         </Field>
-        <Field label="Type">
+        <Field label={t("Type")}>
           {(id) => (
             <Select id={id} value={filters.type ?? ""} onChange={(e) => update({ type: (e.target.value || undefined) as Filters["type"] })}>
-              <option value="">Movies and episodes</option>
-              <option value="movie">Movies</option>
-              <option value="episode">Episodes</option>
+              <option value="">{t("Movies and episodes")}</option>
+              <option value="movie">{t("Movies")}</option>
+              <option value="episode">{t("Episodes")}</option>
             </Select>
           )}
         </Field>
-        <Field label="At least (GB)">
+        <Field label={t("At least (GB)")}>
           {(id) => (
-            <Input id={id} type="number" min={0} step="any" value={filters.minSizeGb ?? ""} placeholder="Any size" onChange={(e) => update({ minSizeGb: numberOrUndefined(e.target.value) })} />
+            <Input id={id} type="number" min={0} step="any" value={filters.minSizeGb ?? ""} placeholder={t("Any size")} onChange={(e) => update({ minSizeGb: numberOrUndefined(e.target.value) })} />
           )}
         </Field>
-        <Field label="Bitrate at least (Mb/s)">
+        <Field label={t("Bitrate at least (Mb/s)")}>
           {(id) => (
             <Input
               id={id}
@@ -307,12 +312,12 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
               min={0}
               step="any"
               value={filters.minBitrateMbps ?? ""}
-              placeholder="Any bitrate"
+              placeholder={t("Any bitrate")}
               onChange={(e) => update({ minBitrateMbps: numberOrUndefined(e.target.value) })}
             />
           )}
         </Field>
-        <Field label="At least (GB per hour)">
+        <Field label={t("At least (GB per hour)")}>
           {(id) => (
             <Input
               id={id}
@@ -320,15 +325,15 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
               min={0}
               step="any"
               value={filters.minGbPerHour ?? ""}
-              placeholder="Any"
+              placeholder={t("Any")}
               onChange={(e) => update({ minGbPerHour: numberOrUndefined(e.target.value) })}
             />
           )}
         </Field>
-        <Field label="Resolution">
+        <Field label={t("Resolution")}>
           {(id) => (
             <Select id={id} value={filters.resolution ?? ""} onChange={(e) => update({ resolution: (e.target.value ? Number(e.target.value) : undefined) as Filters["resolution"] })}>
-              <option value="">Any</option>
+              <option value="">{t("Any")}</option>
               <option value="2160">4K (2160p)</option>
               <option value="1080">1080p</option>
               <option value="720">720p</option>
@@ -339,31 +344,31 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
         <Field label="HDR">
           {(id) => (
             <Select id={id} value={filters.hdr ?? ""} onChange={(e) => update({ hdr: (e.target.value || undefined) as Filters["hdr"] })}>
-              <option value="">HDR and SDR</option>
-              <option value="yes">Only HDR</option>
-              <option value="no">Only SDR</option>
+              <option value="">{t("HDR and SDR")}</option>
+              <option value="yes">{t("Only HDR")}</option>
+              <option value="no">{t("Only SDR")}</option>
             </Select>
           )}
         </Field>
-        <Field label="Optimized before" help="Not optimized or queued yet: what's still to do. Optimized files can be queued again, e.g. with a smaller preset.">
+        <Field label={t("Optimized before")} help={t("Not optimized or queued yet: what's still to do. Optimized files can be queued again, e.g. with a smaller preset.")}>
           {(id) => (
             <Select id={id} value={filters.optimized ?? ""} onChange={(e) => update({ optimized: (e.target.value || undefined) as Filters["optimized"] })}>
-              <option value="">Any</option>
-              <option value="no">Not optimized or queued yet</option>
-              <option value="yes">Already optimized (re-optimize)</option>
+              <option value="">{t("Any")}</option>
+              <option value="no">{t("Not optimized or queued yet")}</option>
+              <option value="yes">{t("Already optimized (re-optimize)")}</option>
             </Select>
           )}
         </Field>
-        <Field label="Skipped" help="Files the optimizer looked at and skipped as not worth converting (the result would barely be smaller).">
+        <Field label={t("Skipped")} help={t("Files the optimizer looked at and skipped as not worth converting (the result would barely be smaller).")}>
           {(id) => (
             <Select id={id} value={filters.skipped ?? ""} onChange={(e) => update({ skipped: (e.target.value || undefined) as Filters["skipped"] })}>
-              <option value="">Any</option>
-              <option value="no">Hide skipped files</option>
-              <option value="yes">Only skipped files</option>
+              <option value="">{t("Any")}</option>
+              <option value="no">{t("Hide skipped files")}</option>
+              <option value="yes">{t("Only skipped files")}</option>
             </Select>
           )}
         </Field>
-        <Field label="Preset" help="For the estimates and for queueing.">
+        <Field label={t("Preset")} help={t("For the estimates and for queueing.")}>
           {(id) => (
             <Select id={id} value={presetId} onChange={(e) => setPresetId(e.target.value)}>
               {config.presets.map((p) => (
@@ -374,20 +379,20 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
             </Select>
           )}
         </Field>
-        <Field label="Sort">
+        <Field label={t("Sort")}>
           {(id) => (
             <Select id={id} value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters["sort"] })}>
-              <option value="size">Biggest first</option>
-              <option value="savings">Most to save first</option>
-              <option value="bitrate">Highest bitrate first</option>
-              <option value="perHour">Most GB per hour first</option>
-              <option value="title">Title</option>
+              <option value="size">{t("Biggest first")}</option>
+              <option value="savings">{t("Most to save first")}</option>
+              <option value="bitrate">{t("Highest bitrate first")}</option>
+              <option value="perHour">{t("Most GB per hour first")}</option>
+              <option value="title">{t("Title")}</option>
             </Select>
           )}
         </Field>
       </div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Video codecs">
-        <span className="text-sm text-muted">Codecs:</span>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Video codecs")}>
+        <span className="text-sm text-muted">{t("Codecs:")}</span>
         {Object.entries(codecLabels).map(([c, label]) => {
           const on = filters.codecs.includes(c);
           return (
@@ -401,20 +406,33 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
             </button>
           );
         })}
-        <span className="text-xs text-faint">Older codecs (MPEG-2, VC-1, H.264) shrink the most.</span>
+        <span className="text-xs text-faint">{t("Older codecs (MPEG-2, VC-1, H.264) shrink the most.")}</span>
       </div>
 
       {files.isError && <Alert tone="error">{files.error.message}</Alert>}
       {page && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3">
           <p className="text-sm" data-testid="large-files-totals">
-            <span className="font-medium">{total.toLocaleString()} files</span>, {size(page.totalSize)}, about {size(page.estimatedSize)} after
-            {page.totalSize > page.estimatedSize && <span className="text-success"> (saves about {size(page.totalSize - page.estimatedSize)})</span>}
+            {page.totalSize > page.estimatedSize
+              ? tr("<b>{files}</b>, {size}, about {after} after<s> (saves about {saved})</s>", {
+                  b: (s) => <span className="font-medium">{s}</span>,
+                  s: (s) => <span className="text-success">{s}</span>,
+                  files: tn("{count} file", "{count} files", total),
+                  size: size(page.totalSize),
+                  after: size(page.estimatedSize),
+                  saved: size(page.totalSize - page.estimatedSize),
+                })
+              : tr("<b>{files}</b>, {size}, about {after} after", {
+                  b: (s) => <span className="font-medium">{s}</span>,
+                  files: tn("{count} file", "{count} files", total),
+                  size: size(page.totalSize),
+                  after: size(page.estimatedSize),
+                })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {total > 0 && !allMatching && (
               <Button size="sm" variant="ghost" onClick={() => setAllMatching(true)}>
-                Select all {total.toLocaleString()} matching
+                {tn("Select all {count} matching", "Select all {count} matching", total)}
               </Button>
             )}
             {count > 0 && (
@@ -426,31 +444,31 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
                   setAllMatching(false);
                 }}
               >
-                Clear selection
+                {t("Clear selection")}
               </Button>
             )}
             <Button size="sm" variant="primary" disabled={count === 0} loading={queue.isPending} onClick={() => queue.mutate()}>
-              Queue {count.toLocaleString()} file{count === 1 ? "" : "s"}
+              {tn("Queue {count} file", "Queue {count} files", count)}
             </Button>
           </div>
         </div>
       )}
       {files.isPending && <Spinner />}
-      {page && page.items.length === 0 && <p className="text-muted">No files match these filters.</p>}
+      {page && page.items.length === 0 && <p className="text-muted">{t("No files match these filters.")}</p>}
       {page && page.items.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[760px] text-sm" aria-label="Large files">
+          <table className="w-full min-w-[760px] text-sm" aria-label={t("Large files")}>
             <thead className="border-b border-border text-left text-xs text-muted">
               <tr>
                 <th className="w-10 px-3 py-2">
-                  <input type="checkbox" aria-label="Select this page" checked={pageAllSelected} onChange={togglePage} />
+                  <input type="checkbox" aria-label={t("Select this page")} checked={pageAllSelected} onChange={togglePage} />
                 </th>
-                <th className="px-3 py-2 font-medium">Title</th>
-                <th className="px-3 py-2 text-right font-medium">Size</th>
-                <th className="px-3 py-2 font-medium">Video</th>
-                <th className="px-3 py-2 text-right font-medium">Bitrate</th>
-                <th className="px-3 py-2 text-right font-medium">Length</th>
-                <th className="px-3 py-2 text-right font-medium">After (about)</th>
+                <th className="px-3 py-2 font-medium">{t("Title")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Size")}</th>
+                <th className="px-3 py-2 font-medium">{t("Video")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Bitrate")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Length")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("After (about)")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -464,13 +482,13 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
       {total > PAGE && (
         <div className="flex items-center justify-between text-sm">
           <Button size="sm" variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            Previous
+            {t("Previous")}
           </Button>
           <span className="text-muted">
-            {offset + 1}–{Math.min(total, offset + PAGE)} of {total.toLocaleString()}
+            {t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(total, offset + PAGE), total })}
           </span>
           <Button size="sm" variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            Next
+            {t("Next")}
           </Button>
         </div>
       )}
@@ -483,7 +501,7 @@ function FileRow({ file: f, checked, onToggle }: { file: LargeFile; checked: boo
   return (
     <tr className={clsx(checked && "bg-accent/5")} data-testid={`large-file-${f.fileId}`}>
       <td className="px-3 py-2 align-top">
-        <input type="checkbox" aria-label={`Select ${f.title}`} checked={checked} onChange={onToggle} />
+        <input type="checkbox" aria-label={t("Select {title}", { title: f.title })} checked={checked} onChange={onToggle} />
       </td>
       <td className="max-w-[22rem] px-3 py-2 align-top">
         <Link to="/item/$itemId" params={{ itemId: String(f.itemId) }} className="block truncate font-medium hover:underline">
@@ -535,7 +553,7 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
     mutationFn: ({ job, act }: { job: Job; act: "cancel" | "retry" | "restore" }) =>
       unwrap(api.POST("/optimize/jobs/{jobId}/{action}", { params: { path: { jobId: job.id, action: act } } })),
     onSuccess: (_d, { job, act }) => {
-      if (act === "restore") toast(`The original of “${job.title}” is back.`);
+      if (act === "restore") toast(t("The original of “{title}” is back.", { title: job.title }));
       refresh();
     },
     onError: (e) => toast(e.message, { tone: "error" }),
@@ -543,7 +561,7 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
   const reoptimize = useMutation({
     mutationFn: (job: Job) => unwrap(api.POST("/optimize/jobs", { body: { presetId: reoptPreset, fileIds: job.fileId ? [job.fileId] : [] } })),
     onSuccess: (r, job) => {
-      toast(r.queued ? `“${job.title}” is queued to be optimized again.` : `“${job.title}” is already queued or no longer in the library.`);
+      toast(r.queued ? t("“{title}” is queued to be optimized again.", { title: job.title }) : t("“{title}” is already queued or no longer in the library.", { title: job.title }));
       refresh();
     },
     onError: (e) => toast(e.message, { tone: "error" }),
@@ -564,7 +582,7 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
   const purge = useMutation({
     mutationFn: () => unwrap(api.POST("/optimize/originals/delete")),
     onSuccess: (r) => {
-      toast(`Deleted ${r.deleted.toLocaleString()} original${r.deleted === 1 ? "" : "s"}, freeing ${size(r.freedBytes)}.`);
+      toast(tn("Deleted {count} original, freeing {size}.", "Deleted {count} originals, freeing {size}.", r.deleted, { size: size(r.freedBytes) }));
       refresh();
     },
     onError: (e) => toast(e.message, { tone: "error" }),
@@ -581,17 +599,21 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
           <p className="text-sm" data-testid="optimize-saved">
             {page.optimized > 0 ? (
               <>
-                <span className="font-medium text-success">{size(page.savedBytes)} saved</span> by {page.optimized.toLocaleString()} optimized file{page.optimized === 1 ? "" : "s"}
+                {tr("<s>{size} saved</s> by {files}", {
+                  s: (s) => <span className="font-medium text-success">{s}</span>,
+                  size: size(page.savedBytes),
+                  files: tn("{count} optimized file", "{count} optimized files", page.optimized),
+                })}
               </>
             ) : (
-              <span className="text-muted">Nothing optimized yet.</span>
+              <span className="text-muted">{t("Nothing optimized yet.")}</span>
             )}
             {!history && page.paused && <span className="ml-2 text-muted">· {page.paused}</span>}
           </p>
           {history && page.optimized > 0 && (
             <label className="flex items-center gap-2 text-sm text-muted">
-              Re-optimize with
-              <Select value={reoptPreset} onChange={(e) => setReoptPreset(e.target.value)} aria-label="Preset for re-optimizing">
+              {t("Re-optimize with")}
+              <Select value={reoptPreset} onChange={(e) => setReoptPreset(e.target.value)} aria-label={t("Preset for re-optimizing")}>
                 {config.presets.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -607,21 +629,25 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
               loading={purge.isPending}
               onClick={() =>
                 window.confirm(
-                  `Delete the ${kept.toLocaleString()} original${kept === 1 ? "" : "s"} kept in the media trash? They can't be restored afterwards.`,
+                  tn(
+                    "Delete the {count} original kept in the media trash? They can't be restored afterwards.",
+                    "Delete the {count} originals kept in the media trash? They can't be restored afterwards.",
+                    kept,
+                  ),
                 ) && purge.mutate()
               }
             >
-              Delete kept originals ({kept.toLocaleString()} file{kept === 1 ? "" : "s"}, {size(page?.keptOriginalsBytes ?? 0)})
+              {tn("Delete kept originals ({count} file, {size})", "Delete kept originals ({count} files, {size})", kept, { size: size(page?.keptOriginalsBytes ?? 0) })}
             </Button>
           )}
           {!history && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" loading={pause.isPending} onClick={() => pause.mutate(!config.settings.paused)}>
                 {config.settings.paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-                {config.settings.paused ? "Resume queue" : "Pause queue"}
+                {config.settings.paused ? t("Resume queue") : t("Pause queue")}
               </Button>
               <Button size="sm" variant="ghost" loading={clear.isPending} onClick={() => clear.mutate()}>
-                Clear finished
+                {t("Clear finished")}
               </Button>
             </div>
           )}
@@ -629,8 +655,8 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
       )}
       {jobs.isPending && <Spinner />}
       {jobs.isError && <Alert tone="error">{jobs.error.message}</Alert>}
-      {page?.items.length === 0 && <p className="text-muted">{history ? "No optimized files yet." : "The queue is empty. Pick files in Files and queue them."}</p>}
-      <ul className="divide-y divide-border rounded-lg border border-border bg-surface" aria-label={history ? "Optimized files" : "Optimizer queue"}>
+      {page?.items.length === 0 && <p className="text-muted">{history ? t("No optimized files yet.") : t("The queue is empty. Pick files in Files and queue them.")}</p>}
+      <ul className="divide-y divide-border rounded-lg border border-border bg-surface" aria-label={history ? t("Optimized files") : t("Optimizer queue")}>
         {page?.items.map((j) => (
           <JobRow
             key={j.id}
@@ -644,13 +670,13 @@ function JobsTab({ config, history }: { config: OptimizeConfig; history: boolean
       {total > PAGE && (
         <div className="flex items-center justify-between text-sm">
           <Button size="sm" variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            Previous
+            {t("Previous")}
           </Button>
           <span className="text-muted">
-            {offset + 1}–{Math.min(total, offset + PAGE)} of {total.toLocaleString()}
+            {t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(total, offset + PAGE), total })}
           </span>
           <Button size="sm" variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            Next
+            {t("Next")}
           </Button>
         </div>
       )}
@@ -692,22 +718,22 @@ function JobRow({
         <div className="flex flex-wrap gap-1">
           {(j.state === "queued" || j.state === "running" || (j.state === "verifying" && !!j.paused)) && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction("cancel")}>
-              <Ban className="size-4" /> Cancel
+              <Ban className="size-4" /> {t("Cancel")}
             </Button>
           )}
           {(j.state === "failed" || j.state === "cancelled" || j.state === "skipped") && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction("retry")}>
-              <RotateCcw className="size-4" /> Retry
+              <RotateCcw className="size-4" /> {t("Retry")}
             </Button>
           )}
           {onReoptimize && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={onReoptimize}>
-              <RotateCcw className="size-4" /> Re-optimize
+              <RotateCcw className="size-4" /> {t("Re-optimize")}
             </Button>
           )}
           {j.canRestore && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction("restore")}>
-              <Undo2 className="size-4" /> Restore original
+              <Undo2 className="size-4" /> {t("Restore original")}
             </Button>
           )}
         </div>
@@ -719,12 +745,12 @@ function JobRow({
           </div>
           <div className="text-xs text-muted">
             {j.state === "verifying"
-              ? j.paused || "Checking the new file…"
+              ? j.paused || t("Checking the new file…")
               : [
                   `${Math.round(j.progress * 100)}%`,
                   j.encoder && { nvenc: "NVIDIA GPU", qsv: "Quick Sync", software: "CPU" }[j.encoder],
                   j.fps ? `${Math.round(j.fps)} fps` : "",
-                  j.speed ? `${j.speed.toFixed(1)}× real time` : "",
+                  j.speed ? t("{speed}× real time", { speed: j.speed.toFixed(1) }) : "",
                   j.etaSeconds ? eta(j.etaSeconds) : "",
                   j.paused,
                 ]
@@ -743,10 +769,10 @@ function JobRow({
           </>
         )}
         {(j.state === "done" || j.state === "restored") && saved > 0 && (
-          <span className={clsx("ml-1", j.state === "done" ? "text-success" : "text-faint line-through")}>Optimized: saved {size(saved)}</span>
+          <span className={clsx("ml-1", j.state === "done" ? "text-success" : "text-faint line-through")}>{t("Optimized: saved {size}", { size: size(saved) })}</span>
         )}
         {j.state === "done" && !j.canRestore && (
-          <span className="ml-1 text-faint">{j.originalDeleted ? "· Original deleted" : "· the original has left the media trash"}</span>
+          <span className="ml-1 text-faint">{j.originalDeleted ? `· ${t("Original deleted")}` : `· ${t("the original has left the media trash")}`}</span>
         )}
       </div>
       {j.error && <div className={clsx("text-xs", j.state === "failed" ? "text-danger" : "text-muted")}>{j.error}</div>}
@@ -758,12 +784,12 @@ function JobRow({
 
 const presetSummary = (p: Preset) =>
   [
-    p.maxHeight ? `${p.maxHeight === 2160 ? "4K" : `${p.maxHeight}p`}` : "Same resolution",
+    p.maxHeight ? `${p.maxHeight === 2160 ? "4K" : `${p.maxHeight}p`}` : t("Same resolution"),
     { hevc: "HEVC", h264: "H.264", av1: "AV1" }[p.codec],
-    p.videoKbps ? `${(p.videoKbps / 1000).toFixed(1)} Mb/s` : `${p.quality} quality`,
-    p.maxGbPerHour ? `at most ${p.maxGbPerHour} GB per hour` : "",
-    { copy: "audio copied", default: "default audio track only", aac_stereo: "AAC stereo", aac_51: "AAC up to 5.1" }[p.audio],
-    p.hdr === "tonemap" ? "HDR to SDR" : "HDR kept",
+    p.videoKbps ? `${(p.videoKbps / 1000).toFixed(1)} Mb/s` : { high: t("high quality"), balanced: t("balanced quality"), small: t("small quality") }[p.quality],
+    p.maxGbPerHour ? t("at most {size} GB per hour", { size: p.maxGbPerHour }) : "",
+    { copy: t("audio copied"), default: t("default audio track only"), aac_stereo: t("AAC stereo"), aac_51: t("AAC up to 5.1") }[p.audio],
+    p.hdr === "tonemap" ? t("HDR to SDR") : t("HDR kept"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -783,7 +809,7 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
     onSuccess: (c) => {
       qc.setQueryData(configQuery.queryKey, c);
       setDraft(c.settings);
-      toast("Saved.");
+      toast(t("Saved."));
     },
     onError: (e) => toast(e.message, { tone: "error" }),
   });
@@ -797,9 +823,9 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
   return (
     <div className="space-y-6">
       <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-        <h3 className="font-semibold">Queue</h3>
+        <h3 className="font-semibold">{t("Queue")}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Files at once" help="Each one uses a GPU encoder session or CPU time.">
+          <Field label={t("Files at once")} help={t("Each one uses a GPU encoder session or CPU time.")}>
             {(id) => (
               <Select id={id} value={draft.concurrency} onChange={(e) => setDraft({ ...draft, concurrency: Number(e.target.value) })}>
                 {[1, 2, 3, 4].map((n) => (
@@ -810,7 +836,7 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
               </Select>
             )}
           </Field>
-          <Field label="Keep the new file when it's at least … smaller" help="Otherwise it's thrown away and the original kept.">
+          <Field label={t("Keep the new file when it's at least … smaller")} help={t("Otherwise it's thrown away and the original kept.")}>
             {(id) => (
               <Select id={id} value={draft.minSavingsPercent} onChange={(e) => setDraft({ ...draft, minSavingsPercent: Number(e.target.value) })}>
                 {[5, 10, 15, 20, 25, 30, 40, 50].map((n) => (
@@ -821,7 +847,7 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
               </Select>
             )}
           </Field>
-          <Field label="Default preset">
+          <Field label={t("Default preset")}>
             {(id) => (
               <Select id={id} value={draft.defaultPreset} onChange={(e) => setDraft({ ...draft, defaultPreset: e.target.value })}>
                 {all.map((p) => (
@@ -834,28 +860,26 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
           </Field>
         </div>
         <Toggle
-          label="Pause while anyone is watching"
-          help="Encoding stops where it is while anything plays and carries on about 15 seconds after. Playback always comes first on the GPU either way."
+          label={t("Pause while anyone is watching")}
+          help={t("Encoding stops where it is while anything plays and carries on about 15 seconds after. Playback always comes first on the GPU either way.")}
           checked={draft.pauseWhileWatching}
           onChange={(v) => setDraft({ ...draft, pauseWhileWatching: v })}
         />
         <Toggle
-          label="Only during the maintenance window"
-          help={
-            <>
-              Queued files only convert inside the maintenance window, set in{" "}
+          label={t("Only during the maintenance window")}
+          help={tr("Queued files only convert inside the maintenance window, set in <link>Scheduled Tasks</link>.", {
+            link: (s) => (
               <Link to="/settings/$section" params={{ section: "scheduled-tasks" }} className="underline">
-                Scheduled Tasks
+                {s}
               </Link>
-              .
-            </>
-          }
+            ),
+          })}
           checked={draft.windowOnly}
           onChange={(v) => setDraft({ ...draft, windowOnly: v })}
         />
         <Toggle
-          label="Keep originals in the media trash"
-          help="On: each original goes to the media trash once its new file is in place, and can be restored until the media trash is emptied (every night, in Scheduled Tasks). Off frees the space at once, and saving it off also deletes originals kept earlier; originals can't be restored. Either way the original is only touched after the new file has been checked."
+          label={t("Keep originals in the media trash")}
+          help={t("On: each original goes to the media trash once its new file is in place, and can be restored until the media trash is emptied (every night, in Scheduled Tasks). Off frees the space at once, and saving it off also deletes originals kept earlier; originals can't be restored. Either way the original is only touched after the new file has been checked.")}
           checked={!!draft.keepOriginals}
           onChange={(v) => setDraft({ ...draft, keepOriginals: v })}
         />
@@ -863,32 +887,32 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
 
       <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Presets</h3>
+          <h3 className="font-semibold">{t("Presets")}</h3>
           <Button size="sm" variant="secondary" onClick={() => setEditing(newPreset())}>
-            <Plus className="size-4" /> New preset
+            <Plus className="size-4" /> {t("New preset")}
           </Button>
         </div>
         <p className="text-sm text-muted">
-          Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.
+          {t("Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.")}
         </p>
-        <ul className="divide-y divide-border rounded-md border border-border" aria-label="Presets">
+        <ul className="divide-y divide-border rounded-md border border-border" aria-label={t("Presets")}>
           {all.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium">
-                  {p.name} {p.builtIn && <Badge>Built in</Badge>}
+                  {p.name} {p.builtIn && <Badge>{t("Built in")}</Badge>}
                 </div>
                 <div className="text-xs text-muted">{presetSummary(p)}</div>
               </div>
               {!p.builtIn && (
                 <>
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
+                  <Button size="sm" variant="ghost" aria-label={t("Edit {name}", { name: p.name })} onClick={() => setEditing(p)}>
                     <Pencil className="size-4" />
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`Delete ${p.name}`}
+                    aria-label={t("Delete {name}", { name: p.name })}
                     onClick={() =>
                       setDraft({
                         ...draft,
@@ -908,10 +932,10 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
 
       <div className="flex justify-end gap-2">
         <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(config.settings)}>
-          Discard
+          {t("Discard")}
         </Button>
         <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate(draft)}>
-          Save
+          {t("Save")}
         </Button>
       </div>
       {editing && <PresetDialog preset={editing} av1={config.av1Available} onSave={savePreset} onClose={() => setEditing(null)} />}
@@ -940,25 +964,25 @@ function PresetDialog({ preset, av1, onSave, onClose }: { preset: Preset; av1: b
     <Dialog
       open
       onClose={onClose}
-      title={preset.name ? `Edit “${preset.name}”` : "New preset"}
+      title={preset.name ? t("Edit “{name}”", { name: preset.name }) : t("New preset")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!valid} onClick={() => onSave({ ...p, name: p.name.trim(), videoKbps: useBitrate ? p.videoKbps : 0, maxGbPerHour: maxGbPerHour || undefined })}>
-            Done
+            {t("Done")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Name">{(id) => <Input id={id} value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Kids' shows 720p" />}</Field>
+        <Field label={t("Name")}>{(id) => <Input id={id} value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("e.g. Kids' shows 720p")} />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Resolution" help="Never upscaled.">
+          <Field label={t("Resolution")} help={t("Never upscaled.")}>
             {(id) => (
               <Select id={id} value={p.maxHeight} onChange={(e) => set({ maxHeight: Number(e.target.value) as Preset["maxHeight"] })}>
-                <option value={0}>Keep</option>
+                <option value={0}>{t("Keep")}</option>
                 <option value={2160}>4K (2160p)</option>
                 <option value={1080}>1080p</option>
                 <option value={720}>720p</option>
@@ -966,27 +990,27 @@ function PresetDialog({ preset, av1, onSave, onClose }: { preset: Preset; av1: b
               </Select>
             )}
           </Field>
-          <Field label="Codec">
+          <Field label={t("Codec")}>
             {(id) => (
               <Select id={id} value={p.codec} onChange={(e) => set({ codec: e.target.value as Preset["codec"] })}>
                 <option value="hevc">HEVC (H.265)</option>
-                <option value="h264">H.264 (plays everywhere, bigger)</option>
-                {(av1 || p.codec === "av1") && <option value="av1">AV1 (smallest, slow without a recent GPU)</option>}
+                <option value="h264">{t("H.264 (plays everywhere, bigger)")}</option>
+                {(av1 || p.codec === "av1") && <option value="av1">{t("AV1 (smallest, slow without a recent GPU)")}</option>}
               </Select>
             )}
           </Field>
-          <Field label="Video">
+          <Field label={t("Video")}>
             {(id) => (
               <Select id={id} value={useBitrate ? "bitrate" : p.quality} onChange={(e) => (e.target.value === "bitrate" ? setUseBitrate(true) : (setUseBitrate(false), set({ quality: e.target.value as Preset["quality"] })))}>
-                <option value="high">High quality</option>
-                <option value="balanced">Balanced</option>
-                <option value="small">Small</option>
-                <option value="bitrate">Target bitrate…</option>
+                <option value="high">{t("High quality")}</option>
+                <option value="balanced">{t("Balanced")}</option>
+                <option value="small">{t("Small")}</option>
+                <option value="bitrate">{t("Target bitrate…")}</option>
               </Select>
             )}
           </Field>
           {useBitrate && (
-            <Field label="Video bitrate (Mb/s)">
+            <Field label={t("Video bitrate (Mb/s)")}>
               {(id) => (
                 <Input
                   id={id}
@@ -1001,26 +1025,26 @@ function PresetDialog({ preset, av1, onSave, onClose }: { preset: Preset; av1: b
             </Field>
           )}
           <Field
-            label="Maximum size per hour (GB)"
-            help="Optional. At 5, a 2-hour film is at most 10 GB and a 45-minute episode 3.75 GB. Each file's video bitrate is capped so it fits with its audio and subtitles; files that need less stay smaller. Pair it with AAC audio: copied lossless tracks take 1.5–2 GB an hour."
-            error={maxSizeOK ? undefined : "0.25–100 GB per hour, or empty for no limit"}
+            label={t("Maximum size per hour (GB)")}
+            help={t("Optional. At 5, a 2-hour film is at most 10 GB and a 45-minute episode 3.75 GB. Each file's video bitrate is capped so it fits with its audio and subtitles; files that need less stay smaller. Pair it with AAC audio: copied lossless tracks take 1.5–2 GB an hour.")}
+            error={maxSizeOK ? undefined : t("0.25–100 GB per hour, or empty for no limit")}
           >
-            {(id) => <Input id={id} type="number" min={0.25} max={100} step="0.25" value={maxSize} placeholder="No limit" onChange={(e) => setMaxSize(e.target.value)} />}
+            {(id) => <Input id={id} type="number" min={0.25} max={100} step="0.25" value={maxSize} placeholder={t("No limit")} onChange={(e) => setMaxSize(e.target.value)} />}
           </Field>
-          <Field label="Audio">
+          <Field label={t("Audio")}>
             {(id) => (
               <Select id={id} value={p.audio} onChange={(e) => set({ audio: e.target.value as Preset["audio"] })}>
-                <option value="copy">Copy every track</option>
-                <option value="aac_stereo">AAC stereo</option>
-                <option value="aac_51">AAC up to 5.1</option>
+                <option value="copy">{t("Copy every track")}</option>
+                <option value="aac_stereo">{t("AAC stereo")}</option>
+                <option value="aac_51">{t("AAC up to 5.1")}</option>
               </Select>
             )}
           </Field>
-          <Field label="HDR" help="HDR is kept only in HEVC or AV1.">
+          <Field label="HDR" help={t("HDR is kept only in HEVC or AV1.")}>
             {(id) => (
               <Select id={id} value={p.hdr} onChange={(e) => set({ hdr: e.target.value as Preset["hdr"] })}>
-                <option value="keep">Keep HDR (10-bit)</option>
-                <option value="tonemap">Convert to SDR</option>
+                <option value="keep">{t("Keep HDR (10-bit)")}</option>
+                <option value="tonemap">{t("Convert to SDR")}</option>
               </Select>
             )}
           </Field>

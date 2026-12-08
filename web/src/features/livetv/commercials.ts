@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
+import { t, tk, tn } from "@/i18n";
 
 // Commercials in Live TV recordings (admins): found with Comskip, and cut out on request or
 // when Settings → Live TV says so. The original stays in the media trash for a while.
@@ -21,23 +22,25 @@ export function commercialsText(c: CommercialScan): string {
   const total = c.breaks.reduce((t, b) => t + (b.endMs - b.startMs), 0);
   switch (c.status) {
     case "pending":
-      return "Commercials: not checked yet";
+      return t("Commercials: not checked yet");
     case "queued":
-      return "Commercials: queued";
+      return t("Commercials: queued");
     case "running":
-      return "Commercials: working on it…";
+      return t("Commercials: working on it…");
     case "detected":
       return n
-        ? `Commercials: found ${n} ${n === 1 ? "break" : "breaks"} (${clock(total)})`
-        : "Commercials: none found";
+        ? tn("Commercials: found {count} break ({duration})", "Commercials: found {count} breaks ({duration})", n, {
+            duration: clock(total),
+          })
+        : t("Commercials: none found");
     case "waiting":
-      return "Commercials: will be removed when nobody's watching";
+      return t("Commercials: will be removed when nobody's watching");
     case "cut":
-      return `Commercials removed (${clock(c.removedMs ?? total)})`;
+      return t("Commercials removed ({duration})", { duration: clock(c.removedMs ?? total) });
     case "restored":
-      return "Commercials: original restored";
+      return t("Commercials: original restored");
     case "failed":
-      return `Commercials: failed. ${c.error ?? ""}`.trim();
+      return t("Commercials: failed. {error}", { error: c.error ?? "" }).trim();
   }
 }
 
@@ -101,7 +104,10 @@ export function useRestoreCommercials(itemId: number, onDone?: (c: CommercialSca
   });
 }
 
-export const removeConfirm =
-  "Cut the commercials out of this recording? The original goes to the media trash, where it can be restored from for 30 days.";
-export const restoreConfirm =
-  "Put the original recording back, with its commercials? The cut version goes to the media trash.";
+// Shown with t(removeConfirm) / t(restoreConfirm).
+export const removeConfirm = tk(
+  "Cut the commercials out of this recording? The original goes to the media trash, where it can be restored from for 30 days.",
+);
+export const restoreConfirm = tk(
+  "Put the original recording back, with its commercials? The cut version goes to the media trash.",
+);

@@ -4,13 +4,14 @@ import { Cpu, Globe, Home, Square, Tv } from "lucide-react";
 import { api, imageUrl, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
 import { Card, Spinner } from "@/components/ui";
+import { t, tk } from "@/i18n";
 import { ResourcesCard, WatchStatsCard } from "./ServerStats";
 import { StorageCard } from "./StorageCard";
 
 type Session = components["schemas"]["PlaybackSessionInfo"];
 
-const methodLabel = { direct_play: "Direct Play", direct_stream: "Direct Stream", transcode: "Transcode" } as const;
-const encoderLabel: Record<string, string> = { nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", software: "CPU", copy: "Copy" };
+const methodLabel = { direct_play: tk("Direct Play"), direct_stream: tk("Direct Stream"), transcode: tk("Transcode") } as const;
+const encoderLabel: Record<string, string> = { nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", software: "CPU", copy: tk("Copy") };
 
 function mbps(kbps: number) {
   return `${(kbps / 1000).toFixed(1)} Mbps`;
@@ -49,7 +50,7 @@ function SessionCard({ s }: { s: Session }) {
             <div className="truncate font-medium">{s.title}</div>
             {s.subtitle && <div className="truncate text-xs text-muted">{s.subtitle}</div>}
           </div>
-          <button onClick={() => stop.mutate()} className="rounded p-1.5 text-muted hover:bg-surface-2 hover:text-danger" title="Stop this stream" aria-label={`Stop ${s.title}`}>
+          <button onClick={() => stop.mutate()} className="rounded p-1.5 text-muted hover:bg-surface-2 hover:text-danger" title={t("Stop this stream")} aria-label={t("Stop {title}", { title: s.title })}>
             <Square className="size-4" />
           </button>
         </div>
@@ -58,7 +59,7 @@ function SessionCard({ s }: { s: Session }) {
           <span>{s.deviceName}</span>
           <span className="flex items-center gap-1">
             {s.networkClass === "remote" ? <Globe className="size-3" /> : <Home className="size-3" />}
-            {s.networkClass === "remote" ? "Remote" : "Local"}
+            {s.networkClass === "remote" ? t("Remote") : t("Local")}
             {s.clientIp ? ` · ${s.clientIp}` : ""}
           </span>
         </div>
@@ -67,16 +68,16 @@ function SessionCard({ s }: { s: Session }) {
             className={clsx("rounded px-1.5 py-0.5 font-medium", s.method === "transcode" ? "bg-accent/15 text-accent" : "bg-success/15 text-success")}
             title={s.reasons?.join("\n")}
           >
-            {methodLabel[s.method]}
+            {t(methodLabel[s.method])}
           </span>
           <span className="text-muted">{s.summary}</span>
           {s.encoder && (
             <span className="flex items-center gap-1 text-muted">
-              <Cpu className="size-3" /> {encoderLabel[s.encoder] ?? s.encoder}
+              <Cpu className="size-3" /> {t(encoderLabel[s.encoder] ?? s.encoder)}
             </span>
           )}
           <span className="text-muted">{mbps(s.bitrateKbps)}</span>
-          {s.state === "paused" && <span className="text-faint">Paused</span>}
+          {s.state === "paused" && <span className="text-faint">{t("Paused")}</span>}
         </div>
         {s.reasons && s.reasons.length > 0 && <div className="truncate text-[11px] text-faint">{s.reasons.join(" · ")}</div>}
         <div className="flex items-center gap-2 pt-1">
@@ -117,8 +118,9 @@ export function BandwidthChart({ samples, uploadKbps }: { samples: Sample[]; upl
   if (samples.length < 2 || peak <= 0) {
     return (
       <div className="flex h-36 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-center" data-testid="bandwidth-empty">
-        <p className="text-sm font-medium text-muted">No streaming in the last hour</p>
-        <p className="text-xs text-faint">{uploadKbps ? `Upload speed ${mbps(uploadKbps)}. ` : ""}The chart fills in a minute at a time while something plays.</p>
+        <p className="text-sm font-medium text-muted">{t("No streaming in the last hour")}</p>
+        <p className="text-xs text-faint">{uploadKbps ? `${t("Upload speed {speed}.", { speed: mbps(uploadKbps) })} ` : ""}
+          {t("The chart fills in a minute at a time while something plays.")}</p>
       </div>
     );
   }
@@ -150,7 +152,7 @@ export function BandwidthChart({ samples, uploadKbps }: { samples: Sample[]; upl
           </span>
         </div>
         <div className="relative h-36 min-w-0 flex-1">
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={`Bandwidth over the last hour, peak ${mbps(peak)}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={t("Bandwidth over the last hour, peak {speed}", { speed: mbps(peak) })}>
             {[0, 0.5, 1].map((f) => (
               <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
@@ -160,34 +162,34 @@ export function BandwidthChart({ samples, uploadKbps }: { samples: Sample[]; upl
             {uploadKbps ? <line x1={0} x2={W} y1={y(uploadKbps)} y2={y(uploadKbps)} className="stroke-danger" strokeDasharray="4 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" /> : null}
           </svg>
           <span className="pointer-events-none absolute left-1 -translate-y-full rounded bg-surface/80 px-1 text-[10px] text-muted tabular-nums" style={{ top: pct(peak) }}>
-            Peak {mbps(peak)}
+            {t("Peak {speed}", { speed: mbps(peak) })}
           </span>
           {uploadKbps ? (
             <span className="pointer-events-none absolute right-1 -translate-y-full rounded bg-surface/80 px-1 text-[10px] text-danger tabular-nums" style={{ top: pct(uploadKbps) }}>
-              Upload speed {mbps(uploadKbps)}
+              {t("Upload speed {speed}", { speed: mbps(uploadKbps) })}
             </span>
           ) : null}
         </div>
       </div>
       {/* X axis */}
       <div className="mt-1 ml-18 flex justify-between text-[10px] text-faint" aria-hidden>
-        <span>60 min ago</span>
-        <span>30 min ago</span>
-        <span>Now</span>
+        <span>{t("60 min ago")}</span>
+        <span>{t("30 min ago")}</span>
+        <span>{t("Now")}</span>
       </div>
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-accent/70" /> Local
+          <span className="size-2.5 rounded-sm bg-accent/70" /> {t("Local")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-chart-1/70" /> Remote
+          <span className="size-2.5 rounded-sm bg-chart-1/70" /> {t("Remote")}
         </span>
         {uploadKbps ? (
           <span className="flex items-center gap-1.5">
-            <span className="h-px w-3 border-t border-dashed border-danger" /> Upload speed
+            <span className="h-px w-3 border-t border-dashed border-danger" /> {t("Upload speed")}
           </span>
         ) : null}
-        <span className="ml-auto">Estimated stream bitrate, sampled each minute</span>
+        <span className="ml-auto">{t("Estimated stream bitrate, sampled each minute")}</span>
       </figcaption>
     </figure>
   );
@@ -201,22 +203,22 @@ export function DashboardSettings() {
     <div className="space-y-6">
       {st && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Streams" value={String(st.activeStreams)} hint={st.activeStreams ? undefined : "Nothing playing"} />
-          <Stat label="Transcodes" value={`${st.activeTranscodes} / ${st.maxTranscodes}`} hint={st.encoders.map((e) => encoderLabel[e] ?? e).join(" → ")} />
-          <Stat label="Local" value={mbps(st.localKbps)} />
-          <Stat label="Remote" value={mbps(st.remoteKbps)} hint={st.uploadSpeedKbps ? `of ${mbps(st.uploadSpeedKbps)} upload` : "Set upload speed in Remote Access"} />
+          <Stat label={t("Streams")} value={String(st.activeStreams)} hint={st.activeStreams ? undefined : t("Nothing playing")} />
+          <Stat label={t("Transcodes")} value={`${st.activeTranscodes} / ${st.maxTranscodes}`} hint={st.encoders.map((e) => t(encoderLabel[e] ?? e)).join(" → ")} />
+          <Stat label={t("Local")} value={mbps(st.localKbps)} />
+          <Stat label={t("Remote")} value={mbps(st.remoteKbps)} hint={st.uploadSpeedKbps ? t("of {speed} upload", { speed: mbps(st.uploadSpeedKbps) }) : t("Set upload speed in Remote Access")} />
         </div>
       )}
       {st && (
-        <Card title="Bandwidth" description="The last hour. Starts empty after the server restarts.">
+        <Card title={t("Bandwidth")} description={t("The last hour. Starts empty after the server restarts.")}>
           <BandwidthChart samples={st.bandwidthHistory ?? []} uploadKbps={st.uploadSpeedKbps} />
         </Card>
       )}
-      <Card title="Now playing">
+      <Card title={t("Now playing")}>
         {sessions.isPending && <Spinner />}
         {sessions.data?.length === 0 && (
           <p className="flex items-center gap-2 text-sm text-muted">
-            <Tv className="size-4" /> Nobody is watching right now.
+            <Tv className="size-4" /> {t("Nobody is watching right now.")}
           </p>
         )}
         <ul className="space-y-3">

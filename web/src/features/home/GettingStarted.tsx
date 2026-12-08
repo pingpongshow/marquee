@@ -4,6 +4,7 @@ import { CheckCircle2, Circle, X } from "lucide-react";
 import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { librariesQuery, settingsQuery, usersQuery } from "@/api/queries";
+import { t, tn } from "@/i18n";
 
 const KEY = "marquee.gettingStarted.dismissed";
 
@@ -40,34 +41,34 @@ export function GettingStarted() {
   const steps: Step[] = [
     {
       done: libraries.data.length > 0,
-      title: "Add your libraries",
-      detail: "Point Marquee at your movie, TV, anime and music folders.",
+      title: t("Add your libraries"),
+      detail: t("Point Marquee at your movie, TV, anime and music folders."),
       section: "libraries",
     },
     {
       done: !!settings.data.metadata?.tmdbApiKeySet,
-      title: "Add a TMDB API key",
-      detail: "Needed for posters, summaries, cast and ratings.",
+      title: t("Add a TMDB API key"),
+      detail: t("Needed for posters, summaries, cast and ratings."),
       section: "metadata",
     },
     {
       done: !!plex.data?.lastReport,
-      title: "Import from Plex",
-      detail: "Bring over watch history, playlists and fixed matches.",
+      title: t("Import from Plex"),
+      detail: t("Bring over watch history, playlists and fixed matches."),
       section: "plex-import",
       optional: !plex.data?.available,
     },
     {
       done: users.data.length > 1,
-      title: "Add the people you share with",
+      title: t("Add the people you share with"),
       detail:
-        "Accounts or managed profiles, each with their own watch history.",
+        t("Accounts or managed profiles, each with their own watch history."),
       section: "users",
     },
     {
       done: !!settings.data.remoteAccess?.remoteUrl,
-      title: "Set up remote access",
-      detail: "Your Tailscale address, so apps can stream away from home.",
+      title: t("Set up remote access"),
+      detail: t("Your Tailscale address, so apps can stream away from home."),
       section: "remote-access",
     },
   ];
@@ -85,16 +86,15 @@ export function GettingStarted() {
     <section className="mx-6 rounded-xl border border-border bg-surface p-5 lg:mx-8">
       <div className="mb-3 flex items-start gap-3">
         <div className="flex-1">
-          <h2 className="text-lg font-semibold">Finish setting up Marquee</h2>
+          <h2 className="text-lg font-semibold">{t("Finish setting up Marquee")}</h2>
           <p className="text-sm text-muted">
-            {remaining} {remaining === 1 ? "step" : "steps"} left. Everything
-            can be changed later in Settings.
+            {tn("{count} step left. Everything can be changed later in Settings.", "{count} steps left. Everything can be changed later in Settings.", remaining)}
           </p>
         </div>
         <button
           onClick={dismiss}
           className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text"
-          aria-label="Hide setup checklist"
+          aria-label={t("Hide setup checklist")}
         >
           <X className="size-4" />
         </button>
@@ -110,12 +110,12 @@ export function GettingStarted() {
               {s.done ? (
                 <CheckCircle2
                   className="mt-0.5 size-5 shrink-0 text-success"
-                  aria-label="Done"
+                  aria-label={t("Done")}
                 />
               ) : (
                 <Circle
                   className="mt-0.5 size-5 shrink-0 text-faint"
-                  aria-label="To do"
+                  aria-label={t("To do")}
                 />
               )}
               <span>
@@ -129,7 +129,7 @@ export function GettingStarted() {
                   {s.title}
                   {s.optional && !s.done ? (
                     <span className="ml-2 text-xs font-normal text-faint">
-                      no Plex database found
+                      {t("no Plex database found")}
                     </span>
                   ) : null}
                 </span>

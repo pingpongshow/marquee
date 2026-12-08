@@ -20,20 +20,21 @@ import {
 import { RequestDialog } from "./RequestDialog";
 import { DownloadFromVod } from "./DownloadFromVod";
 import { WatchOnVod } from "./WatchOnVod";
+import { t, tk } from "@/i18n";
 
 const categories = [
-  { id: "trending", label: "Trending" },
-  { id: "movies", label: "Movies" },
-  { id: "tv", label: "TV Shows" },
-  { id: "upcoming", label: "Upcoming movies" },
-  { id: "upcoming_tv", label: "Upcoming shows" },
+  { id: "trending", label: tk("Trending") },
+  { id: "movies", label: tk("Movies") },
+  { id: "tv", label: tk("TV Shows") },
+  { id: "upcoming", label: tk("Upcoming movies") },
+  { id: "upcoming_tv", label: tk("Upcoming shows") },
 ] as const;
 
 const sorts = [
-  { id: "popular", label: "Popular" },
-  { id: "rating", label: "Top rated" },
-  { id: "newest", label: "Newest" },
-  { id: "title", label: "A–Z" },
+  { id: "popular", label: tk("Popular") },
+  { id: "rating", label: tk("Top rated") },
+  { id: "newest", label: tk("Newest") },
+  { id: "title", label: tk("A–Z") },
 ] as const;
 type Sort = (typeof sorts)[number]["id"];
 
@@ -141,17 +142,16 @@ export function DiscoverPage() {
   if (!status.data?.enabled)
     return (
       <Alert>
-        Requests aren't set up on this server yet. An admin can connect Seerr in
-        Settings → Requests.
+        {t("Requests aren't set up on this server yet. An admin can connect Seerr in Settings → Requests.")}
       </Alert>
     );
   if (!status.data.canRequest)
-    return <Alert>Ask an admin to let you request movies and shows.</Alert>;
+    return <Alert>{t("Ask an admin to let you request movies and shows.")}</Alert>;
 
   return (
     <div className="space-y-6 p-4 lg:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">Discover</h1>
+        <h1 className="text-2xl font-bold">{t("Discover")}</h1>
         <div className="relative ml-auto w-full max-w-md">
           <Search
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
@@ -160,15 +160,15 @@ export function DiscoverPage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Find a movie or show to request…"
+            placeholder={t("Find a movie or show to request…")}
             className="pl-9"
-            aria-label="Find a title to request"
+            aria-label={t("Find a title to request")}
           />
           {q && (
             <button
               className="absolute top-1/2 right-2 -translate-y-1/2 text-faint"
               onClick={() => setQ("")}
-              aria-label="Clear"
+              aria-label={t("Clear")}
             >
               <X className="size-4" />
             </button>
@@ -190,7 +190,7 @@ export function DiscoverPage() {
                   : "bg-surface-2 text-muted hover:text-text",
               )}
             >
-              {c.label}
+              {t(c.label)}
             </button>
           ))}
         </div>
@@ -199,23 +199,23 @@ export function DiscoverPage() {
         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
           {category === "tv" ? (
             <FilterSelect
-              label="Network"
+              label={t("Network")}
               value={network}
               onChange={setNetwork}
               options={filters.data?.networks ?? []}
-              all="All networks"
+              all={t("All networks")}
             />
           ) : (
             <FilterSelect
-              label="Studio"
+              label={t("Studio")}
               value={studio}
               onChange={setStudio}
               options={filters.data?.studios ?? []}
-              all="All studios"
+              all={t("All studios")}
             />
           )}
           <FilterSelect
-            label="Genre"
+            label={t("Genre")}
             value={genre}
             onChange={setGenre}
             options={
@@ -223,17 +223,17 @@ export function DiscoverPage() {
                 ? filters.data?.tvGenres
                 : filters.data?.movieGenres) ?? []
             }
-            all="All genres"
+            all={t("All genres")}
           />
           <div className="sm:w-40">
             <Select
-              aria-label="Sort"
+              aria-label={t("Sort")}
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
             >
               {sorts.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.label}
+                  {t(o.label)}
                 </option>
               ))}
             </Select>
@@ -256,14 +256,14 @@ export function DiscoverPage() {
               />
             ))}
           </div>
-          {list.length === 0 && <p className="text-muted">Nothing found.</p>}
+          {list.length === 0 && <p className="text-muted">{t("Nothing found.")}</p>}
           <div ref={more} className="flex justify-center py-4">
             {results.isFetchingNextPage ? (
               <Spinner />
             ) : (
               results.hasNextPage && (
                 <Button variant="ghost" onClick={() => results.fetchNextPage()}>
-                  Load more
+                  {t("Load more")}
                 </Button>
               )
             )}
@@ -310,7 +310,7 @@ function DetailsDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
           {item.itemId ? (
             <Link
@@ -318,14 +318,14 @@ function DetailsDialog({
               params={{ itemId: String(item.itemId) }}
               className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent"
             >
-              Open in library
+              {t("Open in library")}
             </Link>
           ) : null}
           <WatchOnVod item={item} />
           <DownloadFromVod item={item} />
           {requestable(item) && (
             <Button variant={item.vod ? "secondary" : "primary"} onClick={onRequest}>
-              Request
+              {t("Request")}
             </Button>
           )}
         </>
@@ -349,13 +349,13 @@ function DetailsDialog({
           )}
           <div className="space-y-2">
             <p className="text-sm text-muted">
-              {[item.year, item.mediaType === "tv" ? "Series" : "Movie", label]
+              {[item.year, item.mediaType === "tv" ? t("Series") : t("Movie"), label && t(label)]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
             <TitleRatings item={item} />
             <p className="text-sm leading-relaxed">
-              {item.overview || "No description available."}
+              {item.overview || t("No description available.")}
             </p>
           </div>
         </div>
@@ -386,7 +386,7 @@ function TitleRatings({ item }: { item: DiscoverItem }) {
   }[] = [];
   if (rt?.criticsScore != null)
     chips.push({
-      label: "Critics",
+      label: t("Critics"),
       value: `${rt.criticsScore}%`,
       title: rt.criticsRating
         ? `Rotten Tomatoes: ${rt.criticsRating}`
@@ -395,9 +395,9 @@ function TitleRatings({ item }: { item: DiscoverItem }) {
     });
   if (rt?.audienceScore != null)
     chips.push({
-      label: "Audience",
+      label: t("Audience"),
       value: `${rt.audienceScore}%`,
-      title: "Rotten Tomatoes audience score",
+      title: t("Rotten Tomatoes audience score"),
       url: rt.url,
     });
   if (imdb?.rating != null)
@@ -503,7 +503,7 @@ function Card({
               : "bg-black/70 text-white",
           )}
         >
-          {label}
+          {t(label)}
         </span>
       )}
     </div>
@@ -514,7 +514,7 @@ function Card({
         type="button"
         className="block w-full text-left"
         onClick={onOpen}
-        aria-label={`About ${item.title}`}
+        aria-label={t("About {title}", { title: item.title })}
       >
         {poster}
       </button>
@@ -522,7 +522,7 @@ function Card({
         {item.title}
       </div>
       <div className="truncate text-xs text-faint">
-        {[item.year, item.mediaType === "tv" ? "Series" : "Movie"]
+        {[item.year, item.mediaType === "tv" ? t("Series") : t("Movie")]
           .filter(Boolean)
           .join(" · ")}
       </div>
@@ -541,7 +541,7 @@ function Card({
                 item.vod ? "bg-surface-3 text-text hover:bg-border" : "bg-accent text-on-accent hover:brightness-110",
               )}
             >
-              Request
+              {t("Request")}
             </button>
           )}
         </div>

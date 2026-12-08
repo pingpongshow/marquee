@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, imageUrl, unwrap } from "@/api/client";
 import { meQuery, useUpdateMe } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
+import { t } from "@/i18n";
 import { Rating } from "../music/Rating";
 import { promptTitle } from "./ratingRules";
 
@@ -46,13 +47,13 @@ export function RatingPromptCard({
   };
   useEffect(() => {
     if (!autoHideMs || touched || thanks) return;
-    const t = window.setTimeout(() => closeRef.current(), autoHideMs);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => closeRef.current(), autoHideMs);
+    return () => window.clearTimeout(timer);
   }, [autoHideMs, touched, thanks]);
   useEffect(() => {
     if (!thanks) return;
-    const t = window.setTimeout(() => closeRef.current(), 1500);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => closeRef.current(), 1500);
+    return () => window.clearTimeout(timer);
   }, [thanks]);
 
   const review = useMutation({
@@ -78,7 +79,7 @@ export function RatingPromptCard({
   return (
     <div
       role="region"
-      aria-label={`Rate ${title}`}
+      aria-label={t("Rate {title}", { title })}
       data-testid="rating-prompt"
       className={clsx(
         "w-80 overflow-hidden rounded-lg border border-border bg-surface/95 text-text shadow-2xl backdrop-blur",
@@ -96,7 +97,7 @@ export function RatingPromptCard({
     >
       {thanks ? (
         <div role="status" className="p-4 text-center font-semibold">
-          Thanks!
+          {t("Thanks!")}
         </div>
       ) : (
         <div className="flex gap-3 p-3">
@@ -115,14 +116,14 @@ export function RatingPromptCard({
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-muted">How was it?</div>
+                <div className="text-xs text-muted">{t("How was it?")}</div>
                 <div className="line-clamp-2 text-sm font-semibold">{title}</div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 className="shrink-0 rounded p-0.5 text-muted hover:text-text"
-                aria-label="Close"
+                aria-label={t("Close")}
               >
                 <X className="size-4" />
               </button>
@@ -130,7 +131,7 @@ export function RatingPromptCard({
             <Rating
               itemId={item.id}
               value={item.userRating}
-              label={`Rate ${title}`}
+              label={t("Rate {title}", { title })}
               testId="rating-prompt-stars"
               onChange={(v) => v && !commenting && setThanks(true)}
             />
@@ -148,30 +149,30 @@ export function RatingPromptCard({
                   onChange={(e) => setComment(e.target.value)}
                   rows={2}
                   maxLength={2000}
-                  aria-label="Comment"
-                  placeholder="What did you think?"
+                  aria-label={t("Comment")}
+                  placeholder={t("What did you think?")}
                   className="w-full resize-none rounded border border-border bg-surface-2 px-2 py-1 text-sm"
                 />
                 <div className="flex justify-end gap-2 text-xs">
                   <button type="button" onClick={() => setCommenting(false)} className="text-muted hover:text-text">
-                    Cancel
+                    {t("Cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={!comment.trim() || review.isPending}
                     className="rounded bg-accent px-2 py-1 font-semibold text-on-accent disabled:opacity-50"
                   >
-                    Post comment
+                    {t("Post comment")}
                   </button>
                 </div>
               </form>
             ) : (
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                 <button type="button" onClick={() => setCommenting(true)} className="text-accent hover:underline">
-                  Add a comment
+                  {t("Add a comment")}
                 </button>
                 <button type="button" onClick={onClose} className="text-muted hover:text-text">
-                  Not now
+                  {t("Not now")}
                 </button>
                 <button
                   type="button"
@@ -184,7 +185,7 @@ export function RatingPromptCard({
                   }
                   className="text-muted hover:text-text"
                 >
-                  Don't ask again
+                  {t("Don't ask again")}
                 </button>
               </div>
             )}

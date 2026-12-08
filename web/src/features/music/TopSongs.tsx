@@ -5,6 +5,7 @@ import { api, unwrap } from "@/api/client";
 import { itemQuery, topSongsQuery } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { RowFavorite } from "../browse/Favorite";
 import { formatTrackTime } from "../browse/format";
 import { ItemMenu } from "../browse/ItemMenu";
@@ -16,7 +17,7 @@ import { RowRating } from "./Rating";
 const SHOWN = 15;
 const PAGE = 200;
 
-const playSource = (artist?: string) => (artist ? `${artist} – Top Songs` : "Top Songs");
+const playSource = (artist?: string) => (artist ? t("{artist} – Top Songs", { artist }) : t("Top Songs"));
 
 /** Songs in the list's order; a row plays the list from there. A phone keeps the title's room: no stars or time. */
 function TopSongRows({ tracks, source }: { tracks: ItemSummary[]; source: string }) {
@@ -54,10 +55,10 @@ export function TopSongs({ artist }: { artist: ItemSummary }) {
   return (
     <section className="mt-10">
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Top Songs</h2>
+        <h2 className="text-lg font-semibold">{t("Top Songs")}</h2>
         {(top.data?.total ?? 0) > SHOWN && (
           <Link to="/item/$itemId/top-songs" params={{ itemId: String(artist.id) }} className="text-sm text-muted hover:text-text">
-            More
+            {t("More")}
           </Link>
         )}
       </div>
@@ -97,15 +98,15 @@ export function TopSongsPage() {
           </Link>
         )}
         <div className="flex items-baseline gap-3">
-          <h1 className="text-2xl font-bold">Top Songs</h1>
+          <h1 className="text-2xl font-bold">{t("Top Songs")}</h1>
           <span className="text-sm text-muted">{q.data.pages[0]?.total ?? 0}</span>
         </div>
       </div>
-      {tracks.length === 0 ? <p className="text-muted">No top songs yet. Songs you favourite or rate highly show up here.</p> : <TopSongRows tracks={tracks} source={playSource(artist?.title)} />}
+      {tracks.length === 0 ? <p className="text-muted">{t("No top songs yet. Songs you favourite or rate highly show up here.")}</p> : <TopSongRows tracks={tracks} source={playSource(artist?.title)} />}
       {q.hasNextPage && (
         <div className="flex justify-center">
           <Button onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>
-            Load more
+            {t("Load more")}
           </Button>
         </div>
       )}

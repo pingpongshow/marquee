@@ -5056,8 +5056,11 @@ export interface components {
             allowedUntil?: string | null;
         };
         UserPreferences: {
-            /** @description ISO 639-2, e.g. eng, jpn */
+            /** @description The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update. */
+            language?: string;
+            /** @description ISO 639-2, e.g. eng, jpn. Empty = the language's. */
             audioLanguage?: string;
+            /** @description ISO 639-2. Empty = the language's. */
             subtitleLanguage?: string;
             /** @enum {string} */
             subtitleMode?: "off" | "forced" | "foreign" | "always";

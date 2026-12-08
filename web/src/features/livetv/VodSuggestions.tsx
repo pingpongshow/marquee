@@ -8,6 +8,7 @@ import { toast } from "@/components/Toast";
 import { formatDuration } from "@/features/browse/format";
 import { Poster } from "@/features/browse/Poster";
 import { Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { itemVodSimilarQuery, useHideVodSuggestion, useVodWatchlist, vodRecommendationsQuery, vodStatusQuery, vodSuggestionsQuery, type VodSuggestion } from "./vodApi";
 
 // Suggestions from the films and series on demand: Home's Watch on VOD row, Also on VOD on
@@ -61,7 +62,7 @@ export function VodSuggestionTile({
   const title = m?.title ?? sh?.title ?? "";
   const facts = m
     ? [m.year, formatDuration(m.runtimeMs)].filter(Boolean).join(" · ")
-    : [sh?.year, sh?.seasonCount ? `${sh.seasonCount} ${sh.seasonCount === 1 ? "season" : "seasons"}` : ""].filter(Boolean).join(" · ");
+    : [sh?.year, sh?.seasonCount ? tn("{count} season", "{count} seasons", sh.seasonCount) : ""].filter(Boolean).join(" · ");
   const body = (
     <>
       <Poster item={posterFor(s)} src={m?.posterUrl ?? sh?.posterUrl} width={180} className="group-hover:ring-2 group-hover:ring-accent" />
@@ -102,7 +103,7 @@ export function VodSuggestionTile({
           open ? "opacity-100" : "opacity-0 group-hover/tile:opacity-100 focus-within:opacity-100",
         )}
       >
-        <Menu label={`More actions for ${title}`} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
+        <Menu label={t("More actions for {title}", { title })} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
           {watchlist ? (
             <MenuItem
               icon={<BookmarkMinus />}
@@ -113,19 +114,19 @@ export function VodSuggestionTile({
                 )
               }
             >
-              Remove from watchlist
+              {t("Remove from watchlist")}
             </MenuItem>
           ) : (
             <MenuItem
               icon={<EyeOff />}
               onClick={() =>
                 hide.mutate(s, {
-                  onSuccess: () => toast(`You won't be offered “${title}” again.`),
+                  onSuccess: () => toast(t("You won't be offered “{title}” again.", { title })),
                   onError: (e) => toast(e.message, { tone: "error" }),
                 })
               }
             >
-              Not interested
+              {t("Not interested")}
             </MenuItem>
           )}
           <MenuItem
@@ -136,7 +137,7 @@ export function VodSuggestionTile({
                 : navigate({ to: "/vod/shows/$seriesId", params: { seriesId: String(sh?.id ?? 0) } })
             }
           >
-            {m ? "Go to film" : "Go to show"}
+            {m ? t("Go to film") : t("Go to show")}
           </MenuItem>
         </Menu>
       </div>
@@ -153,7 +154,7 @@ export function VodSuggestionRow({ title, list, className, kind }: { title: stri
         <h2 className="text-lg font-semibold">{title}</h2>
         {kind && (
           <Link to="/vod/recommended" search={{ kind }} className="text-sm text-accent hover:underline">
-            See all
+            {t("See all")}
           </Link>
         )}
       </div>
@@ -169,7 +170,7 @@ export function VodSuggestionRow({ title, list, className, kind }: { title: stri
 /** Recommended for you, at the top of VOD Movies or VOD Shows. */
 export function RecommendedRow({ kind }: { kind: "movie" | "series" }) {
   const q = useQuery(vodSuggestionsQuery(kind, 20));
-  return <VodSuggestionRow title="Recommended for you" list={q.data} kind={kind} />;
+  return <VodSuggestionRow title={t("Recommended for you")} list={q.data} kind={kind} />;
 }
 
 /** The recommendations page: many rows, each with its own angle, from the person's own taste. */
@@ -178,8 +179,8 @@ export function VodRecommendationsPage({ kind }: { kind: "movie" | "series" }) {
   return (
     <div className="space-y-8 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Recommended {kind === "series" ? "shows" : "movies"} on VOD</h1>
-        <nav className="flex gap-1 rounded-lg border border-border p-1 text-sm" aria-label="Movies or shows">
+        <h1 className="text-2xl font-semibold">{kind === "series" ? t("Recommended shows on VOD") : t("Recommended movies on VOD")}</h1>
+        <nav className="flex gap-1 rounded-lg border border-border p-1 text-sm" aria-label={t("Movies or shows")}>
           {(["movie", "series"] as const).map((k) => (
             <Link
               key={k}
@@ -187,15 +188,15 @@ export function VodRecommendationsPage({ kind }: { kind: "movie" | "series" }) {
               search={{ kind: k }}
               className={clsx("rounded-md px-3 py-1", k === kind ? "bg-accent/15 text-accent" : "text-muted hover:text-text")}
             >
-              {k === "movie" ? "Movies" : "Shows"}
+              {k === "movie" ? t("Movies") : t("Shows")}
             </Link>
           ))}
         </nav>
       </header>
-      <p className="text-sm text-muted">Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch.</p>
+      <p className="text-sm text-muted">{t("Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch.")}</p>
       {q.isPending && <Spinner />}
       {q.isError && <p className="text-danger">{q.error.message}</p>}
-      {q.data?.length === 0 && <p className="text-muted">Nothing to recommend yet. Watch, rate or heart a few titles and come back.</p>}
+      {q.data?.length === 0 && <p className="text-muted">{t("Nothing to recommend yet. Watch, rate or heart a few titles and come back.")}</p>}
       {q.data?.map((r) => (
         <VodSuggestionRow key={r.id} title={r.title} list={r.entries} />
       ))}
@@ -207,5 +208,5 @@ export function VodRecommendationsPage({ kind }: { kind: "movie" | "series" }) {
 export function AlsoOnVod({ itemId, type }: { itemId: number; type: string }) {
   const status = useQuery(vodStatusQuery);
   const q = useQuery({ ...itemVodSimilarQuery(itemId), enabled: !!status.data?.enabled && (type === "movie" || type === "show") });
-  return <VodSuggestionRow title="Also on VOD" list={q.data} className="mt-10" />;
+  return <VodSuggestionRow title={t("Also on VOD")} list={q.data} className="mt-10" />;
 }

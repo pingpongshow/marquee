@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Pin, PinOff, X } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Dialog, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { homeLayoutQuery, saveHomeLayout, usePinToHome, type HomeLayoutRow } from "./layout";
 
 /** Reorder, hide and unpin Home rows (USER-12). Changes apply on Save; Reset restores the default. */
@@ -35,29 +36,29 @@ export function EditHomeDialog({ onClose }: { onClose: () => void }) {
       open
       wide
       onClose={onClose}
-      title="Edit Home"
+      title={t("Edit Home")}
       footer={
         <>
           <Button variant="ghost" className="mr-auto" loading={save.isPending && save.variables?.length === 0} onClick={() => save.mutate([])}>
-            Reset to default
+            {t("Reset to default")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!rows} loading={save.isPending && !!save.variables?.length} onClick={() => rows && save.mutate(rows)}>
-            Save
+            {t("Save")}
           </Button>
         </>
       }
     >
-      <p className="mb-4 text-sm text-muted">Drag rows (or use the arrows) to reorder them, and hide the ones you don't want. Pin collections and playlists from their pages.</p>
+      <p className="mb-4 text-sm text-muted">{t("Drag rows (or use the arrows) to reorder them, and hide the ones you don't want. Pin collections and playlists from their pages.")}</p>
       {save.isError && (
         <div className="mb-3">
           <Alert tone="error">{save.error.message}</Alert>
         </div>
       )}
       {layout.isPending && <Spinner />}
-      <ol className="divide-y divide-border rounded-lg border border-border" aria-label="Home rows">
+      <ol className="divide-y divide-border rounded-lg border border-border" aria-label={t("Home rows")}>
         {list.map((r, i) => (
           <li
             key={r.id}
@@ -75,20 +76,20 @@ export function EditHomeDialog({ onClose }: { onClose: () => void }) {
             <GripVertical className="size-4 shrink-0 cursor-grab text-faint" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
               {r.title ?? r.id}
-              {r.pinned && <Pin className="ml-1.5 inline size-3.5 text-accent" aria-label="Pinned" />}
-              {r.hidden && <span className="ml-2 text-xs">Hidden</span>}
+              {r.pinned && <Pin className="ml-1.5 inline size-3.5 text-accent" aria-label={t("Pinned")} />}
+              {r.hidden && <span className="ml-2 text-xs">{t("Hidden")}</span>}
             </span>
-            <Button size="sm" variant="ghost" aria-label={`Move ${r.title} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+            <Button size="sm" variant="ghost" aria-label={t("Move {title} up", { title: r.title })} disabled={i === 0} onClick={() => move(i, i - 1)}>
               <ArrowUp className="size-4" />
             </Button>
-            <Button size="sm" variant="ghost" aria-label={`Move ${r.title} down`} disabled={i === list.length - 1} onClick={() => move(i, i + 1)}>
+            <Button size="sm" variant="ghost" aria-label={t("Move {title} down", { title: r.title })} disabled={i === list.length - 1} onClick={() => move(i, i + 1)}>
               <ArrowDown className="size-4" />
             </Button>
-            <Button size="sm" variant="ghost" aria-label={`${r.hidden ? "Show" : "Hide"} ${r.title}`} aria-pressed={!!r.hidden} onClick={() => update(i, { hidden: !r.hidden })}>
+            <Button size="sm" variant="ghost" aria-label={r.hidden ? t("Show {title}", { title: r.title }) : t("Hide {title}", { title: r.title })} aria-pressed={!!r.hidden} onClick={() => update(i, { hidden: !r.hidden })}>
               {r.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </Button>
             {r.pinned && (
-              <Button size="sm" variant="ghost" aria-label={`Remove ${r.title} from Home`} onClick={() => update(i, null)}>
+              <Button size="sm" variant="ghost" aria-label={t("Remove {title} from Home", { title: r.title })} onClick={() => update(i, null)}>
                 <X className="size-4" />
               </Button>
             )}
@@ -105,7 +106,7 @@ export function PinToHomeButton({ kind, id }: { kind: "collection" | "playlist";
   if (!pin.ready) return null;
   return (
     <Button variant="ghost" loading={pin.toggle.isPending} onClick={() => pin.toggle.mutate(!pin.pinned)} title={pin.toggle.error?.message}>
-      {pin.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />} {pin.pinned ? "Unpin from Home" : "Pin to Home"}
+      {pin.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />} {pin.pinned ? t("Unpin from Home") : t("Pin to Home")}
     </Button>
   );
 }

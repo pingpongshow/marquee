@@ -9,6 +9,7 @@ import { allowsPersonalCollections, librariesQuery, meQuery, playlistsQuery } fr
 import type { ItemSummary } from "@/api/types";
 import type { operations } from "@/api/schema.gen";
 import { Alert, Button, Select, Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { ItemMenu, useTileMenu } from "./ItemMenu";
 import { isMusicSection, MusicHome, MusicSectionPage, musicSectionTitles } from "../music/MusicHome";
 import { useMusicActions } from "../player/MusicPlayer";
@@ -83,7 +84,7 @@ function Chip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
     <span className="flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pr-1 pl-3 text-xs text-accent">
       {label}
-      <button onClick={onClear} className="rounded-full p-0.5 hover:bg-accent/20" aria-label={`Remove filter ${label}`}>
+      <button onClick={onClear} className="rounded-full p-0.5 hover:bg-accent/20" aria-label={t("Remove filter {name}", { name: label })}>
         <X className="size-3" />
       </button>
     </span>
@@ -212,13 +213,13 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
           </Link>
         )}
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{section ? musicSectionTitles[section] : (lib?.name ?? "Library")}</h1>
+          <h1 className="text-2xl font-bold">{section ? t(musicSectionTitles[section]) : (lib?.name ?? t("Library"))}</h1>
           {(lib?.type === "movies" || personalOn) && (
-            <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label="Show">
+            <div className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label={t("Show")}>
               {(
                 [
-                  [undefined, lib?.type === "movies" ? "Movies" : lib?.type === "videos" ? "Videos" : "Shows"],
-                  ["collections", "Collections"],
+                  [undefined, lib?.type === "movies" ? t("Movies") : lib?.type === "videos" ? t("Videos") : t("Shows")],
+                  ["collections", t("Collections")],
                 ] as const
               ).map(([v, label]) => (
                 <button
@@ -233,45 +234,53 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
               ))}
             </div>
           )}
-          {first.data && <span className="text-sm text-muted">{(total + myCollections.length).toLocaleString()} {filtered ? "matching" : collections ? "collections" : "items"}</span>}
+          {first.data && (
+            <span className="text-sm text-muted">
+              {filtered
+                ? tn("{count} matching", "{count} matching", total + myCollections.length)
+                : collections
+                  ? tn("{count} collection", "{count} collections", total + myCollections.length)
+                  : tn("{count} item", "{count} items", total + myCollections.length)}
+            </span>
+          )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {isVideo && lib && lib.type !== "photos" && <MuseButton libraryId={id} />}
             {collections && personalOn && (
               <Button size="sm" variant="primary" onClick={() => setCreatingCollection(true)}>
-                <Plus className="size-4" /> New collection
+                <Plus className="size-4" /> {t("New collection")}
               </Button>
             )}
             {!collections && (
               <Button size="sm" variant={filtersOpen || filtered ? "primary" : "secondary"} onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}>
-                <Filter className="size-4" /> Filter
+                <Filter className="size-4" /> {t("Filter")}
               </Button>
             )}
             {!collections && (
               <Button size="sm" variant={search.favs ? "primary" : "secondary"} onClick={() => set({ favs: search.favs ? undefined : true })} aria-pressed={!!search.favs}>
-                <Heart className="size-4" aria-hidden /> Favourites
+                <Heart className="size-4" aria-hidden /> {t("Favourites")}
               </Button>
             )}
             {!collections && (
               <Button size="sm" variant={search.fav ? "primary" : "secondary"} onClick={() => set({ fav: search.fav ? undefined : true })} aria-pressed={!!search.fav}>
-                <Star className="size-4" aria-hidden /> Rated 4★+
+                <Star className="size-4" aria-hidden /> {t("Rated 4★+")}
               </Button>
             )}
             <div className="w-44">
-            <Select aria-label="Sort by" className="h-8" value={sort} onChange={(e) => set({ sort: e.target.value === "title" ? undefined : (e.target.value as LibrarySearch["sort"]) })}>
+            <Select aria-label={t("Sort by")} className="h-8" value={sort} onChange={(e) => set({ sort: e.target.value === "title" ? undefined : (e.target.value as LibrarySearch["sort"]) })}>
               {sortOptions
                 .filter((o) => (isVideo || !o.video) && (!collections || !o.personal))
                 .map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
             </Select>
             </div>
-            <div className="flex rounded-md bg-surface-2 p-0.5" role="group" aria-label="View">
-              <button onClick={() => set({ view: undefined })} className={clsx("rounded p-1.5", view === "grid" ? "bg-surface-3 text-text" : "text-muted")} aria-label="Grid view" aria-pressed={view === "grid"}>
+            <div className="flex rounded-md bg-surface-2 p-0.5" role="group" aria-label={t("View")}>
+              <button onClick={() => set({ view: undefined })} className={clsx("rounded p-1.5", view === "grid" ? "bg-surface-3 text-text" : "text-muted")} aria-label={t("Grid view")} aria-pressed={view === "grid"}>
                 <LayoutGrid className="size-4" />
               </button>
-              <button onClick={() => set({ view: "list" })} className={clsx("rounded p-1.5", view === "list" ? "bg-surface-3 text-text" : "text-muted")} aria-label="List view" aria-pressed={view === "list"}>
+              <button onClick={() => set({ view: "list" })} className={clsx("rounded p-1.5", view === "list" ? "bg-surface-3 text-text" : "text-muted")} aria-label={t("List view")} aria-pressed={view === "list"}>
                 <List className="size-4" />
               </button>
             </div>
@@ -281,31 +290,31 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
         {filtersOpen && !collections && (
           <div className="mb-4 rounded-lg border border-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Select aria-label="Watched state" value={search.watch ?? ""} onChange={(e) => set({ watch: (e.target.value || undefined) as LibrarySearch["watch"] })}>
-              <option value="">{isMusic ? "Any play state" : "Watched or not"}</option>
-              <option value="unwatched">{isMusic ? "Unplayed" : "Unwatched"}</option>
-              <option value="in_progress">In progress</option>
-              <option value="watched">{isMusic ? "Played" : "Watched"}</option>
+            <Select aria-label={t("Watched state")} value={search.watch ?? ""} onChange={(e) => set({ watch: (e.target.value || undefined) as LibrarySearch["watch"] })}>
+              <option value="">{isMusic ? t("Any play state") : t("Watched or not")}</option>
+              <option value="unwatched">{isMusic ? t("Unplayed") : t("Unwatched")}</option>
+              <option value="in_progress">{t("In progress")}</option>
+              <option value="watched">{isMusic ? t("Played") : t("Watched")}</option>
             </Select>
-            <Select aria-label="Genre" value={genreValue} onChange={(e) => set({ genre: e.target.value || undefined })}>
-              <option value="">All genres</option>
+            <Select aria-label={t("Genre")} value={genreValue} onChange={(e) => set({ genre: e.target.value || undefined })}>
+              <option value="">{t("All genres")}</option>
               {filters.data?.genres.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.value} ({g.count})
                 </option>
               ))}
             </Select>
-            <Select aria-label="Decade" value={search.decade ?? ""} onChange={(e) => set({ decade: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">Any decade</option>
+            <Select aria-label={t("Decade")} value={search.decade ?? ""} onChange={(e) => set({ decade: e.target.value ? Number(e.target.value) : undefined })}>
+              <option value="">{t("Any decade")}</option>
               {filters.data?.decades.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {d.value}s ({d.count})
+                  {t("{decade}s ({count})", { decade: String(d.value), count: d.count })}
                 </option>
               ))}
             </Select>
             {isVideo && (
-              <Select aria-label="Content rating" value={search.rating ?? ""} onChange={(e) => set({ rating: e.target.value || undefined })}>
-                <option value="">Any rating</option>
+              <Select aria-label={t("Content rating")} value={search.rating ?? ""} onChange={(e) => set({ rating: e.target.value || undefined })}>
+                <option value="">{t("Any rating")}</option>
                 {filters.data?.contentRatings.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.value} ({r.count})
@@ -314,8 +323,8 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
               </Select>
             )}
             {isVideo && (
-              <Select aria-label="Resolution" value={search.res ?? ""} onChange={(e) => set({ res: (e.target.value || undefined) as LibrarySearch["res"] })}>
-                <option value="">Any resolution</option>
+              <Select aria-label={t("Resolution")} value={search.res ?? ""} onChange={(e) => set({ res: (e.target.value || undefined) as LibrarySearch["res"] })}>
+                <option value="">{t("Any resolution")}</option>
                 <option value="4k">4K</option>
                 <option value="1080">1080p</option>
                 <option value="720">720p</option>
@@ -326,7 +335,7 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
           {isAdmin && smartType && (
             <div className="mt-3 flex justify-end">
               <Button size="sm" variant="ghost" onClick={() => setSavingSmart(true)}>
-                <Sparkles className="size-4" /> Save as smart collection
+                <Sparkles className="size-4" /> {t("Save as smart collection")}
               </Button>
             </div>
           )}
@@ -341,15 +350,15 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
         )}
         {filtered && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {search.watch && <Chip label={search.watch.replace("_", " ")} onClear={() => set({ watch: undefined })} />}
+            {search.watch && <Chip label={{ unwatched: t("unwatched"), in_progress: t("in progress"), watched: t("watched") }[search.watch] ?? search.watch.replace("_", " ")} onClear={() => set({ watch: undefined })} />}
             {search.genre && <Chip label={search.genre} onClear={() => set({ genre: undefined })} />}
-            {search.decade && <Chip label={`${search.decade}s`} onClear={() => set({ decade: undefined })} />}
+            {search.decade && <Chip label={t("{decade}s", { decade: String(search.decade) })} onClear={() => set({ decade: undefined })} />}
             {search.rating && <Chip label={search.rating} onClear={() => set({ rating: undefined })} />}
-            {search.fav && <Chip label="Rated 4★+" onClear={() => set({ fav: undefined })} />}
-            {search.favs && <Chip label="Favourites" onClear={() => set({ favs: undefined })} />}
+            {search.fav && <Chip label={t("Rated 4★+")} onClear={() => set({ fav: undefined })} />}
+            {search.favs && <Chip label={t("Favourites")} onClear={() => set({ favs: undefined })} />}
             {search.res && <Chip label={search.res === "4k" ? "4K" : search.res === "sd" ? "SD" : `${search.res}p`} onClear={() => set({ res: undefined })} />}
             <button onClick={() => set({ watch: undefined, genre: undefined, decade: undefined, rating: undefined, res: undefined, fav: undefined, favs: undefined })} className="text-xs text-muted hover:text-text">
-              Clear all
+              {t("Clear all")}
             </button>
           </div>
         )}
@@ -359,22 +368,24 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
         {first.data?.total === 0 &&
           !collections &&
           (filtered ? (
-            <p className="text-muted">Nothing matches these filters.</p>
+            <p className="text-muted">{t("Nothing matches these filters.")}</p>
           ) : (
-            <p className="text-muted">Nothing here yet. {lib?.scanStatus !== "idle" ? "A scan is in progress." : "Scan the library from Settings → Libraries."}</p>
+            <p className="text-muted">
+              {t("Nothing here yet.")} {lib?.scanStatus !== "idle" ? t("A scan is in progress.") : t("Scan the library from Settings → Libraries.")}
+            </p>
           ))}
         {collections && first.data?.total === 0 && !myCollections.length && !mine.isLoading && (
-          <p className="text-muted">{personalOn ? "No collections yet. Make one with “New collection”, or use “Add to my collection” on any title here." : "No collections yet."}</p>
+          <p className="text-muted">{personalOn ? t("No collections yet. Make one with “New collection”, or use “Add to my collection” on any title here.") : t("No collections yet.")}</p>
         )}
         {collections && personalOn && <PlaylistInvites libraryId={id} />}
         {mine.isError && <Alert tone="error">{mine.error.message}</Alert>}
         {myCollections.length > 0 && (
-          <section className="mb-8" aria-label="My Collections" data-testid="my-collections">
-            {total > 0 && <h2 className="mb-3 text-lg font-semibold">My Collections</h2>}
+          <section className="mb-8" aria-label={t("My Collections")} data-testid="my-collections">
+            {total > 0 && <h2 className="mb-3 text-lg font-semibold">{t("My Collections")}</h2>}
             <MyCollections collections={myCollections} shape={shape === "wide" ? "wide" : "poster"} />
           </section>
         )}
-        {myCollections.length > 0 && total > 0 && <h2 className="mb-3 text-lg font-semibold">Library collections</h2>}
+        {myCollections.length > 0 && total > 0 && <h2 className="mb-3 text-lg font-semibold">{t("Library collections")}</h2>}
         {creatingCollection && <NewCollectionDialog libraryId={id} onClose={() => setCreatingCollection(false)} />}
 
         <div ref={gridRef} className="relative" style={{ height: virt.getTotalSize() }}>
@@ -390,7 +401,7 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
                   if (i >= total) return <div key={c} />;
                   const it = itemAt(i);
                   if (view === "list")
-                    return <ListRow key={c} item={it} shape={shape} onPlay={it?.type === "track" ? () => music.play([it], 0, { source: musicSectionTitles.songs }) : undefined} />;
+                    return <ListRow key={c} item={it} shape={shape} onPlay={it?.type === "track" ? () => music.play([it], 0, { source: t(musicSectionTitles.songs) }) : undefined} />;
                   return (
                     <div key={c} className="min-w-0">
                       {it ? (
@@ -407,7 +418,7 @@ function LibraryGrid({ id, section, search, filtered }: { id: number; section?: 
       </div>
 
       {showJumpBar && (
-        <nav aria-label="Jump to letter" className="sticky top-0 flex h-[calc(100vh-3.5rem)] w-7 shrink-0 flex-col items-center justify-center py-4 text-[11px] font-semibold text-muted">
+        <nav aria-label={t("Jump to letter")} className="sticky top-0 flex h-[calc(100vh-3.5rem)] w-7 shrink-0 flex-col items-center justify-center py-4 text-[11px] font-semibold text-muted">
           {filters.data!.letters.map((l) => (
             <button key={l.letter} onClick={() => jump(l.offset)} className="w-full py-px text-center hover:text-accent">
               {l.letter}
@@ -465,8 +476,8 @@ function ListRow({ item, shape, onPlay }: { item?: ItemSummary; shape: "poster" 
       {item.type === "track" && <RowRating item={item} className="max-sm:hidden" />}
       {item.type === "track" && <TrackRadioButton item={item} />}
       <span className="hidden w-16 text-sm text-muted sm:block">{item.year ?? ""}</span>
-      <span className="hidden w-20 text-right text-sm text-muted tabular-nums md:block">{item.type === "movie" || item.type === "video" ? formatDuration(item.durationMs) : item.type === "show" ? `${item.childCount} seasons` : ""}</span>
-      <span className={clsx("hidden w-20 text-right text-xs md:block", watched ? "text-success" : "text-faint")}>{item.type === "artist" ? "" : watched ? "Watched" : ""}</span>
+      <span className="hidden w-20 text-right text-sm text-muted tabular-nums md:block">{item.type === "movie" || item.type === "video" ? formatDuration(item.durationMs) : item.type === "show" ? tn("{count} season", "{count} seasons", item.childCount) : ""}</span>
+      <span className={clsx("hidden w-20 text-right text-xs md:block", watched ? "text-success" : "text-faint")}>{item.type === "artist" ? "" : watched ? t("Watched") : ""}</span>
       <ItemMenu item={item} />
     </div>
   );

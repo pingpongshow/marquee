@@ -6,6 +6,7 @@ import type { components } from "@/api/schema.gen";
 import { Alert, Button, Card, Field, Input, Select, Spinner, Toggle } from "@/components/ui";
 import { formatSize } from "@/features/livetv/api";
 import { useUnfollowVodSeries, vodFollowsQuery } from "@/features/livetv/vodApi";
+import { t, tn } from "@/i18n";
 import { FolderBrowser } from "./FolderBrowser";
 import { SaveBar } from "./SaveBar";
 import { useSectionDraft } from "./useSectionDraft";
@@ -18,7 +19,7 @@ function FolderField({
   help,
   value,
   onChange,
-  placeholder = "Not set: saving is off",
+  placeholder = t("Not set: saving is off"),
   clearable = true,
 }: {
   label: string;
@@ -36,11 +37,11 @@ function FolderField({
           <div className="flex gap-2">
             <Input id={id} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="font-mono" />
             <Button size="sm" variant="secondary" className="h-10" onClick={() => setBrowsing((b) => !b)}>
-              {browsing ? "Close" : "Browse"}
+              {browsing ? t("Close") : t("Browse")}
             </Button>
             {clearable && value && (
               <Button size="sm" variant="ghost" className="h-10" onClick={() => onChange("")}>
-                Clear
+                {t("Clear")}
               </Button>
             )}
           </div>
@@ -70,34 +71,34 @@ function Destinations({ value, onChange }: { value: Destination[]; onChange: (v:
   return (
     <div className="space-y-3">
       <div>
-        <div className="text-sm font-medium">More save folders</div>
+        <div className="text-sm font-medium">{t("More save folders")}</div>
         <p className="text-sm text-muted">
-          Folders besides the two above, such as an Anime folder. The save buttons offer them (“Save to Anime”); titles are
-          named the same way inside them, and the library is checked the same way. An upgrade always replaces the
-          library&apos;s copy in its current folder.
+          {t(
+            "Folders besides the two above, such as an Anime folder. The save buttons offer them (“Save to Anime”); titles are named the same way inside them, and the library is checked the same way. An upgrade always replaces the library's copy in its current folder.",
+          )}
         </p>
       </div>
       {value.map((d, i) => (
         <div key={d.id ?? `new-${i}`} className="space-y-3 rounded-md border border-border p-4" data-testid="vod-save-destination">
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_auto] md:items-end">
             <Field
-              label="Name"
+              label={t("Name")}
               error={
                 !d.name.trim()
-                  ? "Give it a name"
+                  ? t("Give it a name")
                   : names.indexOf(d.name.trim().toLowerCase()) !== i
-                    ? "Another save folder has this name"
+                    ? t("Another save folder has this name")
                     : undefined
               }
             >
-              {(id) => <Input id={id} value={d.name} placeholder="Anime" onChange={(e) => set(i, { name: e.target.value })} />}
+              {(id) => <Input id={id} value={d.name} placeholder={t("Anime")} onChange={(e) => set(i, { name: e.target.value })} />}
             </Field>
-            <Field label="Saves">
+            <Field label={t("Saves")}>
               {(id) => (
                 <Select id={id} value={d.kind} onChange={(e) => set(i, { kind: e.target.value as Destination["kind"] })}>
-                  <option value="both">Movies and shows</option>
-                  <option value="movies">Movies</option>
-                  <option value="shows">Shows</option>
+                  <option value="both">{t("Movies and shows")}</option>
+                  <option value="movies">{t("Movies")}</option>
+                  <option value="shows">{t("Shows")}</option>
                 </Select>
               )}
             </Field>
@@ -106,28 +107,28 @@ function Destinations({ value, onChange }: { value: Destination[]; onChange: (v:
               variant="ghost"
               className="h-10"
               onClick={() => onChange(value.filter((_, j) => j !== i))}
-              aria-label={`Remove ${d.name || "this save folder"}`}
+              aria-label={d.name ? t("Remove {name}", { name: d.name }) : t("Remove this save folder")}
             >
-              <Trash2 className="size-4" /> Remove
+              <Trash2 className="size-4" /> {t("Remove")}
             </Button>
           </div>
           <FolderField
-            label="Folder"
+            label={t("Folder")}
             value={d.folder}
-            placeholder="Choose a folder"
+            placeholder={t("Choose a folder")}
             clearable={false}
             onChange={(v) => set(i, { folder: v })}
           />
           {d.inLibrary === false && (
             <p className="flex items-start gap-1.5 text-sm text-accent">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              No library includes this folder, so saved titles won&apos;t appear in Marquee until you add it to a library.
+              {t("No library includes this folder, so saved titles won't appear in Marquee until you add it to a library.")}
             </p>
           )}
         </div>
       ))}
       <Button size="sm" onClick={() => onChange([...value, { name: "", folder: "", kind: "both" }])}>
-        <Plus className="size-4" /> Add a save folder
+        <Plus className="size-4" /> {t("Add a save folder")}
       </Button>
     </div>
   );
@@ -143,42 +144,42 @@ export function VodSaveSettings() {
   return (
     <>
       <Card
-        title="Saving to library"
+        title={t("Saving to library")}
         description={
           <>
-            Administrators can save films and episodes from Dispatcharr (Xtream Codes) sources into the library: a queue
-            downloads them, verifies each file and moves it into these folders under the library&apos;s naming, then scans the
-            library. The queue is under Downloads, above.
+            {t(
+              "Administrators can save films and episodes from Dispatcharr (Xtream Codes) sources into the library: a queue downloads them, verifies each file and moves it into these folders under the library's naming, then scans the library. The queue is under Downloads, above.",
+            )}
           </>
         }
       >
         <div className="space-y-4">
           <FolderField
-            label="Movies folder"
-            help="Films go into “Title (Year)/Title (Year) WEBDL-1080p.mkv” here. Use a folder of a movies library so they're scanned."
+            label={t("Movies folder")}
+            help={t("Films go into “Title (Year)/Title (Year) WEBDL-1080p.mkv” here. Use a folder of a movies library so they're scanned.")}
             value={d.moviesFolder ?? ""}
             onChange={(v) => update({ moviesFolder: v })}
           />
           <FolderField
-            label="Shows folder"
-            help="Episodes go into “Show (Year)/Season 1/Show - S01E01 - Title WEBDL-1080p.mkv” here; an existing show folder is reused."
+            label={t("Shows folder")}
+            help={t("Episodes go into “Show (Year)/Season 1/Show - S01E01 - Title WEBDL-1080p.mkv” here; an existing show folder is reused.")}
             value={d.showsFolder ?? ""}
             onChange={(v) => update({ showsFolder: v })}
           />
           <Destinations value={d.destinations ?? []} onChange={(v) => update({ destinations: v })} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Quality" help="Original keeps the file as it is (an MPEG-TS or other unusual container becomes MKV).">
+            <Field label={t("Quality")} help={t("Original keeps the file as it is (an MPEG-TS or other unusual container becomes MKV).")}>
               {(id) => (
                 <Select id={id} value={d.quality ?? "original"} onChange={(e) => update({ quality: e.target.value as Draft["quality"] })}>
-                  <option value="original">Original</option>
-                  <option value="remux">Remux to MKV (every stream copied)</option>
-                  <option value="transcode">Transcode</option>
+                  <option value="original">{t("Original")}</option>
+                  <option value="remux">{t("Remux to MKV (every stream copied)")}</option>
+                  <option value="transcode">{t("Transcode")}</option>
                 </Select>
               )}
             </Field>
             <Field
-              label="Saves at once per source"
-              help="Providers often allow one or two connections. When the source shares a server with a Live TV source that has Maximum streams set (Settings → Live TV), downloads use that source's free connections instead: as many saves at once (or connections for one large file, up to 4) as viewers and recordings leave free."
+              label={t("Saves at once per source")}
+              help={t("Providers often allow one or two connections. When the source shares a server with a Live TV source that has Maximum streams set (Settings → Live TV), downloads use that source's free connections instead: as many saves at once (or connections for one large file, up to 4) as viewers and recordings leave free.")}
             >
               {(id) => (
                 <Select id={id} value={d.concurrentPerSource ?? 1} onChange={(e) => update({ concurrentPerSource: Number(e.target.value) })}>
@@ -193,7 +194,7 @@ export function VodSaveSettings() {
           </div>
           {transcode && (
             <div className="grid gap-4 rounded-md border border-border p-4 sm:grid-cols-2">
-              <Field label="Resolution" help="A cap: smaller videos aren't upscaled.">
+              <Field label={t("Resolution")} help={t("A cap: smaller videos aren't upscaled.")}>
                 {(id) => (
                   <Select id={id} value={d.maxHeight ?? 1080} onChange={(e) => update({ maxHeight: Number(e.target.value) as Draft["maxHeight"] })}>
                     <option value={2160}>2160p (4K)</option>
@@ -203,7 +204,7 @@ export function VodSaveSettings() {
                   </Select>
                 )}
               </Field>
-              <Field label="Video codec" help="HEVC is about half the size of H.264 at the same quality. Uses the transcoder's encoders (NVENC, Quick Sync, else the CPU).">
+              <Field label={t("Video codec")} help={t("HEVC is about half the size of H.264 at the same quality. Uses the transcoder's encoders (NVENC, Quick Sync, else the CPU).")}>
                 {(id) => (
                   <Select id={id} value={d.videoCodec ?? "hevc"} onChange={(e) => update({ videoCodec: e.target.value as Draft["videoCodec"] })}>
                     <option value="hevc">HEVC (H.265)</option>
@@ -211,16 +212,16 @@ export function VodSaveSettings() {
                   </Select>
                 )}
               </Field>
-              <Field label="Video quality" help="Constant quality (CRF/CQ), unless a bitrate is set.">
+              <Field label={t("Video quality")} help={t("Constant quality (CRF/CQ), unless a bitrate is set.")}>
                 {(id) => (
                   <Select id={id} value={d.videoQuality ?? "balanced"} onChange={(e) => update({ videoQuality: e.target.value as Draft["videoQuality"] })}>
-                    <option value="high">High</option>
-                    <option value="balanced">Balanced</option>
-                    <option value="small">Small files</option>
+                    <option value="high">{t("High")}</option>
+                    <option value="balanced">{t("Balanced")}</option>
+                    <option value="small">{t("Small files")}</option>
                   </Select>
                 )}
               </Field>
-              <Field label="Video bitrate (kbps)" help="Optional; empty uses the quality above.">
+              <Field label={t("Video bitrate (kbps)")} help={t("Optional; empty uses the quality above.")}>
                 {(id) => (
                   <Input
                     id={id}
@@ -228,70 +229,70 @@ export function VodSaveSettings() {
                     min={0}
                     max={200000}
                     value={d.videoKbps || ""}
-                    placeholder="Use the quality"
+                    placeholder={t("Use the quality")}
                     onChange={(e) => update({ videoKbps: Number(e.target.value) || 0 })}
                   />
                 )}
               </Field>
-              <Field label="Audio">
+              <Field label={t("Audio")}>
                 {(id) => (
                   <Select id={id} value={d.audio ?? "copy"} onChange={(e) => update({ audio: e.target.value as Draft["audio"] })}>
-                    <option value="copy">Copy (as it is)</option>
-                    <option value="aac_stereo">AAC stereo</option>
-                    <option value="aac_51">AAC up to 5.1</option>
+                    <option value="copy">{t("Copy (as it is)")}</option>
+                    <option value="aac_stereo">{t("AAC stereo")}</option>
+                    <option value="aac_51">{t("AAC up to 5.1")}</option>
                   </Select>
                 )}
               </Field>
             </div>
           )}
           <Toggle
-            label="Scan the library after saving"
-            help="Scans the library whose folder holds the saved file."
+            label={t("Scan the library after saving")}
+            help={t("Scans the library whose folder holds the saved file.")}
             checked={d.scanAfterSave ?? true}
             onChange={(v) => update({ scanAfterSave: v })}
           />
           <Toggle
-            label="Skip titles already in the library"
-            help="By TMDB id, or when the file is already in its folder."
+            label={t("Skip titles already in the library")}
+            help={t("By TMDB id, or when the file is already in its folder.")}
             checked={d.skipExisting ?? true}
             onChange={(v) => update({ skipExisting: v })}
           />
           <Toggle
-            label="Pause while someone is watching"
-            help="Saves wait while something plays, and go on about 15 seconds after it stops. With Maximum streams known, downloads only give back the connections viewers need, and take them back about 15 seconds after they stop; recordings always get theirs."
+            label={t("Pause while someone is watching")}
+            help={t("Saves wait while something plays, and go on about 15 seconds after it stops. With Maximum streams known, downloads only give back the connections viewers need, and take them back about 15 seconds after they stop; recordings always get theirs.")}
             checked={d.pauseWhileWatching ?? true}
             onChange={(v) => update({ pauseWhileWatching: v })}
           />
           {(d.pauseWhileWatching ?? true) && (
-            <Field label="Pause for">
+            <Field label={t("Pause for")}>
               {(id) => (
                 <Select id={id} value={d.pauseScope ?? "source"} onChange={(e) => update({ pauseScope: e.target.value as Draft["pauseScope"] })}>
-                  <option value="source">Watching from the same source (including its Live TV)</option>
-                  <option value="any">Any playback on the server (saves bandwidth and GPU)</option>
+                  <option value="source">{t("Watching from the same source (including its Live TV)")}</option>
+                  <option value="any">{t("Any playback on the server (saves bandwidth and GPU)")}</option>
                 </Select>
               )}
             </Field>
           )}
           <Toggle
-            label="Retry failed saves"
-            help="Every few hours, failed saves are tried again from where they stopped."
+            label={t("Retry failed saves")}
+            help={t("Every few hours, failed saves are tried again from where they stopped.")}
             checked={d.retryFailed ?? true}
             onChange={(v) => update({ retryFailed: v })}
           />
           <Toggle
-            label="Only during the maintenance window"
-            help="Off: downloads run any time. On: they run only inside the maintenance window set in Scheduled Tasks; outside it they stop and keep what they downloaded."
+            label={t("Only during the maintenance window")}
+            help={t("Off: downloads run any time. On: they run only inside the maintenance window set in Scheduled Tasks; outside it they stop and keep what they downloaded.")}
             checked={!!d.windowOnly}
             onChange={(v) => update({ windowOnly: v })}
           />
           <Toggle
-            label="Let people follow series"
-            help="A Follow button on VOD shows: new episodes are saved through this queue as they appear, into the shows folder (or a save folder). Anyone with on-demand access who may record can follow; saved episodes count towards their recording quota with their recordings."
+            label={t("Let people follow series")}
+            help={t("A Follow button on VOD shows: new episodes are saved through this queue as they appear, into the shows folder (or a save folder). Anyone with on-demand access who may record can follow; saved episodes count towards their recording quota with their recordings.")}
             checked={!!d.followEnabled}
             onChange={(v) => update({ followEnabled: v })}
           />
           {d.followEnabled && (
-            <Field label="Size limit for a new follow (GB)" help="What a new follow starts with; each person can change theirs. 0 = no limit (only their recording quota).">
+            <Field label={t("Size limit for a new follow (GB)")} help={t("What a new follow starts with; each person can change theirs. 0 = no limit (only their recording quota).")}>
               {(id) => (
                 <Input
                   id={id}
@@ -320,7 +321,7 @@ function FollowedSeries() {
   const list = follows.data ?? [];
   if (follows.isPending || (list.length === 0 && !follows.isError)) return null;
   return (
-    <Card title="Followed series" description="Series people follow: their new episodes are saved automatically. Unfollowing keeps the episodes saved so far.">
+    <Card title={t("Followed series")} description={t("Series people follow: their new episodes are saved automatically. Unfollowing keeps the episodes saved so far.")}>
       {follows.isError ? (
         <Alert tone="error">{follows.error.message}</Alert>
       ) : (
@@ -334,10 +335,10 @@ function FollowedSeries() {
                 <div className="truncate text-xs text-muted">
                   {[
                     f.userName,
-                    `${f.episodesSaved} ${f.episodesSaved === 1 ? "episode" : "episodes"}`,
+                    tn("{count} episode", "{count} episodes", f.episodesSaved),
                     f.usedBytes ? formatSize(f.usedBytes) : "",
-                    f.maxGb ? `limit ${f.maxGb} GB` : "",
-                    f.episodesQueued ? `${f.episodesQueued} saving` : "",
+                    f.maxGb ? t("limit {size} GB", { size: f.maxGb }) : "",
+                    f.episodesQueued ? tn("{count} saving", "{count} saving", f.episodesQueued) : "",
                     f.statusText ?? "",
                   ]
                     .filter(Boolean)
@@ -350,7 +351,7 @@ function FollowedSeries() {
                 disabled={unfollow.isPending && unfollow.variables?.seriesId === f.seriesId && unfollow.variables?.userId === f.userId}
                 onClick={() => unfollow.mutate({ seriesId: f.seriesId, userId: f.userId })}
               >
-                Unfollow
+                {t("Unfollow")}
               </Button>
             </li>
           ))}

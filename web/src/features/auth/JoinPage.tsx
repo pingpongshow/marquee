@@ -5,6 +5,7 @@ import { ApiError, api, deviceInfo, unwrap } from "@/api/client";
 import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { AuthLayout } from "./AuthLayout";
+import { locale, t } from "@/i18n";
 
 /** Joining with a friend's invite link (USER-13): public, outside the sign-in gate. */
 export function JoinPage() {
@@ -37,20 +38,20 @@ export function JoinPage() {
 
   if (invite.isPending)
     return (
-      <AuthLayout title="Join Marquee">
-        <Spinner label="Checking your invite" />
+      <AuthLayout title={t("Join Marquee")}>
+        <Spinner label={t("Checking your invite")} />
       </AuthLayout>
     );
   if (invite.isError) {
     const gone = invite.error instanceof ApiError && invite.error.status === 404;
     return (
-      <AuthLayout title="This invite can't be used">
+      <AuthLayout title={t("This invite can't be used")}>
         <Alert tone="error">
           {gone
-            ? "This invite link isn't valid, or it has already been used or has expired. Ask whoever sent it for a new one."
+            ? t("This invite link isn't valid, or it has already been used or has expired. Ask whoever sent it for a new one.")
             : invite.error instanceof ApiError && invite.error.status === 429
-              ? "Too many attempts. Wait a minute and try again."
-              : `Couldn't check this invite. ${invite.error.message}`}
+              ? t("Too many attempts. Wait a minute and try again.")
+              : t("Couldn't check this invite. {error}", { error: invite.error.message })}
         </Alert>
       </AuthLayout>
     );
@@ -63,9 +64,9 @@ export function JoinPage() {
   const error =
     accept.error instanceof ApiError
       ? accept.error.status === 409
-        ? "That username is taken. Choose another."
+        ? t("That username is taken. Choose another.")
         : accept.error.status === 404
-          ? "This invite link has just been used or has expired."
+          ? t("This invite link has just been used or has expired.")
           : accept.error.message
       : accept.error?.message;
   const submit = (e: FormEvent) => {
@@ -76,30 +77,34 @@ export function JoinPage() {
 
   return (
     <AuthLayout
-      title={info.invitedBy ? `${info.invitedBy} invited you to ${info.serverName}` : `You're invited to ${info.serverName}`}
+      title={
+        info.invitedBy
+          ? t("{name} invited you to {server}", { name: info.invitedBy, server: info.serverName })
+          : t("You're invited to {server}", { server: info.serverName })
+      }
       subtitle={
         <>
           {info.note && <span className="block">“{info.note}”</span>}
-          Choose a username and password to join. The invite expires {new Date(info.expiresAt).toLocaleDateString()}.
+          {t("Choose a username and password to join. The invite expires {date}.", { date: new Date(info.expiresAt).toLocaleDateString(locale()) })}
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{error}</Alert>}
-        <Field label="Username" error={touched && !username.trim() ? "Choose a username." : undefined}>
+        <Field label={t("Username")} error={touched && !username.trim() ? t("Choose a username.") : undefined}>
           {(id) => <Input id={id} autoComplete="username" autoCapitalize="none" autoFocus required maxLength={64} value={username} onChange={(e) => setUsername(e.target.value)} />}
         </Field>
-        <Field label="Display name" help="Optional. How your name appears in Marquee.">
+        <Field label={t("Display name")} help={t("Optional. How your name appears in Marquee.")}>
           {(id) => <Input id={id} autoComplete="name" maxLength={64} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />}
         </Field>
-        <Field label="Password" error={shortPassword || (touched && password.length < 8) ? "At least 8 characters." : undefined}>
+        <Field label={t("Password")} error={shortPassword || (touched && password.length < 8) ? t("At least 8 characters.") : undefined}>
           {(id) => <Input id={id} type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
-        <Field label="Confirm password" error={mismatch ? "The passwords don't match." : undefined}>
+        <Field label={t("Confirm password")} error={mismatch ? t("The passwords don't match.") : undefined}>
           {(id) => <Input id={id} type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
         </Field>
         <Button type="submit" variant="primary" className="w-full" loading={accept.isPending}>
-          Join {info.serverName}
+          {t("Join {server}", { server: info.serverName })}
         </Button>
       </form>
     </AuthLayout>

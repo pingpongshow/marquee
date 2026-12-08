@@ -5,6 +5,7 @@ import type { ItemDetail } from "@/api/types";
 import { Menu, MenuItem } from "@/components/Menu";
 import { toast } from "@/components/Toast";
 import { Button, Dialog } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { formatBytes, versionLabel } from "./format";
 
 const auth = () => `token=${encodeURIComponent(session.token ?? "")}`;
@@ -28,11 +29,11 @@ async function allowed(itemId: number): Promise<boolean> {
   try {
     const r = await fetch(`/api/v1/download/original/${itemId}?${auth()}`, { method: "HEAD" });
     if (r.status === 403) {
-      toast("Downloading away from home isn't allowed for this account.", { tone: "error" });
+      toast(t("Downloading away from home isn't allowed for this account."), { tone: "error" });
       return false;
     }
     if (r.status === 401) {
-      toast("Your session has ended. Sign in again to download.", { tone: "error" });
+      toast(t("Your session has ended. Sign in again to download."), { tone: "error" });
       return false;
     }
   } catch {
@@ -74,12 +75,12 @@ export function DownloadOriginal({ item }: { item: ItemDetail }) {
   return (
     <span className="inline-flex items-center gap-1">
       <a href={href} download onClick={guarded(item.id, href)} className={linkClass} data-testid="download-original">
-        <DownloadIcon className="size-4" aria-hidden /> Download
+        <DownloadIcon className="size-4" aria-hidden /> {t("Download")}
         {size ? <span className="text-muted">{formatBytes(size)}</span> : null}
       </a>
       {versions.length > 1 && (
         <Menu
-          label="Download version"
+          label={t("Download version")}
           trigger={<ChevronDown className="size-4" aria-hidden />}
         >
           {versions.map((v) => {
@@ -107,8 +108,8 @@ export function EpisodeDownloadLink({ itemId, title }: { itemId: number; title: 
       download
       onClick={guarded(itemId, href)}
       className="shrink-0 rounded p-2 text-muted hover:bg-surface-3 hover:text-text"
-      aria-label={`Download ${title}`}
-      title="Download"
+      aria-label={t("Download {title}", { title })}
+      title={t("Download")}
       data-testid="download-episode"
     >
       <DownloadIcon className="size-4" aria-hidden />
@@ -121,8 +122,7 @@ export function DownloadZip({ item }: { item: ItemDetail }) {
   const [confirming, setConfirming] = useState(false);
   if (item.leafCount === 0) return null;
   const href = zipDownloadUrl(item.id);
-  const label = item.type === "show" ? "Download all episodes" : "Download season";
-  const count = `${item.leafCount} episode${item.leafCount === 1 ? "" : "s"}`;
+  const label = item.type === "show" ? t("Download all episodes") : t("Download season");
   return (
     <>
       <a
@@ -145,7 +145,7 @@ export function DownloadZip({ item }: { item: ItemDetail }) {
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirming(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="primary"
@@ -154,16 +154,19 @@ export function DownloadZip({ item }: { item: ItemDetail }) {
                 void allowed(item.id).then((ok) => ok && start(href));
               }}
             >
-              Download {count}
+              {tn("Download {count} episode", "Download {count} episodes", item.leafCount)}
             </Button>
           </>
         }
       >
         <p className="text-sm text-text/90">
-          {count} of {item.type === "show" ? item.title : [item.parentTitle, item.title].filter(Boolean).join(" · ")} as one zip of
-          the original files{item.type === "show" ? ", with a folder per season" : ""}.
+          {item.type === "show"
+            ? tn("{count} episode of {title} as one zip of the original files, with a folder per season.", "{count} episodes of {title} as one zip of the original files, with a folder per season.", item.leafCount, { title: item.title })
+            : tn("{count} episode of {title} as one zip of the original files.", "{count} episodes of {title} as one zip of the original files.", item.leafCount, {
+                title: [item.parentTitle, item.title].filter(Boolean).join(" · "),
+              })}
         </p>
-        <p className="mt-2 text-sm text-muted">Video files are large, so this can take a while. The zip isn't compressed.</p>
+        <p className="mt-2 text-sm text-muted">{t("Video files are large, so this can take a while. The zip isn't compressed.")}</p>
       </Dialog>
     </>
   );
