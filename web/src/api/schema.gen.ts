@@ -8876,6 +8876,11 @@ export interface components {
              * @enum {string}
              */
             optimized?: "yes" | "no";
+            /**
+             * @description Only files the optimizer last skipped (yes), or none of them (no).
+             * @enum {string}
+             */
+            skipped?: "yes" | "no";
         };
         OptimizeQueueRequest: {
             presetId: string;
@@ -12891,6 +12896,8 @@ export interface operations {
                 hdr?: "yes" | "no";
                 /** @description Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted. */
                 optimized?: "yes" | "no";
+                /** @description Only files the optimizer last skipped as not worth it (yes), or none of them (no). */
+                skipped?: "yes" | "no";
                 /** @description The preset the estimates are for (default: the default preset). */
                 presetId?: string;
                 /** @description perHour: the most GB per hour of running time first. */

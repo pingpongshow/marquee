@@ -21,6 +21,7 @@ type Filter struct {
 	Codecs          []string // only these video codecs (ffprobe names: h264, mpeg2video, vc1, …)
 	HDR             *bool    // only HDR (true) or only SDR (false)
 	Optimized       *bool    // only files the optimizer replaced (true, to re-optimize) or only ones still to do: not optimized and not in the queue (false)
+	Skipped         *bool    // only files whose latest job was skipped as not worth it (true), or none of them (false)
 	Sort            string   // size (default), bitrate, perHour, title, savings
 }
 
@@ -121,6 +122,15 @@ func (flt Filter) where() (string, []any) {
 	default:
 		// Still to do: neither optimized nor already on its way (queued, converting, checking).
 		conds = append(conds, "NOT EXISTS (SELECT 1 FROM optimize_jobs oj WHERE oj.file_id = f.id AND oj.state IN ('done', 'queued', 'running', 'verifying'))")
+	}
+	if flt.Skipped != nil {
+		// The latest job decides: a file skipped once and optimized since isn't a skipped one.
+		latest := "COALESCE((SELECT oj.state FROM optimize_jobs oj WHERE oj.file_id = f.id ORDER BY oj.id DESC LIMIT 1), '') = 'skipped'"
+		if *flt.Skipped {
+			conds = append(conds, latest)
+		} else {
+			conds = append(conds, "NOT "+latest)
+		}
 	}
 	return strings.Join(conds, " AND "), args
 }

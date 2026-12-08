@@ -172,6 +172,7 @@ type Filters = {
   codecs: string[];
   hdr?: "yes" | "no";
   optimized?: "yes" | "no";
+  skipped?: "yes" | "no";
   sort: "size" | "bitrate" | "perHour" | "title" | "savings";
 };
 
@@ -200,6 +201,7 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
     codecs: filters.codecs.length ? filters.codecs.join(",") : undefined,
     hdr: filters.hdr,
     optimized: filters.optimized,
+    skipped: filters.skipped,
     presetId,
     sort: filters.sort,
     offset,
@@ -228,6 +230,7 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
         codecs: filters.codecs.length ? filters.codecs : undefined,
         hdr: filters.hdr,
         optimized: filters.optimized,
+        skipped: filters.skipped,
       };
       return unwrap(api.POST("/optimize/jobs", { body: allMatching ? { presetId, filter } : { presetId, fileIds: [...selected] } }));
     },
@@ -348,6 +351,15 @@ function FilesTab({ config, onQueued }: { config: OptimizeConfig; onQueued: () =
               <option value="">Any</option>
               <option value="no">Not optimized or queued yet</option>
               <option value="yes">Already optimized (re-optimize)</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Skipped" help="Files the optimizer looked at and skipped as not worth converting (the result would barely be smaller).">
+          {(id) => (
+            <Select id={id} value={filters.skipped ?? ""} onChange={(e) => update({ skipped: (e.target.value || undefined) as Filters["skipped"] })}>
+              <option value="">Any</option>
+              <option value="no">Hide skipped files</option>
+              <option value="yes">Only skipped files</option>
             </Select>
           )}
         </Field>

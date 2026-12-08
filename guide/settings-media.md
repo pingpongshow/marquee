@@ -472,6 +472,7 @@ Find files to convert, see the estimate, and queue them.
 | Resolution | Any | 4K (2160p), 1080p, 720p or SD. |
 | HDR | HDR and SDR | Or **Only HDR** or **Only SDR**. |
 | Optimized before | Any | **Not optimized or queued yet** (what's still to do: leaves out optimized files and files already in the queue), or **Already optimized (re-optimize)** to queue optimized files again, for example with a smaller preset. |
+| Skipped | Any | **Hide skipped files** leaves out files the optimizer last skipped as not worth converting, or **Only skipped files** lists just those. A file skipped once and optimized since doesn't count as skipped. |
 | Preset | The default preset | Used for the size estimates and for queueing. |
 | Sort | Biggest first | Or **Most to save first**, **Highest bitrate first**, **Most GB per hour first** or **Title**. |
 | Codecs | None (all) | Tap codecs (H.264, HEVC, MPEG-2, VC-1, MPEG-4, AV1, VP9) to show only those. Older codecs (MPEG-2, VC-1, H.264) shrink the most. |
@@ -566,7 +567,7 @@ Say you want 1080p films to end up around 5 GB, without touching ones that are a
 
 What you get: 2.5 GB per hour is about 5.4 Mb/s for the whole file. A 5.1 AAC track takes about 0.4 Mb/s, so the picture gets up to about 5 Mb/s, which is typical for 1080p HEVC at Balanced quality anyway. A 2-hour film comes out at no more than 5 GB, a 90-minute one at no more than about 3.75 GB, and an easy-to-compress film comes out smaller still. Each extra audio language takes another 0.4 Mb/s from the picture.
 
-Files that wouldn't shrink by at least the smallest saving (20 % by default) are skipped and left alone. They stay in the Files list under *Not optimized or queued yet* (marked Skipped), so you can queue them again with a smaller preset. Files that were optimized and that you want smaller still: filter **Optimized before** to *Already optimized (re-optimize)*, or use **Re-optimize** in History.
+Files that wouldn't shrink by at least the smallest saving (20 % by default) are skipped and left alone. They stay in the Files list under *Not optimized or queued yet* (marked Skipped), so you can queue them again with a smaller preset; set **Skipped** to *Hide skipped files* to leave them out. Files that were optimized and that you want smaller still: filter **Optimized before** to *Already optimized (re-optimize)*, or use **Re-optimize** in History.
 
 ---
 
