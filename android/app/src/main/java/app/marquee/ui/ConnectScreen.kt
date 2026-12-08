@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.marquee.core.discoverServers
+import app.marquee.i18n.t
 import kotlinx.coroutines.launch
 
 /** First run: pick a server found on the network, or type its address. */
@@ -69,10 +70,10 @@ fun ConnectScreen() {
     ) {
         Spacer(Modifier.height(48.dp))
         Icon(Icons.Filled.Movie, contentDescription = null, tint = Gold, modifier = Modifier.size(56.dp))
-        Text("Welcome to Marquee", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-        Text("Choose your server", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
+        Text(t("Welcome to Marquee"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        Text(t("Choose your server"), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (found.isEmpty()) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (found.isEmpty()) Text(t("Looking on your network…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             found.forEachIndexed { i, s ->
                 Card(Modifier.fillMaxWidth().initialFocus(marquee.isTv && i == 0).focusCard({ connect(s.url) })) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -84,17 +85,17 @@ fun ConnectScreen() {
                     }
                 }
             }
-            if (!typing) OutlinedButton({ typing = true }, Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()) { Text("Enter the server's address") }
+            if (!typing) OutlinedButton({ typing = true }, Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()) { Text(t("Enter the server's address")) }
             else OutlinedTextField(
                 value = address, onValueChange = { address = it }, singleLine = true,
-                label = { Text("Home address, e.g. 192.168.1.20:32500") },
+                label = { Text(t("Home address, e.g. 192.168.1.20:32500")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) connect(address) }),
                 // Opened from the TV's button: straight into the field, with its keyboard.
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).initialFocus(marquee.isTv),
             )
             if (typing) Button(onClick = { connect(address) }, enabled = address.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().focusRing()) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Connect")
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(t("Connect"))
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

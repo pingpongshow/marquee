@@ -32,8 +32,9 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param audioLanguage ISO 639-2, e.g. eng, jpn
- * @param subtitleLanguage 
+ * @param language The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
+ * @param audioLanguage ISO 639-2, e.g. eng, jpn. Empty = the language's.
+ * @param subtitleLanguage ISO 639-2. Empty = the language's.
  * @param subtitleMode 
  * @param localQualityKbps 0 = original
  * @param remoteQualityKbps 0 = automatic
@@ -46,10 +47,15 @@ import kotlinx.serialization.Contextual
 
 data class UserPreferences (
 
-    /* ISO 639-2, e.g. eng, jpn */
+    /* The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update. */
+    @SerialName(value = "language")
+    val language: kotlin.String? = null,
+
+    /* ISO 639-2, e.g. eng, jpn. Empty = the language's. */
     @SerialName(value = "audioLanguage")
     val audioLanguage: kotlin.String? = null,
 
+    /* ISO 639-2. Empty = the language's. */
     @SerialName(value = "subtitleLanguage")
     val subtitleLanguage: kotlin.String? = null,
 

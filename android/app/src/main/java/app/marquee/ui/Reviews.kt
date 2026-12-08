@@ -1,6 +1,8 @@
 package app.marquee.ui
 
-import android.text.format.DateUtils
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,14 +55,14 @@ import kotlinx.coroutines.withContext
 fun reviewable(t: ItemType) = t in listOf(ItemType.MOVIE, ItemType.SHOW, ItemType.EPISODE, ItemType.VIDEO, ItemType.ALBUM, ItemType.ARTIST, ItemType.TRACK)
 
 /** "4.2" for an average of 8.4 out of 10. */
-fun averageLabel(average: Double) = "%.1f".format(average / 2)
+fun averageLabel(average: Double) = String.format(appLocale(), "%.1f", average / 2)
 
 /** Everyone's ratings combined, compact: "★ 4.2 (7)". Nothing when nobody rated it. */
 @Composable
 fun CommunityScore(rating: CommunityRating?, modifier: Modifier = Modifier) {
     if (rating == null || rating.count <= 0) return
     Row(modifier.semantics(mergeDescendants = true) {
-        contentDescription = "Community rating ${averageLabel(rating.average)} from ${rating.count} rating${if (rating.count == 1) "" else "s"}"
+        contentDescription = tn("Community rating {rating} from {count} rating", "Community rating {rating} from {count} ratings", rating.count, "rating" to averageLabel(rating.average))
     }, verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Star, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(" ${averageLabel(rating.average)} (${rating.count})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -94,14 +96,14 @@ fun ItemRatings(d: ItemDetail, community: CommunityRating?, onRated: () -> Unit,
                 undo()
                 rating = before
                 music.ratingChanged(d.id, before)
-                Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, t("Couldn't save the rating"), Toast.LENGTH_SHORT).show()
             } else onRated()
         }
     }
     val label = MaterialTheme.typography.labelSmall
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("YOUR RATING", style = label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Your rating").uppercase(appLocale()), style = label, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val shown = marks.rating(d.id, rating)
             // A song's thumbs down (MUSIC-25): where the stars would be once given, which still open to rate it.
             if (track && marks.disliked(d.id, d.disliked)) app.marquee.music.RatingPopover(shown, d.title, ::rate, disliked = true,
@@ -116,18 +118,18 @@ fun ItemRatings(d: ItemDetail, community: CommunityRating?, onRated: () -> Unit,
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
                     contentDescription = if (community != null && community.count > 0)
-                        "Community rating ${averageLabel(community.average)}, ${community.count} rating${if (community.count == 1) "" else "s"}. Ratings & comments"
-                    else "Not rated by others yet. Ratings & comments"
+                        tn("Community rating {rating}, {count} rating. Ratings & comments", "Community rating {rating}, {count} ratings. Ratings & comments", community.count, "rating" to averageLabel(community.average))
+                    else t("Not rated by others yet. Ratings & comments")
                 }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("COMMUNITY", style = label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Community").uppercase(appLocale()), style = label, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (community != null && community.count > 0) {
                 RatingBadge(Math.round(community.average).toDouble(), size = 14.dp)
-                Text("${averageLabel(community.average)} · ${community.count} rating${if (community.count == 1) "" else "s"}",
+                Text(tn("{rating} · {count} rating", "{rating} · {count} ratings", community.count, "rating" to averageLabel(community.average)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Text("Not rated yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(t("Not rated yet"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -142,36 +144,36 @@ fun ReviewsSection(d: ItemDetail, reviews: ItemReviews?, isAdmin: Boolean, onCha
     var draft by remember(d.id, mine?.comment) { mutableStateOf(mine?.comment ?: "") }
     var busy by remember { mutableStateOf(false) }
     // Saved straight away, or kept on the device and sent later when the server can't be reached (USER-18).
-    fun run(what: String, change: app.marquee.core.PendingChange) {
+    fun run(failed: String, change: app.marquee.core.PendingChange) {
         busy = true
         scope.launch {
             val r = runCatching { marquee.sync.save(change) }
             busy = false
             r.onSuccess {
                 if (it != app.marquee.core.OfflineSync.Result.Queued) onChanged() // a queued comment syncs later, quietly
-            }.onFailure { Toast.makeText(context, serverMessage(it, "Couldn't $what"), Toast.LENGTH_LONG).show() }
+            }.onFailure { Toast.makeText(context, serverMessage(it, failed), Toast.LENGTH_LONG).show() }
         }
     }
-    Column(Modifier.padding(horizontal = sidePadding).semantics { contentDescription = "Ratings & comments" }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = sidePadding).semantics { contentDescription = t("Ratings & comments") }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Ratings & comments", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("Ratings & comments"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             reviews?.average?.let { avg ->
-                Text("  ★ ${averageLabel(avg)} · ${reviews.count} rating${if (reviews.count == 1) "" else "s"}",
+                Text("  ★ " + tn("{rating} · {count} rating", "{rating} · {count} ratings", reviews.count, "rating" to averageLabel(avg)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        OutlinedTextField(draft, { if (it.length <= 2000) draft = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Your comment" },
-            label = { Text("Your comment") }, placeholder = { Text("What did you think?") }, minLines = 2, maxLines = 6)
+        OutlinedTextField(draft, { if (it.length <= 2000) draft = it }, Modifier.fillMaxWidth().semantics { contentDescription = t("Your comment") },
+            label = { Text(t("Your comment")) }, placeholder = { Text(t("What did you think?")) }, minLines = 2, maxLines = 6)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val changed = draft.trim() != (mine?.comment ?: "")
-            Button({ run("save the comment", marquee.sync.comment(d.id, draft.trim())) }, Modifier.focusRing(),
-                enabled = !busy && changed && draft.isNotBlank()) { Text(if (mine?.comment != null) "Save" else "Post") }
-            if (mine?.comment != null) OutlinedButton({ run("delete the comment", marquee.sync.comment(d.id, "")) }, Modifier.focusRing(), enabled = !busy) {
-                Icon(Icons.Filled.Delete, null); Text("Delete", Modifier.padding(start = 6.dp))
+            Button({ run(t("Couldn't save the comment"), marquee.sync.comment(d.id, draft.trim())) }, Modifier.focusRing(),
+                enabled = !busy && changed && draft.isNotBlank()) { Text(if (mine?.comment != null) t("Save") else t("Post")) }
+            if (mine?.comment != null) OutlinedButton({ run(t("Couldn't delete the comment"), marquee.sync.comment(d.id, "")) }, Modifier.focusRing(), enabled = !busy) {
+                Icon(Icons.Filled.Delete, null); Text(t("Delete"), Modifier.padding(start = 6.dp))
             }
         }
         val all = reviews?.reviews.orEmpty()
-        if (reviews != null && all.none { !it.mine }) Text("No one else has rated this yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (reviews != null && all.none { !it.mine }) Text(t("No one else has rated this yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         all.forEach { r ->
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -179,16 +181,16 @@ fun ReviewsSection(d: ItemDetail, reviews: ItemReviews?, isAdmin: Boolean, onCha
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(r.userName, fontWeight = FontWeight.Medium)
-                        if (r.mine) Text("You", style = MaterialTheme.typography.labelSmall, color = Gold)
+                        if (r.mine) Text(t("You"), style = MaterialTheme.typography.labelSmall, color = Gold)
                         RatingBadge(r.rating)
                     }
-                    Text(DateUtils.getRelativeTimeSpanString(r.updatedAt.toInstant().toEpochMilli()).toString(),
+                    Text(app.marquee.i18n.relativeTime(r.updatedAt.toInstant().toEpochMilli()),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     r.comment?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (isAdmin && !r.mine && r.comment != null) Box {
-                    IconButton({ run("delete the comment", marquee.sync.deleteComment(d.id, r.userId)) }, Modifier.focusRing()) {
-                        Icon(Icons.Filled.Delete, "Delete ${r.userName}'s comment")
+                    IconButton({ run(t("Couldn't delete the comment"), marquee.sync.deleteComment(d.id, r.userId)) }, Modifier.focusRing()) {
+                        Icon(Icons.Filled.Delete, t("Delete {name}'s comment", "name" to r.userName))
                     }
                 }
             }

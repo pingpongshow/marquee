@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.marquee.api.models.ItemSummary
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,9 +45,9 @@ private const val TOP_SONGS_PAGE = 100
 fun TopSongsSection(nav: NavHostController, artistId: Long, artist: String, songs: List<ItemSummary>, total: Int) {
     val music = LocalMusic.current
     Column {
-        Text("Top Songs", Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        songs.forEachIndexed { i, t -> TopSongRow(t, i) { music.play(songs, i, source = "$artist – Top Songs") } }
-        if (total > songs.size) TextButton({ nav.navigate("topsongs/$artistId") }, Modifier.padding(horizontal = sidePadding).focusRing()) { Text("More") }
+        Text(t("Top Songs"), Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        songs.forEachIndexed { i, track -> TopSongRow(track, i) { music.play(songs, i, source = t("{artist} – Top Songs", "artist" to artist)) } }
+        if (total > songs.size) TextButton({ nav.navigate("topsongs/$artistId") }, Modifier.padding(horizontal = sidePadding).focusRing()) { Text(t("More")) }
     }
 }
 
@@ -96,7 +97,7 @@ fun TopSongsScreen(nav: NavHostController, artistId: Long) {
                     total = if (ended) songs.size else page.total
                     error = null
                 }
-                .onFailure { error = serverMessage(it, "Couldn't load") }
+                .onFailure { error = serverMessage(it, t("Couldn't load")) }
             loading = false
         }
     }
@@ -104,19 +105,19 @@ fun TopSongsScreen(nav: NavHostController, artistId: Long) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
         item {
             Column(Modifier.padding(horizontal = sidePadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Top Songs", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(t("Top Songs"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 artist?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         items(songs.size) { i ->
-            val t = songs[i]
+            val track = songs[i]
             if (i >= songs.size - 30) LaunchedEffect(i) { loadMore() }
-            TopSongRow(t, i, Modifier.initialFocus(marquee.isTv && (if (opened != null) opened == t.id else i == 0))) {
-                opened = t.id
-                music.play(songs.toList(), i, source = listOfNotNull(artist, "Top Songs").joinToString(" – "))
+            TopSongRow(track, i, Modifier.initialFocus(marquee.isTv && (if (opened != null) opened == track.id else i == 0))) {
+                opened = track.id
+                music.play(songs.toList(), i, source = artist?.let { t("{artist} – Top Songs", "artist" to it) } ?: t("Top Songs"))
             }
         }
-        error?.let { e -> item { Text("Couldn't load: $e", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) } }
+        error?.let { e -> item { Text(t("Couldn't load: {error}", "error" to e), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) } }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
     }
 }

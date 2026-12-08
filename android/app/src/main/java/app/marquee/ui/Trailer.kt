@@ -52,6 +52,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.marquee.api.models.ItemTrailer
+import app.marquee.i18n.t
 
 /**
  * Trailers for movies and shows (PLAY-22): a local trailer plays in the video player; a YouTube one
@@ -73,7 +74,7 @@ object Trailers {
         if (context !is android.app.Activity) { app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         try { context.startActivity(app) } catch (_: ActivityNotFoundException) {
             try { context.startActivity(web) } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "Watch the trailer on YouTube: $title", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("Watch the trailer on YouTube: {title}", "title" to title), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -102,9 +103,9 @@ function toggle(){if(!player||!player.getPlayerState)return;if(player.getPlayerS
 
     /** What to say when the embed can't play: 101/150/152/153 mean the owner doesn't allow embedding. */
     internal fun errorMessage(code: Int): String = when (code) {
-        101, 150, 152, 153 -> "This trailer's owner doesn't allow it to play outside YouTube."
-        -1 -> "Couldn't reach YouTube to play this trailer."
-        else -> "This trailer can't be played here."
+        101, 150, 152, 153 -> t("This trailer's owner doesn't allow it to play outside YouTube.")
+        -1 -> t("Couldn't reach YouTube to play this trailer.")
+        else -> t("This trailer can't be played here.")
     }
 }
 
@@ -177,21 +178,21 @@ fun YouTubeTrailerPlayer(key: String, title: String, onClose: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxSize().testTag("trailerWebView")
-                        .semantics { contentDescription = "Trailer"; stateDescription = if (playing) "Playing" else "Paused" },
+                        .semantics { contentDescription = t("Trailer"); stateDescription = if (playing) t("Playing") else t("Paused") },
                     onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
                 )
             } else {
                 Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(Trailers.errorMessage(e), color = Color.White, textAlign = TextAlign.Center)
                     Button({ Trailers.openYouTube(context, key, title) }, Modifier.padding(top = 16.dp).focusRing().initialFocus(true)) {
-                        Text("Watch on YouTube")
+                        Text(t("Watch on YouTube"))
                     }
                 }
             }
             // Same look as the video player's close: one plain icon button, no extra ring.
             IconButton(onClose, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp).size(48.dp)
                 .background(Color.Black.copy(alpha = 0.45f), CircleShape).focusRing()) {
-                Icon(Icons.Filled.Close, "Close trailer", tint = Color.White)
+                Icon(Icons.Filled.Close, t("Close trailer"), tint = Color.White)
             }
         }
     }

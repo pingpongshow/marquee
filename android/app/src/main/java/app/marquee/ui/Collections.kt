@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -48,7 +50,7 @@ import kotlinx.coroutines.withContext
 // To the server a collection is a playlist of kind video with a library; nothing plays through one.
 
 /** "1 title", "12 titles". */
-internal fun titlesCount(n: Int): String = if (n == 1) "1 title" else "$n titles"
+internal fun titlesCount(n: Int): String = tn("{count} title", "{count} titles", n)
 
 /** Whether people may keep their own collections in this library (its personalCollections option); null until it's known. */
 @Composable
@@ -79,10 +81,10 @@ fun NewCollectionDialog(libraryId: Long, onDone: (Playlist?) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = { onDone(null) },
-        title = { Text("New collection") },
+        title = { Text(t("New collection")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(name, { name = it }, Modifier.initialFocus(marquee.isTv), label = { Text("Name") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, Modifier.initialFocus(marquee.isTv), label = { Text(t("Name")) }, singleLine = true)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -93,12 +95,12 @@ fun NewCollectionDialog(libraryId: Long, onDone: (Playlist?) -> Unit) {
                 scope.launch {
                     withContext(Dispatchers.IO) { runCatching { marquee.playlists.createPlaylist(PlaylistCreate(name.trim(), PlaylistKind.VIDEO, libraryId = libraryId)) } }
                         .onSuccess { onDone(it) }
-                        .onFailure { error = serverMessage(it, "Couldn't make the collection") }
+                        .onFailure { error = serverMessage(it, t("Couldn't make the collection")) }
                     busy = false
                 }
-            }, Modifier.focusRing(), enabled = !busy && name.isNotBlank()) { Text("Create") }
+            }, Modifier.focusRing(), enabled = !busy && name.isNotBlank()) { Text(t("Create")) }
         },
-        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text("Cancel") } })
+        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text(t("Cancel")) } })
 }
 
 /**
@@ -112,23 +114,23 @@ internal fun CollectionPage(nav: NavHostController, p: Playlist, entries: List<P
     onRemove: (entryId: Long, title: String) -> Unit, onChanged: () -> Unit) {
     val marquee = LocalMarquee.current
     val min = if (marquee.isTv) 130.dp else 110.dp
-    LazyVerticalGrid(GridCells.Adaptive(min), Modifier.semantics { contentDescription = "Collection titles" }, contentPadding = PaddingValues(sidePadding),
+    LazyVerticalGrid(GridCells.Adaptive(min), Modifier.semantics { contentDescription = t("Collection titles") }, contentPadding = PaddingValues(sidePadding),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(key = "head", span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(p.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(listOfNotNull("Collection", titlesCount(entries?.size ?: p.itemCount), playlistSharing(p)).joinToString(" · "),
+                Text(listOfNotNull(t("Collection"), titlesCount(entries?.size ?: p.itemCount), playlistSharing(p)).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Full width, wrapping onto another line rather than squeezing a button's label.
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (editable && !entries.isNullOrEmpty()) OutlinedButton({ nav.navigate("playlist/${p.id}/edit") }, Modifier.focusRing().testTag("editPlaylist")) {
-                        Icon(Icons.Filled.Edit, null); Text("Edit", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Edit, null); Text(t("Edit"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     PinToHomeButton("playlist-${p.id}")
                     if (p.readOnly == true) RemoveSharedPlaylistButton(p, nav) else PlaylistMenu(p, nav, onChanged)
                 }
                 if (entries != null && entries.isEmpty()) Text(
-                    if (editable) "Nothing in this collection yet. Choose Add to my collection on a title's page to put it here." else "Nothing in this collection yet.",
+                    if (editable) t("Nothing in this collection yet. Choose Add to my collection on a title's page to put it here.") else t("Nothing in this collection yet."),
                     Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -136,7 +138,7 @@ internal fun CollectionPage(nav: NavHostController, p: Playlist, entries: List<P
         items(list.size, key = { list[it].entryId }) { i ->
             val e = list[i]
             val it = e.item
-            val remove = if (editable) listOf(TileAction("Remove from collection") { onRemove(e.entryId, it.title) }) else emptyList()
+            val remove = if (editable) listOf(TileAction(t("Remove from collection")) { onRemove(e.entryId, it.title) }) else emptyList()
             PosterCard(it, marquee.imageUrl(it.images?.poster ?: it.images?.thumb, 240), min, { onOpen(it.id); openItem(nav, it) },
                 autoFocus = marquee.isTv && (if (opened != null) it.id == opened else i == 0), actions = tileActions(it, nav = nav) + remove)
         }

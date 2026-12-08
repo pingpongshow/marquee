@@ -46,6 +46,8 @@ import app.marquee.api.models.ItemType
 import app.marquee.core.Downloads
 import app.marquee.core.Marquee
 import app.marquee.core.OfflineContent
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 
 /** The Offline Library's route: what phones and tablets show in place of everything else while offline. */
 const val OFFLINE_ROUTE = "offline"
@@ -87,44 +89,44 @@ fun OfflineLibraryScreen(nav: NavHostController) {
     // Only playlists with something on the device to play.
     val playlists = playlistIds.filter { (_, ids) -> ids.any { it in onDevice } }.keys.map { it to infos[it] }.sortedBy { it.second?.title?.lowercase().orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item { Text("Offline Library", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Offline Library"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         if (content.isEmpty) item {
             Column(Modifier.fillMaxWidth().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.CloudOff, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Nothing downloaded", fontWeight = FontWeight.SemiBold)
-                Text("Download movies, episodes and music while you're connected, and they'll be here when you're not.",
+                Text(t("Nothing downloaded"), fontWeight = FontWeight.SemiBold)
+                Text(t("Download movies, episodes and music while you're connected, and they'll be here when you're not."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (content.movies.isNotEmpty()) item {
-            Shelf("Movies", content.movies, sidePadding, onTitle = null) { i, m ->
+            Shelf(t("Movies"), content.movies, sidePadding, onTitle = null) { i, m ->
                 PosterCard(m, posterUrl(m.id), 110.dp, { playVideos(marquee, nav, listOf(m)) }, shape = if (m.type == ItemType.VIDEO) Shape.Wide else Shape.Poster)
             }
         }
         if (content.shows.isNotEmpty()) {
-            section("Shows")
+            section(t("Shows"))
             items(content.shows, key = { "show${it.id}" }) { show ->
                 val n = show.episodes.size
-                OfflineRow(show.title, if (n == 1) "1 episode" else "$n episodes", show.episodes.firstOrNull()?.id, Shape.Wide, 96) { nav.navigate("offlineshow/${show.id}") }
+                OfflineRow(show.title, tn("{count} episode", "{count} episodes", n), show.episodes.firstOrNull()?.id, Shape.Wide, 96) { nav.navigate("offlineshow/${show.id}") }
             }
         }
         if (content.albums.isNotEmpty()) {
-            section("Albums")
+            section(t("Albums"))
             items(content.albums, key = { "album${it.id}" }) { album ->
                 OfflineRow(album.title, album.artist ?: "", album.tracks.firstOrNull()?.id, Shape.Square, 56) { nav.navigate("offlinealbum/${album.id}") }
             }
         }
         if (playlists.isNotEmpty()) {
-            section("Playlists")
+            section(t("Playlists"))
             items(playlists, key = { "playlist${it.first}" }) { (id, info) ->
-                OfflineRow(info?.title?.ifBlank { null } ?: "Playlist", listOfNotNull(info?.ownerName?.let { "Shared by $it" }).joinToString(), null, Shape.Square, 56, Icons.AutoMirrored.Filled.QueueMusic) {
+                OfflineRow(info?.title?.ifBlank { null } ?: t("Playlist"), listOfNotNull(info?.ownerName?.let { t("Shared by {name}", "name" to it) }).joinToString(), null, Shape.Square, 56, Icons.AutoMirrored.Filled.QueueMusic) {
                     nav.navigate("offlineplaylist/$id")
                 }
             }
         }
         if (content.songs.isNotEmpty()) {
-            section("Songs")
-            itemsIndexed(content.songs, key = { _, t -> "song${t.id}" }) { i, t -> OfflineTrackRow(t) { music.play(content.songs, i, source = "Downloads") } }
+            section(t("Songs"))
+            itemsIndexed(content.songs, key = { _, tr -> "song${tr.id}" }) { i, tr -> OfflineTrackRow(tr) { music.play(content.songs, i, source = t("Downloads")) } }
         }
     }
 }
@@ -176,8 +178,8 @@ private fun OfflineTrackRow(t: ItemSummary, leading: String? = null, onClick: ()
 @Composable
 private fun OfflineButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
     FlowRow(Modifier.padding(horizontal = sidePadding, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onPlay, Modifier.focusRing()) { Icon(Icons.Filled.PlayArrow, null); Text("Play", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false) }
-        OutlinedButton(onShuffle, Modifier.focusRing()) { Icon(Icons.Filled.Shuffle, null); Text("Shuffle", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false) }
+        Button(onPlay, Modifier.focusRing()) { Icon(Icons.Filled.PlayArrow, null); Text(t("Play"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false) }
+        OutlinedButton(onShuffle, Modifier.focusRing()) { Icon(Icons.Filled.Shuffle, null); Text(t("Shuffle"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false) }
     }
 }
 
@@ -204,7 +206,7 @@ fun OfflineShowScreen(nav: NavHostController, showId: Long) {
                 items(eps, key = { "ep${it.id}" }) { ep ->
                     ListItem(
                         headlineContent = { Text("${ep.index ?: ""}. ${ep.title}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(listOfNotNull(ep.durationMs?.let { formatTime(it) }, if (isWatched(ep)) "Watched" else null).joinToString(" · ")) },
+                        supportingContent = { Text(listOfNotNull(ep.durationMs?.let { formatTime(it) }, if (isWatched(ep)) t("Watched") else null).joinToString(" · ")) },
                         leadingContent = { Artwork(posterUrl(ep.id), ep.title, Shape.Wide, Modifier.width(120.dp)) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                         modifier = Modifier.focusCard({ playVideos(marquee, nav, show.episodes, show.episodes.indexOf(ep)) }),
@@ -247,9 +249,9 @@ fun OfflinePlaylistScreen(nav: NavHostController, playlistId: Long) {
     val entries = (info?.items ?: kept[playlistId].orEmpty().toList()).mapNotNull { byId[it] }
     val tracks = entries.filter { it.type == ItemType.TRACK }
     val videos = entries.filter { it.type != ItemType.TRACK }
-    val title = info?.title?.ifBlank { null } ?: "Playlist"
+    val title = info?.title?.ifBlank { null } ?: t("Playlist")
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { OfflineHeading(title, info?.ownerName?.let { "Shared by $it" }) }
+        item { OfflineHeading(title, info?.ownerName?.let { t("Shared by {name}", "name" to it) }) }
         if (entries.isNotEmpty()) item {
             OfflineButtons(
                 { if (tracks.isNotEmpty()) music.play(tracks, 0, source = title) else playVideos(marquee, nav, videos) },

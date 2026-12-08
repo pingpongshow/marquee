@@ -52,6 +52,8 @@ import app.marquee.api.apis.LivetvApi
 import app.marquee.api.models.VodRef
 import app.marquee.api.models.VodSuggestion
 import app.marquee.core.Marquee
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +75,7 @@ private fun VodSuggestion.title() = movie?.title ?: series?.title ?: ""
 private fun VodSuggestion.facts(): String {
     movie?.let { m -> return listOfNotNull(m.year?.toString(), m.runtimeMs?.let(::formatRuntime)).joinToString(" · ") }
     series?.let { s ->
-        val seasons = s.seasonCount.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" }
+        val seasons = s.seasonCount.takeIf { it > 0 }?.let { tn("{count} season", "{count} seasons", it) }
         return listOfNotNull(s.year?.toString(), seasons).joinToString(" · ")
     }
     return ""
@@ -90,8 +92,8 @@ fun hideVodSuggestion(marquee: Marquee, context: Context, s: VodSuggestion, onHi
     onHidden()
     marquee.scope.launch {
         withContext(Dispatchers.IO) { runCatching { marquee.livetv.hideVodSuggestion(kind, id) } }
-            .onSuccess { withContext(Dispatchers.Main) { toast(context, "You won't be offered “$title” again.") } }
-            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, "Couldn't hide “$title”: ${serverMessage(it, "")}") } }
+            .onSuccess { withContext(Dispatchers.Main) { toast(context, t("You won't be offered “{title}” again.", "title" to title)) } }
+            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, t("Couldn't hide “{title}”: {error}", "title" to title, "error" to serverMessage(it, ""))) } }
     }
 }
 
@@ -109,7 +111,7 @@ fun removeVodFromWatchlist(marquee: Marquee, context: Context, s: VodSuggestion,
             }
         }
             .onSuccess { VodChanges.bump() }
-            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, "Couldn't remove “$title”: ${serverMessage(it, "")}") } }
+            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, t("Couldn't remove “{title}”: {error}", "title" to title, "error" to serverMessage(it, ""))) } }
     }
 }
 
@@ -142,8 +144,8 @@ fun VodSuggestionTile(nav: NavHostController, s: VodSuggestion, width: Dp?, auto
     val open = { onOpen(); vodRoute(s)?.let { nav.navigate(it) }; Unit }
     val actions = buildList {
         // In Your Watchlist (USER-8): [onHide] takes it off the watchlist instead.
-        if (!marquee.offline.value) add(TileAction(if (watchlist) "Remove from watchlist" else "Not interested", onHide))
-        add(TileAction(if (m != null) "Go to film" else "Go to show") { vodRoute(s)?.let { nav.navigate(it) } })
+        if (!marquee.offline.value) add(TileAction(if (watchlist) t("Remove from watchlist") else t("Not interested"), onHide))
+        add(TileAction(if (m != null) t("Go to film") else t("Go to show")) { vodRoute(s)?.let { nav.navigate(it) } })
     }
     Column(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()) {
         Box {
@@ -208,21 +210,21 @@ fun VodRecommendedScreen(nav: NavHostController, initialShows: Boolean) {
     val rows by cachedLoad<List<VodRecommendationRow>>("vodrecommended:$shows", changed) {
         withContext(Dispatchers.IO) {
             runCatching { marquee.livetv.vodRecommendations(if (shows) LivetvApi.KindVodRecommendations.SERIES else LivetvApi.KindVodRecommendations.MOVIE, 30) }
-                .onFailure { error.value = serverMessage(it, "Couldn't load recommendations") }.getOrNull()
+                .onFailure { error.value = serverMessage(it, t("Couldn't load recommendations")) }.getOrNull()
         }
     }
     val list = rows
     val chipShape = RoundedCornerShape(8.dp)
-    LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = "Recommended on VOD" }, contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+    LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = t("Recommended on VOD") }, contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(key = "header") {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Recommended ${if (shows) "shows" else "movies"} on VOD", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Row(Modifier.semantics { contentDescription = "Movies or shows" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!shows, { if (shows) { shows = false; switched = true } }, { Text("Movies") }, Modifier.focusRing(chipShape))
-                    FilterChip(shows, { if (!shows) { shows = true; switched = true } }, { Text("Shows") }, Modifier.focusRing(chipShape))
+                Text(if (shows) t("Recommended shows on VOD") else t("Recommended movies on VOD"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Row(Modifier.semantics { contentDescription = t("Movies or shows") }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!shows, { if (shows) { shows = false; switched = true } }, { Text(t("Movies")) }, Modifier.focusRing(chipShape))
+                    FilterChip(shows, { if (!shows) { shows = true; switched = true } }, { Text(t("Shows")) }, Modifier.focusRing(chipShape))
                 }
-                Text("Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch.",
+                Text(t("Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -232,7 +234,7 @@ fun VodRecommendedScreen(nav: NavHostController, initialShows: Boolean) {
             }
             list == null -> item(key = "loading") { CircularProgressIndicator(Modifier.padding(horizontal = sidePadding)) }
             list.none { r -> r.propertyEntries.any { vodRoute(it) != null } } -> item(key = "empty") {
-                Text("Nothing to recommend yet. Watch, rate or heart a few titles and come back.", Modifier.padding(horizontal = sidePadding),
+                Text(t("Nothing to recommend yet. Watch, rate or heart a few titles and come back."), Modifier.padding(horizontal = sidePadding),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {

@@ -1,5 +1,6 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -39,7 +40,7 @@ fun isFavorite(id: Long, server: Boolean?): Boolean {
 /** Sets or clears a favourite in the app's scope (leaving the screen doesn't cancel it); a refusal reverts with a toast. */
 fun toggleFavorite(marquee: Marquee, context: android.content.Context, id: Long, title: String, on: Boolean) {
     marquee.scope.launch {
-        if (!marquee.sync.setFavorite(id, on)) toast(context, if (on) "Couldn't add “$title” to favourites" else "Couldn't remove “$title” from favourites")
+        if (!marquee.sync.setFavorite(id, on)) toast(context, if (on) t("Couldn't add “{title}” to favourites", "title" to title) else t("Couldn't remove “{title}” from favourites", "title" to title))
     }
 }
 
@@ -54,9 +55,9 @@ fun FavoriteButton(id: Long, title: String, server: Boolean?, modifier: Modifier
     val context = LocalContext.current
     val on = isFavorite(id, server)
     IconButton({ toggleFavorite(marquee, context, id, title, !on) },
-        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) "Favourite" else "Not a favourite" }) {
+        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) t("Favourite") else t("Not a favourite") }) {
         Icon(if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            if (on) "Remove $title from favourites" else "Add $title to favourites",
+            if (on) t("Remove {title} from favourites", "title" to title) else t("Add {title} to favourites", "title" to title),
             Modifier.size(if (small) 18.dp else 24.dp),
             tint = if (on) Gold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (small) 0.6f else 1f))
     }
@@ -77,9 +78,9 @@ fun DislikeButton(id: Long, title: String, server: Boolean?, modifier: Modifier 
     val marks by marquee.dislikes.marks.collectAsState()
     val on = marks.disliked(id, server)
     IconButton({ marquee.scope.launch { music.setDisliked(id, title, !on).join(); onDone() } },
-        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) "Thumbs down" else "No thumbs down" }) {
+        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) t("Thumbs down") else t("No thumbs down") }) {
         Icon(if (on) Icons.Filled.ThumbDown else Icons.Filled.ThumbDownOffAlt,
-            if (on) "Take back the thumbs down on $title" else "Thumbs down on $title",
+            if (on) t("Take back the thumbs down on {title}", "title" to title) else t("Thumbs down on {title}", "title" to title),
             Modifier.size(if (small) 18.dp else 24.dp),
             tint = if (on) Gold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (small) 0.6f else 1f))
     }
@@ -94,7 +95,7 @@ fun setThumbUp(marquee: Marquee, context: android.content.Context, id: Long, tit
     marquee.scope.launch {
         if (!marquee.sync.saveShowing(marquee.sync.like(id, on))) {
             undo()
-            toast(context, if (on) "Couldn't give “$title” a thumbs up" else "Couldn't take back the thumbs up on “$title”")
+            toast(context, if (on) t("Couldn't give “{title}” a thumbs up", "title" to title) else t("Couldn't take back the thumbs up on “{title}”", "title" to title))
         }
     }
 }
@@ -112,7 +113,7 @@ fun setVideoThumbDown(marquee: Marquee, context: android.content.Context, id: Lo
         if (!marquee.sync.saveShowing(marquee.sync.dislike(id, on))) {
             undo()
             if (on) { if (heart == null) marquee.favorites.forget(id) else marquee.favorites.mark(id, heart) }
-            toast(context, if (on) "Couldn't give “$title” a thumbs down" else "Couldn't take back the thumbs down on “$title”")
+            toast(context, if (on) t("Couldn't give “{title}” a thumbs down", "title" to title) else t("Couldn't take back the thumbs down on “{title}”", "title" to title))
         } else if (on) marquee.favorites.changed()
     }
 }
@@ -128,9 +129,9 @@ fun LikeButton(id: Long, title: String, server: Boolean?, modifier: Modifier = M
     val marks by marquee.dislikes.marks.collectAsState()
     val on = marks.liked(id, server)
     IconButton({ setThumbUp(marquee, context, id, title, !on) },
-        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) "Thumbs up" else "No thumbs up" }) {
+        modifier.focusRing().then(if (small) Modifier.size(36.dp) else Modifier).semantics { stateDescription = if (on) t("Thumbs up") else t("No thumbs up") }) {
         Icon(if (on) Icons.Filled.ThumbUp else Icons.Filled.ThumbUpOffAlt,
-            if (on) "Take back the thumbs up on $title" else "Thumbs up on $title",
+            if (on) t("Take back the thumbs up on {title}", "title" to title) else t("Thumbs up on {title}", "title" to title),
             Modifier.size(if (small) 18.dp else 24.dp),
             tint = if (on) Gold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (small) 0.6f else 1f))
     }
@@ -144,9 +145,9 @@ fun VideoDislikeButton(id: Long, title: String, server: Boolean?, modifier: Modi
     val marks by marquee.dislikes.marks.collectAsState()
     val on = marks.disliked(id, server)
     IconButton({ setVideoThumbDown(marquee, context, id, title, !on) },
-        modifier.focusRing().semantics { stateDescription = if (on) "Thumbs down" else "No thumbs down" }) {
+        modifier.focusRing().semantics { stateDescription = if (on) t("Thumbs down") else t("No thumbs down") }) {
         Icon(if (on) Icons.Filled.ThumbDown else Icons.Filled.ThumbDownOffAlt,
-            if (on) "Take back the thumbs down on $title" else "Thumbs down on $title",
+            if (on) t("Take back the thumbs down on {title}", "title" to title) else t("Thumbs down on {title}", "title" to title),
             tint = if (on) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -158,5 +159,5 @@ fun favoriteAction(item: ItemSummary): TileAction? {
     val marquee = LocalMarquee.current
     val context = LocalContext.current
     val on = isFavorite(item.id, item.favorite)
-    return TileAction(if (on) "Remove from favourites" else "Add to favourites") { toggleFavorite(marquee, context, item.id, item.title, !on) }
+    return TileAction(if (on) t("Remove from favourites") else t("Add to favourites")) { toggleFavorite(marquee, context, item.id, item.title, !on) }
 }

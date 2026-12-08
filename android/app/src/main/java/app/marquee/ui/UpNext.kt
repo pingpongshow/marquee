@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 
 /** How long Up Next counts down before the next video plays. */
@@ -54,9 +57,9 @@ data class UpNextEntry(val show: String?, val title: String, val label: String?,
 
 /** "SEASON 5 - EPISODE 4", "SPECIAL 3" for season 0, or what's known of it. */
 fun episodeLabel(season: Int?, episode: Int?): String? = when {
-    season == 0 && episode != null -> "SPECIAL $episode"
-    season != null && episode != null -> "SEASON $season - EPISODE $episode"
-    episode != null -> "EPISODE $episode"
+    season == 0 && episode != null -> t("Special {number}", "number" to episode).uppercase(appLocale())
+    season != null && episode != null -> t("Season {season} - Episode {episode}", "season" to season, "episode" to episode).uppercase(appLocale())
+    episode != null -> t("Episode {number}", "number" to episode).uppercase(appLocale())
     else -> null
 }
 
@@ -73,7 +76,7 @@ fun UpNextScreen(previous: UpNextEntry, next: UpNextEntry, backdropUrl: String?,
     onPlayNext: () -> Unit, onReplay: () -> Unit, onCancel: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     val marquee = LocalMarquee.current
     BackHandler(onBack = onCancel)
-    Box(Modifier.fillMaxSize().background(Ink).semantics { contentDescription = "Up next" }) {
+    Box(Modifier.fillMaxSize().background(Ink).semantics { contentDescription = t("Up next") }) {
         if (backdropUrl != null) AsyncImage(backdropUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.55f)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.9f), 0.55f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black.copy(alpha = 0.85f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))))
@@ -104,7 +107,7 @@ fun UpNextScreen(previous: UpNextEntry, next: UpNextEntry, backdropUrl: String?,
 
 @Composable
 private fun Caption(text: String) =
-    Text(text.uppercase(), Modifier.padding(bottom = 8.dp), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium,
+    Text(text.uppercase(appLocale()), Modifier.padding(bottom = 8.dp), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
 
 /** A 16:9 still with a dark scrim, and [overlay] in its centre. */
@@ -122,8 +125,8 @@ private fun Still(url: String?, title: String, modifier: Modifier, overlay: @Com
 @Composable
 private fun PreviousCard(e: UpNextEntry, onReplay: () -> Unit, modifier: Modifier) {
     Column(modifier) {
-        Caption("Previous")
-        Still(e.imageUrl, e.title, Modifier.fillMaxWidth().focusCard(onReplay).semantics { contentDescription = "Watch again: ${e.title}" }) {
+        Caption(t("Previous"))
+        Still(e.imageUrl, e.title, Modifier.fillMaxWidth().focusCard(onReplay).semantics { contentDescription = t("Watch again: {title}", "title" to e.title) }) {
             Icon(Icons.Filled.Replay, null, Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(8.dp), tint = Color.White)
         }
         e.show?.let { Text(it, Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -137,9 +140,9 @@ private fun PreviousCard(e: UpNextEntry, onReplay: () -> Unit, modifier: Modifie
 @Composable
 private fun NextCard(e: UpNextEntry, seconds: Int, held: Boolean, autoFocus: Boolean, onClick: () -> Unit, modifier: Modifier) {
     Column(modifier) {
-        Caption("Playing next")
+        Caption(t("Playing next"))
         Still(e.imageUrl, e.title, Modifier.fillMaxWidth().initialFocus(autoFocus).focusCard(onClick, RoundedCornerShape(10.dp))
-            .semantics { contentDescription = "Play next" }) {
+            .semantics { contentDescription = t("Play next") }) {
             CountdownRing(seconds, held)
         }
     }
@@ -151,8 +154,8 @@ private fun CountdownRing(seconds: Int, held: Boolean) {
     val progress by animateFloatAsState((seconds.toFloat() / UP_NEXT_SECONDS).coerceIn(0f, 1f), tween(1000, easing = LinearEasing), label = "countdown")
     Box(
         Modifier.size(96.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape).semantics {
-            contentDescription = "Up next countdown"
-            stateDescription = if (held) "Paused" else "$seconds seconds"
+            contentDescription = t("Up next countdown")
+            stateDescription = if (held) t("Paused") else tn("{count} second", "{count} seconds", seconds)
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -179,7 +182,7 @@ private fun Details(e: UpNextEntry, onCancel: () -> Unit, extra: (@Composable ()
             Text(it, Modifier.padding(top = 6.dp), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(onCancel, Modifier.padding(top = 12.dp).focusRing()) { Text("Cancel", color = Color.White) }
+        OutlinedButton(onCancel, Modifier.padding(top = 12.dp).focusRing()) { Text(t("Cancel"), color = Color.White) }
         extra?.invoke()
     }
 }

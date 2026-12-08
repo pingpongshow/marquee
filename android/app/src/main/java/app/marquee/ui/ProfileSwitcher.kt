@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
 import app.marquee.api.infrastructure.ClientException
 import app.marquee.api.models.Profile
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,9 +65,9 @@ internal fun profileNeeds(p: Profile, isAdmin: Boolean): Profile.Requires =
 
 /** The message for a switch that didn't work. */
 private fun switchError(e: Throwable): String = when ((e as? ClientException)?.statusCode) {
-    429 -> "Too many tries. Wait a minute and try again."
-    401, 403 -> "That didn't work. Try again."
-    else -> serverMessage(e, "Couldn't switch profile")
+    429 -> t("Too many tries. Wait a minute and try again.")
+    401, 403 -> t("That didn't work. Try again.")
+    else -> serverMessage(e, t("Couldn't switch profile"))
 }
 
 /**
@@ -81,7 +82,7 @@ fun ProfileButton(nav: NavHostController, tv: Boolean = false, modifier: Modifie
     var open by remember { mutableStateOf(false) }
     val friend = u.restrictions.friend == true
     val onClick = { if (friend) nav.navigate("settings") { launchSingleTop = true } else open = true }
-    val label = if (friend) "Account: ${u.displayName}" else "Profile: ${u.displayName}. Switch profile"
+    val label = if (friend) t("Account: {name}", "name" to u.displayName) else t("Profile: {name}. Switch profile", "name" to u.displayName)
     if (tv) {
         var focused by remember { mutableStateOf(false) }
         Column(
@@ -148,16 +149,16 @@ fun ProfileSwitcher(nav: NavHostController, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(24.dp).semantics { contentDescription = "Who's watching?" },
+                Modifier.verticalScroll(rememberScrollState()).padding(24.dp).semantics { contentDescription = t("Who's watching?") },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Who's watching?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(t("Who's watching?"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 timeLeft?.let { Text(it, Modifier.padding(top = 4.dp), color = Gold, style = MaterialTheme.typography.bodyMedium) }
                 error?.let { Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
                 val list = profiles
                 when {
                     list == null || busy -> CircularProgressIndicator(Modifier.padding(24.dp))
-                    list.isFailure -> Text(list.exceptionOrNull()?.let { serverMessage(it) } ?: "Couldn't load profiles", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                    list.isFailure -> Text(list.exceptionOrNull()?.let { serverMessage(it) } ?: t("Couldn't load profiles"), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
                     else -> FlowRow(
                         Modifier.padding(vertical = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -169,7 +170,7 @@ fun ProfileSwitcher(nav: NavHostController, onDismiss: () -> Unit) {
                                 Modifier.width(96.dp).initialFocus(marquee.isTv && i == 0).focusCard({ choose(p) }, RoundedCornerShape(12.dp))
                                     .semantics(mergeDescendants = true) {
                                         contentDescription = p.displayName
-                                        stateDescription = listOfNotNull("Current".takeIf { current }, "Locked".takeIf { locked }).joinToString(", ")
+                                        stateDescription = listOfNotNull(t("Current").takeIf { current }, t("Locked").takeIf { locked }).joinToString(", ")
                                     }.padding(6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -180,14 +181,14 @@ fun ProfileSwitcher(nav: NavHostController, onDismiss: () -> Unit) {
                                 }
                                 Text(p.displayName, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                                Text(if (current) "Current" else " ", style = MaterialTheme.typography.labelSmall, color = Gold)
+                                Text(if (current) t("Current") else " ", style = MaterialTheme.typography.labelSmall, color = Gold)
                             }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton({ onDismiss(); nav.navigate("settings") { launchSingleTop = true } }, Modifier.focusRing()) { Text("Account settings") }
-                    TextButton({ confirmSignOut = true }, Modifier.focusRing()) { Text("Sign out") }
+                    TextButton({ onDismiss(); nav.navigate("settings") { launchSingleTop = true } }, Modifier.focusRing()) { Text(t("Account settings")) }
+                    TextButton({ confirmSignOut = true }, Modifier.focusRing()) { Text(t("Sign out")) }
                 }
             }
         }
@@ -200,7 +201,7 @@ fun ProfileSwitcher(nav: NavHostController, onDismiss: () -> Unit) {
         if (pin) PinPadDialog(p.displayName, marquee.absolute(p.avatarUrl), onDismiss = { asking = null }) { secret ->
             runCatching { switchTo(p, secret, null) }.exceptionOrNull()?.let(::pinError)
         }
-        else SecretDialog(title = p.displayName, label = "Password", numeric = false, onDismiss = { asking = null }) { secret, _ ->
+        else SecretDialog(title = p.displayName, label = t("Password"), numeric = false, onDismiss = { asking = null }) { secret, _ ->
             runCatching { switchTo(p, null, secret) }.exceptionOrNull()?.let(::switchError)
         }
     }
@@ -215,9 +216,9 @@ internal fun SignOutDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit = {}) 
     val marquee = LocalMarquee.current
     val me by marquee.me.collectAsState()
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
-        title = { Text("Sign out${me?.displayName?.let { " $it" } ?: ""}?") },
-        text = { Text("This device goes back to Who's watching." + if (marquee.isTv) "" else " Downloads stay on it.") },
-        confirmButton = { TextButton({ onDismiss(); onSignedOut(); marquee.scope.launch { marquee.signOut() } }, Modifier.focusRing()) { Text("Sign out") } },
+        title = { Text(me?.displayName?.let { t("Sign out {name}?", "name" to it) } ?: t("Sign out?")) },
+        text = { Text(if (marquee.isTv) t("This device goes back to Who's watching.") else t("This device goes back to Who's watching. Downloads stay on it.")) },
+        confirmButton = { TextButton({ onDismiss(); onSignedOut(); marquee.scope.launch { marquee.signOut() } }, Modifier.focusRing()) { Text(t("Sign out")) } },
         // Cancel first under the D-pad, so a stray press of OK doesn't sign out.
-        dismissButton = { TextButton(onDismiss, Modifier.focusRing().initialFocus(marquee.isTv)) { Text("Cancel") } })
+        dismissButton = { TextButton(onDismiss, Modifier.focusRing().initialFocus(marquee.isTv)) { Text(t("Cancel")) } })
 }

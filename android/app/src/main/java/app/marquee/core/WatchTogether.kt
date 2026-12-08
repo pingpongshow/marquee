@@ -4,6 +4,7 @@ import androidx.media3.common.Player
 import app.marquee.api.models.CreateWatchGroupRequest
 import app.marquee.api.models.WatchGroup
 import app.marquee.api.models.WatchGroupCommandRequest
+import app.marquee.i18n.t
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,7 +65,7 @@ class WatchTogether(private val marquee: Marquee, private val player: Player, pr
 
     fun join(id: String) = scope.launch(Dispatchers.Main) {
         withContext(Dispatchers.IO) { runCatching { marquee.syncplay.joinWatchGroup(id) } }
-            .onSuccess(::begin).onFailure { _error.value = "Couldn't join: ${it.message}" }
+            .onSuccess(::begin).onFailure { _error.value = t("Couldn't join: {error}", "error" to it.message) }
     }
 
     fun leave() {
@@ -90,7 +91,7 @@ class WatchTogether(private val marquee: Marquee, private val player: Player, pr
                     // A network blip or a server hiccup isn't the end: poll again shortly (well
                     // within the server's idle limit, so this viewer stays in the group).
                     if (e !is app.marquee.api.infrastructure.ClientException) { delay(3_000); return@onFailure }
-                    _error.value = "The group has ended."
+                    _error.value = t("The group has ended.")
                     _group.value = null
                     player.removeListener(listener)
                     return@launch

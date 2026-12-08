@@ -38,16 +38,18 @@ import app.marquee.api.models.BazarrCandidate
 import app.marquee.api.models.BazarrDownloadRequest
 import app.marquee.api.models.BazarrPick
 import app.marquee.api.models.BazarrStatus
+import app.marquee.i18n.languageName
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Languages offered for "Download another language" (ISO 639-1). */
 private val commonLanguages = listOf(
-    "en" to "English", "es" to "Spanish", "fr" to "French", "de" to "German", "it" to "Italian", "pt" to "Portuguese",
-    "nl" to "Dutch", "sv" to "Swedish", "da" to "Danish", "no" to "Norwegian", "fi" to "Finnish", "pl" to "Polish",
-    "ru" to "Russian", "tr" to "Turkish", "ar" to "Arabic", "he" to "Hebrew", "hi" to "Hindi", "ja" to "Japanese",
-    "ko" to "Korean", "zh" to "Chinese",
+    "en", "es", "fr", "de", "it", "pt",
+    "nl", "sv", "da", "no", "fi", "pl",
+    "ru", "tr", "ar", "he", "hi", "ja",
+    "ko", "zh",
 )
 
 /**
@@ -73,8 +75,8 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
     val s = status ?: return
     if (!s.configured || !s.managed) return
 
-    fun queued(what: String) {
-        message = "$what is on its way from Bazarr. It appears in the subtitle list in a moment."
+    fun queued(text: String) {
+        message = text
         error = null
         onQueued()
     }
@@ -83,7 +85,10 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
         busy = true
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.items.bazarrDownload(itemId, BazarrDownloadRequest(code, forced, hi)) } }
-                .onSuccess { queued("$name${if (forced) " (forced)" else ""}") }.onFailure { error = serverMessage(it, "Couldn't ask Bazarr") }
+                .onSuccess {
+                    queued(if (forced) t("{language} (forced) is on its way from Bazarr. It appears in the subtitle list in a moment.", "language" to name)
+                    else t("{language} is on its way from Bazarr. It appears in the subtitle list in a moment.", "language" to name))
+                }.onFailure { error = serverMessage(it, t("Couldn't ask Bazarr")) }
             busy = false
         }
     }
@@ -91,20 +96,25 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         heading("Bazarr")
         s.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        if (s.languages.isEmpty()) Text("No languages in this title's Bazarr profile.", style = MaterialTheme.typography.bodySmall,
+        if (s.languages.isEmpty()) Text(t("No languages in this title's Bazarr profile."), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         s.languages.forEach { l ->
-            val name = if (l.name.equals(l.code2, ignoreCase = true)) java.util.Locale.forLanguageTag(l.code2).displayLanguage.ifBlank { l.name } else l.name
-            val label = name + listOfNotNull(" (forced)".takeIf { l.forced }, " (SDH)".takeIf { l.hi }).joinToString("")
+            val name = if (l.name.equals(l.code2, ignoreCase = true)) languageName(l.code2).ifBlank { l.name } else l.name
+            val label = when {
+                l.forced && l.hi -> t("{language} (forced) (SDH)", "language" to name)
+                l.forced -> t("{language} (forced)", "language" to name)
+                l.hi -> t("{language} (SDH)", "language" to name)
+                else -> name
+            }
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (l.have) Icon(Icons.Filled.CheckCircle, "Have", Modifier.size(20.dp), tint = Gold)
+                if (l.have) Icon(Icons.Filled.CheckCircle, t("Have"), Modifier.size(20.dp), tint = Gold)
                 else Icon(Icons.Filled.Download, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(label)
-                    Text(if (l.have) "Downloaded" else "Wanted", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (l.have) t("Downloaded") else t("Wanted"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!l.have) TextButton({ download(l.code2, name, l.forced, l.hi) }, Modifier.focusRing().semantics { contentDescription = "Download $label" },
-                    enabled = !busy) { Text("Download") }
+                if (!l.have) TextButton({ download(l.code2, name, l.forced, l.hi) }, Modifier.focusRing().semantics { contentDescription = t("Download {name}", "name" to label) },
+                    enabled = !busy) { Text(t("Download")) }
             }
         }
         // Wraps in narrow places (a dialog, the player's side panel).
@@ -117,33 +127,34 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
                 scope.launch {
                     // Bazarr asks every provider: this can take up to a minute.
                     withContext(Dispatchers.IO) { runCatching { marquee.items.bazarrSearch(itemId) } }
-                        .onSuccess { candidates = it }.onFailure { error = serverMessage(it, "The search failed") }
+                        .onSuccess { candidates = it }.onFailure { error = serverMessage(it, t("The search failed")) }
                     searching = false
                 }
             }, Modifier.focusRing(), enabled = !searching) {
                 Icon(Icons.Filled.Search, null)
-                Text("Search all providers", Modifier.padding(start = 6.dp))
+                Text(t("Search all providers"), Modifier.padding(start = 6.dp))
             }
-            TextButton({ languageMenu = !languageMenu }, Modifier.focusRing(), enabled = !busy) { Text("Another language…") }
+            TextButton({ languageMenu = !languageMenu }, Modifier.focusRing(), enabled = !busy) { Text(t("Another language…")) }
         }
         // Any other language, inline (a menu's popup is awkward over the player and on a TV).
         if (languageMenu) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            commonLanguages.forEach { (code, name) ->
+            commonLanguages.forEach { code ->
+                val name = languageName(code)
                 androidx.compose.material3.AssistChip({ languageMenu = false; download(code, name) }, { Text(name) },
                     Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)), enabled = !busy)
             }
         }
         if (searching) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Searching every provider. This can take up to a minute…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Searching every provider. This can take up to a minute…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         candidates?.let { list ->
-            if (list.isEmpty()) Text("No providers found anything.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (list.isEmpty()) Text(t("No providers found anything."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             list.forEach { c ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(c.release?.takeIf { it.isNotBlank() } ?: c.provider, maxLines = 2, fontWeight = FontWeight.Medium)
-                        Text(listOfNotNull(c.provider, c.language.uppercase(), "Score ${c.score}", "SDH".takeIf { c.hi == true }, "Forced".takeIf { c.forced == true })
+                        Text(listOfNotNull(c.provider, c.language.uppercase(), t("Score {score}", "score" to c.score), t("SDH").takeIf { c.hi == true }, t("Forced").takeIf { c.forced == true })
                             .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton({
@@ -151,10 +162,10 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
                         busy = true
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { marquee.items.bazarrPick(itemId, BazarrPick(c.provider, c.subtitle, c.hi, c.forced, c.originalFormat)) } }
-                                .onSuccess { queued("The ${c.provider} subtitle") }.onFailure { error = serverMessage(it, "Couldn't download it") }
+                                .onSuccess { queued(t("The {provider} subtitle is on its way from Bazarr. It appears in the subtitle list in a moment.", "provider" to c.provider)) }.onFailure { error = serverMessage(it, t("Couldn't download it")) }
                             busy = false
                         }
-                    }, Modifier.focusRing().semantics { contentDescription = "Download from ${c.provider}: ${c.release ?: c.subtitle}" }, enabled = !busy) { Text("Download") }
+                    }, Modifier.focusRing().semantics { contentDescription = t("Download from {provider}: {release}", "provider" to c.provider, "release" to (c.release ?: c.subtitle)) }, enabled = !busy) { Text(t("Download")) }
                 }
             }
         }
@@ -165,7 +176,7 @@ fun BazarrSection(itemId: Long, modifier: Modifier = Modifier, onQueued: () -> U
 }
 
 @Composable
-private fun BazarrHeading(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+private fun BazarrHeading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
 /** Bazarr for one title in a dialog (Library Health's "Download with Bazarr"). */
 @Composable
@@ -182,12 +193,12 @@ fun BazarrDialog(itemId: Long, title: String, onClose: () -> Unit) {
                 val s = status
                 when {
                     s == null -> CircularProgressIndicator()
-                    !s.configured -> Text("Bazarr isn't set up. Add it in Server settings.")
-                    !s.managed -> Text(s.error ?: "Bazarr doesn't manage this title.")
+                    !s.configured -> Text(t("Bazarr isn't set up. Add it in Server settings."))
+                    !s.managed -> Text(s.error ?: t("Bazarr doesn't manage this title."))
                     else -> BazarrSection(itemId)
                 }
             }
         },
-        confirmButton = { TextButton(onClose, Modifier.focusRing()) { Text("Done") } },
+        confirmButton = { TextButton(onClose, Modifier.focusRing()) { Text(t("Done")) } },
     )
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
 import app.marquee.api.models.MusicJourneyRequest
+import app.marquee.i18n.t
 import app.marquee.ui.Artwork
 import app.marquee.ui.LocalMarquee
 import app.marquee.ui.LocalMusic
@@ -73,7 +74,7 @@ fun SoundJourneyDialog(fromId: Long, fromTitle: String, onDone: () -> Unit) {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.music.musicJourney(MusicJourneyRequest(fromId, to.id, 15)) } }
                 .onSuccess { st ->
-                    if (st.items.isEmpty()) error = "No journey between those two yet."
+                    if (st.items.isEmpty()) error = t("No journey between those two yet.")
                     else { music.playStation(st); onDone() }
                 }
                 .onFailure { error = serverMessage(it) }
@@ -82,23 +83,23 @@ fun SoundJourneyDialog(fromId: Long, fromTitle: String, onDone: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Sound Journey") },
+        title = { Text(t("Sound Journey")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("From “$fromTitle”, travel to any track through music that sounds in between. Where to?",
+                Text(t("From “{title}”, travel to any track through music that sounds in between. Where to?", "title" to fromTitle),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Destination track") })
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Destination track")) })
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (searching || busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    tracks.forEach { t ->
-                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { go(t) }.focusRing().padding(vertical = 8.dp)
-                            .semantics { contentDescription = "Journey to ${t.title}" },
+                    tracks.forEach { track ->
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { go(track) }.focusRing().padding(vertical = 8.dp)
+                            .semantics { contentDescription = t("Journey to {title}", "title" to track.title) },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Artwork(marquee.imageUrl(t.images?.poster, 80), t.title, Shape.Square, Modifier.width(40.dp))
+                            Artwork(marquee.imageUrl(track.images?.poster, 80), track.title, Shape.Square, Modifier.width(40.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                                (t.artistCredit ?: t.grandparentTitle)?.let {
+                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                                (track.artistCredit ?: track.grandparentTitle)?.let {
                                     Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -108,6 +109,6 @@ fun SoundJourneyDialog(fromId: Long, fromTitle: String, onDone: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onDone, Modifier.focusRing()) { Text("Cancel") } },
+        confirmButton = { TextButton(onDone, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
 }

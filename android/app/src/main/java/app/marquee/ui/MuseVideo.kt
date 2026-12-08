@@ -1,5 +1,8 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,7 +59,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Example Muse prompts for movies and shows (USER-15). */
-val museVideoSuggestions = listOf("90s sci-fi with time travel", "feel-good comedy under 90 minutes", "acclaimed war films I haven't seen", "family animation")
+val museVideoSuggestions = listOf(tk("90s sci-fi with time travel"), tk("feel-good comedy under 90 minutes"), tk("acclaimed war films I haven't seen"), tk("family animation"))
 
 /** Muse for movies and shows, as its own page (from Home or a library's sparkle button). */
 @Composable
@@ -108,7 +111,7 @@ fun MuseVideoPanel(nav: NavHostController, libraryId: Long?, focusPrompt: Boolea
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.items.museVideo(MuseVideoRequest(p, libraryId = libraryId, includeVod = canVod && includeVod)) } }
                 .onSuccess { r -> results = r.items; vodResults = r.vod.orEmpty(); vodHidden.clear(); understood = r.understood; analysed = r.analysed; asked = p }
-                .onFailure { error = serverMessage(it, "Muse couldn't answer that") }
+                .onFailure { error = serverMessage(it, t("Muse couldn't answer that")) }
             busy = false
         }
     }
@@ -122,8 +125,8 @@ fun MuseVideoPanel(nav: NavHostController, libraryId: Long?, focusPrompt: Boolea
         saving = true
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { marquee.playlists.createPlaylist(PlaylistCreate("Muse: ${asked.take(60)}", PlaylistKind.VIDEO, itemIds = list.map { it.id }, libraryId = into)) }
-            }.onSuccess { saved = it.id to it.title }.onFailure { error = "Couldn't save the collection: ${serverMessage(it)}" }
+                runCatching { marquee.playlists.createPlaylist(PlaylistCreate(t("Muse: {prompt}", "prompt" to asked.take(60)), PlaylistKind.VIDEO, itemIds = list.map { it.id }, libraryId = into)) }
+            }.onSuccess { saved = it.id to it.title }.onFailure { error = t("Couldn't save the collection: {error}", "error" to serverMessage(it)) }
             saving = false
         }
     }
@@ -136,16 +139,17 @@ fun MuseVideoPanel(nav: NavHostController, libraryId: Long?, focusPrompt: Boolea
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         prompt, { prompt = it }, Modifier.weight(1f).initialFocus(focusPrompt && marquee.isTv).semantics { testTag = "musePrompt" }, singleLine = true,
-                        placeholder = { Text("Describe what you want to watch…") },
+                        placeholder = { Text(t("Describe what you want to watch…")) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { ask(prompt) }),
                     )
                     Button({ ask(prompt) }, Modifier.focusRing(), enabled = prompt.trim().length >= 2 && !busy) {
-                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Ask Muse")
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(t("Ask Muse"))
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    items(museVideoSuggestions) { s ->
+                    items(museVideoSuggestions) { k ->
+                        val s = t(k)
                         AssistChip({ prompt = s; ask(s) }, { Text(s) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
                     }
                 }
@@ -153,27 +157,27 @@ fun MuseVideoPanel(nav: NavHostController, libraryId: Long?, focusPrompt: Boolea
                     includeVod = on; prefs.edit().putBoolean("includeVod", on).apply()
                 }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(includeVod, null)
-                    Text("Include VOD", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Include VOD"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 understood?.let { u ->
-                    Text(u, Modifier.semantics { contentDescription = "Muse understood: $u" }, style = MaterialTheme.typography.titleSmall, color = Gold)
+                    Text(u, Modifier.semantics { contentDescription = t("Muse understood: {text}", "text" to u) }, style = MaterialTheme.typography.titleSmall, color = Gold)
                 }
                 analysed?.takeIf { it < 1 }?.let { a ->
-                    Text("Muse is still learning your library (${(a * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall,
+                    Text(t("Muse is still learning your library ({percent}%)", "percent" to (a * 100).toInt()), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val list = results
-                if (list != null && list.isEmpty()) Text(if (vodResults.isEmpty()) "Nothing in your library fits that. Try saying it another way." else "Nothing in your library fits that.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (list != null && list.isEmpty()) Text(if (vodResults.isEmpty()) t("Nothing in your library fits that. Try saying it another way.") else t("Nothing in your library fits that."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!list.isNullOrEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (list.size == 1) "1 title" else "${list.size} titles", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text(tn("{count} title", "{count} titles", list.size), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                     val sv = saved
                     if (sv == null) {
                         if (canSave) OutlinedButton(::save, Modifier.focusRing(), enabled = !saving) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
-                            Text("Save as collection", Modifier.padding(start = 6.dp))
+                            Text(t("Save as collection"), Modifier.padding(start = 6.dp))
                         }
-                    } else TextButton({ nav.navigate("playlist/${sv.first}") }, Modifier.focusRing()) { Text("Saved · Open “${sv.second}”") }
+                    } else TextButton({ nav.navigate("playlist/${sv.first}") }, Modifier.focusRing()) { Text(t("Saved · Open “{title}”", "title" to sv.second)) }
                 }
             }
         }
@@ -184,7 +188,7 @@ fun MuseVideoPanel(nav: NavHostController, libraryId: Long?, focusPrompt: Boolea
         val vodShown = vodResults.filter { it.key !in vodHidden && vodRoute(it) != null }
         if (vodShown.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "onVod") {
-                Text("On VOD", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(t("On VOD"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             itemsIndexed(vodShown, key = { _, it -> "vod:" + it.key }) { _, s ->
                 VodSuggestionTile(nav, s, null) {

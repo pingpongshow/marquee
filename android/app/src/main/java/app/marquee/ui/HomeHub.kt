@@ -1,5 +1,6 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,7 +70,7 @@ fun HomeHubScreen(nav: NavHostController, hubId: String) {
         withContext(Dispatchers.IO) { runCatching { marquee.hubs.homeHub(hubId, mixed = true, limit = HOME_HUB_LIMIT) } }
             .onSuccess { page.hub = it; page.error = null }
             // A failed refresh keeps what's shown.
-            .onFailure { if (page.hub == null) page.error = serverMessage(it, "Couldn't load") }
+            .onFailure { if (page.hub == null) page.error = serverMessage(it, t("Couldn't load")) }
     }
     val hub = page.hub
     val entries = hub?.let(::homeHubEntries).orEmpty().filter { e ->
@@ -79,7 +80,7 @@ fun HomeHubScreen(nav: NavHostController, hubId: String) {
         }
     }
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    LazyVerticalGrid(GridCells.Adaptive(if (marquee.isTv) 140.dp else 112.dp), Modifier.fillMaxSize().semantics { contentDescription = "See all" },
+    LazyVerticalGrid(GridCells.Adaptive(if (marquee.isTv) 140.dp else 112.dp), Modifier.fillMaxSize().semantics { contentDescription = t("See all") },
         contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(span = full, key = "header") {
@@ -87,13 +88,13 @@ fun HomeHubScreen(nav: NavHostController, hubId: String) {
         }
         when {
             hub == null && page.error != null -> item(span = full, key = "error") {
-                Text("Couldn't load: ${page.error}", color = MaterialTheme.colorScheme.error)
+                Text(t("Couldn't load: {error}", "error" to page.error), color = MaterialTheme.colorScheme.error)
             }
             hub == null -> item(span = full, key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             entries.isEmpty() -> item(span = full, key = "empty") {
-                Text("Nothing here right now.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Nothing here right now."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> itemsIndexed(entries, key = { _, e -> e.key }) { i, e ->
                 val focus = marquee.isTv && (if (page.opened != null) e.key == page.opened else i == 0)

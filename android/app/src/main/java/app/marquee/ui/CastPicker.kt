@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.mediarouter.media.MediaRouter
+import app.marquee.i18n.t
 
 /** The Cast button (D82): opens a device picker, gold while casting. Hidden on TVs and without Cast. */
 @Composable
@@ -42,8 +43,8 @@ fun CastButton(tint: Color = Color.White, onOpenChange: (Boolean) -> Unit = {}) 
     // The video player keeps its controls (and so this picker) up while the picker is open.
     androidx.compose.runtime.LaunchedEffect(open) { onOpenChange(open) }
     IconButton({ open = true }, Modifier.focusRing().testTag("castButton")) {
-        if (device != null) Icon(Icons.Filled.CastConnected, "Casting to $device", tint = Gold)
-        else Icon(Icons.Filled.Cast, "Cast", tint = tint)
+        if (device != null) Icon(Icons.Filled.CastConnected, t("Casting to {device}", "device" to device), tint = Gold)
+        else Icon(Icons.Filled.Cast, t("Cast"), tint = tint)
     }
     if (open) CastPicker { open = false }
 }
@@ -60,15 +61,15 @@ private fun CastPicker(onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(device?.let { "Casting to $it" } ?: "Cast to") },
+        title = { Text(device?.let { t("Casting to {device}", "device" to it) } ?: t("Cast to")) },
         text = {
             Column {
                 if (device != null) {
-                    Text("Playback continues here when you stop casting.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Playback continues here when you stop casting."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else if (devices.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Looking for TVs and speakers on this network…", Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Looking for TVs and speakers on this network…"), Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else devices.forEach { r ->
                     Row(Modifier.fillMaxWidth().clickable { cast.connect(r); onDismiss() }.focusRing().padding(vertical = 12.dp),
@@ -84,8 +85,8 @@ private fun CastPicker(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            if (device != null) TextButton({ cast.disconnect(); onDismiss() }, Modifier.focusRing()) { Text("Stop casting") }
-            else TextButton(onDismiss, Modifier.focusRing()) { Text("Close") }
+            if (device != null) TextButton({ cast.disconnect(); onDismiss() }, Modifier.focusRing()) { Text(t("Stop casting")) }
+            else TextButton(onDismiss, Modifier.focusRing()) { Text(t("Close")) }
         },
     )
 }

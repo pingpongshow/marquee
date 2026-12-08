@@ -13,6 +13,8 @@ import app.marquee.api.models.MusicDJRequest
 import app.marquee.api.models.RadioRequest
 import app.marquee.api.models.Station
 import app.marquee.core.Marquee
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,10 +42,10 @@ class MusicController(private val context: Context, private val marquee: Marquee
 
     /** DJ modes (MUSIC-6): a pick every few of your own tracks. */
     enum class DJ(val label: String, val mode: MusicDJRequest.Mode, val blurb: String) {
-        Wander("DJ: Wander", MusicDJRequest.Mode.WANDER, "Similar sound, other artists"),
-        Superfan("DJ: Superfan", MusicDJRequest.Mode.SUPERFAN, "More from the same artists"),
-        DeepCuts("DJ: Deep Cuts", MusicDJRequest.Mode.DEEP_CUTS, "Their tracks you play least"),
-        SameEra("DJ: Same Era", MusicDJRequest.Mode.SAME_ERA, "Similar sound from the same years");
+        Wander(tk("DJ: Wander"), MusicDJRequest.Mode.WANDER, tk("Similar sound, other artists")),
+        Superfan(tk("DJ: Superfan"), MusicDJRequest.Mode.SUPERFAN, tk("More from the same artists")),
+        DeepCuts(tk("DJ: Deep Cuts"), MusicDJRequest.Mode.DEEP_CUTS, tk("Their tracks you play least")),
+        SameEra(tk("DJ: Same Era"), MusicDJRequest.Mode.SAME_ERA, tk("Similar sound from the same years"));
 
         companion object {
             /** A saved choice, including the modes' earlier names. */
@@ -362,7 +364,7 @@ class MusicController(private val context: Context, private val marquee: Marquee
     suspend fun startRadio(req: RadioRequest) {
         val r = req.copy(limit = 50, exclude = null)
         val st = withContext(Dispatchers.IO) { marquee.music.musicRadio(r) }
-        if (st.items.isEmpty()) throw IllegalStateException("Nothing to play yet: Soundprint analysis may still be running.")
+        if (st.items.isEmpty()) throw IllegalStateException(t("Nothing to play yet: Soundprint analysis may still be running."))
         playStation(st, r)
     }
 
@@ -581,7 +583,7 @@ class MusicController(private val context: Context, private val marquee: Marquee
             if (!ok) {
                 undo()
                 if (on) { if (heart == null) marquee.favorites.forget(id) else marquee.favorites.mark(id, heart) }
-                android.widget.Toast.makeText(context, if (on) "Couldn't give “$title” a thumbs down" else "Couldn't take back the thumbs down on “$title”", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, if (on) t("Couldn't give “{title}” a thumbs down", "title" to title) else t("Couldn't take back the thumbs down on “{title}”", "title" to title), android.widget.Toast.LENGTH_SHORT).show()
                 return@launch
             }
             if (on) {
@@ -697,10 +699,10 @@ class MusicController(private val context: Context, private val marquee: Marquee
     private fun castTrack(index: Int, at: Long) {
         val c = controller ?: return
         if (index !in 0 until c.mediaItemCount) return
-        val t = meta(c.getMediaItemAt(index))
+        val track = meta(c.getMediaItemAt(index))
         scope.launch {
-            val error = marquee.cast.load(t.id, at, t.title, t.artist.ifBlank { null }, t.artwork?.toString(), music = true, context = t.context)
-            if (error != null) android.widget.Toast.makeText(context, "Couldn't play on the Cast device: $error", android.widget.Toast.LENGTH_LONG).show()
+            val error = marquee.cast.load(track.id, at, track.title, track.artist.ifBlank { null }, track.artwork?.toString(), music = true, context = track.context)
+            if (error != null) android.widget.Toast.makeText(context, t("Couldn't play on the Cast device: {error}", "error" to error), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 

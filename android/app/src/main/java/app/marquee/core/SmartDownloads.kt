@@ -15,6 +15,7 @@ import app.marquee.api.models.ContinueEntry
 import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
 import app.marquee.api.models.LibraryType
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,8 +128,8 @@ class SmartDownloads(context: Context, private val marquee: Marquee, private val
             runCatching { marquee.sync.syncNow() }
             downloads.resume()
             val errors = listOfNotNull(
-                if (s.showsOn) runCatching { shows(s) }.exceptionOrNull()?.let { "Shows: ${it.message ?: "couldn't update"}" } else null,
-                if (s.musicOn) runCatching { music(s) }.exceptionOrNull()?.let { "Music: ${it.message ?: "couldn't update"}" } else null,
+                if (s.showsOn) runCatching { shows(s) }.exceptionOrNull()?.let { t("Shows: {error}", "error" to (it.message ?: t("couldn't update"))) } else null,
+                if (s.musicOn) runCatching { music(s) }.exceptionOrNull()?.let { t("Music: {error}", "error" to (it.message ?: t("couldn't update"))) } else null,
             )
             val error = errors.joinToString("\n").ifEmpty { null }
             _lastError.value = error

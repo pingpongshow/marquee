@@ -39,6 +39,7 @@ import app.marquee.api.models.PlaylistShare
 import app.marquee.api.models.PlaylistShareTarget
 import app.marquee.api.models.PlaylistSharing
 import app.marquee.api.models.PlaylistSharingUpdate
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +73,7 @@ fun PlaylistShareDialog(p: Playlist, onDone: (Boolean) -> Unit) {
                 everyone = s.all
                 sharing = s
             }
-            .onFailure { error = serverMessage(it, "Couldn't load who it's shared with") }
+            .onFailure { error = serverMessage(it, t("Couldn't load who it's shared with")) }
     }
     fun save() {
         busy = true
@@ -80,7 +81,7 @@ fun PlaylistShareDialog(p: Playlist, onDone: (Boolean) -> Unit) {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.playlists.setPlaylistSharing(p.id, PlaylistSharingUpdate(picked.toList(), all = everyone.takeIf { me?.isAdmin == true })) } }
                 .onSuccess { onDone(true) }
-                .onFailure { error = serverMessage(it, "Couldn't share it") }
+                .onFailure { error = serverMessage(it, t("Couldn't share it")) }
             busy = false
         }
     }
@@ -88,29 +89,29 @@ fun PlaylistShareDialog(p: Playlist, onDone: (Boolean) -> Unit) {
     val s = sharing
     AlertDialog(
         onDismissRequest = { if (!busy) onDone(false) },
-        title = { Text("Share “${p.title}”") },
+        title = { Text(t("Share “{title}”", "title" to p.title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
                     s == null && error == null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     s != null -> {
-                        Text(if (p.kind == app.marquee.api.models.PlaylistKind.VIDEO) "They'll see it once they accept, and can browse it but not change it."
-                            else "They'll see it once they accept, and can play it but not change it.", style = MaterialTheme.typography.bodySmall,
+                        Text(if (p.kind == app.marquee.api.models.PlaylistKind.VIDEO) t("They'll see it once they accept, and can browse it but not change it.")
+                            else t("They'll see it once they accept, and can play it but not change it."), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                             // Only admins may share with everyone (the server refuses anyone else).
-                            if (me?.isAdmin == true) ShareRow("Everyone", "Everyone on this server, and people added later", everyone, !busy) { everyone = it }
+                            if (me?.isAdmin == true) ShareRow(t("Everyone"), t("Everyone on this server, and people added later"), everyone, !busy) { everyone = it }
                             val people = sharePeople(targets, s.shares)
-                            people.forEach { t ->
-                                val status = when (s.shares.firstOrNull { it.userId == t.id }?.status) {
-                                    PlaylistShare.Status.PENDING -> "Pending"
-                                    PlaylistShare.Status.ACCEPTED -> "Accepted"
+                            people.forEach { person ->
+                                val status = when (s.shares.firstOrNull { it.userId == person.id }?.status) {
+                                    PlaylistShare.Status.PENDING -> t("Pending")
+                                    PlaylistShare.Status.ACCEPTED -> t("Accepted")
                                     null -> null
                                 }
                                 // With everyone on, nobody's left out, whoever is ticked.
-                                ShareRow(t.name, status, everyone || t.id in picked, !busy && !everyone) { on -> if (on) picked.add(t.id) else picked.remove(t.id) }
+                                ShareRow(person.name, status, everyone || person.id in picked, !busy && !everyone) { on -> if (on) picked.add(person.id) else picked.remove(person.id) }
                             }
-                            if (people.isEmpty() && me?.isAdmin != true) Text("There's nobody else on this server yet.", Modifier.padding(vertical = 8.dp),
+                            if (people.isEmpty() && me?.isAdmin != true) Text(t("There's nobody else on this server yet."), Modifier.padding(vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -118,8 +119,8 @@ fun PlaylistShareDialog(p: Playlist, onDone: (Boolean) -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(::save, Modifier.focusRing(), enabled = s != null && !busy) { Text("Save") } },
-        dismissButton = { TextButton({ onDone(false) }, Modifier.focusRing(), enabled = !busy) { Text("Cancel") } },
+        confirmButton = { TextButton(::save, Modifier.focusRing(), enabled = s != null && !busy) { Text(t("Save")) } },
+        dismissButton = { TextButton({ onDone(false) }, Modifier.focusRing(), enabled = !busy) { Text(t("Cancel")) } },
     )
 }
 
@@ -129,7 +130,7 @@ private fun ShareRow(name: String, detail: String?, on: Boolean, enabled: Boolea
         .semantics(mergeDescendants = true) {
             contentDescription = name
             role = Role.Checkbox
-            stateDescription = listOfNotNull(if (on) "Shared" else "Not shared", detail).joinToString(", ")
+            stateDescription = listOfNotNull(if (on) t("Shared") else t("Not shared"), detail).joinToString(", ")
         }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(on, null, enabled = enabled, modifier = Modifier.padding(12.dp))
         Column(Modifier.weight(1f)) {

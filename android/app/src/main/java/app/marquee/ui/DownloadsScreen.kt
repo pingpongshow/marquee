@@ -53,6 +53,8 @@ import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
 import app.marquee.core.DownloadQuality
 import app.marquee.core.Downloads
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
@@ -86,46 +88,46 @@ fun DownloadsScreen(nav: NavHostController) {
     }
 
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { Text("Downloads", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Downloads"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         if (offline) item {
             Row(Modifier.padding(horizontal = sidePadding, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("You're offline. Downloads play without the server; what you watch syncs when you're back.",
+                Text(t("You're offline. Downloads play without the server; what you watch syncs when you're back."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (all.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.Download, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("No downloads", fontWeight = FontWeight.SemiBold)
-                Text("Download movies, episodes and music from their pages to watch and listen offline.",
+                Text(t("No downloads"), fontWeight = FontWeight.SemiBold)
+                Text(t("Download movies, episodes and music from their pages to watch and listen offline."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (busy.isNotEmpty()) {
-            item { Section("In progress") }
+            item { Section(t("In progress")) }
             items(busy, key = { "b${it.item.id}" }) { Row(it, downloads, ::open) }
         }
         if (failed.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(end = sidePadding), verticalAlignment = Alignment.CenterVertically) {
-                    Section("Couldn't download", Modifier.weight(1f))
+                    Section(t("Couldn't download"), Modifier.weight(1f))
                     // The app's scope: leaving the page mustn't stop an album halfway.
-                    if (failed.size > 1 && !offline) TextButton({ downloads.scope.launch { failed.forEach { e -> retry(context, downloads, e) } } }) { Text("Try all again") }
+                    if (failed.size > 1 && !offline) TextButton({ downloads.scope.launch { failed.forEach { e -> retry(context, downloads, e) } } }) { Text(t("Try all again")) }
                 }
             }
             items(failed, key = { "f${it.item.id}" }) { Row(it, downloads, ::open) }
         }
         if (videos.isNotEmpty()) {
-            item { Section("Movies and TV") }
+            item { Section(t("Movies and TV")) }
             items(videos, key = { "v${it.item.id}" }) { Row(it, downloads, ::open) }
         }
         if (tracks.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(end = sidePadding), verticalAlignment = Alignment.CenterVertically) {
-                    Section("Music", Modifier.weight(1f))
-                    TextButton({ music.play(tracks.map { it.item }, 0, source = "Downloads") }) { Text("Play all") }
-                    TextButton({ music.play(tracks.map { it.item }.shuffled(), 0, source = "Downloads") }) { Text("Shuffle") }
+                    Section(t("Music"), Modifier.weight(1f))
+                    TextButton({ music.play(tracks.map { it.item }, 0, source = t("Downloads")) }) { Text(t("Play all")) }
+                    TextButton({ music.play(tracks.map { it.item }.shuffled(), 0, source = t("Downloads")) }) { Text(t("Shuffle")) }
                 }
             }
             items(tracks, key = { "t${it.item.id}" }) { Row(it, downloads, ::open) }
@@ -134,10 +136,10 @@ fun DownloadsScreen(nav: NavHostController) {
             item {
                 Column(Modifier.fillMaxWidth().padding(end = sidePadding)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Section("Smart downloads", Modifier.weight(1f))
-                        TextButton({ downloads.removeSmart() }, Modifier.focusRing()) { Text("Remove smart downloads") }
+                        Section(t("Smart downloads"), Modifier.weight(1f))
+                        TextButton({ downloads.removeSmart() }, Modifier.focusRing()) { Text(t("Remove smart downloads")) }
                     }
-                    Text("${Formatter.formatShortFileSize(context, downloads.smartBytes())} · removed again once watched or no longer wanted",
+                    Text(t("{size} · removed again once watched or no longer wanted", "size" to Formatter.formatShortFileSize(context, downloads.smartBytes())),
                         Modifier.padding(start = sidePadding), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -145,8 +147,8 @@ fun DownloadsScreen(nav: NavHostController) {
             if (smartTracks.isNotEmpty()) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Music", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton({ music.play(smartTracks.map { it.item }.shuffled(), 0, source = "Smart downloads") }) { Text("Shuffle") }
+                        Text(t("Music"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton({ music.play(smartTracks.map { it.item }.shuffled(), 0, source = t("Smart downloads")) }) { Text(t("Shuffle")) }
                     }
                 }
                 items(smartTracks, key = { "st${it.item.id}" }) { Row(it, downloads, ::open) }
@@ -155,13 +157,13 @@ fun DownloadsScreen(nav: NavHostController) {
         // Smart downloads' settings (phones and tablets).
         if (!marquee.isTv) item {
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (smartSettings.on) "Smart downloads are on" else "Smart downloads keep the next episodes and your favourite music here.",
+                Text(if (smartSettings.on) t("Smart downloads are on") else t("Smart downloads keep the next episodes and your favourite music here."),
                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton({ nav.navigate("smartdownloads") }, Modifier.focusRing()) { Text(if (smartSettings.on) "Settings" else "Set up") }
+                TextButton({ nav.navigate("smartdownloads") }, Modifier.focusRing()) { Text(if (smartSettings.on) t("Settings") else t("Set up")) }
             }
         }
         if (all.isNotEmpty()) item {
-            Text("${Formatter.formatShortFileSize(context, downloads.totalBytes)} on this device",
+            Text(t("{size} on this device", "size" to Formatter.formatShortFileSize(context, downloads.totalBytes)),
                 Modifier.padding(sidePadding), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -173,7 +175,7 @@ private fun Section(title: String, modifier: Modifier = Modifier) =
 
 /** Tries a failed download again; says so if it can't even start. */
 private suspend fun retry(context: android.content.Context, downloads: Downloads, e: Downloads.Entry) {
-    runCatching { downloads.retry(e.item.id) }.onFailure { toast(context, serverMessage(it, "Couldn't download “${e.item.title}”"), long = true) }
+    runCatching { downloads.retry(e.item.id) }.onFailure { toast(context, serverMessage(it, t("Couldn't download “{title}”", "title" to e.item.title)), long = true) }
 }
 
 @Composable
@@ -194,17 +196,17 @@ private fun Row(e: Downloads.Entry, downloads: Downloads, open: (Downloads.Entry
             when (e.state) {
                 Downloads.State.Preparing, Downloads.State.Downloading -> {
                     LinearProgressIndicator(progress = { e.progress.toFloat() }, Modifier.fillMaxWidth().padding(top = 2.dp))
-                    Text("${if (e.state == Downloads.State.Preparing) "Preparing on the server" else "Downloading"}… ${(e.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    Text(if (e.state == Downloads.State.Preparing) t("Preparing on the server… {percent}%", "percent" to (e.progress * 100).toInt()) else t("Downloading… {percent}%", "percent" to (e.progress * 100).toInt()), style = MaterialTheme.typography.labelSmall)
                 }
                 Downloads.State.Done -> Text(Formatter.formatShortFileSize(context, e.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Downloads.State.Failed -> Text(e.error ?: "Failed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
+                Downloads.State.Failed -> Text(e.error ?: t("Failed"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
             }
         }
         if (e.state == Downloads.State.Failed && !offline) IconButton({ downloads.scope.launch { retry(context, downloads, e) } }, Modifier.focusRing()) {
-            Icon(Icons.Filled.Refresh, "Try ${e.item.title} again", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Refresh, t("Try {title} again", "title" to e.item.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (square && e.state == Downloads.State.Done) app.marquee.music.TrackRadioButton(e.item)
-        IconButton({ downloads.remove(e.item.id) }) { Icon(Icons.Filled.Delete, "Delete ${e.item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconButton({ downloads.remove(e.item.id) }) { Icon(Icons.Filled.Delete, t("Delete {title}", "title" to e.item.title), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -228,8 +230,8 @@ fun DownloadButton(item: ItemSummary) {
         downloads.scope.launch {
             runCatching {
                 if (single) downloads.download(item)
-                else downloads.downloadAll(item).let { n -> toast(context, if (n > 0) "Downloading $n ${if (n == 1) "item" else "items"}" else "Already in Downloads") }
-            }.onFailure { android.widget.Toast.makeText(context.applicationContext, serverMessage(it, "Couldn't download"), android.widget.Toast.LENGTH_LONG).show() }
+                else downloads.downloadAll(item).let { n -> toast(context, if (n > 0) tn("Downloading {count} item", "Downloading {count} items", n) else t("Already in Downloads")) }
+            }.onFailure { android.widget.Toast.makeText(context.applicationContext, serverMessage(it, t("Couldn't download")), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
     val e = entries[item.id]
@@ -239,23 +241,23 @@ fun DownloadButton(item: ItemSummary) {
                 Icon(when (e.state) { Downloads.State.Done -> Icons.Filled.DownloadDone; Downloads.State.Failed -> Icons.Filled.ErrorOutline; else -> Icons.Filled.Download }, null)
                 Spacer(Modifier.width(6.dp))
                 Text(when (e.state) {
-                    Downloads.State.Done -> if (e.smart != null) "Smart download" else "Downloaded"
-                    Downloads.State.Failed -> "Failed"
-                    else -> "${(e.progress * 100).toInt()}%"
+                    Downloads.State.Done -> if (e.smart != null) t("Smart download") else t("Downloaded")
+                    Downloads.State.Failed -> t("Failed")
+                    else -> t("{percent}%", "percent" to (e.progress * 100).toInt())
                 })
             }
             DropdownMenu(menu, { menu = false }) {
-                if (e.state == Downloads.State.Failed) DropdownMenuItem({ Text("Try Again") }, {
+                if (e.state == Downloads.State.Failed) DropdownMenuItem({ Text(t("Try Again")) }, {
                     menu = false
                     downloads.scope.launch { retry(context, downloads, e) }
                 })
                 // A smart download can be kept, so smart downloads won't remove it.
-                if (e.smart != null) DropdownMenuItem({ Text("Keep Download") }, { menu = false; downloads.keep(item.id) })
-                DropdownMenuItem({ Text("Delete Download") }, { menu = false; downloads.remove(item.id) })
+                if (e.smart != null) DropdownMenuItem({ Text(t("Keep Download")) }, { menu = false; downloads.keep(item.id) })
+                DropdownMenuItem({ Text(t("Delete Download")) }, { menu = false; downloads.remove(item.id) })
             }
         } else OutlinedButton(::start, Modifier.focusRing()) {
             Icon(Icons.Filled.Download, null); Spacer(Modifier.width(6.dp))
-            Text(when (item.type) { ItemType.SEASON -> "Download Season"; ItemType.SHOW -> "Download All"; else -> "Download" })
+            Text(when (item.type) { ItemType.SEASON -> t("Download Season"); ItemType.SHOW -> t("Download All"); else -> t("Download") })
         }
     }
 }

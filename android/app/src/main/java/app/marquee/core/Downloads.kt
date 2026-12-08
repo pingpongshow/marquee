@@ -10,6 +10,7 @@ import app.marquee.api.models.Download
 import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
 import app.marquee.api.models.PlaylistKind
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -342,7 +343,7 @@ class Downloads(private val context: Context, private val marquee: Marquee) {
         val req = DownloadManager.Request(Uri.parse(url))
             .addRequestHeader("Authorization", "Bearer ${marquee.token}")
             .setTitle(e.item.title)
-            .setDescription("Marquee download")
+            .setDescription(t("Marquee download"))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationUri(Uri.fromFile(File(dir, name)))
             .setAllowedOverMetered(!e.wifiOnly)
@@ -389,7 +390,7 @@ class Downloads(private val context: Context, private val marquee: Marquee) {
             }
             if (info == null) {
                 if (e.ownerId != marquee.me.value?.id) continue // another profile's, which this list wouldn't hold
-                changes[e.item.id] = { it.copy(state = State.Failed, error = "The server no longer has this conversion.") }
+                changes[e.item.id] = { it.copy(state = State.Failed, error = t("The server no longer has this conversion.")) }
                 failed = true
                 continue
             }
@@ -400,12 +401,12 @@ class Downloads(private val context: Context, private val marquee: Marquee) {
                         set(e.item.id) { it.copy(size = info.propertySize ?: it.size) }
                         fetch(e.item.id, url, info.fileName)
                     } else {
-                        changes[e.item.id] = { it.copy(state = State.Failed, error = "The converted file isn't available.") }
+                        changes[e.item.id] = { it.copy(state = State.Failed, error = t("The converted file isn't available.")) }
                         failed = true
                     }
                 }
                 Download.Status.FAILED -> {
-                    changes[e.item.id] = { it.copy(state = State.Failed, error = info.error ?: "Conversion failed") }
+                    changes[e.item.id] = { it.copy(state = State.Failed, error = info.error ?: t("Conversion failed")) }
                     failed = true
                 }
                 else -> if (info.progress != e.progress) changes[e.item.id] = { it.copy(progress = info.progress) }
@@ -438,7 +439,7 @@ class Downloads(private val context: Context, private val marquee: Marquee) {
                         }
                         DownloadManager.STATUS_FAILED -> {
                             val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                            changes[e.item.id] = { it.copy(state = State.Failed, error = "Download failed ($reason)", transfer = null) }
+                            changes[e.item.id] = { it.copy(state = State.Failed, error = t("Download failed ({reason})", "reason" to reason.toString()), transfer = null) }
                             finished = true
                         }
                         else -> if (total > 0) changes[e.item.id] = { it.copy(progress = done.toDouble() / total) }
@@ -447,7 +448,7 @@ class Downloads(private val context: Context, private val marquee: Marquee) {
             }
         }
         byTransfer.filterKeys { it !in seen }.values.forEach { e ->
-            changes[e.item.id] = { it.copy(state = State.Failed, error = "The download was cancelled.") }
+            changes[e.item.id] = { it.copy(state = State.Failed, error = t("The download was cancelled.")) }
             finished = true
         }
         setAll(changes, progressOnly = !finished)

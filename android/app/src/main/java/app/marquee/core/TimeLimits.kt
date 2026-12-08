@@ -5,6 +5,7 @@ import app.marquee.api.infrastructure.ClientError
 import app.marquee.api.infrastructure.ClientException
 import app.marquee.api.infrastructure.Serializer
 import app.marquee.api.models.TimeLimitStatus
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +54,7 @@ class TimeLimits(context: Context, private val marquee: Marquee) {
 
 /** The rules behind [TimeLimits], kept apart so they can be tested. */
 object TimeLimitRules {
-    const val DEFAULT_REASON = "Time's up for now."
+    val DEFAULT_REASON get() = t("Time's up for now.")
 
     /**
      * The reason in a time_limit refusal (403 with error code time_limit; its message is the
@@ -107,7 +108,7 @@ object TimeLimitRules {
         if (!c.allowedNow && (c.resetsAtMs == null || nowMs < c.resetsAtMs)) return c.reason?.takeIf { it.isNotBlank() } ?: DEFAULT_REASON
         val from = c.allowedFrom?.let(::parseTime)
         val until = c.allowedUntil?.let(::parseTime)
-        if (from != null && until != null && !withinHours(now, from, until)) return "Viewing hours are ${c.allowedFrom}–${c.allowedUntil}."
+        if (from != null && until != null && !withinHours(now, from, until)) return t("Viewing hours are {from}–{until}.", "from" to c.allowedFrom, "until" to c.allowedUntil)
         return null
     }
 
@@ -125,16 +126,16 @@ object TimeLimitRules {
         if (st == null || !st.limited) return null
         if (!st.allowedNow) return st.reason?.takeIf { it.isNotBlank() } ?: DEFAULT_REASON
         val m = st.minutesLeft ?: return null
-        return "${formatMinutes(m)} left today"
+        return t("{time} left today", "time" to formatMinutes(m))
     }
 
     fun formatMinutes(m: Int): String {
         val h = m / 60
         val r = m % 60
         return when {
-            h == 0 -> "$r min"
-            r == 0 -> "$h hr"
-            else -> "$h hr $r min"
+            h == 0 -> t("{minutes} min", "minutes" to r)
+            r == 0 -> t("{hours} hr", "hours" to h)
+            else -> t("{hours} hr {minutes} min", "hours" to h, "minutes" to r)
         }
     }
 }

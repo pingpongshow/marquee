@@ -44,6 +44,9 @@ import app.marquee.api.models.ItemType
 import app.marquee.api.models.MusicMatchCandidate
 import app.marquee.api.models.MusicMatchRequest
 import app.marquee.api.models.TrackPlacementRequest
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,16 +55,17 @@ import kotlinx.coroutines.withContext
 /** Music artists and albums can be matched to a MusicBrainz entry (META-3). */
 fun musicMatchable(type: ItemType) = type == ItemType.ARTIST || type == ItemType.ALBUM
 
-private val musicTypeLabels = mapOf("ep" to "EP")
+private val musicTypeLabels = mapOf("ep" to "EP", "person" to tk("Person"), "group" to tk("Group"), "album" to tk("Album"), "single" to tk("Single"), "live" to tk("Live"),
+    "compilation" to tk("Compilation"), "soundtrack" to tk("Soundtrack"), "remix" to tk("Remix"), "demo" to tk("Demo"))
 
 /** MusicBrainz's type ("person", "ep", "compilation") as a label. */
-fun musicTypeLabel(t: String?): String =
-    if (t.isNullOrBlank()) "" else musicTypeLabels[t] ?: t.replaceFirstChar { it.uppercaseChar() }
+fun musicTypeLabel(type: String?): String =
+    if (type.isNullOrBlank()) "" else musicTypeLabels[type]?.let { t(it) } ?: type.replaceFirstChar { it.uppercaseChar() }
 
 /** A candidate's second line: artist, type, year and tracks for albums; type, country and years for artists. */
 fun musicCandidateDetails(c: MusicMatchCandidate, album: Boolean): String {
     val years = c.beginYear?.let { "$it–${c.endYear ?: ""}" }
-    val parts = if (album) listOf(c.artist, musicTypeLabel(c.type), c.year?.toString(), c.trackCount?.takeIf { it > 0 }?.let { "$it tracks" })
+    val parts = if (album) listOf(c.artist, musicTypeLabel(c.type), c.year?.toString(), c.trackCount?.takeIf { it > 0 }?.let { tn("{count} track", "{count} tracks", it) })
         else listOf(musicTypeLabel(c.type), c.country, years)
     return parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 }
@@ -105,25 +109,26 @@ fun MusicMatchDialog(item: ItemDetail, onDone: (ItemDetail?) -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text("Fix match") },
+        title = { Text(t("Fix match")) },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Choose the MusicBrainz ${if (album) "album" else "artist"}. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.",
+                Text(if (album) t("Choose the MusicBrainz album. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.")
+                    else t("Choose the MusicBrainz artist. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().testTag("musicMatchQuery"), singleLine = true,
-                    label = { Text(if (album) "Album title" else "Artist name") })
-                if (album) OutlinedTextField(artist, { artist = it }, Modifier.fillMaxWidth().testTag("musicMatchArtist"), singleLine = true, label = { Text("Artist") })
-                OutlinedButton({ query = q.trim() to artist.trim() }, Modifier.focusRing(), enabled = !searching && !applying) { Text("Search") }
+                    label = { Text(if (album) t("Album title") else t("Artist name")) })
+                if (album) OutlinedTextField(artist, { artist = it }, Modifier.fillMaxWidth().testTag("musicMatchArtist"), singleLine = true, label = { Text(t("Artist")) })
+                OutlinedButton({ query = q.trim() to artist.trim() }, Modifier.focusRing(), enabled = !searching && !applying) { Text(t("Search")) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (searching || applying) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                if (!searching && candidates?.isEmpty() == true) Text("No matches. Try a different spelling${if (album) " or clear the artist" else ""}.",
+                if (!searching && candidates?.isEmpty() == true) Text(if (album) t("No matches. Try a different spelling or clear the artist.") else t("No matches. Try a different spelling."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!searching) candidates.orEmpty().forEach { c ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).focusCard({ if (!applying) confirm = c })
-                        .semantics { contentDescription = "Match ${c.name}${c.disambiguation?.let { " ($it)" } ?: ""}" }.padding(8.dp)) {
+                        .semantics { contentDescription = c.disambiguation?.let { t("Match {title} ({detail})", "title" to c.name, "detail" to it) } ?: t("Match {title}", "title" to c.name) }.padding(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(c.name, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
-                            if (c.current == true) Text("Current", style = MaterialTheme.typography.labelSmall, color = Gold)
+                            if (c.current == true) Text(t("Current"), style = MaterialTheme.typography.labelSmall, color = Gold)
                         }
                         c.disambiguation?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         musicCandidateDetails(c, album).takeIf { it.isNotEmpty() }?.let {
@@ -133,18 +138,18 @@ fun MusicMatchDialog(item: ItemDetail, onDone: (ItemDetail?) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text("Cancel") } },
+        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
     confirm?.let { c ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Match to “${c.name}”?") },
+            title = { Text(t("Match to “{title}”?", "title" to c.name)) },
             text = {
                 Text(listOfNotNull(c.disambiguation?.takeIf { it.isNotBlank() }, musicCandidateDetails(c, album).takeIf { it.isNotEmpty() }).joinToString("\n")
-                    .ifEmpty { "Details are fetched again from MusicBrainz." })
+                    .ifEmpty { t("Details are fetched again from MusicBrainz.") })
             },
-            confirmButton = { Button({ confirm = null; apply(c) }, Modifier.focusRing().testTag("musicMatchConfirm")) { Text("Match") } },
-            dismissButton = { TextButton({ confirm = null }, Modifier.focusRing()) { Text("Cancel") } },
+            confirmButton = { Button({ confirm = null; apply(c) }, Modifier.focusRing().testTag("musicMatchConfirm")) { Text(t("Match")) } },
+            dismissButton = { TextButton({ confirm = null }, Modifier.focusRing()) { Text(t("Cancel")) } },
         )
     }
 }
@@ -200,34 +205,34 @@ fun MoveTrackDialog(trackId: Long, trackTitle: String, onDone: (ItemDetail?) -> 
     }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text("Move “$trackTitle”", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(t("Move “{title}”", "title" to trackTitle), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val d = detail
                 if (d == null && error == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 if (d != null) {
-                    Text("The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again.",
+                    Text(t("The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (d.placementOverride == true) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("This track was moved by hand.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton({ run { marquee.items.clearTrackPlacement(trackId) } }, Modifier.focusRing().testTag("useFileTags"), enabled = !busy) { Text("Use the file's tags") }
+                        Text(t("This track was moved by hand."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton({ run { marquee.items.clearTrackPlacement(trackId) } }, Modifier.focusRing().testTag("useFileTags"), enabled = !busy) { Text(t("Use the file's tags")) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!newAlbum, { newAlbum = false }, { Text("Album in the library") }, Modifier.focusRing())
-                        FilterChip(newAlbum, { newAlbum = true }, { Text("New album") }, Modifier.focusRing().testTag("moveNewAlbum"))
+                        FilterChip(!newAlbum, { newAlbum = false }, { Text(t("Album in the library")) }, Modifier.focusRing())
+                        FilterChip(newAlbum, { newAlbum = true }, { Text(t("New album")) }, Modifier.focusRing().testTag("moveNewAlbum"))
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (!newAlbum) {
-                        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().testTag("moveAlbumQuery"), singleLine = true, label = { Text("Search albums") })
-                        OutlinedButton({ query = q.trim() }, Modifier.focusRing(), enabled = q.isNotBlank() && !searching && !busy) { Text("Search") }
+                        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().testTag("moveAlbumQuery"), singleLine = true, label = { Text(t("Search albums")) })
+                        OutlinedButton({ query = q.trim() }, Modifier.focusRing(), enabled = q.isNotBlank() && !searching && !busy) { Text(t("Search")) }
                         if (searching || busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        if (!searching && albums?.isEmpty() == true) Text("No albums found. Try another title, or make a new album.",
+                        if (!searching && albums?.isEmpty() == true) Text(t("No albums found. Try another title, or make a new album."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (!searching) albums.orEmpty().forEach { a ->
                             val current = a.id == d.parentId
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).focusCard({ if (!busy && !current) confirm = a })
-                                .semantics { contentDescription = "Move to ${a.title}" }.padding(6.dp),
+                                .semantics { contentDescription = t("Move to {title}", "title" to a.title) }.padding(6.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                     marquee.imageUrl(a.images?.poster, 96)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
@@ -235,7 +240,7 @@ fun MoveTrackDialog(trackId: Long, trackTitle: String, onDone: (ItemDetail?) -> 
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(a.title, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (current) Text("Current", style = MaterialTheme.typography.labelSmall, color = Gold)
+                                        if (current) Text(t("Current"), style = MaterialTheme.typography.labelSmall, color = Gold)
                                     }
                                     listOfNotNull(a.artistCredit ?: a.parentTitle, a.year?.toString()).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
                                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -244,27 +249,27 @@ fun MoveTrackDialog(trackId: Long, trackTitle: String, onDone: (ItemDetail?) -> 
                             }
                         }
                     } else {
-                        OutlinedTextField(albumArtist, { albumArtist = it }, Modifier.fillMaxWidth().testTag("moveAlbumArtist"), singleLine = true, label = { Text("Album artist") })
-                        OutlinedTextField(albumTitle, { albumTitle = it }, Modifier.fillMaxWidth().testTag("moveAlbumTitle"), singleLine = true, label = { Text("Album title") })
-                        Text("An album with this artist and title is used if there is one; otherwise it's created.",
+                        OutlinedTextField(albumArtist, { albumArtist = it }, Modifier.fillMaxWidth().testTag("moveAlbumArtist"), singleLine = true, label = { Text(t("Album artist")) })
+                        OutlinedTextField(albumTitle, { albumTitle = it }, Modifier.fillMaxWidth().testTag("moveAlbumTitle"), singleLine = true, label = { Text(t("Album title")) })
+                        Text(t("An album with this artist and title is used if there is one; otherwise it's created."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         Button({ run { marquee.items.setTrackPlacement(trackId, TrackPlacementRequest(albumArtist = albumArtist.trim(), album = albumTitle.trim())) } },
-                            Modifier.focusRing().testTag("moveNewAlbumSubmit"), enabled = !busy && albumArtist.isNotBlank() && albumTitle.isNotBlank()) { Text("Move") }
+                            Modifier.focusRing().testTag("moveNewAlbumSubmit"), enabled = !busy && albumArtist.isNotBlank() && albumTitle.isNotBlank()) { Text(t("Move")) }
                     }
                 }
                 if (d == null) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text("Cancel") } },
+        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
     confirm?.let { a ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Move to “${a.title}”?") },
-            text = { Text(listOfNotNull(a.artistCredit ?: a.parentTitle, a.year?.toString()).joinToString(" · ").ifEmpty { "The track moves to this album." }) },
-            confirmButton = { Button({ confirm = null; run { marquee.items.setTrackPlacement(trackId, TrackPlacementRequest(albumId = a.id)) } }, Modifier.focusRing().testTag("moveConfirm")) { Text("Move") } },
-            dismissButton = { TextButton({ confirm = null }, Modifier.focusRing()) { Text("Cancel") } },
+            title = { Text(t("Move to “{title}”?", "title" to a.title)) },
+            text = { Text(listOfNotNull(a.artistCredit ?: a.parentTitle, a.year?.toString()).joinToString(" · ").ifEmpty { t("The track moves to this album.") }) },
+            confirmButton = { Button({ confirm = null; run { marquee.items.setTrackPlacement(trackId, TrackPlacementRequest(albumId = a.id)) } }, Modifier.focusRing().testTag("moveConfirm")) { Text(t("Move")) } },
+            dismissButton = { TextButton({ confirm = null }, Modifier.focusRing()) { Text(t("Cancel")) } },
         )
     }
 }

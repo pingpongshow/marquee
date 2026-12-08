@@ -1,6 +1,9 @@
 package app.marquee.music
 
 import android.widget.Toast
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import app.marquee.ui.serverMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -108,17 +111,17 @@ fun YearInMusicCard(nav: NavHostController, modifier: Modifier = Modifier) {
             .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B))))
             .focusRing(RoundedCornerShape(16.dp))
             .clickable { nav.navigate("recap/$year") }
-            .semantics { contentDescription = "Your Year in Music $year" }
+            .semantics { contentDescription = t("Your Year in Music {year}", "year" to year.toString()) }
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.AutoAwesome, null, tint = Color.White)
-            Text("YOUR YEAR IN MUSIC", Modifier.padding(start = 8.dp), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge,
+            Text(t("Your Year in Music").uppercase(appLocale()), Modifier.padding(start = 8.dp), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold)
         }
-        Text("$year, wrapped", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-        Text("Your top artists, songs and listening habits.", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+        Text(t("{year}, wrapped", "year" to year.toString()), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+        Text(t("Your top artists, songs and listening habits."), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
         if (years.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             years.forEach { y ->
                 FilterChip(y == year, { year = y }, { Text("$y", color = Color.White) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
@@ -157,12 +160,12 @@ fun RecapScreen(nav: NavHostController, year: Int) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when {
             r == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            r.isFailure -> Text("Couldn't load your year: ${r.exceptionOrNull()?.let { serverMessage(it) }}", Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.error)
-            r.getOrThrow().plays == 0 -> Text("Nothing played in $year yet.", Modifier.align(Alignment.Center), color = Color.White)
+            r.isFailure -> Text(t("Couldn't load your year: {error}", "error" to r.exceptionOrNull()?.let { serverMessage(it) }), Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.error)
+            r.getOrThrow().plays == 0 -> Text(t("Nothing played in {year} yet.", "year" to year.toString()), Modifier.align(Alignment.Center), color = Color.White)
             else -> Story(nav, r.getOrThrow())
         }
         IconButton({ nav.popBackStack() }, Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(top = 18.dp, end = 8.dp).focusRing()) {
-            Icon(Icons.Filled.Close, "Close recap", tint = Color.White)
+            Icon(Icons.Filled.Close, t("Close recap"), tint = Color.White)
         }
     }
 }
@@ -183,8 +186,8 @@ private fun Story(nav: NavHostController, r: ListeningRecap) {
     fun playTop(from: Int = 0) {
         val tracks = r.topTracks.map { it.item }
         if (tracks.isEmpty()) return
-        music.play(tracks, from, source = "Your top songs of ${r.year}")
-        Toast.makeText(context, "Playing your top songs", Toast.LENGTH_SHORT).show()
+        music.play(tracks, from, source = t("Your top songs of {year}", "year" to r.year.toString()))
+        Toast.makeText(context, t("Playing your top songs"), Toast.LENGTH_SHORT).show()
     }
     fun save() {
         if (saving) return
@@ -193,8 +196,8 @@ private fun Story(nav: NavHostController, r: ListeningRecap) {
             val p = withContext(Dispatchers.IO) { runCatching { marquee.music.recapPlaylist(r.year) } }
             saving = false
             p.onSuccess { pl ->
-                if (snackbar.showSnackbar("Saved “${pl.title}”", actionLabel = "Open") == SnackbarResult.ActionPerformed) nav.navigate("playlist/${pl.id}")
-            }.onFailure { snackbar.showSnackbar("Couldn't save the playlist: ${serverMessage(it)}") }
+                if (snackbar.showSnackbar(t("Saved “{title}”", "title" to pl.title), actionLabel = t("Open")) == SnackbarResult.ActionPerformed) nav.navigate("playlist/${pl.id}")
+            }.onFailure { snackbar.showSnackbar(t("Couldn't save the playlist: {error}", "error" to serverMessage(it))) }
         }
     }
 
@@ -210,7 +213,7 @@ private fun Story(nav: NavHostController, r: ListeningRecap) {
                 }
             }
             .focusable()
-            .semantics { contentDescription = "Year in Music"; stateDescription = "Page ${pager.currentPage + 1} of $PAGES" },
+            .semantics { contentDescription = t("Year in Music"); stateDescription = t("Page {page} of {count}", "page" to pager.currentPage + 1, "count" to PAGES) },
     ) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             val (top, bottom) = pageColours[page].let { it[0] to it[1] }
@@ -219,9 +222,9 @@ private fun Story(nav: NavHostController, r: ListeningRecap) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null) { go(page - 1) }
-                            .semantics { contentDescription = "Previous page" })
+                            .semantics { contentDescription = t("Previous page") })
                         Box(Modifier.weight(2f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null) { go(page + 1) }
-                            .semantics { contentDescription = "Next page" })
+                            .semantics { contentDescription = t("Next page") })
                     }
                 }
                 Column(
@@ -248,7 +251,7 @@ private fun Story(nav: NavHostController, r: ListeningRecap) {
 }
 
 @Composable
-private fun Kicker(t: String) = Text(t.uppercase(), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+private fun Kicker(t: String) = Text(t.uppercase(appLocale()), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
     letterSpacing = 2.sp)
 
 @Composable
@@ -257,58 +260,59 @@ private fun Huge(t: String, size: Int = 64) = Text(t, color = Color.White, fontS
 @Composable
 private fun Line(t: String) = Text(t, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleMedium)
 
-private fun minutes(m: Int) = "%,d".format(m)
+private fun minutes(m: Int) = "%,d".format(appLocale(), m)
 
-private val months = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
+/** The months' initials in the app's language (J, F, M…). */
+private fun months() = (1..12).map { java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.NARROW, appLocale()) }
 
 @Composable
 private fun StoryPage(page: Int, r: ListeningRecap, onPlay: (Int) -> Unit, onSave: () -> Unit, saving: Boolean, onDone: () -> Unit) {
     val marquee = LocalMarquee.current
     when (page) {
         0 -> {
-            Kicker("${r.year} in music")
-            Line("You listened for")
+            Kicker(t("{year} in music", "year" to r.year.toString()))
+            Line(t("You listened for"))
             Huge(minutes(r.minutes), 88)
-            Huge(if (r.minutes == 1) "minute" else "minutes", 40)
-            Line("${r.plays} plays · ${r.tracks} songs · ${r.artists} artists")
+            Huge(tn("minute", "minutes", r.minutes), 40)
+            Line(listOf(tn("{count} play", "{count} plays", r.plays), tn("{count} song", "{count} songs", r.tracks), tn("{count} artist", "{count} artists", r.artists)).joinToString(" · "))
         }
         1 -> {
             val a = r.topArtists.firstOrNull()
-            Kicker("Your top artist")
+            Kicker(t("Your top artist"))
             if (a != null) {
                 Art(marquee.imageUrl(a.item.images?.poster, 400), Modifier.size(if (marquee.isTv) 220.dp else 240.dp).clip(CircleShape))
                 Huge(a.item.title, 48)
-                Line("${if (a.plays == 1) "1 play" else "${a.plays} plays"} · ${minutes(a.minutes)} ${if (a.minutes == 1) "minute" else "minutes"} together")
-            } else Line("No artists yet.")
+                Line(tn("{count} play", "{count} plays", a.plays) + " · " + tn("{count} minute together", "{count} minutes together", a.minutes))
+            } else Line(t("No artists yet."))
         }
         2 -> {
-            Kicker("Your top 5 artists")
+            Kicker(t("Your top 5 artists"))
             r.topArtists.take(5).forEachIndexed { i, a -> Ranked(i, a, CircleShape) }
         }
         3 -> {
-            Kicker("Your top songs")
-            r.topTracks.take(5).forEachIndexed { i, t ->
+            Kicker(t("Your top songs"))
+            r.topTracks.take(5).forEachIndexed { i, entry ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ranked(i, t, RoundedCornerShape(6.dp), Modifier.weight(1f))
+                    Ranked(i, entry, RoundedCornerShape(6.dp), Modifier.weight(1f))
                     // The story takes Left and Right to turn its pages, so on TV Down reaches the note from the song's Play.
                     val play = remember { FocusRequester() }
                     val note = remember { FocusRequester() }
                     val offline by marquee.offline.collectAsState()
-                    TrackRadioButton(t.item, if (offline) Modifier else Modifier.focusRequester(note).focusProperties { up = play }, tint = Color.White)
+                    TrackRadioButton(entry.item, if (offline) Modifier else Modifier.focusRequester(note).focusProperties { up = play }, tint = Color.White)
                     IconButton({ onPlay(i) }, Modifier.focusRequester(play).then(if (offline) Modifier else Modifier.focusProperties { down = note }).focusRing()) {
-                        Icon(Icons.Filled.PlayArrow, "Play ${t.item.title}", tint = Color.White)
+                        Icon(Icons.Filled.PlayArrow, t("Play {title}", "title" to entry.item.title), tint = Color.White)
                     }
                 }
             }
             PlayTop(onPlay)
         }
         4 -> {
-            Kicker("Your top albums")
+            Kicker(t("Your top albums"))
             r.topAlbums.take(5).forEachIndexed { i, a -> Ranked(i, a, RoundedCornerShape(6.dp)) }
         }
         5 -> {
-            Kicker("Your genres")
-            if (r.topGenres.isEmpty()) Line("Not enough genre tags to tell.")
+            Kicker(t("Your genres"))
+            if (r.topGenres.isEmpty()) Line(t("Not enough genre tags to tell."))
             val most = r.topGenres.maxOfOrNull { it.plays }?.coerceAtLeast(1) ?: 1
             r.topGenres.take(6).forEachIndexed { i, g ->
                 Column {
@@ -318,52 +322,52 @@ private fun StoryPage(page: Int, r: ListeningRecap, onPlay: (Int) -> Unit, onSav
             }
         }
         6 -> {
-            Kicker("When you listen")
+            Kicker(t("When you listen"))
             val peak = r.byHour.indices.maxByOrNull { r.byHour[it] } ?: 0
-            Huge(when (peak) { in 5..11 -> "Morning person"; in 12..16 -> "Afternoon listener"; in 17..21 -> "Evening listener"; else -> "Night owl" }, 40)
-            Line("Most of your plays start around ${"%02d:00".format(peak)}.")
+            Huge(when (peak) { in 5..11 -> t("Morning person"); in 12..16 -> t("Afternoon listener"); in 17..21 -> t("Evening listener"); else -> t("Night owl") }, 40)
+            Line(t("Most of your plays start around {time}.", "time" to "%02d:00".format(appLocale(), peak)))
             Bars(r.byHour, labels = (0..23).map { if (it % 6 == 0) "$it" else "" }, height = 110)
-            Line("By month")
-            Bars(r.byMonth, labels = months, height = 90)
+            Line(t("By month"))
+            Bars(r.byMonth, labels = months(), height = 90)
         }
         7 -> {
-            Kicker("Your biggest day")
+            Kicker(t("Your biggest day"))
             val d = r.topDay
             if (d != null) {
-                Huge(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)), 40)
-                Line("${minutes(d.minutes)} minutes of music in one day.")
-            } else Line("Every day was a good day.")
+                Huge(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(appLocale())), 40)
+                Line(tn("{count} minute of music in one day.", "{count} minutes of music in one day.", d.minutes))
+            } else Line(t("Every day was a good day."))
             Spacer(Modifier.height(24.dp))
-            Kicker("Longest streak")
-            Huge(if (r.longestStreakDays == 1) "1 day" else "${r.longestStreakDays} days", 56)
-            Line("in a row with music.")
+            Kicker(t("Longest streak"))
+            Huge(tn("{count} day", "{count} days", r.longestStreakDays), 56)
+            Line(t("in a row with music."))
         }
         8 -> {
-            Kicker("New discoveries")
-            Huge("${r.newArtists}", 96)
-            Huge(if (r.newArtists == 1) "new artist" else "new artists", 40)
-            Line("you played for the first time this year.")
+            Kicker(t("New discoveries"))
+            Huge(java.text.NumberFormat.getInstance(appLocale()).format(r.newArtists), 96)
+            Huge(tn("new artist", "new artists", r.newArtists), 40)
+            Line(t("you played for the first time this year."))
         }
         else -> {
-            Kicker("${r.year} wrapped")
+            Kicker(t("{year} wrapped", "year" to r.year.toString()))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Summary("Minutes", minutes(r.minutes))
-                r.topArtists.firstOrNull()?.let { Summary("Top artist", it.item.title) }
-                r.topTracks.firstOrNull()?.let { Summary("Top song", it.item.title) }
-                r.topAlbums.firstOrNull()?.let { Summary("Top album", it.item.title) }
-                r.topGenres.firstOrNull()?.let { Summary("Top genre", it.name) }
-                Summary("Longest streak", if (r.longestStreakDays == 1) "1 day" else "${r.longestStreakDays} days")
+                Summary(t("Minutes"), minutes(r.minutes))
+                r.topArtists.firstOrNull()?.let { Summary(t("Top artist"), it.item.title) }
+                r.topTracks.firstOrNull()?.let { Summary(t("Top song"), it.item.title) }
+                r.topAlbums.firstOrNull()?.let { Summary(t("Top album"), it.item.title) }
+                r.topGenres.firstOrNull()?.let { Summary(t("Top genre"), it.name) }
+                Summary(t("Longest streak"), tn("{count} day", "{count} days", r.longestStreakDays))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onSave, Modifier.focusRing(), enabled = !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
-                    Text("Save as playlist", Modifier.padding(start = 6.dp))
+                    Text(t("Save as playlist"), Modifier.padding(start = 6.dp))
                 }
                 PlayTop(onPlay)
             }
-            OutlinedButton(onDone, Modifier.focusRing()) { Text("Done", color = Color.White) }
+            OutlinedButton(onDone, Modifier.focusRing()) { Text(t("Done"), color = Color.White) }
         }
     }
 }
@@ -371,7 +375,7 @@ private fun StoryPage(page: Int, r: ListeningRecap, onPlay: (Int) -> Unit, onSav
 @Composable
 private fun PlayTop(onPlay: (Int) -> Unit) = OutlinedButton({ onPlay(0) }, Modifier.focusRing()) {
     Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
-    Text("Play your top songs", Modifier.padding(start = 6.dp), color = Color.White)
+    Text(t("Play your top songs"), Modifier.padding(start = 6.dp), color = Color.White)
 }
 
 @Composable
@@ -395,7 +399,7 @@ private fun Ranked(i: Int, e: RecapEntry, shape: androidx.compose.ui.graphics.Sh
         Art(marquee.imageUrl(e.item.images?.poster, 160), Modifier.size(52.dp).clip(shape))
         Column(Modifier.weight(1f)) {
             Text(e.item.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 18.sp)
-            Text(listOfNotNull(e.item.artistCredit?.takeIf { e.item.type != app.marquee.api.models.ItemType.ARTIST }, if (e.plays == 1) "1 play" else "${e.plays} plays")
+            Text(listOfNotNull(e.item.artistCredit?.takeIf { e.item.type != app.marquee.api.models.ItemType.ARTIST }, tn("{count} play", "{count} plays", e.plays))
                 .joinToString(" · "), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
     }

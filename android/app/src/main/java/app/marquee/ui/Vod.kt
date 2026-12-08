@@ -130,6 +130,11 @@ import app.marquee.api.models.VodMovie
 import app.marquee.api.models.VodMovieDetail
 import app.marquee.api.models.VodSession
 import app.marquee.api.models.VodStatus
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.languageName
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -155,10 +160,10 @@ internal object VodChanges {
 
 /** The sorts both VOD pages offer, by the API's value. */
 private val vodSorts = listOf(
-    "title" to "Title",
-    "added" to "Recently added",
-    "year" to "Release year",
-    "rating" to "Rating",
+    "title" to tk("Title"),
+    "added" to tk("Recently added"),
+    "year" to tk("Release year"),
+    "rating" to tk("Rating"),
 )
 
 private const val PAGE = 120
@@ -169,7 +174,7 @@ private fun VodMovie.meta() = listOfNotNull(year?.toString(), runtimeMs?.let(::f
 internal fun formatRuntime(ms: Long): String? {
     val m = ms / 60_000
     if (m <= 0) return null
-    return if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
+    return if (m >= 60) t("{hours}h {minutes}m", "hours" to m / 60, "minutes" to m % 60) else t("{minutes}m", "minutes" to m)
 }
 
 private fun VodMovie.progress(): Float? {
@@ -233,7 +238,7 @@ private data class VodQuery(val category: String, val q: String, val sort: Strin
 @Composable
 fun VodPage(nav: NavHostController) {
     VodBrowse(nav, shows = false) {
-        Text("VOD Movies", Modifier.padding(horizontal = sidePadding), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("VOD Movies"), Modifier.padding(horizontal = sidePadding), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -242,7 +247,7 @@ fun VodPage(nav: NavHostController) {
 fun VodShowsPage(nav: NavHostController) {
     VodBrowse(nav, shows = true) {
         Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding), verticalAlignment = Alignment.CenterVertically) {
-            Text("VOD Shows", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(t("VOD Shows"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             // The series you follow (new episodes saved automatically).
             VodFollowingButton(nav)
         }
@@ -261,7 +266,6 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
     val scope = rememberCoroutineScope()
     val prefs = remember(shows) { VodPagePrefs(context, marquee.server?.id, shows) }
     val kind = if (shows) "vodshows" else "vod"
-    val noun = if (shows) "shows" else "movies"
     var category by rememberSaveable { mutableStateOf(prefs.category) }
     var sort by rememberSaveable { mutableStateOf(prefs.sort.takeIf { s -> vodSorts.any { it.first == s } } ?: "title") }
     var filtersText by rememberSaveable { mutableStateOf(prefs.filters.encode()) }
@@ -325,7 +329,7 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
         state.error.value = null
         state.loadedFor = key
         fetch(key, 0, PAGE).onSuccess { (list, total) -> items = list; state.total.intValue = total }
-            .onFailure { state.error.value = serverMessage(it, "Couldn't load the $noun"); items = emptyList() }
+            .onFailure { state.error.value = serverMessage(it, if (shows) t("Couldn't load the shows") else t("Couldn't load the movies")); items = emptyList() }
         // On the main thread: under the UI tests' dispatcher the effect could resume on the IO one,
         // where scrolling throws ("The current thread must have a looper").
         withContext(Dispatchers.Main.immediate) { state.grid.scrollToItem(0) }
@@ -364,7 +368,7 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
         removed.retainAll { it in keys }
     }
     fun continueActions(removal: Pair<HubsApi.KindRemoveVodFromContinueWatching, Long>?, key: String, title: String, more: List<TileAction>) = buildList {
-        if (removal != null && !marquee.offline.value) add(TileAction("Remove from Continue Watching") {
+        if (removal != null && !marquee.offline.value) add(TileAction(t("Remove from Continue Watching")) {
             removed.add(key)
             removeVodContinue(marquee, context, removal.first, removal.second, title, onFailed = { removed.remove(key) })
         })
@@ -377,7 +381,7 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
     val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     val chipShape = RoundedCornerShape(8.dp)
     LazyVerticalGrid(
-        GridCells.Adaptive(if (marquee.isTv) 150.dp else 108.dp), Modifier.fillMaxSize().semantics { contentDescription = if (shows) "VOD Shows" else "VOD Movies" }, state.grid,
+        GridCells.Adaptive(if (marquee.isTv) 150.dp else 108.dp), Modifier.fillMaxSize().semantics { contentDescription = if (shows) t("VOD Shows") else t("VOD Movies") }, state.grid,
         contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -385,38 +389,38 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
         item(span = full, key = "header") { HeaderNoPadding(header) }
         item(span = full, key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().widthIn(max = 480.dp).semantics { contentDescription = "Search $noun" }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("Search $noun") })
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().widthIn(max = 480.dp).semantics { contentDescription = if (shows) t("Search shows") else t("Search movies") }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text(if (shows) t("Search shows") else t("Search movies")) })
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // TV: where the D-pad starts (opened at the top; not the search field, whose keyboard would cover the page).
-                    item { FilterChip(category.isEmpty(), { category = "" }, { Text("All $noun" + (all?.let { " ($it)" } ?: "")) },
+                    item { FilterChip(category.isEmpty(), { category = "" }, { Text(if (shows) all?.let { t("All shows ({count})", "count" to it) } ?: t("All shows") else all?.let { t("All movies ({count})", "count" to it) } ?: t("All movies")) },
                         Modifier.focusRing(chipShape).initialFocus(marquee.isTv && opened == null && state.grid.firstVisibleItemIndex == 0)) }
                     items(categories ?: emptyList(), key = { it.name }) { c ->
-                        FilterChip(category == c.name, { category = c.name }, { Text("${c.name} (${c.count})") }, Modifier.focusRing(chipShape))
+                        FilterChip(category == c.name, { category = c.name }, { Text(t("{name} ({count})", "name" to c.name, "count" to c.count)) }, Modifier.focusRing(chipShape))
                     }
                 }
-                LazyRow(Modifier.semantics { contentDescription = "Sort and filter" }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(Modifier.semantics { contentDescription = t("Sort and filter") }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     item {
-                        FilterChip(filters.active, { filtersOpen = true }, { Text("Filter", maxLines = 1) }, Modifier.focusRing(chipShape),
+                        FilterChip(filters.active, { filtersOpen = true }, { Text(t("Filter"), maxLines = 1) }, Modifier.focusRing(chipShape),
                             leadingIcon = { Icon(Icons.Filled.FilterList, null, Modifier.size(18.dp)) })
                     }
-                    item { Text("Sort", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
-                    items(vodSorts) { (s, label) -> FilterChip(sort == s, { sort = s }, { Text(label) }, Modifier.focusRing(chipShape)) }
+                    item { Text(t("Sort"), Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+                    items(vodSorts) { (s, label) -> FilterChip(sort == s, { sort = s }, { Text(t(label)) }, Modifier.focusRing(chipShape)) }
                 }
                 VodActiveFilters(filters, shows, sources, ::setFilters)
             }
         }
         if (!searched && !recommended.isNullOrEmpty()) item(span = full, key = "recommended") {
             HeaderNoPadding {
-                VodSuggestionRow(nav, "Recommended for you", recommended, onSeeAll = { nav.navigate(vodRecommendedRoute(shows)) })
+                VodSuggestionRow(nav, t("Recommended for you"), recommended, onSeeAll = { nav.navigate(vodRecommendedRoute(shows)) })
             }
         }
         val rm = resumeMovies
         val rs = resumeShows
         if (!searched && (if (shows) !rs.isNullOrEmpty() else !rm.isNullOrEmpty())) item(span = full, key = "continue") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Continue Watching", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                LazyRow(Modifier.semantics { contentDescription = "Continue Watching" }, contentPadding = PaddingValues(vertical = 6.dp),
+                Text(t("Continue Watching"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                LazyRow(Modifier.semantics { contentDescription = t("Continue Watching") }, contentPadding = PaddingValues(vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (shows) items(rs?.filter { "s${it.id}" !in removed } ?: emptyList(), key = { it.id }) { s ->
                         val ep = s.nextEpisode
@@ -424,7 +428,7 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
                         val watch = ep?.let { vodWatchActions(marquee, context, HubsApi.KindRemoveVodFromContinueWatching.EPISODE, it.id,
                             WatchState.choices(it.watched, (it.positionMs ?: 0) > 0), s.title) { removed.add("s${s.id}") } } ?: emptyList()
                         VodNextEpisodeTile(s, if (marquee.isTv) 260.dp else 200.dp, watch + continueActions(ep?.let { HubsApi.KindRemoveVodFromContinueWatching.EPISODE to it.id },
-                            "s${s.id}", s.title, listOf(TileAction("Go to show") { openShow(s, "cs${s.id}") })), autoFocus = back("cs${s.id}")) {
+                            "s${s.id}", s.title, listOf(TileAction(t("Go to show")) { openShow(s, "cs${s.id}") })), autoFocus = back("cs${s.id}")) {
                             val e = s.nextEpisode
                             if (e != null) { opened = "cs${s.id}"; nav.navigate("vodepplay/${s.id}/${e.id}") } else openShow(s, "cs${s.id}")
                         }
@@ -432,23 +436,23 @@ fun VodBrowse(nav: NavHostController, shows: Boolean, header: @Composable () -> 
                         val watch = vodWatchActions(marquee, context, HubsApi.KindRemoveVodFromContinueWatching.MOVIE, m.id,
                             WatchState.choices(m.watched, (m.positionMs ?: 0) > 0), m.title) { removed.add("m${m.id}") }
                         VodTile(m, if (marquee.isTv) 150.dp else 112.dp, watch + continueActions(HubsApi.KindRemoveVodFromContinueWatching.MOVIE to m.id, "m${m.id}", m.title,
-                            listOf(TileAction("Go to film") { openMovie(m, "cm${m.id}") })), autoFocus = back("cm${m.id}")) { openMovie(m, "cm${m.id}") }
+                            listOf(TileAction(t("Go to film")) { openMovie(m, "cm${m.id}") })), autoFocus = back("cm${m.id}")) { openMovie(m, "cm${m.id}") }
                     }
                 }
             }
         }
         if (searched && list != null) item(span = full, key = "count") {
             val n = state.total.intValue
-            Text("$n ${if (n == 1) noun.dropLast(1) else noun}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(if (shows) tn("{count} show", "{count} shows", n) else tn("{count} movie", "{count} movies", n), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         when {
             list == null -> item(span = full, key = "loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
             state.error.value != null -> item(span = full, key = "error") { Text(state.error.value!!, color = MaterialTheme.colorScheme.error) }
             list.isEmpty() -> item(span = full, key = "empty") {
                 Text(when {
-                    q.isNotEmpty() -> "No $noun match “$q”."
-                    filters.active -> "Nothing matches these filters."
-                    else -> "No $noun here yet."
+                    q.isNotEmpty() -> if (shows) t("No shows match “{query}”.", "query" to q) else t("No movies match “{query}”.", "query" to q)
+                    filters.active -> t("Nothing matches these filters.")
+                    else -> if (shows) t("No shows here yet.") else t("No movies here yet.")
                 }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> items(list, key = ::vodKey) { x ->
@@ -489,7 +493,7 @@ internal fun VodRating(id: Long, series: Boolean, rating: Double?) {
     val scope = rememberCoroutineScope()
     var local by remember(id, rating) { mutableStateOf(rating) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Your rating", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(t("Your rating"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         app.marquee.music.RatingStars(local, { next ->
             val before = local
             local = next
@@ -499,7 +503,7 @@ internal fun VodRating(id: Long, series: Boolean, rating: Double?) {
                         val body = app.marquee.api.models.RateVodMovieRequest(next)
                         if (series) marquee.livetv.rateVodSeries(id, body) else marquee.livetv.rateVodMovie(id, body)
                     }
-                }.onFailure { local = before; toast(context, serverMessage(it, "Couldn't save the rating")) }
+                }.onFailure { local = before; toast(context, serverMessage(it, t("Couldn't save the rating"))) }
             }
         }, size = 22)
     }
@@ -520,14 +524,14 @@ internal fun VodWatchlistButton(listed: Boolean?, title: String, set: suspend (B
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { set(now) } }
                 .onSuccess { VodChanges.bump() }
-                .onFailure { on = !now; toast(context, serverMessage(it, "Couldn't change the watchlist")) }
+                .onFailure { on = !now; toast(context, serverMessage(it, t("Couldn't change the watchlist"))) }
         }
     }, Modifier.focusRing().semantics {
-        contentDescription = if (on) "Remove $title from watchlist" else "Add $title to watchlist"
-        stateDescription = if (on) "On Watchlist" else "Not on watchlist"
+        contentDescription = if (on) t("Remove {title} from watchlist", "title" to title) else t("Add {title} to watchlist", "title" to title)
+        stateDescription = if (on) t("On Watchlist") else t("Not on watchlist")
     }) {
         Icon(if (on) Icons.Filled.BookmarkAdded else Icons.Filled.BookmarkAdd, null, tint = if (on) Gold else MaterialTheme.colorScheme.onSurface)
-        Text(if (on) "On Watchlist" else "Watchlist", Modifier.padding(start = 6.dp))
+        Text(if (on) t("On Watchlist") else t("Watchlist"), Modifier.padding(start = 6.dp))
     }
 }
 
@@ -543,7 +547,7 @@ fun VodMovieScreen(nav: NavHostController, movieId: Long) {
     LaunchedEffect(movieId, changed) {
         withContext(Dispatchers.IO) { runCatching { marquee.livetv.getVodMovie(movieId) } }
             .onSuccess { movie = it; error = null; watchedOverride = null }
-            .onFailure { if (movie == null) error = serverMessage(it, "Couldn't load the movie") }
+            .onFailure { if (movie == null) error = serverMessage(it, t("Couldn't load the movie")) }
     }
     val m = movie
     if (m == null) {
@@ -582,13 +586,13 @@ fun VodMovieScreen(nav: NavHostController, movieId: Long) {
                 val poster = @Composable { w: Dp -> Artwork(marquee.absolute(m.posterUrl), m.title, Shape.Poster, Modifier.width(w)) }
                 val details = @Composable {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        m.category?.let { Text("VOD · $it", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+                        m.category?.let { Text(t("VOD · {category}", "category" to it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
                         Text(m.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         if (m.inLibrary == true) InLibraryLabel()
                         if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (m.genres.isNotEmpty()) Text(m.genres.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         m.rating?.let {
-                            Text("TMDB ${"%.1f".format(it)}", Modifier.clip(RoundedCornerShape(6.dp)).background(Surface2).padding(horizontal = 8.dp, vertical = 3.dp),
+                            Text("TMDB ${String.format(appLocale(), "%.1f", it)}", Modifier.clip(RoundedCornerShape(6.dp)).background(Surface2).padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                         VodRating(m.id, series = false, rating = m.userRating)
@@ -597,38 +601,38 @@ fun VodMovieScreen(nav: NavHostController, movieId: Long) {
                         if (library != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button({ nav.navigate("player/$library?vm=${m.id}") }, Modifier.focusRing().initialFocus(marquee.isTv)) {
                                 Icon(Icons.Filled.PlayArrow, null)
-                                Text("Play from library", Modifier.padding(start = 6.dp))
+                                Text(t("Play from library"), Modifier.padding(start = 6.dp))
                             }
                             OutlinedButton({ play(null) }, Modifier.focusRing()) {
                                 Icon(Icons.Filled.PlayArrow, null)
-                                Text(if (resume) "Resume on VOD from ${formatTime(position)}" else "Play on VOD", Modifier.padding(start = 6.dp))
+                                Text(if (resume) t("Resume on VOD from {time}", "time" to formatTime(position)) else t("Play on VOD"), Modifier.padding(start = 6.dp))
                             }
                         } else Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button({ play(null) }, Modifier.focusRing().initialFocus(marquee.isTv)) {
                                 Icon(Icons.Filled.PlayArrow, null)
-                                Text(if (resume) "Resume from ${formatTime(position)}" else "Play", Modifier.padding(start = 6.dp))
+                                Text(if (resume) t("Resume from {time}", "time" to formatTime(position)) else t("Play"), Modifier.padding(start = 6.dp))
                             }
                             if (resume) OutlinedButton({ play(0) }, Modifier.focusRing()) {
                                 Icon(Icons.Filled.Replay, null)
-                                Text("Play from start", Modifier.padding(start = 6.dp))
+                                Text(t("Play from start"), Modifier.padding(start = 6.dp))
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton({ setWatched(!watched) }, Modifier.focusRing().semantics {
-                                contentDescription = if (watched) "Mark as unwatched" else "Mark as watched"
-                                stateDescription = if (watched) "Watched" else "Not watched"
+                                contentDescription = if (watched) t("Mark as unwatched") else t("Mark as watched")
+                                stateDescription = if (watched) t("Watched") else t("Not watched")
                             }) {
                                 Icon(Icons.Filled.Check, null, tint = if (watched) Gold else MaterialTheme.colorScheme.onSurface)
-                                Text(if (watched) "Watched" else "Mark watched", Modifier.padding(start = 6.dp))
+                                Text(if (watched) t("Watched") else t("Mark watched"), Modifier.padding(start = 6.dp))
                             }
                             VodWatchlistButton(m.watchlisted, m.title) { on ->
                                 if (on) marquee.livetv.addVodMovieToWatchlist(m.id) else marquee.livetv.removeVodMovieFromWatchlist(m.id)
                             }
                         }
                         // Part-way through: unwatched too, which forgets where it stopped (PLAY-5).
-                        if (!watched && position > 0) OutlinedButton({ setWatched(false) }, Modifier.focusRing().semantics { contentDescription = "Mark as unwatched" }) {
+                        if (!watched && position > 0) OutlinedButton({ setWatched(false) }, Modifier.focusRing().semantics { contentDescription = t("Mark as unwatched") }) {
                             Icon(Icons.Filled.RemoveDone, null)
-                            Text("Mark unwatched", Modifier.padding(start = 6.dp))
+                            Text(t("Mark unwatched"), Modifier.padding(start = 6.dp))
                         }
                     }
                 }
@@ -643,11 +647,11 @@ fun VodMovieScreen(nav: NavHostController, movieId: Long) {
             m.tagline?.let { item { Text(it, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium) } }
             m.overview?.let { item { Text(it, Modifier.widthIn(max = 720.dp)) } }
             if (!m.matched) item {
-                Text("Details from the source (not matched to TMDB).", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(t("Details from the source (not matched to TMDB)."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            m.director?.let { item { Text("Directed by $it", fontWeight = FontWeight.Medium) } }
+            m.director?.let { item { Text(t("Directed by {name}", "name" to it), fontWeight = FontWeight.Medium) } }
             if (m.cast.isNotEmpty()) {
-                item { Text("Cast", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item { Text(t("Cast"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 item {
                     // Focusable on TV so the D-pad can scroll down to it.
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -679,7 +683,7 @@ fun VodPlayerScreen(nav: NavHostController, movieId: Long, startMs: Long?) = Vod
 fun VodEpisodePlayerScreen(nav: NavHostController, seriesId: Long, episodeId: Long, startMs: Long?) = VodVideo(nav, null, seriesId, episodeId, startMs)
 
 /** "S1 · E2", or "Special 3" for season 0. */
-internal fun VodEpisode.label(): String = if (season == 0) "Special $episode" else "S$season · E$episode"
+internal fun VodEpisode.label(): String = if (season == 0) t("Special {number}", "number" to episode) else t("S{season} · E{episode}", "season" to season, "episode" to episode)
 
 /** The player for a film ([movieId]) or an episode ([seriesId], [episodeId]). */
 @OptIn(UnstableApi::class)
@@ -709,7 +713,6 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
     var countdown by remember { mutableIntStateOf(UP_NEXT_SECONDS) }
     val ownEntry = remember { nav.currentBackStackEntry }
     fun stillShowing() = ownEntry != null && nav.currentBackStackEntry === ownEntry
-    val what = if (episodeId != null) "episode" else "movie"
 
     /** The time limit was reached (kids' profiles): the player closes and the reason shows full screen. */
     fun timeUp(reason: String) {
@@ -776,7 +779,7 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
                 player.playWhenReady = true
             }.onFailure { e ->
                 val limit = app.marquee.core.TimeLimitRules.reason(e)
-                if (limit != null) timeUp(limit) else { error = vodStartError(e, what); buffering = false }
+                if (limit != null) timeUp(limit) else { error = vodStartError(e, episodeId != null); buffering = false }
             }
         }
     }
@@ -820,7 +823,7 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
                 } else nav.popBackStack()
             }
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
-                error = "The $what stopped playing (${e.errorCodeName})."
+                error = if (episodeId != null) t("The episode stopped playing ({error}).", "error" to e.errorCodeName) else t("The movie stopped playing ({error}).", "error" to e.errorCodeName)
             }
         }
         player.addListener(listener)
@@ -856,8 +859,8 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .semantics {
-                contentDescription = "Video player"
-                stateDescription = if (playing) "Playing" else "Paused"
+                contentDescription = t("Video player")
+                stateDescription = if (playing) t("Playing") else t("Paused")
                 progressBarRangeInfo = ProgressBarRangeInfo(position / 1000f, 0f..(duration / 1000f).coerceAtLeast(1f))
             }
             .focusRequester(rootFocus)
@@ -893,9 +896,9 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
             Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 480.dp)
                 .background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(12.dp)).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(msg, Modifier.semantics { contentDescription = "Playback error" }, color = MaterialTheme.colorScheme.error,
+                Text(msg, Modifier.semantics { contentDescription = t("Playback error") }, color = MaterialTheme.colorScheme.error,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Button({ nav.popBackStack() }, Modifier.focusRing().initialFocus(marquee.isTv)) { Text("Close") }
+                Button({ nav.popBackStack() }, Modifier.focusRing().initialFocus(marquee.isTv)) { Text(t("Close")) }
             }
         }
         if (!controls && scrub != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 32.dp)) {
@@ -904,19 +907,19 @@ private fun VodVideo(nav: NavHostController, movieId: Long?, seriesId: Long?, ep
         AnimatedVisibility(controls && !upNext && !settings && error == null, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)))) {
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ nav.popBackStack() }, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close player", tint = Color.White) }
+                    IconButton({ nav.popBackStack() }, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Close player"), tint = Color.White) }
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotEmpty()) Text(subtitle, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton({ settings = true }, Modifier.focusRing()) { Icon(Icons.Filled.Settings, "Playback settings", tint = Color.White) }
+                    IconButton({ settings = true }, Modifier.focusRing()) { Icon(Icons.Filled.Settings, t("Playback settings"), tint = Color.White) }
                 }
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ player.seekBack(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, "Back 10 seconds", Modifier.size(36.dp), tint = Color.White) }
+                    IconButton({ player.seekBack(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, t("Back 10 seconds"), Modifier.size(36.dp), tint = Color.White) }
                     IconButton({ if (player.isPlaying) player.pause() else player.play(); poke() }, Modifier.focusRing().size(76.dp).initialFocus(marquee.isTv)) {
-                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(56.dp), tint = Color.White)
+                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) t("Pause") else t("Play"), Modifier.size(56.dp), tint = Color.White)
                     }
-                    IconButton({ player.seekForward(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, "Forward 30 seconds", Modifier.size(36.dp), tint = Color.White) }
+                    IconButton({ player.seekForward(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, t("Forward 30 seconds"), Modifier.size(36.dp), tint = Color.White) }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                     ScrubBar(scrub ?: position, duration, null, scrubbing = scrub != null, onChange = { scrub = it; poke() }, onDone = ::commitScrub)
@@ -956,7 +959,7 @@ private fun VodPlayerSettings(player: androidx.media3.exoplayer.ExoPlayer, speed
     val textOff = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes || text.none { it.isSelected }
     fun label(g: Tracks.Group, n: Int): String {
         val f = g.getTrackFormat(0)
-        return f.label ?: f.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage.ifBlank { null } } ?: "Track $n"
+        return f.label ?: f.language?.takeIf { it.isNotBlank() && it != "und" }?.let { languageName(it) } ?: t("Track {number}", "number" to n)
     }
     fun pick(g: Tracks.Group) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -970,24 +973,24 @@ private fun VodPlayerSettings(player: androidx.media3.exoplayer.ExoPlayer, speed
             Modifier.align(Alignment.CenterEnd).width(340.dp).fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(vertical = 16.dp)
                 .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {},
         ) {
-            item { Text("Playback", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            item { Heading("Speed") }
+            item { Text(t("Playback"), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Heading(t("Speed")) }
             items(speeds) { s -> Option(speedLabel(s), s == speed, first = s == speed) { onSpeed(s) } }
             if (audio.size > 1) {
-                item { Heading("Audio") }
+                item { Heading(t("Audio")) }
                 items(audio.size) { i -> Option(label(audio[i], i + 1), audio[i].isSelected) { pick(audio[i]) } }
             }
             if (text.isNotEmpty()) {
-                item { Heading("Subtitles") }
+                item { Heading(t("Subtitles")) }
                 item {
-                    Option("Off", textOff) {
+                    Option(t("Off"), textOff) {
                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                         onClose()
                     }
                 }
                 items(text.size) { i -> Option(label(text[i], i + 1), !textOff && text[i].isSelected) { pick(text[i]) } }
             }
-            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text("Close") } }
+            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text(t("Close")) } }
         }
     }
 }
@@ -1002,30 +1005,30 @@ fun VodAdminSection() {
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { status = withContext(Dispatchers.IO) { runCatching { marquee.livetv.vodStatus() }.getOrNull() } }
     Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Films from M3U sources under Live TV. Add or change sources in the web app's Settings → VOD.",
+        Text(t("Films from M3U sources under Live TV. Add or change sources in the web app's Settings → VOD."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val s = status
-        if (s == null) Text("Not available on this server.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (s == null) Text(t("Not available on this server."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         else {
-            Text(if (s.sources.isEmpty()) "No sources" else "${s.movies} movies · ${s.matched} matched to TMDB" + if (s.matching) " · matching now" else "",
-                Modifier.semantics { contentDescription = "Movies on demand status" })
+            Text(if (s.sources.isEmpty()) t("No sources") else tn("{count} movie · {matched} matched to TMDB", "{count} movies · {matched} matched to TMDB", s.movies, "matched" to s.matched) + if (s.matching) " · " + t("matching now") else "",
+                Modifier.semantics { contentDescription = t("Movies on demand status") })
             s.sources.forEach { src ->
-                Text("${src.name}: ${src.error ?: "${src.movies} movies"}", style = MaterialTheme.typography.bodySmall,
+                Text("${src.name}: ${src.error ?: tn("{count} movie", "{count} movies", src.movies)}", style = MaterialTheme.typography.bodySmall,
                     color = if (src.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton({
                 busy = true
                 scope.launch {
                     withContext(Dispatchers.IO) { runCatching { marquee.livetv.refreshVod() } }
-                        .onSuccess { status = it; message = "Refreshed."; marquee.refreshLiveTv(); VodChanges.bump() }
-                        .onFailure { message = "Couldn't refresh: ${serverMessage(it)}" }
+                        .onSuccess { status = it; message = t("Refreshed."); marquee.refreshLiveTv(); VodChanges.bump() }
+                        .onFailure { message = t("Couldn't refresh: {error}", "error" to serverMessage(it)) }
                     busy = false
                 }
             }, Modifier.focusRing(), enabled = !busy) {
                 Icon(Icons.Filled.Refresh, null)
-                Text(if (busy) "Refreshing…" else "Refresh now", Modifier.padding(start = 6.dp))
+                Text(if (busy) t("Refreshing…") else t("Refresh now"), Modifier.padding(start = 6.dp))
             }
-            message?.let { Text(it, color = if (it == "Refreshed.") Gold else MaterialTheme.colorScheme.error) }
+            message?.let { Text(it, color = if (it == t("Refreshed.")) Gold else MaterialTheme.colorScheme.error) }
         }
     }
 }

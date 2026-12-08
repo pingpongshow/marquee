@@ -3,6 +3,8 @@ package app.marquee.music
 import android.os.Bundle
 import app.marquee.api.models.AudioFormat
 import app.marquee.api.models.PlaybackSession
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
 
 /** Show audio quality (MUSIC-23): labels for a track's format and what's actually streamed. */
 object AudioQuality {
@@ -26,7 +28,7 @@ object AudioQuality {
     /** 44100 → "44.1", 96000 → "96". */
     private fun khz(rate: Int): String {
         val k = rate / 1000.0
-        return if (k == Math.floor(k)) k.toInt().toString() else "%.1f".format(java.util.Locale.US, k).trimEnd('0').trimEnd('.')
+        return if (k == Math.floor(k)) k.toInt().toString() else "%.1f".format(appLocale(), k).trimEnd('0').trimEnd('.')
     }
 
     fun isHiRes(f: AudioFormat) = f.lossless && ((f.bitDepth ?: 0) >= 24 || (f.sampleRate ?: 0) > 48000)
@@ -60,7 +62,7 @@ object AudioQuality {
         val codec = d.audioCodec?.let(::codecLabel)
         val kbps = d.audioKbps?.let { "$it kbps" } // the bitrate the server converts at
         return listOfNotNull(codec, kbps).joinToString(" ").ifEmpty {
-            if (d.method == app.marquee.api.models.PlaybackDecision.Method.TRANSCODE) "transcoded" else "remuxed"
+            if (d.method == app.marquee.api.models.PlaybackDecision.Method.TRANSCODE) t("transcoded") else t("remuxed")
         }
     }
 

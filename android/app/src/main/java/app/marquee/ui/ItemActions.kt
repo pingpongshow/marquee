@@ -1,5 +1,6 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -59,29 +60,29 @@ fun tileActions(item: ItemSummary, continueWatching: Boolean = false, nav: NavHo
     val choices = watchChoices(item)
     val favorite = favoriteAction(item)
     // Either way it leaves Continue Watching: its row hides marked items until it reloads.
-    fun setWatched(on: Boolean) = scope.launch { if (!marquee.sync.setWatched(item.id, on)) toast(context, "Couldn't update “${item.title}”") }
+    fun setWatched(on: Boolean) = scope.launch { if (!marquee.sync.setWatched(item.id, on)) toast(context, t("Couldn't update “{title}”", "title" to item.title)) }
     return buildList {
         if (item.type in WatchState.videoTypes) {
-            if (choices.markWatched) add(TileAction("Mark as watched") { setWatched(true) })
-            if (choices.markUnwatched) add(TileAction("Mark as unwatched") { setWatched(false) })
+            if (choices.markWatched) add(TileAction(t("Mark as watched")) { setWatched(true) })
+            if (choices.markUnwatched) add(TileAction(t("Mark as unwatched")) { setWatched(false) })
         }
         favorite?.let(::add)
         val show = item.grandparentId
-        if (nav != null && item.type == ItemType.EPISODE && show != null) add(TileAction("Go to show") { nav.navigate("item/$show") })
+        if (nav != null && item.type == ItemType.EPISODE && show != null) add(TileAction(t("Go to show")) { nav.navigate("item/$show") })
         // On a Home suggestion row (USER-16): stop suggesting it; it leaves the row at once.
-        if (suggestion && !marquee.offline.value && (item.type == ItemType.MOVIE || item.type == ItemType.SHOW)) add(TileAction("Not interested") {
+        if (suggestion && !marquee.offline.value && (item.type == ItemType.MOVIE || item.type == ItemType.SHOW)) add(TileAction(t("Not interested")) {
             onRemoved(item.id)
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { marquee.items.markNotInterested(item.id) } }
-                    .onSuccess { toast(context, "We won't suggest “${item.title}” again") }
-                    .onFailure { toast(context, "Couldn't change “${item.title}”: ${serverMessage(it, "")}") }
+                    .onSuccess { toast(context, t("We won't suggest “{title}” again", "title" to item.title)) }
+                    .onFailure { toast(context, t("Couldn't change “{title}”: {error}", "title" to item.title, "error" to serverMessage(it, ""))) }
             }
         })
-        if (continueWatching && !marquee.offline.value) add(TileAction("Remove from Continue Watching") {
+        if (continueWatching && !marquee.offline.value) add(TileAction(t("Remove from Continue Watching")) {
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { marquee.hubs.removeFromContinueWatching(item.id) } }
                     .onSuccess { withContext(Dispatchers.Main) { onRemoved(item.id) }; marquee.watch.changed() }
-                    .onFailure { toast(context, "Couldn't remove “${item.title}”: ${serverMessage(it, "")}") }
+                    .onFailure { toast(context, t("Couldn't remove “{title}”: {error}", "title" to item.title, "error" to serverMessage(it, ""))) }
             }
         })
     }

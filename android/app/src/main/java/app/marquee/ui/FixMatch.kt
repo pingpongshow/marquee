@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -58,7 +60,7 @@ import kotlinx.coroutines.withContext
  * The server's own message for a failed call ({code, message}), capitalised, else the
  * exception's, else [fallback]: never the client's "Client error : 409 Conflict" with its JSON.
  */
-fun serverMessage(e: Throwable, fallback: String = "That didn't work"): String {
+fun serverMessage(e: Throwable, fallback: String = t("That didn't work")): String {
     val body = when (e) {
         is ClientException -> (e.response as? ClientError<*>)?.body
         is ServerException -> (e.response as? ServerError<*>)?.body
@@ -91,7 +93,7 @@ fun FileName(path: String, modifier: Modifier = Modifier, label: String? = null)
     val (name, folder) = splitPath(path)
     var full by remember(path) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().combinedClickable(onClick = { full = !full }, onLongClick = { full = !full })
-        .semantics { contentDescription = "File $name" }) {
+        .semantics { contentDescription = t("File {name}", "name" to name) }) {
         Text(if (label != null) "$name · $label" else name, maxLines = if (full) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         if (folder.isNotEmpty()) Text(folder, maxLines = if (full) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
@@ -148,7 +150,7 @@ fun FixMatchDialog(itemId: Long, onDone: (ItemDetail?) -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text("Fix match") },
+        title = { Text(t("Fix match")) },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val d = detail
@@ -158,31 +160,31 @@ fun FixMatchDialog(itemId: Long, onDone: (ItemDetail?) -> Unit) {
                     val files = d.versions.flatMap { v -> v.files.mapNotNull { f -> f.path?.let { it to v.label.takeIf { l -> l.isNotBlank() && d.versions.size > 1 } } } }
                     if (files.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(10.dp).testTag("matchFiles"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (files.size == 1) "File" else "Files", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tn("File", "Files", files.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         files.forEach { (path, label) -> FileName(path, label = label) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(title, { title = it }, Modifier.weight(1f).testTag("matchTitle"), singleLine = true, label = { Text("Title") },
-                            placeholder = { Text("Title, or a TMDB or IMDb link or ID") })
+                        OutlinedTextField(title, { title = it }, Modifier.weight(1f).testTag("matchTitle"), singleLine = true, label = { Text(t("Title")) },
+                            placeholder = { Text(t("Title, or a TMDB or IMDb link or ID")) })
                         OutlinedTextField(year, { v -> year = v.filter(Char::isDigit).take(4) }, Modifier.width(92.dp).testTag("matchYear"), singleLine = true,
-                            label = { Text("Year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            label = { Text(t("Year")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
-                    OutlinedButton({ query = title.trim() to year.toIntOrNull() }, Modifier.focusRing(), enabled = title.isNotBlank() && !searching) { Text("Search") }
+                    OutlinedButton({ query = title.trim() to year.toIntOrNull() }, Modifier.focusRing(), enabled = title.isNotBlank() && !searching) { Text(t("Search")) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (searching || applying) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                if (!searching && candidates?.isEmpty() == true) Text("No matches. Try a different title or remove the year.",
+                if (!searching && candidates?.isEmpty() == true) Text(t("No matches. Try a different title or remove the year."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!searching) candidates.orEmpty().forEach { c ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).focusCard({ if (!applying) apply(c) })
-                        .semantics { contentDescription = "Match ${c.title}${c.year?.let { " ($it)" } ?: ""}" }.padding(6.dp),
+                        .semantics { contentDescription = c.year?.let { y -> t("Match {title} ({year})", "title" to c.title, "year" to y.toString()) } ?: t("Match {title}", "title" to c.title) }.padding(6.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.width(52.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             c.posterUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
                         }
                         Column(Modifier.weight(1f)) {
                             Text(c.title + (c.year?.let { " ($it)" } ?: ""), fontWeight = FontWeight.SemiBold)
-                            if (c.current == true) Text("Current", style = MaterialTheme.typography.labelSmall, color = Gold)
+                            if (c.current == true) Text(t("Current"), style = MaterialTheme.typography.labelSmall, color = Gold)
                             c.originalTitle?.takeIf { it != c.title }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             c.overview?.let { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
@@ -190,6 +192,6 @@ fun FixMatchDialog(itemId: Long, onDone: (ItemDetail?) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text("Cancel") } },
+        confirmButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
 }

@@ -52,6 +52,9 @@ import app.marquee.api.models.HealthIssue
 import app.marquee.api.models.IssueFile
 import app.marquee.api.models.MediaFile
 import app.marquee.api.models.MediaStream
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.horizontalScroll
@@ -79,9 +82,9 @@ fun LibraryHealthScreen(nav: NavHostController) {
             .onSuccess { checks = it }.onFailure { error = serverMessage(it) }
     }
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { Text("Library Health", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Library Health"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
-            Text("Problems Marquee found in your libraries. Fix them, or ignore the ones that are fine.", Modifier.padding(horizontal = sidePadding),
+            Text(t("Problems Marquee found in your libraries. Fix them, or ignore the ones that are fine."), Modifier.padding(horizontal = sidePadding),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         error?.let { e -> item { Text(e, Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) } }
@@ -93,7 +96,7 @@ fun LibraryHealthScreen(nav: NavHostController) {
                 Modifier.fillMaxWidth().padding(horizontal = sidePadding, vertical = 6.dp).alpha(if (available) 1f else 0.45f)
                     .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
                     .then(if (available && c.count > 0) Modifier.focusCard({ nav.navigate("health/${c.id.value}") }, RoundedCornerShape(12.dp)) else Modifier)
-                    .semantics { contentDescription = "${c.title}: ${if (available) c.count.toString() else "unavailable"}" },
+                    .semantics { contentDescription = if (available) t("{title}: {count}", "title" to c.title, "count" to c.count) else t("{title}: unavailable", "title" to c.title) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(6.dp).height(84.dp).background(if (available) severityColour(c.severity) else MaterialTheme.colorScheme.onSurfaceVariant))
@@ -101,8 +104,8 @@ fun LibraryHealthScreen(nav: NavHostController) {
                     Text(c.title, fontWeight = FontWeight.SemiBold)
                     Text(c.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
                         overflow = TextOverflow.Ellipsis)
-                    if (!available) Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    c.repairing?.takeIf { n -> n > 0 }?.let { n -> Text("Repairing $n…", style = MaterialTheme.typography.labelSmall, color = Gold) }
+                    if (!available) Text(t("Unavailable"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    c.repairing?.takeIf { n -> n > 0 }?.let { n -> Text(t("Repairing {count}…", "count" to n), style = MaterialTheme.typography.labelSmall, color = Gold) }
                 }
                 if (available) Text("${c.count}", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     color = if (c.count > 0) severityColour(c.severity) else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,27 +183,27 @@ fun HealthIssuesScreen(nav: NavHostController, checkId: String) {
         withContext(Dispatchers.IO) { runCatching { marquee.libraries.repairFrameTiming(body) } }
             .onSuccess { r ->
                 refreshShown()
-                if (fileIds == null) snackbar.showSnackbar(if (r.queued == 0) "Every file that can be repaired is already queued." else "${r.queued} ${if (r.queued == 1) "file" else "files"} queued for repair")
+                if (fileIds == null) snackbar.showSnackbar(if (r.queued == 0) t("Every file that can be repaired is already queued.") else tn("{count} file queued for repair", "{count} files queued for repair", r.queued))
             }
-            .onFailure { snackbar.showSnackbar("Couldn't queue the repair: ${serverMessage(it)}") }
+            .onFailure { snackbar.showSnackbar(t("Couldn't queue the repair: {error}", "error" to serverMessage(it))) }
     }
     fun cancelRepair(fileId: Long) = scope.launch {
         withContext(Dispatchers.IO) { runCatching { marquee.libraries.cancelFrameTimingRepair(fileId) } }
             .onSuccess { refreshShown() }
-            .onFailure { snackbar.showSnackbar("Couldn't cancel it: ${serverMessage(it)}") }
+            .onFailure { snackbar.showSnackbar(t("Couldn't cancel it: {error}", "error" to serverMessage(it))) }
     }
     fun ignore(issue: HealthIssue) {
         val at = issues.indexOf(issue)
         issues.remove(issue)
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { marquee.libraries.ignoreHealthIssue(checkId, issue.item.id) } }
-            if (ok.isFailure) { issues.add(at.coerceIn(0, issues.size), issue); snackbar.showSnackbar("Couldn't ignore it: ${ok.exceptionOrNull()?.let { serverMessage(it) }}"); return@launch }
+            if (ok.isFailure) { issues.add(at.coerceIn(0, issues.size), issue); snackbar.showSnackbar(t("Couldn't ignore it: {error}", "error" to ok.exceptionOrNull()?.let { serverMessage(it) })); return@launch }
             // It's gone from the server's list: the next page starts one earlier, and there's one fewer.
             offset = (offset - 1).coerceAtLeast(0); if (total > 0) total--
-            if (snackbar.showSnackbar("Ignored “${issue.item.title}”", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+            if (snackbar.showSnackbar(t("Ignored “{title}”", "title" to issue.item.title), actionLabel = t("Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
                 withContext(Dispatchers.IO) { runCatching { marquee.libraries.unignoreHealthIssue(checkId, issue.item.id) } }
                     .onSuccess { issues.add(at.coerceIn(0, issues.size), issue); offset++; if (total >= 0) total++ }
-                    .onFailure { snackbar.showSnackbar("Couldn't undo: ${serverMessage(it)}") }
+                    .onFailure { snackbar.showSnackbar(t("Couldn't undo: {error}", "error" to serverMessage(it))) }
             }
         }
     }
@@ -212,13 +215,13 @@ fun HealthIssuesScreen(nav: NavHostController, checkId: String) {
             pendingDelete = null
             r.onSuccess {
                 reload()
-                snackbar.showSnackbar("Moved “${splitPath(f.file.path ?: f.itemTitle).first}” to the trash")
-            }.onFailure { snackbar.showSnackbar("Couldn't delete it: ${serverMessage(it)}") }
+                snackbar.showSnackbar(t("Moved “{name}” to the trash", "name" to splitPath(f.file.path ?: f.itemTitle).first))
+            }.onFailure { snackbar.showSnackbar(t("Couldn't delete it: {error}", "error" to serverMessage(it))) }
         }
     }
     fun refresh(issue: HealthIssue) = scope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { marquee.items.refreshItem(issue.item.id) } }
-        snackbar.showSnackbar(if (r.isSuccess) "Refreshing “${issue.item.title}”" else "Couldn't refresh: ${r.exceptionOrNull()?.let { serverMessage(it) }}")
+        snackbar.showSnackbar(if (r.isSuccess) t("Refreshing “{title}”", "title" to issue.item.title) else t("Couldn't refresh: {error}", "error" to r.exceptionOrNull()?.let { serverMessage(it) }))
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background,
@@ -226,16 +229,16 @@ fun HealthIssuesScreen(nav: NavHostController, checkId: String) {
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(vertical = 16.dp)) {
             item {
                 Column(Modifier.padding(horizontal = sidePadding, vertical = 8.dp)) {
-                    Text(title.ifBlank { "Issues" }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    if (total >= 0) Text(if (total == 1) "1 issue" else "$total issues", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (repairable && total > 0) OutlinedButton({ repair(null) }, Modifier.padding(top = 8.dp).focusRing().testTag("repairAll")) { Text("Repair all") }
-                    if (repairing > 0) Text("$repairing ${if (repairing == 1) "repair" else "repairs"} waiting or running, two at a time.",
+                    Text(title.ifBlank { t("Issues") }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    if (total >= 0) Text(tn("{count} issue", "{count} issues", total), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (repairable && total > 0) OutlinedButton({ repair(null) }, Modifier.padding(top = 8.dp).focusRing().testTag("repairAll")) { Text(t("Repair all")) }
+                    if (repairing > 0) Text(tn("{count} repair waiting or running, two at a time.", "{count} repairs waiting or running, two at a time.", repairing),
                         Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Gold)
                 }
             }
             error?.let { e -> item { Text(e, Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) } }
             if (total == 0 || (total > 0 && issues.isEmpty() && !loading)) item {
-                Text("Nothing to fix here.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Nothing to fix here."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(issues.size, key = { "${issues[it].item.id}-${issues[it].fileId}" }) { i ->
                 val issue = issues[i]
@@ -255,24 +258,24 @@ fun HealthIssuesScreen(nav: NavHostController, checkId: String) {
     match?.let { m ->
         FixMatchDialog(m.item.id) { updated ->
             match = null
-            if (updated != null) scope.launch { snackbar.showSnackbar("Matched “${updated.title}”") }
+            if (updated != null) scope.launch { snackbar.showSnackbar(t("Matched “{title}”", "title" to updated.title)) }
         }
     }
     pendingDelete?.let { f ->
         val name = splitPath(f.file.path ?: f.itemTitle).first
         AlertDialog(
             onDismissRequest = { if (!deleting) pendingDelete = null },
-            title = { Text("Delete this file?") },
+            title = { Text(t("Delete this file?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("“$name”", fontWeight = FontWeight.SemiBold)
-                    Text("It moves to the library's .marquee-trash folder, along with subtitles and artwork that belong only to it, and is removed for good after 30 days.")
+                    Text(t("It moves to the library's .marquee-trash folder, along with subtitles and artwork that belong only to it, and is removed for good after 30 days."))
                 }
             },
             confirmButton = {
-                TextButton({ delete(f) }, Modifier.focusRing(), enabled = !deleting) { Text("Move to trash", color = MaterialTheme.colorScheme.error) }
+                TextButton({ delete(f) }, Modifier.focusRing(), enabled = !deleting) { Text(t("Move to trash"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton({ pendingDelete = null }, Modifier.focusRing(), enabled = !deleting) { Text("Cancel") } },
+            dismissButton = { TextButton({ pendingDelete = null }, Modifier.focusRing(), enabled = !deleting) { Text(t("Cancel")) } },
         )
     }
 }
@@ -291,7 +294,7 @@ private fun IssueRow(issue: HealthIssue, checkId: String, onOpen: () -> Unit, on
             Text(issue.detail, style = MaterialTheme.typography.bodyMedium)
             issue.path?.let { p -> Text(p, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             issue.related?.takeIf { r -> r.isNotEmpty() }?.let { r ->
-                Text("Other copies:", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Other copies:"), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.forEach { o ->
                     Text("• ${o.title}${o.year?.let { y -> " ($y)" } ?: ""}", Modifier.focusCard({ onRelated(o.id) }).padding(vertical = 2.dp),
                         style = MaterialTheme.typography.bodySmall, color = Gold)
@@ -299,19 +302,19 @@ private fun IssueRow(issue: HealthIssue, checkId: String, onOpen: () -> Unit, on
             }
             issue.repair?.let { r -> RepairStatus(r) }
             if (checkId == HealthCheck.Id.FRAME_TIMING.value && issue.repairable == false)
-                Text("Only MP4 and MOV files can be repaired; this one is converted while playing.", style = MaterialTheme.typography.bodySmall,
+                Text(t("Only MP4 and MOV files can be repaired; this one is converted while playing."), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onOpen, Modifier.focusRing()) { Text("Open") }
+                TextButton(onOpen, Modifier.focusRing()) { Text(t("Open")) }
                 val r = issue.repair
                 if (issue.repairable == true && (r == null || r.state == FileRepair.State.FAILED))
-                    TextButton(onRepair, Modifier.focusRing().semantics { contentDescription = "Repair ${it.title}" }) { Text(if (r == null) "Repair" else "Try again") }
+                    TextButton(onRepair, Modifier.focusRing().semantics { contentDescription = t("Repair {title}", "title" to it.title) }) { Text(if (r == null) t("Repair") else t("Try again")) }
                 if (r != null && r.state != FileRepair.State.RUNNING)
-                    TextButton(onCancelRepair, Modifier.focusRing()) { Text(if (r.state == FileRepair.State.FAILED) "Dismiss" else "Cancel repair") }
-                TextButton(onRefresh, Modifier.focusRing()) { Text("Refresh metadata") }
-                if (matchable(it.type)) TextButton(onMatch, Modifier.focusRing().semantics { contentDescription = "Fix match for ${it.title}" }) { Text("Fix match…") }
-                if (checkId == HealthCheck.Id.MISSING_SUBTITLES.value) TextButton(onBazarr, Modifier.focusRing()) { Text("Download with Bazarr") }
-                TextButton(onIgnore, Modifier.focusRing().semantics { contentDescription = "Ignore ${it.title}" }) { Text("Ignore") }
+                    TextButton(onCancelRepair, Modifier.focusRing()) { Text(if (r.state == FileRepair.State.FAILED) t("Dismiss") else t("Cancel repair")) }
+                TextButton(onRefresh, Modifier.focusRing()) { Text(t("Refresh metadata")) }
+                if (matchable(it.type)) TextButton(onMatch, Modifier.focusRing().semantics { contentDescription = t("Fix match for {title}", "title" to it.title) }) { Text(t("Fix match…")) }
+                if (checkId == HealthCheck.Id.MISSING_SUBTITLES.value) TextButton(onBazarr, Modifier.focusRing()) { Text(t("Download with Bazarr")) }
+                TextButton(onIgnore, Modifier.focusRing().semantics { contentDescription = t("Ignore {title}", "title" to it.title) }) { Text(t("Ignore")) }
             }
         }
     }
@@ -322,10 +325,10 @@ private fun IssueRow(issue: HealthIssue, checkId: String, onOpen: () -> Unit, on
 @Composable
 private fun RepairStatus(r: FileRepair) {
     when (r.state) {
-        FileRepair.State.FAILED -> Text("Repair failed: ${r.error ?: "unknown error"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        FileRepair.State.QUEUED -> Text("Waiting to be repaired", style = MaterialTheme.typography.bodySmall, color = Gold)
+        FileRepair.State.FAILED -> Text(t("Repair failed: {error}", "error" to (r.error ?: t("unknown error"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        FileRepair.State.QUEUED -> Text(t("Waiting to be repaired"), style = MaterialTheme.typography.bodySmall, color = Gold)
         FileRepair.State.RUNNING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Repairing… ${(r.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = Gold)
+            Text(t("Repairing… {percent}%", "percent" to (r.progress * 100).toInt()), style = MaterialTheme.typography.bodySmall, color = Gold)
             LinearProgressIndicator(progress = { r.progress.toFloat() }, Modifier.width(120.dp), color = Gold)
         }
     }
@@ -348,7 +351,7 @@ private fun resolution(f: MediaFile): Pair<String, Double>? {
 }
 
 private fun channels(n: Int): String = when (n) {
-    1 -> "1.0"; 2 -> "2.0"; 3 -> "2.1"; 6 -> "5.1"; 7 -> "6.1"; 8 -> "7.1"; else -> "$n ch"
+    1 -> "1.0"; 2 -> "2.0"; 3 -> "2.1"; 6 -> "5.1"; 7 -> "6.1"; 8 -> "7.1"; else -> t("{count} ch", "count" to n)
 }
 
 private val hdrNames = mapOf(
@@ -356,7 +359,7 @@ private val hdrNames = mapOf(
     MediaFile.HdrFormat.HLG to "HLG", MediaFile.HdrFormat.DOLBY_VISION to "Dolby Vision",
 )
 
-private val addedFormat = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+private val addedFormat get() = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(appLocale())
 
 private fun facts(i: IssueFile): List<Fact> {
     val f = i.file
@@ -364,18 +367,18 @@ private fun facts(i: IssueFile): List<Fact> {
     val subs = f.streams.count { it.kind == MediaStream.Kind.SUBTITLE }
     val res = resolution(f)
     return listOfNotNull(
-        i.versionLabel?.takeIf { it.isNotBlank() }?.let { Fact("Edition", it) },
-        Fact("Size", if (f.propertySize >= 100_000_000) "%.2f GB".format(f.propertySize / 1e9) else "%.1f MB".format(f.propertySize / 1e6)),
-        Fact("Resolution", res?.first ?: "Unknown", res?.second ?: 0.0),
-        Fact("Video", f.videoCodec?.uppercase() ?: "Unknown"),
+        i.versionLabel?.takeIf { it.isNotBlank() }?.let { Fact(t("Edition"), it) },
+        Fact(t("Size"), if (f.propertySize >= 100_000_000) String.format(appLocale(), "%.2f GB", f.propertySize / 1e9) else String.format(appLocale(), "%.1f MB", f.propertySize / 1e6)),
+        Fact(t("Resolution"), res?.first ?: t("Unknown"), res?.second ?: 0.0),
+        Fact(t("Video"), f.videoCodec?.uppercase() ?: t("Unknown")),
         Fact("HDR", f.hdrFormat?.let { hdrNames[it] } ?: "SDR", if (f.hdrFormat != null) 1.0 else 0.0),
-        Fact("Bitrate", f.bitrateKbps?.let { "%.1f Mbps".format(it / 1000.0) } ?: "Unknown", f.bitrateKbps?.toDouble() ?: 0.0),
-        Fact("Audio", audio?.let { a -> listOfNotNull(a.codec.uppercase(), a.channels?.let(::channels)).joinToString(" ") } ?: "None",
+        Fact(t("Bitrate"), f.bitrateKbps?.let { String.format(appLocale(), "%.1f Mbps", it / 1000.0) } ?: t("Unknown"), f.bitrateKbps?.toDouble() ?: 0.0),
+        Fact(t("Audio"), audio?.let { a -> listOfNotNull(a.codec.uppercase(), a.channels?.let(::channels)).joinToString(" ") } ?: t("None"),
             audio?.channels?.toDouble() ?: 0.0),
-        Fact("Subtitles", "$subs", subs.toDouble()),
-        Fact("Duration", f.durationMs?.let { formatTime(it) } ?: "Unknown"),
-        Fact("Container", f.container?.uppercase() ?: "Unknown"),
-        Fact("Added", i.addedAt.atZoneSameInstant(java.time.ZoneId.systemDefault()).format(addedFormat)),
+        Fact(t("Subtitles"), "$subs", subs.toDouble()),
+        Fact(t("Duration"), f.durationMs?.let { formatTime(it) } ?: t("Unknown")),
+        Fact(t("Container"), f.container?.uppercase() ?: t("Unknown")),
+        Fact(t("Added"), i.addedAt.atZoneSameInstant(java.time.ZoneId.systemDefault()).format(addedFormat)),
     )
 }
 
@@ -391,26 +394,26 @@ private fun DuplicateComparison(files: List<IssueFile>, allowDeletion: Boolean, 
     val best = all.flatten().filter { it.score != null }.groupBy { it.label }
         .mapValues { (_, fs) -> fs.mapNotNull { it.score }.let { sc -> if (sc.distinct().size > 1) sc.max() else null } }
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("duplicateComparison")) {
-        Text("Compare files", Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        if (!allowDeletion) Text("Turn on 'Allow deleting media files' in Settings → Libraries to delete from here.",
+        Text(t("Compare files"), Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        if (!allowDeletion) Text(t("Turn on 'Allow deleting media files' in Settings → Libraries to delete from here."),
             Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = sidePadding), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             files.forEachIndexed { idx, f ->
                 val name = splitPath(f.file.path ?: f.itemTitle).first
                 Column(Modifier.width(260.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)
-                    .semantics { contentDescription = "Duplicate file $name" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    .semantics { contentDescription = t("Duplicate file {name}", "name" to name) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(f.itemTitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     f.file.path?.let { FileName(it) } ?: Text(name, fontWeight = FontWeight.Medium)
                     all[idx].forEach { fact ->
                         val better = fact.score != null && best[fact.label] != null && fact.score == best[fact.label]
-                        Row(Modifier.fillMaxWidth().semantics { if (better) contentDescription = "Better ${fact.label}: ${fact.text}" }) {
+                        Row(Modifier.fillMaxWidth().semantics { if (better) contentDescription = t("Better {label}: {value}", "label" to fact.label, "value" to fact.text) }) {
                             Text(fact.label, Modifier.width(84.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(fact.text, style = MaterialTheme.typography.bodySmall, color = if (better) Gold else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = if (better) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
-                    if (allowDeletion) OutlinedButton({ onDelete(f) }, Modifier.padding(top = 6.dp).focusRing().semantics { contentDescription = "Delete $name" },
-                        enabled = files.size > 1) { Text("Delete…", color = if (files.size > 1) MaterialTheme.colorScheme.error else Color.Unspecified) }
+                    if (allowDeletion) OutlinedButton({ onDelete(f) }, Modifier.padding(top = 6.dp).focusRing().semantics { contentDescription = t("Delete {name}", "name" to name) },
+                        enabled = files.size > 1) { Text(t("Delete…"), color = if (files.size > 1) MaterialTheme.colorScheme.error else Color.Unspecified) }
                 }
             }
         }

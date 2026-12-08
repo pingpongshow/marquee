@@ -33,8 +33,8 @@ class VodFiltersTest {
     }
 
     @Test fun startErrors() {
-        assertTrue(vodStartError(ServerException("x", 502), "episode").startsWith("The source couldn't play this episode"))
-        assertTrue(vodStartError(ServerException("x", 503), "movie").startsWith("The source is busy"))
-        assertEquals("boom", vodStartError(RuntimeException("boom"), "movie"))
+        assertTrue(vodStartError(ServerException("x", 502), episode = true).startsWith("The source couldn't play this episode"))
+        assertTrue(vodStartError(ServerException("x", 503), episode = false).startsWith("The source is busy"))
+        assertEquals("boom", vodStartError(RuntimeException("boom"), episode = false))
     }
 }

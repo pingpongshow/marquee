@@ -64,6 +64,10 @@ import app.marquee.api.models.MeUpdate
 import app.marquee.api.models.ServerSettingsUpdate
 import app.marquee.api.models.User
 import app.marquee.api.models.UserRestrictions
+import app.marquee.i18n.I18n
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -84,16 +88,55 @@ fun TrailersPreference(focusFirst: Boolean = false) {
     var error by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Play trailers before movies")
-            Text("When the server has cinema trailers on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Play trailers before movies"))
+            Text(t("When the server has cinema trailers on"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
         Switch(on, { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { marquee.auth.updateMe(MeUpdate(preferences = u.preferences.copy(cinemaTrailers = v))) } }
-                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, "Couldn't save") }
+                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, t("Couldn't save")) }
             }
-        }, Modifier.focusRing().initialFocus(focusFirst).semantics { contentDescription = "Play trailers before movies" })
+        }, Modifier.focusRing().initialFocus(focusFirst).semantics { contentDescription = t("Play trailers before movies") })
+    }
+}
+
+/**
+ * The language of every Marquee app this person signs in to (preferences.language), or the
+ * device's when none is chosen. Choosing one also makes it their audio and subtitle language.
+ */
+@Composable
+fun LanguagePreference(focusFirst: Boolean = false) {
+    val marquee = LocalMarquee.current
+    val me by marquee.me.collectAsState()
+    val scope = rememberCoroutineScope()
+    val u = me ?: return
+    val chosen = u.preferences.language.orEmpty()
+    var open by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val device = t("Device language ({language})", "language" to (I18n.languages.firstOrNull { it.tag == I18n.deviceLanguage() }?.name ?: "English"))
+    val label = I18n.languages.firstOrNull { it.tag == chosen }?.name ?: device
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(t("Language"))
+            Text(t("The language of every Marquee app you sign in to. Choosing one also makes it your audio and subtitle language."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+        Box {
+            OutlinedButton(onClick = { open = true }, Modifier.focusRing().initialFocus(focusFirst).semantics { contentDescription = t("Language: {language}", "language" to label) }) { Text(label) }
+            DropdownMenu(open, { open = false }) {
+                (listOf("" to device) + I18n.languages.map { it.tag to it.name }).forEach { (tag, name) ->
+                    DropdownMenuItem(text = { Text(name, fontWeight = if (tag == chosen) FontWeight.Bold else null) }, onClick = {
+                        open = false
+                        if (tag == chosen) return@DropdownMenuItem
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { marquee.auth.updateMe(MeUpdate(preferences = u.preferences.copy(language = tag))) } }
+                                .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, t("Couldn't save")) }
+                        }
+                    })
+                }
+            }
+        }
     }
 }
 
@@ -108,16 +151,16 @@ fun NightModePreference() {
     var error by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Night mode by default")
+            Text(t("Night mode by default"))
             Text(NIGHT_MODE_HELP, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
         Switch(on, { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { marquee.auth.updateMe(MeUpdate(preferences = u.preferences.copy(nightMode = v))) } }
-                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, "Couldn't save") }
+                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, t("Couldn't save")) }
             }
-        }, Modifier.focusRing().semantics { contentDescription = "Night mode by default" })
+        }, Modifier.focusRing().semantics { contentDescription = t("Night mode by default") })
     }
 }
 
@@ -134,16 +177,16 @@ fun RatingPromptPreference() {
     var error by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Ask me to rate after watching")
-            Text("When a movie or episode ends", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Ask me to rate after watching"))
+            Text(t("When a movie or episode ends"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
         Switch(on, { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { marquee.auth.updateMe(MeUpdate(preferences = u.preferences.copy(ratingPrompt = v))) } }
-                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, "Couldn't save") }
+                    .onSuccess { marquee.updated(it); error = null }.onFailure { error = serverMessage(it, t("Couldn't save")) }
             }
-        }, Modifier.focusRing().semantics { contentDescription = "Ask me to rate after watching" })
+        }, Modifier.focusRing().semantics { contentDescription = t("Ask me to rate after watching") })
     }
 }
 
@@ -191,7 +234,7 @@ fun ServerSettingsScreen() {
                     bazarrUrl = i.bazarrUrl.orEmpty(); bazarrKeySet = i.bazarrApiKeySet == true
                 }
                 loaded = true
-            }.onFailure { status = "Couldn't load the settings: ${serverMessage(it)}" }
+            }.onFailure { status = t("Couldn't load the settings: {error}", "error" to serverMessage(it)) }
     }
     fun saveIntegrations() {
         scope.launch {
@@ -204,8 +247,8 @@ fun ServerSettingsScreen() {
                     seerrKey = ""; bazarrKey = ""
                     seerrKeySet = st.integrations?.seerrApiKeySet == true
                     bazarrKeySet = st.integrations?.bazarrApiKeySet == true
-                    "Saved."
-                }, { "Couldn't save: ${serverMessage(it)}" })
+                    t("Saved.")
+                }, { t("Couldn't save: {error}", "error" to serverMessage(it)) })
         }
     }
     // The picked pre-roll's title.
@@ -226,7 +269,7 @@ fun ServerSettingsScreen() {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.settings.updateSettings(ServerSettingsUpdate(library = app.marquee.api.models.LibraryGlobalSettings(allowMediaDeletion = on))) } }
                 .onSuccess { library = it.library; libraryStatus = null }
-                .onFailure { library = l; libraryStatus = "Couldn't save: ${serverMessage(it)}" }
+                .onFailure { library = l; libraryStatus = t("Couldn't save: {error}", "error" to serverMessage(it)) }
         }
     }
     fun setRatingPrompt(on: Boolean) {
@@ -235,56 +278,56 @@ fun ServerSettingsScreen() {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.settings.updateSettings(ServerSettingsUpdate(general = app.marquee.api.models.GeneralSettings(ratingPrompt = on))) } }
                 .onSuccess { ratingPrompt = it.general.ratingPrompt == true; generalStatus = null; marquee.refreshInfo() }
-                .onFailure { ratingPrompt = before; generalStatus = "Couldn't save: ${serverMessage(it)}" }
+                .onFailure { ratingPrompt = before; generalStatus = t("Couldn't save: {error}", "error" to serverMessage(it)) }
         }
     }
     fun save() {
         scope.launch {
             status = withContext(Dispatchers.IO) {
                 runCatching { marquee.settings.updateSettings(ServerSettingsUpdate(cinema = CinemaSettings(trailers, prerollId ?: 0))) }
-            }.fold({ "Saved." }, { "Couldn't save: ${serverMessage(it)}" })
+            }.fold({ t("Saved.") }, { t("Couldn't save: {error}", "error" to serverMessage(it)) })
         }
     }
 
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { Text("Server settings", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-        item { SectionTitle("General") }
+        item { Text(t("Server settings"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { SectionTitle(t("General")) }
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Ask people to rate movies and episodes when they finish them")
-                        Text("Each person can turn this off in their settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Ask people to rate movies and episodes when they finish them"))
+                        Text(t("Each person can turn this off in their settings."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(ratingPrompt == true, ::setRatingPrompt, Modifier.focusRing().semantics { contentDescription = "Ask people to rate movies and episodes when they finish them" },
+                    Switch(ratingPrompt == true, ::setRatingPrompt, Modifier.focusRing().semantics { contentDescription = t("Ask people to rate movies and episodes when they finish them") },
                         enabled = ratingPrompt != null)
                 }
                 generalStatus?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
-        item { SectionTitle("Cinema trailers") }
+        item { SectionTitle(t("Cinema trailers")) }
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Before a movie played from the start, play trailers of other movies in the library, then an optional pre-roll video. Each person can turn this off in their settings.",
+                Text(t("Before a movie played from the start, play trailers of other movies in the library, then an optional pre-roll video. Each person can turn this off in their settings."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Trailers", Modifier.weight(1f))
+                    Text(t("Trailers"), Modifier.weight(1f))
                     IconButton({ trailers = (trailers - 1).coerceAtLeast(0) }, Modifier.focusRing().initialFocus(marquee.isTv), enabled = loaded && trailers > 0) {
-                        Icon(Icons.Filled.Remove, "Fewer trailers")
+                        Icon(Icons.Filled.Remove, t("Fewer trailers"))
                     }
-                    Text(if (trailers == 0) "Off" else "$trailers", Modifier.semantics { contentDescription = "Trailers: ${if (trailers == 0) "Off" else trailers}" },
+                    Text(if (trailers == 0) t("Off") else "$trailers", Modifier.semantics { contentDescription = if (trailers == 0) t("Trailers: Off") else t("Trailers: {count}", "count" to trailers) },
                         fontWeight = FontWeight.SemiBold)
-                    IconButton({ trailers = (trailers + 1).coerceAtMost(5) }, Modifier.focusRing(), enabled = loaded && trailers < 5) { Icon(Icons.Filled.Add, "More trailers") }
+                    IconButton({ trailers = (trailers + 1).coerceAtMost(5) }, Modifier.focusRing(), enabled = loaded && trailers < 5) { Icon(Icons.Filled.Add, t("More trailers")) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Pre-roll")
-                        Text(prerollId?.let { id -> preroll?.let { "${it.title} (#$id)" } ?: "#$id" } ?: "None",
+                        Text(t("Pre-roll"))
+                        Text(prerollId?.let { id -> preroll?.let { "${it.title} (#$id)" } ?: "#$id" } ?: t("None"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (prerollId != null) TextButton({ prerollId = null }, Modifier.focusRing()) { Text("Clear") }
+                    if (prerollId != null) TextButton({ prerollId = null }, Modifier.focusRing()) { Text(t("Clear")) }
                 }
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Find a video for the pre-roll") })
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Find a video for the pre-roll")) })
             }
         }
         items(results, key = { "r" + it.id }) { r ->
@@ -292,29 +335,29 @@ fun ServerSettingsScreen() {
                 headlineContent = { Text(r.title) },
                 supportingContent = { Text(subtitleFor(r)) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                modifier = Modifier.focusCard({ prerollId = r.id; query = "" }).semantics { contentDescription = "Use ${r.title} as the pre-roll" },
+                modifier = Modifier.focusCard({ prerollId = r.id; query = "" }).semantics { contentDescription = t("Use {title} as the pre-roll", "title" to r.title) },
             )
         }
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(idText, { idText = it.filter(Char::isDigit) }, Modifier.weight(1f), singleLine = true, label = { Text("Or an item id") })
-                    OutlinedButton({ idText.toLongOrNull()?.let { prerollId = it; idText = "" } }, Modifier.focusRing(), enabled = idText.isNotEmpty()) { Text("Use") }
+                    OutlinedTextField(idText, { idText = it.filter(Char::isDigit) }, Modifier.weight(1f), singleLine = true, label = { Text(t("Or an item id")) })
+                    OutlinedButton({ idText.toLongOrNull()?.let { prerollId = it; idText = "" } }, Modifier.focusRing(), enabled = idText.isNotEmpty()) { Text(t("Use")) }
                 }
-                Button(::save, Modifier.focusRing(), enabled = loaded) { Text("Save") }
-                status?.let { Text(it, color = if (it == "Saved.") Gold else MaterialTheme.colorScheme.error) }
+                Button(::save, Modifier.focusRing(), enabled = loaded) { Text(t("Save")) }
+                status?.let { Text(it, color = if (it == t("Saved.")) Gold else MaterialTheme.colorScheme.error) }
             }
         }
-        item { SectionTitle("Libraries") }
+        item { SectionTitle(t("Libraries")) }
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Allow deleting media files")
-                        Text("Lets admins delete media files from Library Health. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good when the daily Empty media trash task runs.",
+                        Text(t("Allow deleting media files"))
+                        Text(t("Lets admins delete media files from Library Health. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good when the daily Empty media trash task runs."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(library?.allowMediaDeletion == true, ::setDeletion, Modifier.focusRing().semantics { contentDescription = "Allow deleting media files" },
+                    Switch(library?.allowMediaDeletion == true, ::setDeletion, Modifier.focusRing().semantics { contentDescription = t("Allow deleting media files") },
                         enabled = library != null)
                 }
                 libraryStatus?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -322,38 +365,38 @@ fun ServerSettingsScreen() {
         }
         item { SectionTitle("VOD") }
         item { VodAdminSection() }
-        item { SectionTitle("Integrations") }
+        item { SectionTitle(t("Integrations")) }
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Seerr for requests, and Bazarr for subtitles (META-12). API keys are never shown; leave a key empty to keep it.",
+                Text(t("Seerr for requests, and Bazarr for subtitles. API keys are never shown; leave a key empty to keep it."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Seerr", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(seerrUrl, { seerrUrl = it }, Modifier.fillMaxWidth().semantics { testTag = "seerrUrl" }, singleLine = true, label = { Text("Seerr URL") })
-                OutlinedTextField(seerrKey, { seerrKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Seerr API key") },
-                    placeholder = { Text(if (seerrKeySet) "set" else "not set") },
+                OutlinedTextField(seerrUrl, { seerrUrl = it }, Modifier.fillMaxWidth().semantics { testTag = "seerrUrl" }, singleLine = true, label = { Text(t("Seerr URL")) })
+                OutlinedTextField(seerrKey, { seerrKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Seerr API key")) },
+                    placeholder = { Text(if (seerrKeySet) t("set") else t("not set")) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 Text("Bazarr", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(bazarrUrl, { bazarrUrl = it }, Modifier.fillMaxWidth().semantics { testTag = "bazarrUrl" }, singleLine = true,
-                    label = { Text("Bazarr URL") }, placeholder = { Text("http://192.168.1.10:6767") })
+                    label = { Text(t("Bazarr URL")) }, placeholder = { Text("http://192.168.1.10:6767") })
                 OutlinedTextField(bazarrKey, { bazarrKey = it }, Modifier.fillMaxWidth().semantics { testTag = "bazarrKey" }, singleLine = true,
-                    label = { Text("Bazarr API key") }, placeholder = { Text(if (bazarrKeySet) "set" else "not set") },
-                    supportingText = { Text(if (bazarrKeySet) "Key: set" else "Key: not set") },
+                    label = { Text(t("Bazarr API key")) }, placeholder = { Text(if (bazarrKeySet) t("set") else t("not set")) },
+                    supportingText = { Text(if (bazarrKeySet) t("Key: set") else t("Key: not set")) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                Button(::saveIntegrations, Modifier.focusRing(), enabled = loaded) { Text("Save integrations") }
-                integrationStatus?.let { Text(it, color = if (it == "Saved.") Gold else MaterialTheme.colorScheme.error) }
+                Button(::saveIntegrations, Modifier.focusRing(), enabled = loaded) { Text(t("Save integrations")) }
+                integrationStatus?.let { Text(it, color = if (it == t("Saved.")) Gold else MaterialTheme.colorScheme.error) }
             }
         }
     }
 }
 
-private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private val dateFormat: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale())
 private fun OffsetDateTime.date(): String = atZoneSameInstant(ZoneId.systemDefault()).format(dateFormat)
 
 /** Where an invite stands: pending, used or expired. */
 fun inviteStatus(i: Invite): String = when {
-    i.usedAt != null -> "Used by ${i.usedBy ?: "someone"}"
-    i.expiresAt?.isBefore(OffsetDateTime.now()) == true -> "Expired"
-    else -> "Pending" + (i.expiresAt?.let { " · expires ${it.date()}" } ?: "")
+    i.usedAt != null -> i.usedBy?.let { t("Used by {name}", "name" to it) } ?: t("Used by someone")
+    i.expiresAt?.isBefore(OffsetDateTime.now()) == true -> t("Expired")
+    else -> i.expiresAt?.let { t("Pending · expires {date}", "date" to it.date()) } ?: t("Pending")
 }
 
 /**
@@ -381,41 +424,41 @@ fun UsersScreen() {
     @Composable
     fun UserRow(u: User) = ListItem(
         headlineContent = { Text(u.displayName) },
-        supportingContent = { Text(listOfNotNull("@${u.username}", "Admin".takeIf { u.isAdmin }, "Managed".takeIf { u.isManaged }).joinToString(" · ")) },
+        supportingContent = { Text(listOfNotNull("@${u.username}", t("Admin").takeIf { u.isAdmin }, t("Managed").takeIf { u.isManaged }).joinToString(" · ")) },
         leadingContent = { Avatar(u.displayName, marquee.absolute(u.avatarUrl), 40) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
     )
 
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { Text("Users", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Users"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         error?.let { e -> item { Text(e, Modifier.padding(horizontal = sidePadding), color = MaterialTheme.colorScheme.error) } }
-        item { SectionTitle("Household") }
+        item { SectionTitle(t("Household")) }
         items(household, key = { "u" + it.id }) { UserRow(it) }
-        item { SectionTitle("Friends") }
+        item { SectionTitle(t("Friends")) }
         if (users != null && friends.isEmpty()) item {
-            Text("No friends yet. Invite someone to share your libraries with them.", Modifier.padding(horizontal = sidePadding),
+            Text(t("No friends yet. Invite someone to share your libraries with them."), Modifier.padding(horizontal = sidePadding),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(friends, key = { "f" + it.id }) { UserRow(it) }
         item {
             Button({ inviting = true }, Modifier.padding(horizontal = sidePadding, vertical = 12.dp).focusRing().initialFocus(marquee.isTv)) {
                 Icon(Icons.Filled.PersonAdd, null)
-                Text("Invite a friend", Modifier.padding(start = 8.dp))
+                Text(t("Invite a friend"), Modifier.padding(start = 8.dp))
             }
         }
-        if (invites.isNotEmpty()) item { SectionTitle("Invites") }
+        if (invites.isNotEmpty()) item { SectionTitle(t("Invites")) }
         items(invites, key = { "i" + it.id }) { i ->
-            val name = i.note?.takeIf { it.isNotBlank() } ?: "Invite"
+            val name = i.note?.takeIf { it.isNotBlank() } ?: t("Invite")
             ListItem(
                 headlineContent = { Text(name) },
-                supportingContent = { Text("${inviteStatus(i)} · created ${i.createdAt.date()}") },
+                supportingContent = { Text(t("{status} · created {date}", "status" to inviteStatus(i), "date" to i.createdAt.date())) },
                 trailingContent = {
                     IconButton({
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { marquee.users.deleteInvite(i.id) } }
                                 .onSuccess { reload++ }.onFailure { error = serverMessage(it) }
                         }
-                    }, Modifier.focusRing()) { Icon(Icons.Filled.Delete, "Delete invite $name") }
+                    }, Modifier.focusRing()) { Icon(Icons.Filled.Delete, t("Delete invite {name}", "name" to name)) }
                 },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -447,33 +490,33 @@ private fun InviteDialog(onDismiss: () -> Unit, onCreated: (InviteCreated) -> Un
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Invite a friend") },
+        title = { Text(t("Invite a friend")) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().semantics { testTag = "inviteNote" }, singleLine = true, label = { Text("Who it's for") })
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().semantics { testTag = "inviteNote" }, singleLine = true, label = { Text(t("Who it's for")) })
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link lasts", Modifier.weight(1f))
-                    IconButton({ days = (days - 1).coerceAtLeast(1) }, Modifier.focusRing()) { Icon(Icons.Filled.Remove, "Fewer days") }
-                    Text(if (days == 1) "1 day" else "$days days", fontWeight = FontWeight.SemiBold)
-                    IconButton({ days = (days + 1).coerceAtMost(90) }, Modifier.focusRing()) { Icon(Icons.Filled.Add, "More days") }
+                    Text(t("Link lasts"), Modifier.weight(1f))
+                    IconButton({ days = (days - 1).coerceAtLeast(1) }, Modifier.focusRing()) { Icon(Icons.Filled.Remove, t("Fewer days")) }
+                    Text(tn("{count} day", "{count} days", days), fontWeight = FontWeight.SemiBold)
+                    IconButton({ days = (days + 1).coerceAtMost(90) }, Modifier.focusRing()) { Icon(Icons.Filled.Add, t("More days")) }
                 }
-                Text("Libraries", fontWeight = FontWeight.SemiBold)
-                CheckRow("All libraries", allLibraries) { allLibraries = it }
+                Text(t("Libraries"), fontWeight = FontWeight.SemiBold)
+                CheckRow(t("All libraries"), allLibraries) { allLibraries = it }
                 if (!allLibraries) libraries.forEach { l ->
                     CheckRow(l.name, l.id in picked) { on -> picked = if (on) picked + l.id else picked - l.id }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Highest rating", Modifier.weight(1f))
+                    Text(t("Highest rating"), Modifier.weight(1f))
                     Box {
-                        OutlinedButton({ ratingMenu = true }, Modifier.focusRing()) { Text(rating?.value ?: "No limit") }
+                        OutlinedButton({ ratingMenu = true }, Modifier.focusRing()) { Text(rating?.value ?: t("No limit")) }
                         DropdownMenu(ratingMenu, { ratingMenu = false }) {
-                            DropdownMenuItem({ Text("No limit") }, { rating = null; ratingMenu = false })
+                            DropdownMenuItem({ Text(t("No limit")) }, { rating = null; ratingMenu = false })
                             ratingLimits.forEach { r -> DropdownMenuItem({ Text(r.value) }, { rating = r; ratingMenu = false }) }
                         }
                     }
                 }
-                SwitchRow("Can stream away from home", remote) { remote = it }
-                SwitchRow("Can request titles", canRequest) { canRequest = it }
+                SwitchRow(t("Can stream away from home"), remote) { remote = it }
+                SwitchRow(t("Can request titles"), canRequest) { canRequest = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -489,12 +532,12 @@ private fun InviteDialog(onDismiss: () -> Unit, onCreated: (InviteCreated) -> Un
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         runCatching { marquee.users.createInvite(InviteCreate(note.trim().ifBlank { null }, days, restrictions)) }
-                    }.onSuccess(onCreated).onFailure { error = serverMessage(it, "Couldn't create the invite") }
+                    }.onSuccess(onCreated).onFailure { error = serverMessage(it, t("Couldn't create the invite")) }
                     busy = false
                 }
-            }, Modifier.focusRing(), enabled = !busy && (allLibraries || picked.isNotEmpty())) { Text("Create invite") }
+            }, Modifier.focusRing(), enabled = !busy && (allLibraries || picked.isNotEmpty())) { Text(t("Create invite")) }
         },
-        dismissButton = { TextButton(onDismiss, Modifier.focusRing()) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
 }
 
@@ -522,12 +565,13 @@ private fun InviteLinkDialog(c: InviteCreated, onDone: () -> Unit) {
     val link = (marquee.baseUrl ?: "") + c.path
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Invite ready") },
+        title = { Text(t("Invite ready")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Send this link${c.invite.note?.takeIf { it.isNotBlank() }?.let { " to $it" } ?: ""}. They choose a username and password, then sign in with them in any Marquee app.")
+                Text(c.invite.note?.takeIf { it.isNotBlank() }?.let { t("Send this link to {name}. They choose a username and password, then sign in with them in any Marquee app.", "name" to it) }
+                    ?: t("Send this link. They choose a username and password, then sign in with them in any Marquee app."))
                 SelectionContainer { Text(link, Modifier.semantics { testTag = "inviteLink" }, color = Gold, fontWeight = FontWeight.SemiBold) }
-                Text("The link must use an address your friend can reach (for example your Tailscale or public address).",
+                Text(t("The link must use an address your friend can reach (for example your Tailscale or public address)."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -535,10 +579,10 @@ private fun InviteLinkDialog(c: InviteCreated, onDone: () -> Unit) {
             // TVs have no share sheet: the link is shown to type in elsewhere.
             if (!marquee.isTv) TextButton({
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "Join me on ${marquee.server?.name ?: "Marquee"}").putExtra(Intent.EXTRA_TEXT, link)
-                context.startActivity(Intent.createChooser(send, "Send invite"))
-            }, Modifier.focusRing()) { Text("Share") }
+                    .putExtra(Intent.EXTRA_SUBJECT, t("Join me on {server}", "server" to (marquee.server?.name ?: "Marquee"))).putExtra(Intent.EXTRA_TEXT, link)
+                context.startActivity(Intent.createChooser(send, t("Send invite")))
+            }, Modifier.focusRing()) { Text(t("Share")) }
         },
-        dismissButton = { TextButton(onDone, Modifier.focusRing()) { Text("Done") } },
+        dismissButton = { TextButton(onDone, Modifier.focusRing()) { Text(t("Done")) } },
     )
 }

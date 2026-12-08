@@ -1,6 +1,8 @@
 package app.marquee.music
 
 import androidx.compose.foundation.layout.Arrangement
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
 import app.marquee.ui.serverMessage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +62,8 @@ fun MoodStyleScreen(nav: NavHostController, libraryId: Long, kind: String, name:
     val scope = rememberCoroutineScope()
     val offline by marquee.offline.collectAsState()
     val isMood = kind == "mood"
+    // A mood is one of Discover's, shown in the app's language; a style is the library's own.
+    val shown = if (isMood) t(name) else name
     val req = if (isMood) RadioRequest(RadioRequest.Seed.MOOD, value = name.lowercase(), libraryId = libraryId, limit = 30)
     else RadioRequest(RadioRequest.Seed.GENRE, value = name, libraryId = libraryId, limit = 30)
     var error by remember { mutableStateOf<String?>(null) }
@@ -79,37 +83,37 @@ fun MoodStyleScreen(nav: NavHostController, libraryId: Long, kind: String, name:
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (isMood) "MOOD" else "STYLE", style = MaterialTheme.typography.labelMedium, color = Gold)
-                Text(name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text((if (isMood) t("Mood") else t("Style")).uppercase(appLocale()), style = MaterialTheme.typography.labelMedium, color = Gold)
+                Text(shown, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Button({
                     scope.launch {
                         runCatching { music.startRadio(req) }.onFailure { error = serverMessage(it) }
                     }
-                }, Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.Radio, null); Text("Play $name Radio") }
+                }, Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.Radio, null); Text(t("Play {name} Radio", "name" to shown)) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
         if (albums.isNotEmpty()) item {
-            Shelf(if (isMood) "Albums with this feel" else "Albums", albums, sidePadding) { _, a ->
+            Shelf(if (isMood) t("Albums with this feel") else t("Albums"), albums, sidePadding) { _, a ->
                 PosterCard(a, marquee.imageUrl(a.images?.poster, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, a) })
             }
         }
         val list = tracks
         if (list == null) item { CircularProgressIndicator(Modifier.padding(sidePadding)) }
         else {
-            item { Text("Tracks", Modifier.padding(horizontal = sidePadding), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+            item { Text(t("Tracks"), Modifier.padding(horizontal = sidePadding), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            itemsIndexed(list, key = { _, track -> track.id }) { i, track ->
                 // TV: Right from the row reaches its note (gone while offline, so there's nothing to reach).
                 val inRow = rememberInRowFocus()
-                Row(Modifier.fillMaxWidth().then(if (offline) Modifier else Modifier.rowFocus(inRow)).focusCard({ music.play(list, i, source = name, context = context) }).padding(horizontal = sidePadding, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().then(if (offline) Modifier else Modifier.rowFocus(inRow)).focusCard({ music.play(list, i, source = shown, context = context) }).padding(horizontal = sidePadding, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}", Modifier.width(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Column(Modifier.weight(1f)) {
-                        Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(t.artistCredit ?: t.grandparentTitle, t.parentTitle).joinToString(" · "), maxLines = 1,
+                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(track.artistCredit ?: track.grandparentTitle, track.parentTitle).joinToString(" · "), maxLines = 1,
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TrackRadioButton(t, Modifier.inRowFirst(inRow))
+                    TrackRadioButton(track, Modifier.inRowFirst(inRow))
                 }
             }
         }

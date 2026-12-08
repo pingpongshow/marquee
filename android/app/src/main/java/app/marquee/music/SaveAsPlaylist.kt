@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import app.marquee.api.models.Playlist
 import app.marquee.api.models.PlaylistCreate
 import app.marquee.api.models.PlaylistKind
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import app.marquee.ui.LocalMarquee
 import app.marquee.ui.focusRing
 import app.marquee.ui.serverMessage
@@ -32,7 +35,7 @@ private const val MAX_TRACKS = 500
 
 /** The title a saved queue gets by default: the station or mix's name, else "Queue – <date>". */
 fun defaultPlaylistTitle(source: String?): String = source?.takeIf { it.isNotBlank() }
-    ?: ("Queue – " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)))
+    ?: t("Queue – {date}", "date" to java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(appLocale())))
 
 /**
  * Save as playlist: names a new audio playlist (pre-filled with [defaultTitle]) and makes it from
@@ -58,16 +61,16 @@ fun SaveAsPlaylistDialog(defaultTitle: String, trackIds: List<Long>, onDone: (Pl
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onDone(null) },
-        title = { Text("Save as playlist") },
+        title = { Text(t("Save as playlist")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (ids.size == 1) "1 track" else "${ids.size} tracks", style = MaterialTheme.typography.bodySmall,
+                Text(tn("{count} track", "{count} tracks", ids.size), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("playlistTitle"), singleLine = true, label = { Text("Playlist name") })
+                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("playlistTitle"), singleLine = true, label = { Text(t("Playlist name")) })
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(::save, Modifier.focusRing(), enabled = !busy && title.isNotBlank() && ids.isNotEmpty()) { Text("Save") } },
-        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing(), enabled = !busy) { Text("Cancel") } },
+        confirmButton = { TextButton(::save, Modifier.focusRing(), enabled = !busy && title.isNotBlank() && ids.isNotEmpty()) { Text(t("Save")) } },
+        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing(), enabled = !busy) { Text(t("Cancel")) } },
     )
 }

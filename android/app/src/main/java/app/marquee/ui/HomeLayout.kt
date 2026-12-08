@@ -1,5 +1,6 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,7 @@ fun EditHomeScreen(nav: NavHostController) {
         val n = ++latest
         scope.launch {
             saving.withLock { runCatching { HomeRows.save(marquee, next) } }
-                .onSuccess { if (n == latest) { rows = it; error = null } }.onFailure { error = serverMessage(it, "Couldn't save") }
+                .onSuccess { if (n == latest) { rows = it; error = null } }.onFailure { error = serverMessage(it, t("Couldn't save")) }
         }
     }
     fun move(i: Int, by: Int) {
@@ -125,16 +126,16 @@ fun EditHomeScreen(nav: NavHostController) {
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
         item {
             Row(Modifier.padding(horizontal = sidePadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Edit Home", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(t("Edit Home"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 OutlinedButton({
                     val n = ++latest
                     scope.launch {
                         saving.withLock { runCatching { withContext(Dispatchers.IO) { marquee.hubs.setHomeLayout(HomeLayout(emptyList())).rows } } }
                             .onSuccess { if (n == latest) rows = it }.onFailure { error = serverMessage(it) }
                     }
-                }, Modifier.focusRing()) { Text("Reset") }
+                }, Modifier.focusRing()) { Text(t("Reset")) }
             }
-            Text("Choose the order of your Home rows and hide the ones you don't use. Pin collections and playlists from their pages.",
+            Text(t("Choose the order of your Home rows and hide the ones you don't use. Pin collections and playlists from their pages."),
                 Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, Modifier.padding(horizontal = sidePadding), color = MaterialTheme.colorScheme.error) }
         }
@@ -144,25 +145,25 @@ fun EditHomeScreen(nav: NavHostController) {
             val title = r.title ?: r.id
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = sidePadding - 4.dp, vertical = 2.dp)
-                    .semantics(mergeDescendants = false) { stateDescription = if (hidden) "Hidden" else "Shown" },
+                    .semantics(mergeDescendants = false) { stateDescription = if (hidden) t("Hidden") else t("Shown") },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (r.pinned == true) Icon(Icons.Filled.PushPin, "Pinned", Modifier.padding(start = 4.dp, end = 8.dp), tint = Gold)
+                if (r.pinned == true) Icon(Icons.Filled.PushPin, t("Pinned"), Modifier.padding(start = 4.dp, end = 8.dp), tint = Gold)
                 Text(title, Modifier.weight(1f).padding(start = 4.dp), fontWeight = FontWeight.Medium,
                     color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                IconButton({ move(i, -1) }, Modifier.focusRing().initialFocus(marquee.isTv && i == 0), enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Move $title up") }
-                IconButton({ move(i, 1) }, Modifier.focusRing(), enabled = i < list.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, "Move $title down") }
+                IconButton({ move(i, -1) }, Modifier.focusRing().initialFocus(marquee.isTv && i == 0), enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, t("Move {title} up", "title" to title)) }
+                IconButton({ move(i, 1) }, Modifier.focusRing(), enabled = i < list.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, t("Move {title} down", "title" to title)) }
                 IconButton({ commit(list.map { if (it.id == r.id) it.copy(hidden = !hidden) else it }) }, Modifier.focusRing()) {
-                    Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (hidden) "Show $title" else "Hide $title",
+                    Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (hidden) t("Show {title}", "title" to title) else t("Hide {title}", "title" to title),
                         tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
                 }
-                if (r.pinned == true) IconButton({ commit(list.filter { it.id != r.id }) }, Modifier.focusRing()) { Icon(Icons.Filled.Close, "Unpin $title") }
+                if (r.pinned == true) IconButton({ commit(list.filter { it.id != r.id }) }, Modifier.focusRing()) { Icon(Icons.Filled.Close, t("Unpin {title}", "title" to title)) }
             }
             HorizontalDivider()
         }
         item {
             Column(Modifier.padding(sidePadding)) {
-                OutlinedButton({ nav.popBackStack() }, Modifier.focusRing()) { Text("Done") }
+                OutlinedButton({ nav.popBackStack() }, Modifier.focusRing()) { Text(t("Done")) }
             }
         }
     }
@@ -191,9 +192,9 @@ fun PinToHomeButton(rowId: String) {
                 busy = false
             }
         },
-        Modifier.focusRing().semantics { contentDescription = if (on) "Unpin from Home" else "Pin to Home" },
+        Modifier.focusRing().semantics { contentDescription = if (on) t("Unpin from Home") else t("Pin to Home") },
     ) {
         Icon(if (on) Icons.Filled.PushPin else Icons.Outlined.PushPin, null)
-        Text(if (on) "Unpin from Home" else "Pin to Home", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+        Text(if (on) t("Unpin from Home") else t("Pin to Home"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
     }
 }

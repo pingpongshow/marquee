@@ -1,5 +1,8 @@
 package app.marquee.ui
 
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,12 +40,12 @@ fun StatsScreen(nav: androidx.navigation.NavHostController? = null) {
         value = withContext(Dispatchers.IO) { runCatching { marquee.activity.getStats(days, null, 10) } }
     }
     LazyColumn(contentPadding = PaddingValues(sidePadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Your Stats", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Your Stats"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         // Your Year in Music (MUSIC-22), once there's a year of listening.
         if (nav != null) item { app.marquee.music.YearInMusicCard(nav) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(7 to "7 days", 30 to "30 days", 365 to "Year", 0 to "All time").forEach { (d, label) ->
+                listOf(7 to tn("{count} day", "{count} days", 7), 30 to tn("{count} day", "{count} days", 30), 365 to t("Year"), 0 to t("All time")).forEach { (d, label) ->
                     FilterChip(days == d, { days = d }, { Text(label) }, Modifier.focusRing(RoundedCornerShape(8.dp)).initialFocus(marquee.isTv && d == 30))
                 }
             }
@@ -50,30 +53,30 @@ fun StatsScreen(nav: androidx.navigation.NavHostController? = null) {
         val s = stats
         when {
             s == null -> item { CircularProgressIndicator() }
-            s.isFailure -> item { Text(s.exceptionOrNull()?.let { serverMessage(it) } ?: "Couldn't load", color = MaterialTheme.colorScheme.error) }
+            s.isFailure -> item { Text(s.exceptionOrNull()?.let { serverMessage(it) } ?: t("Couldn't load"), color = MaterialTheme.colorScheme.error) }
             else -> {
                 val st = s.getOrThrow()
-                if (st.plays == 0) item { Text("Nothing played in this period.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (st.plays == 0) item { Text(t("Nothing played in this period."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Figure("Plays", st.plays.toString())
-                            Figure("Watched", hours(st.videoHours))
-                            Figure("Listened", hours(st.musicHours))
+                            Figure(t("Plays"), st.plays.toString())
+                            Figure(t("Watched"), hours(st.videoHours))
+                            Figure(t("Listened"), hours(st.musicHours))
                         }
                     }
-                    top("Top artists", st.artists)
-                    top("Top albums", st.albums)
-                    top("Top tracks", st.tracks, radio = true)
-                    top("Top movies", st.movies)
-                    top("Top shows", st.shows)
+                    top(t("Top artists"), st.artists)
+                    top(t("Top albums"), st.albums)
+                    top(t("Top tracks"), st.tracks, radio = true)
+                    top(t("Top movies"), st.movies)
+                    top(t("Top shows"), st.shows)
                 }
             }
         }
     }
 }
 
-private fun hours(h: Double) = if (h < 1) "${(h * 60).toInt()} min" else "%.1f h".format(h)
+private fun hours(h: Double) = if (h < 1) tn("{count} min", "{count} min", (h * 60).toInt()) else t("{hours} h", "hours" to String.format(appLocale(), "%.1f", h))
 
 @Composable
 private fun Figure(label: String, value: String) {
@@ -91,7 +94,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.top(title: String, li
             Text("${i + 1}", Modifier.width(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(c.title, Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (radio) c.id?.let { app.marquee.music.TrackRadioButton(it) }
-            Text(if (c.plays == 1) "1 play" else "${c.plays} plays", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tn("{count} play", "{count} plays", c.plays), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

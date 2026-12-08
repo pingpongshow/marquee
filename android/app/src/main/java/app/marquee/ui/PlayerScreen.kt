@@ -104,10 +104,16 @@ import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
 import app.marquee.api.models.Marker
 import app.marquee.api.models.MediaStream
+import app.marquee.api.models.PlaybackDecision
 import app.marquee.api.models.PlaybackProgress
 import app.marquee.api.models.PlaybackRequest
 import app.marquee.api.models.PlaybackSession
 import app.marquee.core.AndroidProfile
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.languageName
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +131,7 @@ private data class Choice(val fileId: Long? = null, val audio: Long? = null, val
     val subOffset: Int? = null, val audioOffset: Int? = null, val nightMode: Boolean? = null) : java.io.Serializable // saved with the screen
 
 /** What night mode (dialogue boost) does, under its switches. */
-const val NIGHT_MODE_HELP = "Quieter loud scenes, clearer dialogue"
+val NIGHT_MODE_HELP: String get() = t("Quieter loud scenes, clearer dialogue")
 
 /**
  * Whether the player's Night mode switch shows on: the viewer's choice in this player, else
@@ -135,14 +141,14 @@ internal fun nightModeOn(chosen: Boolean?, session: Boolean?, preference: Boolea
 
 /** Quality caps offered in the player (kbps; null = no cap). */
 private val qualities = listOf<Pair<String, Int?>>(
-    "Original" to null, "20 Mbps 1080p" to 20_000, "12 Mbps 1080p" to 12_000, "8 Mbps 1080p" to 8_000,
+    tk("Original") to null, "20 Mbps 1080p" to 20_000, "12 Mbps 1080p" to 12_000, "8 Mbps 1080p" to 8_000,
     "4 Mbps 720p" to 4_000, "2 Mbps 720p" to 2_000, "1 Mbps 480p" to 1_000,
 )
 
 /** Playback speeds offered in the player (PLAY-19). */
 internal val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
-internal fun speedLabel(s: Float) = (if (s == s.toInt().toFloat()) s.toInt().toString() else s.toString()) + "×"
+internal fun speedLabel(s: Float) = java.text.NumberFormat.getInstance(appLocale()).format(s.toDouble()) + "×"
 
 /** ExoPlayer's errors for a decoder that can't be set up for a video, or fails on it. */
 private val DECODER_ERRORS = androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
@@ -310,7 +316,7 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
                 val limit = app.marquee.core.TimeLimitRules.reason(e)
                 if (limit != null) timeUp(limit)
                 else if (onDemandRoute != null) playOnDemand(nav, context, onDemandRoute)
-                else error = serverMessage(e, "Couldn't start playback")
+                else error = serverMessage(e, t("Couldn't start playback"))
             }
     }
 
@@ -491,7 +497,7 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
                     return
                 }
                 if (onDemandRoute != null) { playOnDemand(nav, context, onDemandRoute); return }
-                error = "This video can't be played on this device (${e.errorCodeName})."
+                error = t("This video can't be played on this device ({error}).", "error" to e.errorCodeName)
             }
         }
         player.addListener(listener)
@@ -568,8 +574,8 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .semantics {
-                contentDescription = "Video player"
-                stateDescription = if (playing) "Playing" else "Paused"
+                contentDescription = t("Video player")
+                stateDescription = if (playing) t("Playing") else t("Paused")
                 // Where it is, in seconds (for TalkBack and the UI tests).
                 progressBarRangeInfo = ProgressBarRangeInfo((position / 1000f), 0f..(duration / 1000f).coerceAtLeast(1f))
             }
@@ -617,33 +623,33 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)))) {
                 // Top: back, title, settings.
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ nav.popBackStack() }, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close player", tint = Color.White) }
+                    IconButton({ nav.popBackStack() }, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Close player"), tint = Color.White) }
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         val d = detail
                         if (d?.type == ItemType.EPISODE) Text(d.grandparentTitle ?: "", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
-                        Text(d?.let { if (it.type == ItemType.EPISODE) listOfNotNull(it.parentTitle, it.index?.let { i -> "E$i" }, it.title).joinToString(" · ") else it.title } ?: "",
+                        Text(d?.let { if (it.type == ItemType.EPISODE) listOfNotNull(it.parentTitle, it.index?.let { i -> t("E{episode}", "episode" to i) }, it.title).joinToString(" · ") else it.title } ?: "",
                             color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // Thumbs up and down on the film, or an episode's show (USER-21): they steer what's suggested.
                     if (roll < 0) detail?.let { VideoThumbs(it) }
                     if (local == null && roll < 0) IconButton({ if (group == null) together.start() else groupPanel = true; poke() }, Modifier.focusRing()) {
                         val g = group
-                        if (g == null) Icon(Icons.Filled.Groups, "Watch together", tint = Color.White)
+                        if (g == null) Icon(Icons.Filled.Groups, t("Watch together"), tint = Color.White)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Groups, "Watching together", tint = Gold)
+                            Icon(Icons.Filled.Groups, t("Watching together"), tint = Gold)
                             Text("${g.members.size}", color = Gold, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     if (local == null && roll < 0) CastButton(onOpenChange = { menuOpen = it; poke() })
-                    if (local == null && roll < 0) IconButton({ settings = true; poke() }, Modifier.focusRing()) { Icon(Icons.Filled.Settings, "Playback settings", tint = Color.White) }
+                    if (local == null && roll < 0) IconButton({ settings = true; poke() }, Modifier.focusRing()) { Icon(Icons.Filled.Settings, t("Playback settings"), tint = Color.White) }
                 }
                 // Middle: back 10, play/pause, forward 30.
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ player.seekBack(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, "Back 10 seconds", Modifier.size(36.dp), tint = Color.White) }
+                    IconButton({ player.seekBack(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, t("Back 10 seconds"), Modifier.size(36.dp), tint = Color.White) }
                     IconButton({ if (player.isPlaying) player.pause() else player.play(); poke() }, Modifier.focusRing().size(76.dp).initialFocus(marquee.isTv)) {
-                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(56.dp), tint = Color.White)
+                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) t("Pause") else t("Play"), Modifier.size(56.dp), tint = Color.White)
                     }
-                    IconButton({ player.seekForward(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, "Forward 30 seconds", Modifier.size(36.dp), tint = Color.White) }
+                    IconButton({ player.seekForward(); poke() }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, t("Forward 30 seconds"), Modifier.size(36.dp), tint = Color.White) }
                 }
                 // Bottom: the scrubber.
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -656,7 +662,7 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
         if (marker != null) Button(
             onClick = { player.seekTo(marker.endMs + 500) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = if (controls) 96.dp else 32.dp, end = 32.dp).focusRing(),
-        ) { Text(if (marker.kind == Marker.Kind.CREDITS) "Skip Credits" else "Skip Intro") }
+        ) { Text(if (marker.kind == Marker.Kind.CREDITS) t("Skip Credits") else t("Skip Intro")) }
 
         // The trailer playing, and the way past it (PLAY-18).
         rolls.getOrNull(roll)?.let { r ->
@@ -665,10 +671,10 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
                     .background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Trailer · ${r.parentTitle ?: r.title}", color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(t("Trailer · {title}", "title" to (r.parentTitle ?: r.title)), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 280.dp))
-                TextButton({ nextRoll() }, Modifier.focusRing()) { Text("Skip", color = Gold) }
-                Button({ startFeature() }, Modifier.focusRing()) { Text("Skip all") }
+                TextButton({ nextRoll() }, Modifier.focusRing()) { Text(t("Skip"), color = Gold) }
+                Button({ startFeature() }, Modifier.focusRing()) { Text(t("Skip all")) }
             }
         }
 
@@ -692,16 +698,16 @@ fun PlayerScreen(nav: NavHostController, itemId: Long, startMs: Long?, groupId: 
         val g = group
         if (groupPanel && g != null) androidx.compose.material3.AlertDialog(
             onDismissRequest = { groupPanel = false },
-            title = { Text("Watching together") },
+            title = { Text(t("Watching together")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Play, pause and seeking are shared. Others join from Home.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    g.members.forEach { m -> Text("• ${m.name}${if (m.buffering) " (loading)" else ""}") }
+                    Text(t("Play, pause and seeking are shared. Others join from Home."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    g.members.forEach { m -> Text(if (m.buffering) t("• {name} (loading)", "name" to m.name) else "• ${m.name}") }
                     if (g.lastBy != null && g.lastAction != null) Text("${g.lastBy}: ${g.lastAction}", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton({ together.leave(); groupPanel = false }, Modifier.focusRing()) { Text("Leave the group") } },
-            dismissButton = { TextButton({ groupPanel = false }, Modifier.focusRing()) { Text("Close") } },
+            confirmButton = { TextButton({ together.leave(); groupPanel = false }, Modifier.focusRing()) { Text(t("Leave the group")) } },
+            dismissButton = { TextButton({ groupPanel = false }, Modifier.focusRing()) { Text(t("Close")) } },
         )
         if (settings) PlayerSettings(
             detail, session, choice, nightPreference = me?.preferences?.nightMode,
@@ -796,7 +802,7 @@ internal fun ScrubBar(pos: Long, dur: Long, thumbs: TrickplayThumbs?, scrubbing:
             Slider(
                 value = frac, onValueChange = { onChange((it * dur).toLong()) }, onValueChangeFinished = onDone,
                 colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold, inactiveTrackColor = Color.White.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth().focusRing().semantics { contentDescription = "Position" },
+                modifier = Modifier.fillMaxWidth().focusRing().semantics { contentDescription = t("Position") },
             )
             Row(Modifier.fillMaxWidth()) {
                 Text(formatTime(pos), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -831,48 +837,52 @@ private fun PlayerSettings(
             Modifier.align(Alignment.CenterEnd).width(340.dp).fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(vertical = 16.dp)
                 .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {},
         ) {
-            item { Text("Playback", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(t("Playback"), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if ((detail?.versions?.size ?: 0) > 1) {
-                item { Heading("Version") }
+                item { Heading(t("Version")) }
                 items(detail!!.versions) { v ->
                     Option(versionLabel(v), v.id == version?.id, first = false) {
                         v.files.firstOrNull()?.let { f -> onPick(choice.copy(fileId = f.id, audio = null, subtitle = null)) }
                     }
                 }
             }
-            item { Heading("Audio") }
+            item { Heading(t("Audio")) }
             if (audio.size > 1) items(audio) { a -> Option(streamLabel(a), a.id == curAudio) { onPick(choice.copy(audio = a.id)) } }
             // Night mode: switching restarts the session where it is with the new setting.
             item {
                 val night = nightModeOn(choice.nightMode, session?.nightMode, nightPreference)
-                ToggleOption("Night mode", NIGHT_MODE_HELP, night) { onPick(choice.copy(nightMode = !night)) }
+                ToggleOption(t("Night mode"), NIGHT_MODE_HELP, night) { onPick(choice.copy(nightMode = !night)) }
             }
-            item { Heading("Subtitles") }
-            item { Option("Off", curSub == null, first = true) { onPick(choice.copy(subtitle = -1)) } }
+            item { Heading(t("Subtitles")) }
+            item { Option(t("Off"), curSub == null, first = true) { onPick(choice.copy(subtitle = -1)) } }
             items(subs) { s -> Option(streamLabel(s), s.id == curSub) { onPick(choice.copy(subtitle = s.id)) } }
-            item { Option("Find subtitles…", false, onClick = onFind) }
+            item { Option(t("Find subtitles…"), false, onClick = onFind) }
             // Speed and timing are each viewer's own, so not while watching together.
             if (!together) {
-                item { Heading("Speed") }
+                item { Heading(t("Speed")) }
                 items(speeds) { s -> Option(speedLabel(s), s == speed) { onSpeed(s) } }
-                item { Heading("Subtitle timing") }
-                item { Timing("Subtitle timing", subOffset) { onTiming(it, audioOffset) } }
+                item { Heading(t("Subtitle timing")) }
+                item { Timing(t("Subtitle timing"), subOffset) { onTiming(it, audioOffset) } }
                 if (file == null || streams.any { it.kind == MediaStream.Kind.VIDEO }) {
-                    item { Heading("Audio timing") }
-                    item { Timing("Audio timing", audioOffset) { onTiming(subOffset, it) } }
+                    item { Heading(t("Audio timing")) }
+                    item { Timing(t("Audio timing"), audioOffset) { onTiming(subOffset, it) } }
                 }
             }
-            item { Heading("Quality") }
-            items(qualities) { (label, kbps) -> Option(label, choice.maxKbps == kbps) { onPick(choice.copy(maxKbps = kbps)) } }
+            item { Heading(t("Quality")) }
+            items(qualities) { (label, kbps) -> Option(t(label), choice.maxKbps == kbps) { onPick(choice.copy(maxKbps = kbps)) } }
             session?.let { s ->
                 item {
                     Text(
-                        listOfNotNull(s.decision.method.value.replace('_', ' ').replaceFirstChar { it.uppercase() }, s.limitReason).joinToString(" · "),
+                        listOfNotNull(when (s.decision.method) {
+                            PlaybackDecision.Method.DIRECT_PLAY -> t("Direct play")
+                            PlaybackDecision.Method.DIRECT_STREAM -> t("Direct stream")
+                            PlaybackDecision.Method.TRANSCODE -> t("Transcode")
+                        }, s.limitReason).joinToString(" · "),
                         Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text("Close") } }
+            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text(t("Close")) } }
         }
     }
 }
@@ -893,16 +903,16 @@ internal fun Modifier.closeOnBack(onClose: () -> Unit): Modifier {
 private fun Timing(label: String, ms: Int, onChange: (Int) -> Unit) {
     fun set(v: Int) = onChange(v.coerceIn(-maxOffset, maxOffset))
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ set(ms - offsetStep) }, Modifier.focusRing()) { Icon(Icons.Filled.Remove, "$label earlier") }
-        Text(if (ms == 0) "0 ms" else "%+d ms".format(ms), Modifier.weight(1f).semantics { contentDescription = "$label value" },
+        IconButton({ set(ms - offsetStep) }, Modifier.focusRing()) { Icon(Icons.Filled.Remove, t("{label} earlier", "label" to label)) }
+        Text(if (ms == 0) "0 ms" else String.format(appLocale(), "%+d ms", ms), Modifier.weight(1f).semantics { contentDescription = t("{label} value", "label" to label) },
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.SemiBold)
-        IconButton({ set(ms + offsetStep) }, Modifier.focusRing()) { Icon(Icons.Filled.Add, "$label later") }
-        TextButton({ set(0) }, Modifier.focusRing(), enabled = ms != 0) { Text("Reset") }
+        IconButton({ set(ms + offsetStep) }, Modifier.focusRing()) { Icon(Icons.Filled.Add, t("{label} later", "label" to label)) }
+        TextButton({ set(0) }, Modifier.focusRing(), enabled = ms != 0) { Text(t("Reset")) }
     }
 }
 
 @Composable
-internal fun Heading(t: String) = Text(t.uppercase(), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = Gold)
+internal fun Heading(text: String) = Text(text.uppercase(appLocale()), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = Gold)
 
 @Composable
 internal fun Option(label: String, selected: Boolean, first: Boolean = false, onClick: () -> Unit) {
@@ -921,7 +931,7 @@ private fun ToggleOption(label: String, help: String, on: Boolean, onToggle: () 
     Row(
         Modifier.fillMaxWidth().focusCard(onToggle).semantics(mergeDescendants = true) {
             contentDescription = label
-            stateDescription = if (on) "On" else "Off"
+            stateDescription = if (on) t("On") else t("Off")
         }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -936,19 +946,19 @@ private fun ToggleOption(label: String, help: String, on: Boolean, onToggle: () 
 /** A version's name, or what it is when it has none ("4K · HEVC · HDR10"). */
 private fun versionLabel(v: app.marquee.api.models.MediaVersion): String {
     if (v.label.isNotBlank()) return v.label
-    val f = v.files.firstOrNull() ?: return "Version ${v.id}"
+    val f = v.files.firstOrNull() ?: return t("Version {number}", "number" to v.id.toString())
     val res = f.height?.let { h -> when { h >= 2000 -> "4K"; h >= 1000 -> "1080p"; h >= 700 -> "720p"; else -> "${h}p" } }
-    return listOfNotNull(res, f.videoCodec?.uppercase(), f.hdrFormat?.value?.uppercase()).joinToString(" · ").ifBlank { "Version ${v.id}" }
+    return listOfNotNull(res, f.videoCodec?.uppercase(), f.hdrFormat?.value?.uppercase()).joinToString(" · ").ifBlank { t("Version {number}", "number" to v.id.toString()) }
 }
 
 private fun streamLabel(s: MediaStream): String {
-    val lang = s.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage.takeIf { d -> d.isNotBlank() && d != it } ?: it.uppercase() }
+    val lang = s.language?.let { languageName(it) }
     val bits = listOfNotNull(
         lang, s.title?.takeIf { it.isNotBlank() && it != lang },
         s.codec.uppercase().takeIf { s.kind == MediaStream.Kind.AUDIO }, s.channelLayout ?: s.channels?.let { "${it}ch" },
-        "Forced".takeIf { s.forced }, "SDH".takeIf { s.hearingImpaired },
+        t("Forced").takeIf { s.forced }, t("SDH").takeIf { s.hearingImpaired },
     )
-    return bits.joinToString(" · ").ifBlank { "Track ${s.id}" }
+    return bits.joinToString(" · ").ifBlank { t("Track {number}", "number" to s.id.toString()) }
 }
 
 /** Find subtitles on OpenSubtitles (PLAY-7): hash matches first; picking one downloads it. */
@@ -956,7 +966,8 @@ private fun streamLabel(s: MediaStream): String {
 private fun FindSubtitles(itemId: Long, bazarr: Boolean, onClose: () -> Unit, onQueued: () -> Unit, onDownloaded: (Long) -> Unit) {
     val marquee = LocalMarquee.current
     val scope = rememberCoroutineScope()
-    val lang = remember { java.util.Locale.getDefault().language.ifBlank { "en" } }
+    // The app's language, as OpenSubtitles writes it.
+    val lang = remember { when (val l = app.marquee.i18n.I18n.language) { "pt-BR" -> "pt-br"; "fil" -> "tl"; else -> l } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val results by androidx.compose.runtime.produceState<List<app.marquee.api.models.SubtitleResult>?>(null) {
@@ -968,17 +979,17 @@ private fun FindSubtitles(itemId: Long, bazarr: Boolean, onClose: () -> Unit, on
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClose)) {
         LazyColumn(
             Modifier.align(Alignment.CenterEnd).width(380.dp).fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(vertical = 16.dp)
-                .semantics { contentDescription = "Find subtitles panel" }
+                .semantics { contentDescription = t("Find subtitles panel") }
                 .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {},
         ) {
-            item { Text("Find subtitles", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(t("Find subtitles"), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             // Bazarr first, when it manages this title (META-12).
             if (bazarr) item { BazarrSection(itemId, Modifier.padding(horizontal = 16.dp), onQueued = onQueued, heading = { Heading(it) }) }
             if (bazarr) item { Heading("OpenSubtitles") }
             error?.let { e -> item { Text(e, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) } }
             val list = results
             if (list == null) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-            else if (list.isEmpty() && error == null) item { Text("Nothing found.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else if (list.isEmpty() && error == null) item { Text(t("Nothing found."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else items(list) { r ->
                 Column(Modifier.fillMaxWidth().focusCard({
                     if (busy) return@focusCard
@@ -990,12 +1001,12 @@ private fun FindSubtitles(itemId: Long, bazarr: Boolean, onClose: () -> Unit, on
                     }
                 }).padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(r.release, maxLines = 2, fontWeight = if (r.hashMatch) FontWeight.Bold else FontWeight.Normal)
-                    Text(listOfNotNull(r.language.uppercase(), "Exact match".takeIf { r.hashMatch }, "SDH".takeIf { r.hearingImpaired },
-                        "Machine translated".takeIf { r.aiTranslated }, "${r.downloads} downloads").joinToString(" · "),
+                    Text(listOfNotNull(r.language.uppercase(), t("Exact match").takeIf { r.hashMatch }, t("SDH").takeIf { r.hearingImpaired },
+                        t("Machine translated").takeIf { r.aiTranslated }, tn("{count} download", "{count} downloads", r.downloads)).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = if (r.hashMatch) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text("Close") } }
+            item { TextButton(onClose, Modifier.padding(horizontal = 8.dp).focusRing()) { Text(t("Close")) } }
         }
     }
 }
@@ -1009,16 +1020,16 @@ private fun CastingPanel(device: String, title: String, error: String?, onClose:
     var drag by remember { mutableStateOf<Float?>(null) }
     Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClose, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close player", tint = Color.White) }
+            IconButton(onClose, Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Close player"), tint = Color.White) }
             Spacer(Modifier.weight(1f))
             CastButton()
         }
         Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Filled.CastConnected, null, Modifier.size(48.dp), tint = Gold)
-            Text("Playing on $device", Modifier.padding(top = 12.dp), color = Color.White.copy(alpha = 0.75f))
+            Text(t("Playing on {device}", "device" to device), Modifier.padding(top = 12.dp), color = Color.White.copy(alpha = 0.75f))
             Text(title, Modifier.padding(top = 4.dp), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            error?.let { Text("Couldn't play it there: $it", Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(t("Couldn't play it there: {error}", "error" to it), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
             val (p, d) = pos
             if (d > 0) {
                 Slider(drag ?: (p.toFloat() / d), { drag = it }, Modifier.padding(top = 24.dp).fillMaxWidth(),
@@ -1030,11 +1041,11 @@ private fun CastingPanel(device: String, title: String, error: String?, onClose:
                 }
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ cast.seek((p - 10_000).coerceAtLeast(0)) }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, "Back 10 seconds", Modifier.size(36.dp), tint = Color.White) }
+                IconButton({ cast.seek((p - 10_000).coerceAtLeast(0)) }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Replay10, t("Back 10 seconds"), Modifier.size(36.dp), tint = Color.White) }
                 IconButton({ cast.toggle() }, Modifier.focusRing().size(76.dp)) {
-                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(56.dp), tint = Color.White)
+                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) t("Pause") else t("Play"), Modifier.size(56.dp), tint = Color.White)
                 }
-                IconButton({ cast.seek(p + 30_000) }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, "Forward 30 seconds", Modifier.size(36.dp), tint = Color.White) }
+                IconButton({ cast.seek(p + 30_000) }, Modifier.focusRing().size(56.dp)) { Icon(Icons.Filled.Forward30, t("Forward 30 seconds"), Modifier.size(36.dp), tint = Color.White) }
             }
         }
     }
@@ -1122,7 +1133,7 @@ internal fun VideoWindow() {
 /** The library's copy of a film or episode on demand couldn't be played: the stream on demand
  *  instead, in place of this player. */
 private fun playOnDemand(nav: NavHostController, context: android.content.Context, route: String) {
-    android.widget.Toast.makeText(context, "The library's copy couldn't be played, so this plays on VOD.", android.widget.Toast.LENGTH_LONG).show()
+    android.widget.Toast.makeText(context, t("The library's copy couldn't be played, so this plays on VOD."), android.widget.Toast.LENGTH_LONG).show()
     nav.popBackStack()
     nav.navigate(route)
 }

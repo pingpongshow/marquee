@@ -68,6 +68,9 @@ import androidx.navigation.NavHostController
 import app.marquee.api.models.VodEpisode
 import app.marquee.api.models.VodSeries
 import app.marquee.api.models.VodSeriesDetail
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,7 +81,7 @@ import kotlinx.coroutines.withContext
 
 private fun VodSeries.meta() = listOfNotNull(
     year?.toString(),
-    seasonCount.takeIf { it > 0 }?.let { "$it ${if (it == 1) "season" else "seasons"}" },
+    seasonCount.takeIf { it > 0 }?.let { tn("{count} season", "{count} seasons", it) },
 ).joinToString(" · ")
 
 /** How far through an episode, while it's partly watched. */
@@ -162,7 +165,7 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
                 // Opens on the next episode's season, then stays where the person put it (marking watched moves "next").
                 if (season == null) season = it.nextEpisode?.season ?: it.seasons.firstOrNull()?.season
             }
-            .onFailure { if (show == null) error = serverMessage(it, "Couldn't load the show") }
+            .onFailure { if (show == null) error = serverMessage(it, t("Couldn't load the show")) }
     }
     val s = show
     if (s == null) {
@@ -171,7 +174,7 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator()
                 // The first open fetches the episodes from the source, which can take a few seconds.
-                Text("Loading the episodes…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Loading the episodes…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!marquee.isTv) FloatingBack({ nav.popBackStack() }, Modifier.align(Alignment.TopStart))
         }
@@ -209,7 +212,7 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
         if (on) marquee.livetv.markVodSeriesWatched(s.id) else marquee.livetv.markVodSeriesUnwatched(s.id)
     }
     val meta = listOfNotNull(s.year?.toString(), s.contentRating,
-        s.seasonCount.takeIf { it > 0 }?.let { "$it ${if (it == 1) "season" else "seasons"}" })
+        s.seasonCount.takeIf { it > 0 }?.let { tn("{count} season", "{count} seasons", it) })
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 600.dp
@@ -219,20 +222,20 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
             }
         }
-        LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = "Show" }, // Phones leave room for the back button above the poster.
+        LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = t("Show") }, // Phones leave room for the back button above the poster.
             contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = if (marquee.isTv) 24.dp else 56.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(key = "top") {
                 val poster = @Composable { w: Dp -> Artwork(marquee.absolute(s.posterUrl), s.title, Shape.Poster, Modifier.width(w)) }
                 val details = @Composable {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        s.category?.let { Text("VOD Shows · $it", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+                        s.category?.let { Text(t("VOD Shows · {category}", "category" to it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
                         Text(s.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         if (s.inLibrary == true) InLibraryLabel()
                         if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (s.genres.isNotEmpty()) Text(s.genres.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         s.rating?.let {
-                            Text("${if (s.matched) "TMDB " else ""}${"%.1f".format(it)}", Modifier.clip(RoundedCornerShape(6.dp)).background(Surface2).padding(horizontal = 8.dp, vertical = 3.dp),
+                            Text("${if (s.matched) "TMDB " else ""}${String.format(appLocale(), "%.1f", it)}", Modifier.clip(RoundedCornerShape(6.dp)).background(Surface2).padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                         VodRating(s.id, series = true, rating = s.userRating)
@@ -241,28 +244,28 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
                             val library = s.libraryItemId
                             if (library != null) Button({ nav.navigate("item/$library") }, Modifier.focusRing().initialFocus(marquee.isTv)) {
                                 Icon(Icons.Filled.VideoLibrary, null)
-                                Text("Open in library", Modifier.padding(start = 6.dp))
+                                Text(t("Open in library"), Modifier.padding(start = 6.dp))
                             }
                             if (next != null) {
                                 val pos = next.positionMs ?: 0
                                 val resume = pos > 0 && !watched(next) && (episodeOverride[next.id] ?: showOverride) == null
                                 val label = @Composable {
                                     Icon(Icons.Filled.PlayArrow, null)
-                                    Text(if (resume) "Resume ${next.label()} from ${formatTime(pos)}" else "Play ${next.label()}", Modifier.padding(start = 6.dp))
+                                    Text(if (resume) t("Resume {episode} from {time}", "episode" to next.label(), "time" to formatTime(pos)) else t("Play {episode}", "episode" to next.label()), Modifier.padding(start = 6.dp))
                                 }
                                 if (library != null) OutlinedButton({ play(next) }, Modifier.focusRing()) { label() }
                                 else Button({ play(next) }, Modifier.focusRing().initialFocus(marquee.isTv)) { label() }
                                 if (resume) OutlinedButton({ play(next, 0) }, Modifier.focusRing()) {
                                     Icon(Icons.Filled.Replay, null)
-                                    Text("Play from start", Modifier.padding(start = 6.dp))
+                                    Text(t("Play from start"), Modifier.padding(start = 6.dp))
                                 }
                             }
                             if (s.episodes.isNotEmpty()) OutlinedButton({ setShow(!showWatched) }, Modifier.focusRing().initialFocus(marquee.isTv && next == null && library == null).semantics {
-                                contentDescription = if (showWatched) "Mark the show unwatched" else "Mark the show watched"
-                                stateDescription = if (showWatched) "Watched" else "Not watched"
+                                contentDescription = if (showWatched) t("Mark the show unwatched") else t("Mark the show watched")
+                                stateDescription = if (showWatched) t("Watched") else t("Not watched")
                             }, enabled = !busy) {
                                 Icon(Icons.Filled.Check, null, tint = if (showWatched) Gold else MaterialTheme.colorScheme.onSurface)
-                                Text(if (showWatched) "Watched" else "Mark watched", Modifier.padding(start = 6.dp))
+                                Text(if (showWatched) t("Watched") else t("Mark watched"), Modifier.padding(start = 6.dp))
                             }
                             VodWatchlistButton(s.watchlisted, s.title) { on ->
                                 if (on) marquee.livetv.addVodSeriesToWatchlist(s.id) else marquee.livetv.removeVodSeriesFromWatchlist(s.id)
@@ -282,27 +285,27 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
             }
             s.overview?.let { item(key = "overview") { Text(it, Modifier.widthIn(max = 720.dp)) } }
             if (!s.matched) item(key = "unmatched") {
-                Text("Details from the source (not matched to TMDB).", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(t("Details from the source (not matched to TMDB)."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            s.episodesError?.let { item(key = "episodesError") { Text("Couldn't get the episodes: $it", color = MaterialTheme.colorScheme.error) } }
+            s.episodesError?.let { item(key = "episodesError") { Text(t("Couldn't get the episodes: {error}", "error" to it), color = MaterialTheme.colorScheme.error) } }
             if (s.seasons.isNotEmpty()) item(key = "seasons") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LazyRow(Modifier.semantics { contentDescription = "Seasons" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(Modifier.semantics { contentDescription = t("Seasons") }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(s.seasons, key = { it.season }) { x ->
                             FilterChip(x.season == shown, { season = x.season }, { Text(x.name) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         seasonInfo?.let {
-                            Text("${it.episodeCount} ${if (it.episodeCount == 1) "episode" else "episodes"}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Text(tn("{count} episode", "{count} episodes", it.episodeCount), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (shown != null && episodes.isNotEmpty()) OutlinedButton({ setSeason(shown, !seasonWatched) }, Modifier.focusRing().semantics {
-                            contentDescription = if (seasonWatched) "Mark the season unwatched" else "Mark the season watched"
-                            stateDescription = if (seasonWatched) "Watched" else "Not watched"
+                            contentDescription = if (seasonWatched) t("Mark the season unwatched") else t("Mark the season watched")
+                            stateDescription = if (seasonWatched) t("Watched") else t("Not watched")
                         }, enabled = !busy) {
                             Icon(Icons.Filled.Check, null, tint = if (seasonWatched) Gold else MaterialTheme.colorScheme.onSurface)
-                            Text(if (seasonWatched) "Season watched" else "Mark season watched", Modifier.padding(start = 6.dp))
+                            Text(if (seasonWatched) t("Season watched") else t("Mark season watched"), Modifier.padding(start = 6.dp))
                         }
                     }
                 }
@@ -314,10 +317,10 @@ fun VodShowScreen(nav: NavHostController, seriesId: Long) {
                     showProgress = marked == null, wide = wide, onPlay = { play(e) }, onWatched = { setEpisode(e, it) })
             }
             if (s.episodes.isEmpty() && s.episodesError == null) item(key = "none") {
-                Text("No episodes listed yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("No episodes listed yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.cast.isNotEmpty()) {
-                item(key = "castTitle") { Text("Cast", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item(key = "castTitle") { Text(t("Cast"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 item(key = "cast") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         items(s.cast) { c ->
@@ -343,19 +346,19 @@ private fun VodEpisodeRow(e: VodEpisode, watched: Boolean, choices: WatchChoices
     val marquee = LocalMarquee.current
     val progress = if (watched || !showProgress) null else e.progress()
     val actions = buildList {
-        if (choices.markWatched) add(TileAction("Mark as watched") { onWatched(true) })
-        if (choices.markUnwatched) add(TileAction("Mark as unwatched") { onWatched(false) })
+        if (choices.markWatched) add(TileAction(t("Mark as watched")) { onWatched(true) })
+        if (choices.markUnwatched) add(TileAction(t("Mark as unwatched")) { onWatched(false) })
     }
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth().focusCard(onPlay, onLongClick = { menu = true }).semantics(mergeDescendants = true) {
                 contentDescription = "${e.label()}, ${e.title}"
-                stateDescription = if (watched) "Watched" else progress?.let { "${(it * 100).toInt()}% watched" } ?: "Not watched"
+                stateDescription = if (watched) t("Watched") else progress?.let { t("{percent}% watched", "percent" to (it * 100).toInt()) } ?: t("Not watched")
                 customActions = actions.map { a -> CustomAccessibilityAction(a.label) { a.run(); true } }
             }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.width(if (wide) 200.dp else 140.dp)) {
-                    Artwork(marquee.absolute(e.stillUrl), "E${e.episode}", Shape.Wide, Modifier.fillMaxWidth())
+                    Artwork(marquee.absolute(e.stillUrl), t("E{episode}", "episode" to e.episode), Shape.Wide, Modifier.fillMaxWidth())
                     progress?.let {
                         LinearProgressIndicator(progress = { it }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp).height(3.dp),
                             color = Gold, trackColor = Color.White.copy(alpha = 0.3f), drawStopIndicator = {})
@@ -363,7 +366,7 @@ private fun VodEpisodeRow(e: VodEpisode, watched: Boolean, choices: WatchChoices
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${e.episode}. ${e.title}", fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(e.runtimeMs?.let(::formatRuntime), e.airDate, if (e.libraryItemId != null) "Plays from your library" else null)
+                    val meta = listOfNotNull(e.runtimeMs?.let(::formatRuntime), e.airDate, if (e.libraryItemId != null) t("Plays from your library") else null)
                     if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (wide) e.overview?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
@@ -371,8 +374,8 @@ private fun VodEpisodeRow(e: VodEpisode, watched: Boolean, choices: WatchChoices
             TileMenu(actions, menu) { menu = false }
         }
         IconButton({ onWatched(!watched) }, Modifier.focusRing().semantics {
-            contentDescription = if (watched) "Mark ${e.label()} unwatched" else "Mark ${e.label()} watched"
-            stateDescription = if (watched) "Watched" else "Not watched"
+            contentDescription = if (watched) t("Mark {episode} unwatched", "episode" to e.label()) else t("Mark {episode} watched", "episode" to e.label())
+            stateDescription = if (watched) t("Watched") else t("Not watched")
         }) {
             Icon(if (watched) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, tint = if (watched) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
         }

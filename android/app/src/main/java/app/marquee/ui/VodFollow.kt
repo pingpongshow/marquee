@@ -55,6 +55,9 @@ import app.marquee.api.models.VodFollow
 import app.marquee.api.models.VodFollowRequest
 import app.marquee.api.models.VodSeriesDetail
 import app.marquee.core.Marquee
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,17 +90,19 @@ internal object VodFollowAvailability {
 
 /** The message for a failed follow; a 409 means following is off on the server. */
 private fun followError(e: Throwable): String = when ((e as? ClientException)?.statusCode) {
-    409 -> "Following series isn't turned on on this server."
+    409 -> t("Following series isn't turned on on this server.")
     else -> serverMessage(e)
 }
 
 private fun followLine(f: VodFollow, context: android.content.Context): String = listOfNotNull(
-    "${f.episodesSaved} ${if (f.episodesSaved == 1) "episode" else "episodes"} saved",
-    f.episodesQueued?.takeIf { it > 0 }?.let { "$it queued" },
-    android.text.format.Formatter.formatShortFileSize(context, f.usedBytes) + (f.maxGb?.takeIf { it > 0 }?.let { " of ${gbLabel(it)}" } ?: ""),
+    tn("{count} episode saved", "{count} episodes saved", f.episodesSaved),
+    f.episodesQueued?.takeIf { it > 0 }?.let { tn("{count} queued", "{count} queued", it) },
+    android.text.format.Formatter.formatShortFileSize(context, f.usedBytes).let { used ->
+        f.maxGb?.takeIf { it > 0 }?.let { t("{used} of {size}", "used" to used, "size" to gbLabel(it)) } ?: used
+    },
 ).joinToString(" · ")
 
-private fun gbLabel(gb: Double): String = if (gb == gb.toLong().toDouble()) "${gb.toLong()} GB" else "$gb GB"
+private fun gbLabel(gb: Double): String = "${java.text.NumberFormat.getInstance(appLocale()).format(gb)} GB"
 
 /**
  * The show page's Follow button: Follow opens the options (size limit, also save the existing
@@ -113,11 +118,11 @@ fun VodFollowButton(s: VodSeriesDetail) {
     LaunchedEffect(Unit) { defaultGb = VodFollowAvailability.check(marquee) }
     if (!VodFollowAvailability.canFollow(marquee) && !following) return
     OutlinedButton({ open = true }, Modifier.focusRing().semantics {
-        contentDescription = if (following) "Following ${s.title}" else "Follow ${s.title}"
-        stateDescription = if (following) "Following" else "Not following"
+        contentDescription = if (following) t("Following {title}", "title" to s.title) else t("Follow {title}", "title" to s.title)
+        stateDescription = if (following) t("Following") else t("Not following")
     }) {
         Icon(if (following) Icons.Filled.BookmarkAdded else Icons.Filled.BookmarkAdd, null, tint = if (following) Gold else MaterialTheme.colorScheme.onSurface)
-        Text(if (following) "Following" else "Follow", Modifier.padding(start = 6.dp))
+        Text(if (following) t("Following") else t("Follow"), Modifier.padding(start = 6.dp))
     }
     if (open) FollowDialog(s, following, defaultGb, onDismiss = { open = false }, onChanged = { now ->
         following = now
@@ -173,7 +178,7 @@ private fun FollowDialog(s: VodSeriesDetail, following: Boolean, defaultGb: Doub
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (following) "Following ${s.title}" else "Follow ${s.title}") },
+        title = { Text(if (following) t("Following {title}", "title" to s.title) else t("Follow {title}", "title" to s.title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (following) {
@@ -187,31 +192,31 @@ private fun FollowDialog(s: VodSeriesDetail, following: Boolean, defaultGb: Doub
                             }
                         }
                     }
-                    Text("Change the follow", style = MaterialTheme.typography.labelLarge)
+                    Text(t("Change the follow"), style = MaterialTheme.typography.labelLarge)
                 } else {
-                    Text("New episodes are saved to the library as they appear. Saved episodes count towards your recording space.",
+                    Text(t("New episodes are saved to the library as they appear. Saved episodes count towards your recording space."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("Size limit", style = MaterialTheme.typography.labelLarge)
+                Text(t("Size limit"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val first = if (following) "Unchanged" else "Default" + (defaultGb?.let { if (it > 0) " (${gbLabel(it)})" else " (none)" } ?: "")
+                    val first = if (following) t("Unchanged") else defaultGb?.let { if (it > 0) t("Default ({size})", "size" to gbLabel(it)) else t("Default (none)") } ?: t("Default")
                     FilterChip(maxGb == null, { maxGb = null }, { Text(first) }, Modifier.focusRing(chip))
-                    FilterChip(maxGb == 0.0, { maxGb = 0.0 }, { Text("No limit") }, Modifier.focusRing(chip))
+                    FilterChip(maxGb == 0.0, { maxGb = 0.0 }, { Text(t("No limit")) }, Modifier.focusRing(chip))
                     listOf(5.0, 10.0, 20.0, 50.0, 100.0).forEach { gb ->
                         FilterChip(maxGb == gb, { maxGb = gb }, { Text(gbLabel(gb)) }, Modifier.focusRing(chip))
                     }
                 }
                 if (!following) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Also save existing episodes")
-                        Text("From the start, not only new ones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Also save existing episodes"))
+                        Text(t("From the start, not only new ones"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(includeExisting, { includeExisting = it }, Modifier.focusRing().semantics { contentDescription = "Also save existing episodes" })
+                    Switch(includeExisting, { includeExisting = it }, Modifier.focusRing().semantics { contentDescription = t("Also save existing episodes") })
                 }
                 if (destinations.isNotEmpty()) {
-                    Text("Save to", style = MaterialTheme.typography.labelLarge)
+                    Text(t("Save to"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (s.saveDefault != false) FilterChip(destination == null, { destination = null }, { Text(if (following) "Unchanged" else "Shows folder") }, Modifier.focusRing(chip))
+                        if (s.saveDefault != false) FilterChip(destination == null, { destination = null }, { Text(if (following) t("Unchanged") else t("Shows folder")) }, Modifier.focusRing(chip))
                         destinations.forEach { d -> FilterChip(destination == d.id, { destination = d.id }, { Text(d.name) }, Modifier.focusRing(chip)) }
                     }
                 }
@@ -220,13 +225,13 @@ private fun FollowDialog(s: VodSeriesDetail, following: Boolean, defaultGb: Doub
         },
         confirmButton = {
             TextButton(::save, Modifier.focusRing().initialFocus(marquee.isTv), enabled = !busy && !(destinations.isNotEmpty() && s.saveDefault == false && destination == null && !following)) {
-                Text(if (following) "Save" else "Follow")
+                Text(if (following) t("Save") else t("Follow"))
             }
         },
         dismissButton = {
             Row {
-                if (following) TextButton(::unfollow, Modifier.focusRing(), enabled = !busy) { Text("Unfollow", color = MaterialTheme.colorScheme.error) }
-                TextButton(onDismiss, Modifier.focusRing()) { Text("Cancel") }
+                if (following) TextButton(::unfollow, Modifier.focusRing(), enabled = !busy) { Text(t("Unfollow"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onDismiss, Modifier.focusRing()) { Text(t("Cancel")) }
             }
         },
     )
@@ -241,7 +246,7 @@ fun VodFollowingButton(nav: NavHostController) {
     if (offline || VodFollowAvailability.isOff(marquee)) return
     OutlinedButton({ nav.navigate("vodfollows") }, Modifier.focusRing()) {
         Icon(Icons.Filled.Bookmarks, null)
-        Text("Following", Modifier.padding(start = 6.dp))
+        Text(t("Following"), Modifier.padding(start = 6.dp))
     }
 }
 
@@ -268,12 +273,12 @@ fun VodFollowsScreen(nav: NavHostController) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = "Following" },
+        LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = t("Following") },
             contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = if (marquee.isTv) 24.dp else 56.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Following", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+            item { Text(t("Following"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
             item {
-                Text("New episodes of these series are saved to the library as they appear.",
+                Text(t("New episodes of these series are saved to the library as they appear."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
@@ -281,7 +286,7 @@ fun VodFollowsScreen(nav: NavHostController) {
             when {
                 list == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 list.isEmpty() -> item {
-                    Text("You're not following any series. Follow a show from its page to save its new episodes automatically.",
+                    Text(t("You're not following any series. Follow a show from its page to save its new episodes automatically."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> items(list, key = { it.seriesId }) { f ->
@@ -297,7 +302,7 @@ fun VodFollowsScreen(nav: NavHostController) {
                                 }
                             }
                         }
-                        TextButton({ unfollow(f) }, Modifier.focusRing()) { Text("Unfollow") }
+                        TextButton({ unfollow(f) }, Modifier.focusRing()) { Text(t("Unfollow")) }
                     }
                 }
             }

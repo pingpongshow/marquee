@@ -1,5 +1,8 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -158,13 +161,13 @@ fun HomeScreen(nav: NavHostController) {
                     // Phones and tablets: who's watching, top left (TV has it at the top of the side menu).
                     if (!marquee.isTv) ProfileButton(nav, modifier = Modifier.padding(start = sidePadding - 4.dp, bottom = 8.dp))
                     Row(Modifier.padding(horizontal = sidePadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Home", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(t("Home"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         // Muse: describe what to watch (USER-15).
                         if (!offline && museOn) IconButton({ nav.navigate("muse") }, Modifier.focusRing()) { Icon(Icons.Filled.AutoAwesome, "Muse", tint = Gold) }
                         // Rows: order, hide and pinned collections and playlists (USER-12).
                         if (!offline) androidx.compose.material3.TextButton({ nav.navigate("edithome") }, Modifier.focusRing()) {
                             Icon(Icons.Filled.Edit, null)
-                            Text("Edit Home", Modifier.padding(start = 6.dp))
+                            Text(t("Edit Home"), Modifier.padding(start = 6.dp))
                         }
                     }
                 }
@@ -172,15 +175,15 @@ fun HomeScreen(nav: NavHostController) {
             // Others watching together, to join (SYNC-1).
             items(groups, key = { "g" + it.id }) { g ->
                 Row(Modifier.padding(horizontal = sidePadding).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Gold.copy(alpha = 0.12f))
-                    .focusCard({ nav.navigate("player/${g.itemId}?group=${g.id}") }, RoundedCornerShape(12.dp)).semantics { contentDescription = "Join ${g.title}" }
+                    .focusCard({ nav.navigate("player/${g.itemId}?group=${g.id}") }, RoundedCornerShape(12.dp)).semantics { contentDescription = t("Join {title}", "title" to g.title) }
                     .padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Filled.Groups, null, tint = Gold)
                     Column(Modifier.weight(1f)) {
                         Text(g.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text("${g.members.joinToString { it.name }} ${if (g.members.size == 1) "is" else "are"} watching together", style = MaterialTheme.typography.bodySmall,
+                        Text(tn("{names} is watching together", "{names} are watching together", g.members.size, "names" to g.members.joinToString { it.name }), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    Text("Join", color = Gold, fontWeight = FontWeight.Bold)
+                    Text(t("Join"), color = Gold, fontWeight = FontWeight.Bold)
                 }
             }
             marquee.lastError?.let { e ->
@@ -191,13 +194,13 @@ fun HomeScreen(nav: NavHostController) {
                             // Back on the network (or Tailscale) without waiting for the app to notice.
                             var retrying by remember { mutableStateOf(false) }
                             Button({ retrying = true; marquee.scope.launch { runCatching { marquee.reconnect() }; retrying = false } },
-                                Modifier.focusRing().initialFocus(marquee.isTv), enabled = !retrying) { Text(if (retrying) "Trying…" else "Try again") }
-                            if (!marquee.isTv) OutlinedButton({ nav.navigate("downloads") }, Modifier.focusRing()) { Text("Open Downloads") }
+                                Modifier.focusRing().initialFocus(marquee.isTv), enabled = !retrying) { Text(if (retrying) t("Trying…") else t("Try again")) }
+                            if (!marquee.isTv) OutlinedButton({ nav.navigate("downloads") }, Modifier.focusRing()) { Text(t("Open Downloads")) }
                         }
                     }
                 }
             }
-            if (!offline) h.exceptionOrNull()?.let { e -> item { Text("Couldn't load: ${serverMessage(e)}", Modifier.padding(horizontal = sidePadding), color = MaterialTheme.colorScheme.error) } }
+            if (!offline) h.exceptionOrNull()?.let { e -> item { Text(t("Couldn't load: {error}", "error" to serverMessage(e)), Modifier.padding(horizontal = sidePadding), color = MaterialTheme.colorScheme.error) } }
             itemsIndexed(h.getOrDefault(emptyList()), key = { _, it -> it.id }) { hi, hub ->
                 val first = opened == null && openedKey == null && hi == 0
                 // Every row's See all (USER-12): its page; on TV the D-pad comes back to its tile.
@@ -296,12 +299,12 @@ fun LibrariesScreen(nav: NavHostController) {
     @Composable fun entry(route: String, first: Boolean = false) = Modifier.initialFocus(marquee.isTv && (opened == route || (opened == null && first)))
         .focusCard({ opened = route; nav.navigate(route) })
     LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
-        item { Text("Libraries", Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Libraries"), Modifier.padding(horizontal = sidePadding, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         // Discover (REQ-1) when this person may request titles.
         if (requests?.enabled == true && requests?.canRequest == true) item {
             ListItem(
-                headlineContent = { Text("Discover") },
-                supportingContent = { Text("Find and request movies and shows") },
+                headlineContent = { Text(t("Discover")) },
+                supportingContent = { Text(t("Find and request movies and shows")) },
                 leadingContent = { Icon(Icons.Filled.Explore, null) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -312,8 +315,8 @@ fun LibrariesScreen(nav: NavHostController) {
         // Phones and tablets keep downloads; TVs stream.
         if (!marquee.isTv) item {
             ListItem(
-                headlineContent = { Text("Downloads") },
-                supportingContent = { Text("On this device") },
+                headlineContent = { Text(t("Downloads")) },
+                supportingContent = { Text(t("On this device")) },
                 leadingContent = { Icon(Icons.Filled.DownloadDone, null) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -335,8 +338,8 @@ fun LibrariesScreen(nav: NavHostController) {
         // Live TV sits with the libraries (not a tab of its own), once it's set up.
         if (liveOn) item(key = "livetv") {
             ListItem(
-                headlineContent = { Text("Live TV") },
-                supportingContent = { Text("Guide, channels and recordings") },
+                headlineContent = { Text(t("Live TV")) },
+                supportingContent = { Text(t("Guide, channels and recordings")) },
                 leadingContent = { Icon(Icons.Filled.LiveTv, null) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -347,8 +350,8 @@ fun LibrariesScreen(nav: NavHostController) {
         // VOD (LIVE-6): VOD Movies and VOD Shows, pages of their own right after Live TV, each while it has something.
         if (vodMovies) item(key = "vod") {
             ListItem(
-                headlineContent = { Text("VOD Movies") },
-                supportingContent = { Text("Movies on demand") },
+                headlineContent = { Text(t("VOD Movies")) },
+                supportingContent = { Text(t("Movies on demand")) },
                 leadingContent = { Icon(Icons.Filled.Movie, null) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -358,8 +361,8 @@ fun LibrariesScreen(nav: NavHostController) {
         }
         if (vodShows) item(key = "vodshows") {
             ListItem(
-                headlineContent = { Text("VOD Shows") },
-                supportingContent = { Text("Shows on demand") },
+                headlineContent = { Text(t("VOD Shows")) },
+                supportingContent = { Text(t("Shows on demand")) },
                 leadingContent = { Icon(Icons.Filled.OndemandVideo, null) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -371,15 +374,25 @@ fun LibrariesScreen(nav: NavHostController) {
 }
 
 /** A library's size in what it holds: "303 movies", "1 show", "10 artists". */
-internal fun libraryCount(type: LibraryType, count: Int): String {
-    val (one, many) = when (type) {
-        LibraryType.MOVIES -> "movie" to "movies"
-        LibraryType.SHOWS, LibraryType.ANIME -> "show" to "shows"
-        LibraryType.MUSIC -> "artist" to "artists"
-        LibraryType.VIDEOS -> "video" to "videos"
-        LibraryType.PHOTOS -> "photo" to "photos"
-    }
-    return "$count ${if (count == 1) one else many}"
+internal fun libraryCount(type: LibraryType, count: Int): String = when (type) {
+    LibraryType.MOVIES -> tn("{count} movie", "{count} movies", count)
+    LibraryType.SHOWS, LibraryType.ANIME -> tn("{count} show", "{count} shows", count)
+    LibraryType.MUSIC -> tn("{count} artist", "{count} artists", count)
+    LibraryType.VIDEOS -> tn("{count} video", "{count} videos", count)
+    LibraryType.PHOTOS -> tn("{count} photo", "{count} photos", count)
+}
+
+/** A search result group's heading: "Movies", "Tracks"… */
+private fun searchGroupTitle(type: ItemType) = when (type) {
+    ItemType.MOVIE -> t("Movies")
+    ItemType.SHOW -> t("Shows")
+    ItemType.SEASON -> t("Seasons")
+    ItemType.EPISODE -> t("Episodes")
+    ItemType.ARTIST -> t("Artists")
+    ItemType.ALBUM -> t("Albums")
+    ItemType.TRACK -> t("Tracks")
+    ItemType.VIDEO -> t("Videos")
+    ItemType.COLLECTION -> t("Collections")
 }
 
 private fun libraryIcon(type: LibraryType) = when (type) {
@@ -393,13 +406,13 @@ private fun libraryIcon(type: LibraryType) = when (type) {
 
 /** A library grid's sort (the same choices as the Apple apps', less Random). */
 enum class LibrarySort(val label: String, val api: app.marquee.api.apis.ItemsApi.SortListLibraryItems, val key: String) {
-    Title("Title", app.marquee.api.apis.ItemsApi.SortListLibraryItems.TITLE, "title"),
-    Added("Recently added", app.marquee.api.apis.ItemsApi.SortListLibraryItems._ADDED, "added"),
-    Released("Release date", app.marquee.api.apis.ItemsApi.SortListLibraryItems._RELEASED, "released"),
-    Rating("Rating", app.marquee.api.apis.ItemsApi.SortListLibraryItems._RATING, "rating"),
-    MyRating("My rating", app.marquee.api.apis.ItemsApi.SortListLibraryItems._MY_RATING, "myRating"),
-    Favorited("Date favourited", app.marquee.api.apis.ItemsApi.SortListLibraryItems._FAVORITED, "favorited"),
-    Viewed("Last watched", app.marquee.api.apis.ItemsApi.SortListLibraryItems._VIEWED, "viewed");
+    Title(tk("Title"), app.marquee.api.apis.ItemsApi.SortListLibraryItems.TITLE, "title"),
+    Added(tk("Recently added"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._ADDED, "added"),
+    Released(tk("Release date"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._RELEASED, "released"),
+    Rating(tk("Rating"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._RATING, "rating"),
+    MyRating(tk("My rating"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._MY_RATING, "myRating"),
+    Favorited(tk("Date favourited"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._FAVORITED, "favorited"),
+    Viewed(tk("Last watched"), app.marquee.api.apis.ItemsApi.SortListLibraryItems._VIEWED, "viewed");
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Title
@@ -442,7 +455,7 @@ fun LibraryScreen(nav: NavHostController, libraryId: Long, initialSort: String? 
         marquee.scope.launch {
             withContext(Dispatchers.IO) { runCatching { if (accept) marquee.playlists.acceptPlaylistShare(p.id) else marquee.playlists.removePlaylistShare(p.id) } }
                 .onSuccess { mineVersion++ }
-                .onFailure { answered.remove(p.id); toast(context, "Couldn't answer “${p.title}”: ${serverMessage(it)}") }
+                .onFailure { answered.remove(p.id); toast(context, t("Couldn't answer “{title}”: {error}", "title" to p.title, "error" to serverMessage(it))) }
         }
     }
     var naming by remember { mutableStateOf(false) }
@@ -486,40 +499,40 @@ fun LibraryScreen(nav: NavHostController, libraryId: Long, initialSort: String? 
             if (museOn && library?.type in listOf(LibraryType.MOVIES, LibraryType.SHOWS, LibraryType.ANIME)) IconButton({ nav.navigate("muse?lib=$libraryId") }, Modifier.focusRing()) {
                 Icon(Icons.Filled.AutoAwesome, "Muse", tint = Gold)
             }
-            if (library?.type == LibraryType.MOVIES || personal) listOf(false to "All", true to "Collections").forEach { (c, label) ->
+            if (library?.type == LibraryType.MOVIES || personal) listOf(false to t("All"), true to t("Collections")).forEach { (c, label) ->
                 androidx.compose.material3.FilterChip(collections == c, {
                     if (collections != c) { collections = c; reload() }
                 }, { Text(label) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
             }
         }
-        if (!collections) androidx.compose.foundation.lazy.LazyRow(Modifier.semantics { contentDescription = "Sort and filter" },
+        if (!collections) androidx.compose.foundation.lazy.LazyRow(Modifier.semantics { contentDescription = t("Sort and filter") },
             contentPadding = PaddingValues(horizontal = sidePadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(LibrarySort.entries) { o ->
-                FilterChip(sort == o, { if (sort != o) { sort = o; reload() } }, { Text(o.label, maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+                FilterChip(sort == o, { if (sort != o) { sort = o; reload() } }, { Text(t(o.label), maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
             }
             item {
-                FilterChip(hearts, { hearts = !hearts; reload() }, { Text("Favourites", maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                FilterChip(hearts, { hearts = !hearts; reload() }, { Text(t("Favourites"), maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
                     leadingIcon = { Icon(Icons.Filled.Favorite, null, Modifier.size(18.dp), tint = Gold) })
             }
             item {
-                FilterChip(unwatched, { unwatched = !unwatched; reload() }, { Text("Unwatched", maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+                FilterChip(unwatched, { unwatched = !unwatched; reload() }, { Text(t("Unwatched"), maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
             }
             item {
-                FilterChip(fav, { fav = !fav; reload() }, { Text("Rated 4★+", maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                FilterChip(fav, { fav = !fav; reload() }, { Text(t("Rated 4★+"), maxLines = 1) }, Modifier.focusRing(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
                     leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = Gold) })
             }
         }
         // The library's own collections follow the person's: "Nothing here" only when there are neither.
         if (total == 0 && !(collections && personal && (loadedMine == null || mine.isNotEmpty()))) Text(when {
-                collections -> if (personal) "No collections yet. Choose New collection to start one." else "Nothing here yet."
-                listOf(hearts, fav, unwatched).count { it } > 1 -> "Nothing matches these filters."
-                unwatched -> "You've watched everything here."
-                hearts -> "No favourites here yet. Tap the heart on a title to add it."
-                fav -> "Nothing rated 4★ or more yet."
-                else -> "Nothing here yet."
+                collections -> if (personal) t("No collections yet. Choose New collection to start one.") else t("Nothing here yet.")
+                listOf(hearts, fav, unwatched).count { it } > 1 -> t("Nothing matches these filters.")
+                unwatched -> t("You've watched everything here.")
+                hearts -> t("No favourites here yet. Tap the heart on a title to add it.")
+                fav -> t("Nothing rated 4★ or more yet.")
+                else -> t("Nothing here yet.")
             }, Modifier.padding(sidePadding),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyVerticalGrid(GridCells.Adaptive(min), Modifier.semantics { contentDescription = "Library items" }, contentPadding = PaddingValues(sidePadding),
+        LazyVerticalGrid(GridCells.Adaptive(min), Modifier.semantics { contentDescription = t("Library items") }, contentPadding = PaddingValues(sidePadding),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(invites.size, key = { "invite${invites[it].id}" }, span = { GridItemSpan(maxLineSpan) }) { i ->
                 val p = invites[i]
@@ -530,9 +543,9 @@ fun LibraryScreen(nav: NavHostController, libraryId: Long, initialSort: String? 
             if (collections && personal) {
                 item(key = "mine", span = { GridItemSpan(maxLineSpan) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (both) Text("My Collections", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (both) Text(t("My Collections"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedButton({ naming = true }, Modifier.focusRing().initialFocus(marquee.isTv && opened == null && mine.isEmpty() && total == 0).testTag("newCollection")) {
-                            Icon(Icons.Filled.Add, null); Text("New collection", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                            Icon(Icons.Filled.Add, null); Text(t("New collection"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -542,7 +555,7 @@ fun LibraryScreen(nav: NavHostController, libraryId: Long, initialSort: String? 
                     CollectionCard(p, min, autoFocus = marquee.isTv && (if (opened != null) opened == -p.id else i == 0)) { opened = -p.id; nav.navigate("playlist/${p.id}") }
                 }
                 if (both) item(key = "theirs", span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Library collections", Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Library collections"), Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
             itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
@@ -588,7 +601,7 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
         marquee.scope.launch {
             withContext(Dispatchers.IO) { runCatching { if (accept) marquee.playlists.acceptPlaylistShare(p.id) else marquee.playlists.removePlaylistShare(p.id) } }
                 .onSuccess { version++ }
-                .onFailure { answered.remove(p.id); toast(context, "Couldn't answer “${p.title}”: ${serverMessage(it)}") }
+                .onFailure { answered.remove(p.id); toast(context, t("Couldn't answer “{title}”: {error}", "title" to p.title, "error" to serverMessage(it))) }
         }
     }
     var naming by remember { mutableStateOf(false) }
@@ -603,22 +616,22 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(folder?.name ?: "Playlists", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(folder?.name ?: t("Playlists"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2)
                 if (folder != null) {
                     OutlinedButton({ renaming = true }, Modifier.focusRing()) {
-                        Icon(Icons.Filled.Edit, null); Text("Rename", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Edit, null); Text(t("Rename"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton({ deleting = true }, Modifier.focusRing()) {
-                        Icon(Icons.Filled.Delete, null); Text("Delete", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Delete, null); Text(t("Delete"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                 } else if (folderId == null) {
                     OutlinedButton({ naming = true }, Modifier.focusRing()) {
-                        Icon(Icons.Filled.CreateNewFolder, null); Text("New folder", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.CreateNewFolder, null); Text(t("New folder"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                 }
                 // Combine two or more into one (MUSIC-29).
                 if (lists.size >= 2) OutlinedButton({ combining = true }, Modifier.focusRing().testTag("combinePlaylists")) {
-                    Icon(Icons.Filled.CallMerge, null); Text("Combine", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                    Icon(Icons.Filled.CallMerge, null); Text(t("Combine"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -629,13 +642,13 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
         // Loading, couldn't load, or none yet (not "No playlists yet" while they're on their way).
         when {
             loaded == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            loaded?.isFailure == true -> item { Text("Couldn't load your playlists: ${serverMessage(loaded!!.exceptionOrNull()!!)}", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) }
-            folderId != null && loadedFolders != null && folder == null -> item { Text("This folder is gone.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            loaded?.isFailure == true -> item { Text(t("Couldn't load your playlists: {error}", "error" to serverMessage(loaded!!.exceptionOrNull()!!)), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error) }
+            folderId != null && loadedFolders != null && folder == null -> item { Text(t("This folder is gone."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             folderId != null && shown.isEmpty() -> item {
-                Text("Nothing in this folder yet. Choose Folder on a playlist to put it here.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Nothing in this folder yet. Choose Folder on a playlist to put it here."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             lists.isEmpty() && folders.isEmpty() -> item {
-                Text("No playlists yet. Choose Add to playlist on an album or song to start one.", Modifier.padding(sidePadding),
+                Text(t("No playlists yet. Choose Add to playlist on an album or song to start one."), Modifier.padding(sidePadding),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -643,7 +656,7 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
             val count = lists.count { it.folderId == f.id }
             ListItem(
                 headlineContent = { Text(f.name) },
-                supportingContent = { Text(if (count == 1) "1 playlist" else "$count playlists") },
+                supportingContent = { Text(tn("{count} playlist", "{count} playlists", count)) },
                 leadingContent = {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -658,13 +671,13 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
         items(shown, key = { it.id }) { p ->
             ListItem(
                 headlineContent = { Text(p.title) },
-                supportingContent = { Text(listOfNotNull("${p.itemCount} tracks", playlistSharing(p)).joinToString(" · ")) },
+                supportingContent = { Text(listOfNotNull(tn("{count} track", "{count} tracks", p.itemCount), playlistSharing(p)).joinToString(" · ")) },
                 leadingContent = { PlaylistMosaic(p, Modifier.size(56.dp)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             // TV: the D-pad can't reach it; holding OK on the row opens the same menu.
-                            if (!marquee.isTv) IconButton({ filing = p.id }, Modifier.focusRing()) { Icon(Icons.Filled.DriveFileMove, "Folder for ${p.title}") }
+                            if (!marquee.isTv) IconButton({ filing = p.id }, Modifier.focusRing()) { Icon(Icons.Filled.DriveFileMove, t("Folder for {title}", "title" to p.title)) }
                             PlaylistFolderMenu(p, filing == p.id, { filing = null }) { version++ }
                         }
                         Icon(Icons.Filled.ChevronRight, null)
@@ -678,35 +691,35 @@ fun PlaylistsScreen(nav: NavHostController, folderId: Long? = null) {
     }
     if (combining) CombinePlaylistsDialog(lists) { made ->
         combining = false
-        if (made != null) { version++; toast(context, "“${made.title}” now has ${made.itemCount} songs") }
+        if (made != null) { version++; toast(context, tn("“{title}” now has {count} song", "“{title}” now has {count} songs", made.itemCount, "title" to made.title)) }
     }
-    if (naming) FolderNameDialog("New folder", "", "Create", { naming = false }) { name ->
+    if (naming) FolderNameDialog(t("New folder"), "", t("Create"), { naming = false }) { name ->
         withContext(Dispatchers.IO) { runCatching { marquee.playlists.createPlaylistFolder(app.marquee.api.models.PlaylistFolderUpdate(name)) } }.onSuccess { version++ }
     }
-    if (renaming && folder != null) FolderNameDialog("Rename folder", folder.name, "Rename", { renaming = false }) { name ->
+    if (renaming && folder != null) FolderNameDialog(t("Rename folder"), folder.name, t("Rename"), { renaming = false }) { name ->
         withContext(Dispatchers.IO) { runCatching { marquee.playlists.renamePlaylistFolder(folder.id, app.marquee.api.models.PlaylistFolderUpdate(name)) } }.onSuccess { version++ }
     }
     if (deleting && folder != null) AlertDialog(onDismissRequest = { deleting = false },
-        title = { Text("Delete “${folder.name}”?") },
-        text = { Text("Its playlists aren't deleted: they go back to Playlists.") },
+        title = { Text(t("Delete “{title}”?", "title" to folder.name)) },
+        text = { Text(t("Its playlists aren't deleted: they go back to Playlists.")) },
         confirmButton = {
             TextButton({
                 deleting = false
                 marquee.scope.launch {
                     withContext(Dispatchers.IO) { runCatching { marquee.playlists.deletePlaylistFolder(folder.id) } }
                         .onSuccess { withContext(Dispatchers.Main) { nav.popBackStack() } }
-                        .onFailure { toast(context, "Couldn't delete the folder: ${serverMessage(it)}") }
+                        .onFailure { toast(context, t("Couldn't delete the folder: {error}", "error" to serverMessage(it))) }
                 }
-            }, Modifier.focusRing()) { Text("Delete folder", color = MaterialTheme.colorScheme.error) }
+            }, Modifier.focusRing()) { Text(t("Delete folder"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton({ deleting = false }, Modifier.focusRing()) { Text("Cancel") } })
+        dismissButton = { TextButton({ deleting = false }, Modifier.focusRing()) { Text(t("Cancel")) } })
 }
 
 /** "Shared by Sam" on a playlist someone shared, "Shared with 2" on your own that you did; else nothing. */
 internal fun playlistSharing(p: app.marquee.api.models.Playlist): String? = when {
-    p.readOnly == true -> p.ownerName?.let { "Shared by $it" } ?: "Shared with you"
-    p.sharedWithAll == true -> "Shared with everyone"
-    (p.shareCount ?: 0) > 0 -> "Shared with ${p.shareCount}"
+    p.readOnly == true -> p.ownerName?.let { t("Shared by {name}", "name" to it) } ?: t("Shared with you")
+    p.sharedWithAll == true -> t("Shared with everyone")
+    (p.shareCount ?: 0) > 0 -> t("Shared with {count}", "count" to p.shareCount)
     else -> null
 }
 
@@ -723,11 +736,12 @@ private fun PlaylistInvite(p: app.marquee.api.models.Playlist, focusFirst: Boole
         PlaylistMosaic(p, Modifier.size(56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(p.title, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text("${p.ownerName ?: "Someone"} shared this ${if (p.kind == PlaylistKind.AUDIO) "playlist with you · ${p.itemCount} tracks" else "collection with you · ${titlesCount(p.itemCount)}"}",
+            Text(if (p.kind == PlaylistKind.AUDIO) tn("{name} shared this playlist with you · {count} track", "{name} shared this playlist with you · {count} tracks", p.itemCount, "name" to (p.ownerName ?: t("Someone")))
+                else t("{name} shared this collection with you · {titles}", "name" to (p.ownerName ?: t("Someone")), "titles" to titlesCount(p.itemCount)),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onAccept, Modifier.focusRing().initialFocus(focusFirst)) { Text("Accept", maxLines = 1, softWrap = false) }
-                OutlinedButton(onDecline, Modifier.focusRing()) { Text("Decline", maxLines = 1, softWrap = false) }
+                Button(onAccept, Modifier.focusRing().initialFocus(focusFirst)) { Text(t("Accept"), maxLines = 1, softWrap = false) }
+                OutlinedButton(onDecline, Modifier.focusRing()) { Text(t("Decline"), maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -760,7 +774,7 @@ fun PlaylistScreen(nav: NavHostController, playlistId: Long) {
         marquee.scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.playlists.removePlaylistItem(playlistId, entryId) } }
                 .onSuccess { version++ }
-                .onFailure { removed.remove(entryId); toast(context, "Couldn't remove “$what”: ${serverMessage(it)}") }
+                .onFailure { removed.remove(entryId); toast(context, t("Couldn't remove “{title}”: {error}", "title" to what, "error" to serverMessage(it))) }
         }
     }
     val tracks = entries.map { it.item }
@@ -784,16 +798,16 @@ fun PlaylistScreen(nav: NavHostController, playlistId: Long) {
                 FlowRow(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (tracks.any { it.type == ItemType.TRACK }) {
                         Button(onClick = { music.play(tracks, 0, source = title) }, modifier = Modifier.focusRing().initialFocus(marquee.isTv && opened == null)) {
-                            Icon(Icons.Filled.PlayArrow, null); Text("Play", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                            Icon(Icons.Filled.PlayArrow, null); Text(t("Play"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(onClick = { music.play(tracks.shuffled(), 0, source = title) }, modifier = Modifier.focusRing()) {
-                            Icon(Icons.Filled.Shuffle, null); Text("Shuffle", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                            Icon(Icons.Filled.Shuffle, null); Text(t("Shuffle"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
                         if (!marquee.isTv) PlaylistDownloadButton(playlistId)
                     }
                     // Edit (MUSIC-29): select, remove, reorder, sort and take out duplicates, saved at once.
                     if (editable && entries.size > 0) OutlinedButton({ nav.navigate("playlist/$playlistId/edit") }, Modifier.focusRing().testTag("editPlaylist")) {
-                        Icon(Icons.Filled.Edit, null); Text("Edit", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Edit, null); Text(t("Edit"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     PinToHomeButton("playlist-$playlistId")
                     playlist?.let { p -> PlaylistFolderButton(p, folderName?.takeIf { p.folderId != null && it.isNotEmpty() }) { version++ } }
@@ -825,9 +839,9 @@ fun PlaylistScreen(nav: NavHostController, playlistId: Long) {
                         if (editable) {
                             Box {
                                 // TV: the D-pad can't reach it; holding OK (or Menu) on the row opens the same menu.
-                                if (!marquee.isTv) IconButton({ menu = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, "More for ${it.title}") }
+                                if (!marquee.isTv) IconButton({ menu = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, t("More for {title}", "title" to it.title)) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text("Remove from playlist") }, { menu = false; removeEntry(entries[i].entryId, it.title) },
+                                    DropdownMenuItem({ Text(t("Remove from playlist")) }, { menu = false; removeEntry(entries[i].entryId, it.title) },
                                         leadingIcon = { Icon(Icons.Filled.RemoveCircleOutline, null) })
                                 }
                             }
@@ -851,29 +865,34 @@ internal fun RemoveSharedPlaylistButton(p: app.marquee.api.models.Playlist, nav:
     val context = androidx.compose.ui.platform.LocalContext.current
     var removing by remember { mutableStateOf(false) }
     OutlinedButton({ removing = true }, Modifier.focusRing()) {
-        Icon(Icons.Filled.RemoveCircleOutline, null); Text("Remove", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+        Icon(Icons.Filled.RemoveCircleOutline, null); Text(t("Remove"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
     }
     if (removing) AlertDialog(onDismissRequest = { removing = false },
-        title = { Text("Remove “${p.title}”?") },
-        text = { Text("It leaves your ${if (p.kind == PlaylistKind.VIDEO) "collections" else "playlists"}. To get it back, ${p.ownerName ?: "its owner"} would have to share it with you again.") },
+        title = { Text(t("Remove “{title}”?", "title" to p.title)) },
+        text = { Text(when {
+            p.kind == PlaylistKind.VIDEO && p.ownerName != null -> t("It leaves your collections. To get it back, {name} would have to share it with you again.", "name" to p.ownerName)
+            p.kind == PlaylistKind.VIDEO -> t("It leaves your collections. To get it back, its owner would have to share it with you again.")
+            p.ownerName != null -> t("It leaves your playlists. To get it back, {name} would have to share it with you again.", "name" to p.ownerName)
+            else -> t("It leaves your playlists. To get it back, its owner would have to share it with you again.")
+        }) },
         confirmButton = {
             TextButton({
                 removing = false
                 marquee.scope.launch {
                     withContext(Dispatchers.IO) { runCatching { marquee.playlists.removePlaylistShare(p.id) } }
                         .onSuccess { downloads.unsyncPlaylist(p.id); withContext(Dispatchers.Main) { nav.popBackStack() } }
-                        .onFailure { toast(context, "Couldn't remove it: ${serverMessage(it)}") }
+                        .onFailure { toast(context, t("Couldn't remove it: {error}", "error" to serverMessage(it))) }
                 }
-            }, Modifier.focusRing()) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            }, Modifier.focusRing()) { Text(t("Remove"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton({ removing = false }, Modifier.focusRing()) { Text("Cancel") } })
+        dismissButton = { TextButton({ removing = false }, Modifier.focusRing()) { Text(t("Cancel")) } })
 }
 
 /** A playlist's or collection's "…": Share (phones and tablets), Rename, Change picture and Delete (with a confirmation), for its owner's own. */
 @Composable
 internal fun PlaylistMenu(p: app.marquee.api.models.Playlist, nav: NavHostController, onChanged: () -> Unit) {
     val marquee = LocalMarquee.current
-    val noun = if (p.kind == PlaylistKind.VIDEO) "collection" else "playlist"
+    val video = p.kind == PlaylistKind.VIDEO
     val context = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -881,13 +900,13 @@ internal fun PlaylistMenu(p: app.marquee.api.models.Playlist, nav: NavHostContro
     var sharing by remember { mutableStateOf(false) }
     var picture by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, if (p.kind == PlaylistKind.VIDEO) "Collection actions" else "Playlist actions") }
+        IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, if (p.kind == PlaylistKind.VIDEO) t("Collection actions") else t("Playlist actions")) }
         DropdownMenu(open, { open = false }) {
-            if (!marquee.isTv) DropdownMenuItem({ Text("Share…") }, { open = false; sharing = true }, leadingIcon = { Icon(Icons.Filled.Share, null) })
-            DropdownMenuItem({ Text("Rename…") }, { open = false; renaming = true }, leadingIcon = { Icon(Icons.Filled.Edit, null) })
+            if (!marquee.isTv) DropdownMenuItem({ Text(t("Share…")) }, { open = false; sharing = true }, leadingIcon = { Icon(Icons.Filled.Share, null) })
+            DropdownMenuItem({ Text(t("Rename…")) }, { open = false; renaming = true }, leadingIcon = { Icon(Icons.Filled.Edit, null) })
             // A picture of its own (MUSIC-30), in place of the mosaic.
-            DropdownMenuItem({ Text("Change picture…") }, { open = false; picture = true }, leadingIcon = { Icon(Icons.Filled.Photo, null) })
-            DropdownMenuItem({ Text("Delete $noun…") }, { open = false; deleting = true }, leadingIcon = { Icon(Icons.Filled.Delete, null) })
+            DropdownMenuItem({ Text(t("Change picture…")) }, { open = false; picture = true }, leadingIcon = { Icon(Icons.Filled.Photo, null) })
+            DropdownMenuItem({ Text(if (video) t("Delete collection…") else t("Delete playlist…")) }, { open = false; deleting = true }, leadingIcon = { Icon(Icons.Filled.Delete, null) })
         }
     }
     if (sharing) PlaylistShareDialog(p) { changed -> sharing = false; if (changed) onChanged() }
@@ -896,35 +915,35 @@ internal fun PlaylistMenu(p: app.marquee.api.models.Playlist, nav: NavHostContro
         var name by remember { mutableStateOf(p.title) }
         var busy by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { renaming = false },
-            title = { Text("Rename $noun") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(if (video) t("Rename collection") else t("Rename playlist")) },
+            text = { OutlinedTextField(name, { name = it }, label = { Text(t("Name")) }, singleLine = true) },
             confirmButton = {
                 TextButton({
                     busy = true
                     marquee.scope.launch {
                         withContext(Dispatchers.IO) { runCatching { marquee.playlists.updatePlaylist(p.id, app.marquee.api.models.UpdatePlaylistRequest(title = name.trim())) } }
                             .onSuccess { renaming = false; onChanged() }
-                            .onFailure { toast(context, "Couldn't rename it: ${serverMessage(it)}") }
+                            .onFailure { toast(context, t("Couldn't rename it: {error}", "error" to serverMessage(it))) }
                         busy = false
                     }
-                }, Modifier.focusRing(), enabled = !busy && name.isNotBlank() && name.trim() != p.title) { Text("Rename") }
+                }, Modifier.focusRing(), enabled = !busy && name.isNotBlank() && name.trim() != p.title) { Text(t("Rename")) }
             },
-            dismissButton = { TextButton({ renaming = false }, Modifier.focusRing()) { Text("Cancel") } })
+            dismissButton = { TextButton({ renaming = false }, Modifier.focusRing()) { Text(t("Cancel")) } })
     }
     if (deleting) AlertDialog(onDismissRequest = { deleting = false },
-        title = { Text("Delete “${p.title}”?") },
-        text = { Text("The $noun goes for good. What's in it stays in your library.") },
+        title = { Text(t("Delete “{title}”?", "title" to p.title)) },
+        text = { Text(if (video) t("The collection goes for good. What's in it stays in your library.") else t("The playlist goes for good. What's in it stays in your library.")) },
         confirmButton = {
             TextButton({
                 deleting = false
                 marquee.scope.launch {
                     withContext(Dispatchers.IO) { runCatching { marquee.playlists.deletePlaylist(p.id) } }
                         .onSuccess { withContext(Dispatchers.Main) { nav.popBackStack() } }
-                        .onFailure { toast(context, "Couldn't delete it: ${serverMessage(it)}") }
+                        .onFailure { toast(context, t("Couldn't delete it: {error}", "error" to serverMessage(it))) }
                 }
-            }, Modifier.focusRing()) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            }, Modifier.focusRing()) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton({ deleting = false }, Modifier.focusRing()) { Text("Cancel") } })
+        dismissButton = { TextButton({ deleting = false }, Modifier.focusRing()) { Text(t("Cancel")) } })
 }
 
 @Composable
@@ -950,24 +969,24 @@ fun SearchScreen(nav: NavHostController) {
     var muse by rememberSaveable { mutableStateOf(false) }
     Column {
         if (museOn) Row(Modifier.padding(start = sidePadding, end = sidePadding, top = sidePadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!muse, { muse = false }, { Text("Search") }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+            FilterChip(!muse, { muse = false }, { Text(t("Search")) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
             FilterChip(muse, { muse = true }, { Text("Muse") }, Modifier.focusRing(RoundedCornerShape(8.dp)),
                 leadingIcon = { Icon(Icons.Filled.AutoAwesome, null, Modifier.size(18.dp)) })
         }
         if (muse && museOn) { MuseVideoPanel(nav, null); return@Column }
-        OutlinedTextField(q, { q = it }, label = { Text("Search movies, shows, music…") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(sidePadding),
+        OutlinedTextField(q, { q = it }, label = { Text(t("Search movies, shows, music…")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(sidePadding),
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = if (q.isEmpty()) null else { { IconButton({ q = "" }, Modifier.focusRing()) { Icon(Icons.Filled.Close, "Clear search") } } },
+            trailingIcon = if (q.isEmpty()) null else { { IconButton({ q = "" }, Modifier.focusRing()) { Icon(Icons.Filled.Close, t("Clear search")) } } },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }))
         val term = q.trim()
         if (term.length >= 2 && answered == term && results?.groups?.all { it.items.isEmpty() } != false) {
-            Text(if (failed) "Couldn't search just now. Check the connection and try again." else "No results for “$term”.",
+            Text(if (failed) t("Couldn't search just now. Check the connection and try again.") else t("No results for “{query}”.", "query" to term),
                 Modifier.padding(horizontal = sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             items(results?.groups ?: emptyList()) { g ->
-                Shelf(g.type.value.replaceFirstChar { it.uppercase() } + "s", g.items, sidePadding) { _, it ->
+                Shelf(searchGroupTitle(g.type), g.items, sidePadding) { _, it ->
                     PosterCard(it, marquee.imageUrl(it.images?.poster ?: it.images?.thumb, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, it) },
                         actions = tileActions(it, nav = nav))
                 }
@@ -993,7 +1012,7 @@ fun SettingsScreen(nav: NavHostController) {
     @Composable fun page(route: String) = Modifier.focusRing().initialFocus(marquee.isTv && opened == route)
     fun open(route: String) { opened = route; nav.navigate(route) }
     Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(sidePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("Settings"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Avatar(me?.displayName ?: "?", marquee.absolute(me?.avatarUrl), 56)
             Column {
@@ -1001,14 +1020,15 @@ fun SettingsScreen(nav: NavHostController) {
                 Text("@${me?.username ?: ""}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("Server: ${marquee.server?.name ?: ""} · ${if (offline) "offline" else if (marquee.isRemote) "Tailscale (away)" else "home network"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Version ${marquee.info?.version ?: ""}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Server: {name} · {network}", "name" to (marquee.server?.name ?: ""), "network" to (if (offline) t("offline") else if (marquee.isRemote) t("Tailscale (away)") else t("home network"))), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Version {number}", "number" to (marquee.info?.version ?: "")), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PendingSyncRow()
         // TV: the page starts on its first setting (not left on the side menu), and coming back from
         // one of its pages focuses that page's button again.
         // Offline, only what's kept on this device: these are saved on the server.
         if (!offline) {
-            TrailersPreference(focusFirst = marquee.isTv && opened == null)
+            LanguagePreference(focusFirst = marquee.isTv && opened == null)
+            TrailersPreference()
             NightModePreference()
             RatingPromptPreference()
         }
@@ -1021,17 +1041,17 @@ fun SettingsScreen(nav: NavHostController) {
         // Buttons wrap onto more lines rather than running off a phone's edge.
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!offline) {
-                OutlinedButton(onClick = { open("stats") }, page("stats")) { Text("Your Stats") }
-                OutlinedButton(onClick = { open("subtitles") }, page("subtitles")) { Text("Subtitle appearance") }
-                if (me?.isAdmin == true && !marquee.isTv) OutlinedButton(onClick = { open("health") }, page("health")) { Text("Library Health") }
-                if (me?.isAdmin == true) OutlinedButton(onClick = { open("approvals") }, page("approvals")) { Text("Requests") }
-                if (me?.isAdmin == true) OutlinedButton(onClick = { open("users") }, page("users")) { Text("Users & sharing") }
-                if (me?.isAdmin == true) OutlinedButton(onClick = { open("serversettings") }, page("serversettings")) { Text("Server settings") }
+                OutlinedButton(onClick = { open("stats") }, page("stats")) { Text(t("Your Stats")) }
+                OutlinedButton(onClick = { open("subtitles") }, page("subtitles")) { Text(t("Subtitle appearance")) }
+                if (me?.isAdmin == true && !marquee.isTv) OutlinedButton(onClick = { open("health") }, page("health")) { Text(t("Library Health")) }
+                if (me?.isAdmin == true) OutlinedButton(onClick = { open("approvals") }, page("approvals")) { Text(t("Requests")) }
+                if (me?.isAdmin == true) OutlinedButton(onClick = { open("users") }, page("users")) { Text(t("Users & sharing")) }
+                if (me?.isAdmin == true) OutlinedButton(onClick = { open("serversettings") }, page("serversettings")) { Text(t("Server settings")) }
                 // Friends have no household profiles to switch to (USER-13).
-                if (me?.restrictions?.friend != true) OutlinedButton(onClick = { switching = true }, Modifier.focusRing()) { Text("Switch profile") }
+                if (me?.restrictions?.friend != true) OutlinedButton(onClick = { switching = true }, Modifier.focusRing()) { Text(t("Switch profile")) }
             }
-            OutlinedButton(onClick = { signingOut = true }, Modifier.focusRing()) { Text("Sign out") }
-            OutlinedButton(onClick = { marquee.forgetServer() }, Modifier.focusRing()) { Text("Use a different server") }
+            OutlinedButton(onClick = { signingOut = true }, Modifier.focusRing()) { Text(t("Sign out")) }
+            OutlinedButton(onClick = { marquee.forgetServer() }, Modifier.focusRing()) { Text(t("Use a different server")) }
         }
         Box(Modifier.width(1.dp))
     }
@@ -1052,22 +1072,22 @@ private fun LinkTvSetting() {
         result = null
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.auth.authorizeQuickConnect(app.marquee.api.models.AuthorizeQuickConnectRequest(clean)) } }
-                .onSuccess { result = "${it.deviceName} is signed in."; code = "" }
-                .onFailure { result = if ((it as? app.marquee.api.infrastructure.ClientException)?.statusCode == 404) "That code didn't match a TV. Check it, or start Quick Connect again on the TV."
-                    else serverMessage(it, "Couldn't link the TV") }
+                .onSuccess { result = t("{name} is signed in.", "name" to it.deviceName); code = "" }
+                .onFailure { result = if ((it as? app.marquee.api.infrastructure.ClientException)?.statusCode == 404) t("That code didn't match a TV. Check it, or start Quick Connect again on the TV.")
+                    else serverMessage(it, t("Couldn't link the TV")) }
             busy = false
         }
     }
-    Column(Modifier.semantics { contentDescription = "Link a TV" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Link a TV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Column(Modifier.semantics { contentDescription = t("Link a TV") }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(t("Link a TV"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(code, { code = it.take(8) }, Modifier.weight(1f), label = { Text("Code shown on the TV") }, singleLine = true,
+            OutlinedTextField(code, { code = it.take(8) }, Modifier.weight(1f), label = { Text(t("Code shown on the TV")) }, singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
                     autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { link() }))
-            Button(::link, Modifier.focusRing(), enabled = clean.length == 6 && !busy) { Text(if (busy) "Linking…" else "Link") }
+            Button(::link, Modifier.focusRing(), enabled = clean.length == 6 && !busy) { Text(if (busy) t("Linking…") else t("Link")) }
         }
-        Text(result ?: "On the TV, choose Use Quick Connect and enter its code here.", style = MaterialTheme.typography.bodySmall,
+        Text(result ?: t("On the TV, choose Use Quick Connect and enter its code here."), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -1086,14 +1106,14 @@ private fun PendingSyncRow() {
     Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.CloudUpload, null, Modifier.padding(end = 12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Changes waiting to sync: $n")
-            Text(last?.let { "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(it) } ?: "Sent when the server can be reached",
+            Text(tn("Changes waiting to sync: {count}", "Changes waiting to sync: {count}", n))
+            Text(last?.let { t("Last synced {time}", "time" to app.marquee.i18n.relativeTime(it)) } ?: t("Sent when the server can be reached"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedButton({
             busy = true
             scope.launch { runCatching { sync.syncNow() }; busy = false }
-        }, Modifier.focusRing(), enabled = !busy) { Text(if (busy) "Syncing…" else "Sync now") }
+        }, Modifier.focusRing(), enabled = !busy) { Text(if (busy) t("Syncing…") else t("Sync now")) }
     }
 }
 
@@ -1106,12 +1126,12 @@ private fun PlaylistDownloadButton(id: Long) {
     val ids = synced[id]
     if (ids == null) {
         OutlinedButton({ downloads.scope.launch { runCatching { downloads.syncPlaylist(id) } } }, Modifier.focusRing()) {
-            Icon(Icons.Filled.Download, null); Text("Download", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+            Icon(Icons.Filled.Download, null); Text(t("Download"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
         }
     } else {
         val done = ids.count { entries[it]?.state == app.marquee.core.Downloads.State.Done }
-        OutlinedButton({ downloads.unsyncPlaylist(id) }, Modifier.focusRing().semantics { stateDescription = if (done == ids.size) "Downloaded" else "$done of ${ids.size}" }) {
-            Text(if (done == ids.size) "Downloaded · Remove" else "$done/${ids.size} · Remove", maxLines = 1, softWrap = false)
+        OutlinedButton({ downloads.unsyncPlaylist(id) }, Modifier.focusRing().semantics { stateDescription = if (done == ids.size) t("Downloaded") else t("{done} of {count}", "done" to done, "count" to ids.size) }) {
+            Text(if (done == ids.size) t("Downloaded · Remove") else t("{done}/{count} · Remove", "done" to done, "count" to ids.size), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -1122,11 +1142,11 @@ private fun EqualiserSetting() {
     val music = LocalMusic.current
     val eq by music.eq.collectAsState()
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.focusCard({ open = true }).semantics(mergeDescendants = true) { contentDescription = "Equaliser" }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.focusCard({ open = true }).semantics(mergeDescendants = true) { contentDescription = t("Equaliser") }, verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Equalizer, null, Modifier.padding(end = 12.dp), tint = if (eq.on) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Equaliser")
-            Text(if (eq.on) "Music: ${eq.preset}, on this device" else "Music: off, on this device", style = MaterialTheme.typography.bodySmall,
+            Text(t("Equaliser"))
+            Text(if (eq.on) t("Music: {preset}, on this device", "preset" to t(eq.preset)) else t("Music: off, on this device"), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1141,10 +1161,10 @@ private fun ShowAudioQualityPreference() {
     val on by music.showQuality.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Show audio quality")
-            Text("Music: the format in Now Playing and album track lists, on this device", style = MaterialTheme.typography.bodySmall,
+            Text(t("Show audio quality"))
+            Text(t("Music: the format in Now Playing and album track lists, on this device"), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        androidx.compose.material3.Switch(on, music::setShowQuality, Modifier.focusRing().semantics { contentDescription = "Show audio quality" })
+        androidx.compose.material3.Switch(on, music::setShowQuality, Modifier.focusRing().semantics { contentDescription = t("Show audio quality") })
     }
 }
