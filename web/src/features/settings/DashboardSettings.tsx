@@ -27,7 +27,7 @@ function time(ms: number) {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="text-xs tracking-wider text-faint uppercase">{label}</div>
+      <div className="text-xs tracking-wider text-faint uppercase hyphens-auto break-words">{label}</div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
     </div>

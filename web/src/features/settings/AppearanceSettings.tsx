@@ -57,7 +57,7 @@ function ThemeTile({ theme, selected, onSelect }: { theme: Theme; selected: bool
         </span>
       </span>
       <span className="flex items-center gap-1 bg-surface-2 px-2 py-1.5 text-xs font-medium">
-        <span className="min-w-0 flex-1 truncate">{t(theme.name)}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{t(theme.name)}</span>
         {selected && <Check className="size-3.5 shrink-0 text-accent" aria-label={t("Chosen")} />}
       </span>
     </button>

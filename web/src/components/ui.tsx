@@ -19,8 +19,10 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
+        // One line while it fits; a label longer than the space (a long translation on a phone)
+        // wraps inside the button rather than running off the screen.
+        "inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-md text-center font-medium leading-tight text-balance transition-colors [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" ? "min-h-8 px-3 py-1 text-sm" : "min-h-10 px-4 py-1.5 text-sm",
         variant === "primary" && "bg-accent text-on-accent hover:bg-accent-strong",
         variant === "secondary" && "bg-surface-3 text-text hover:bg-border",
         variant === "ghost" && "text-muted hover:bg-surface-2 hover:text-text",

@@ -56,14 +56,14 @@ export function SubtitleAppearanceCard() {
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={t("Size")}>
           {(id) => (
-            <div id={id} className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="group" aria-label={t("Subtitle size")}>
+            <div id={id} className="flex flex-wrap rounded-md bg-surface-2 p-0.5 text-sm" role="group" aria-label={t("Subtitle size")}>
               {sizes.map(([v, l]) => (
                 <button
                   key={v}
                   type="button"
                   aria-pressed={s.size === v}
                   onClick={() => set({ size: v })}
-                  className={clsx("flex-1 rounded px-2 py-1.5", s.size === v ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
+                  className={clsx("flex-auto rounded px-2 py-1.5 whitespace-nowrap", s.size === v ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
                 >
                   {t(l)}
                 </button>

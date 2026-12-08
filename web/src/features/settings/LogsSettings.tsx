@@ -43,7 +43,7 @@ export function LogsSettings() {
       title={t("Server log")}
       description={t("The most recent 5,000 entries since the server started. Refreshes every few seconds.")}
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Select aria-label={t("Minimum level")} value={level} onChange={(e) => setLevel(e.target.value as Level)} className="h-8 w-28">
             <option value="debug">{t("Debug")}</option>
             <option value="info">{t("Info")}</option>

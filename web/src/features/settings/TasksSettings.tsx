@@ -101,15 +101,16 @@ function Tasks() {
               >
                 <span className={clsx("absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform", enabled && "translate-x-5")} />
               </button>
-              <div className={clsx("min-w-0 flex-1", !enabled && "opacity-70")}>
-                <div className="flex items-center gap-2 font-medium">
+              {/* At least 14rem wide: on a phone Run now moves under the text rather than squeezing it. */}
+              <div className={clsx("min-w-0 flex-1 basis-56 break-words", !enabled && "opacity-70")}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                   {task.name}
                   {!enabled && <Badge>{t("Off")}</Badge>}
                   {task.running && <Badge tone="accent">{t("Running")}</Badge>}
                   {!task.running && task.lastRun?.status === "failed" && <Badge tone="danger">{t("Failed")}</Badge>}
                 </div>
                 <div className="text-sm text-muted">{task.description}</div>
-                <div className="mt-0.5 text-xs text-faint">
+                <div className="mt-0.5 text-xs break-words text-faint">
                   {enabled ? task.schedule : t("Off")} · {t("Last run {time}", { time: timeAgo(task.lastRun?.finishedAt ?? task.lastRun?.startedAt) })}
                   {task.lastRun?.message ? ` · ${task.lastRun.message}` : ""}
                 </div>

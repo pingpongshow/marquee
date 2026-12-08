@@ -77,7 +77,7 @@ export function LibrariesSettings() {
       <Card
         title={t("Libraries")}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {!!libraries.data?.length && (
               <Button size="sm" variant="ghost" onClick={() => scanAll.mutate()} loading={scanAll.isPending}>
                 <RefreshCw className="size-4" /> {t("Scan all")}
@@ -101,8 +101,8 @@ export function LibrariesSettings() {
                   <Icon className="size-5 text-accent" aria-hidden />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-medium">{lib.name}</span>
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="min-w-0 font-medium break-words">{lib.name}</span>
                     <span className="text-xs text-faint">{t(typeLabels[lib.type])}</span>
                   </div>
                   {lib.recordings && <div className="mt-0.5 text-xs text-accent">{t("Live TV recordings, shown only under Live TV")}</div>}
