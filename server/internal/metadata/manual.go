@@ -8,16 +8,18 @@ import (
 	"strconv"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/tmdb"
 )
 
 var (
-	ErrNotMatchable = errors.New("only movies and shows can be matched")
-	ErrNotMatched   = errors.New("item is not matched to TMDB")
+	ErrNotMatchable = errors.New(i18n.K("only movies and shows can be matched"))
+	ErrNotMatched   = errors.New(i18n.K("item is not matched to TMDB"))
 )
 
 // MatchRefError is a TMDB or IMDb id that can't be used for this item (a show's link pasted
-// into a movie's Fix Match); its text is shown to the admin.
+// into a movie's Fix Match); its text, a fixed English sentence marked with i18n.K, is shown
+// to the admin (translated with the API's error messages).
 type MatchRefError string
 
 func (e MatchRefError) Error() string { return string(e) }
@@ -140,11 +142,17 @@ func lookupRef(ctx context.Context, c *tmdb.Client, typ string, ref matchRef) (*
 	if typ == "show" {
 		want = "tv"
 	}
-	wrongKind := func(what string) error {
-		if want == "movie" {
-			return MatchRefError("that " + what + " is for a TV show, but this is a movie")
+	// wrongKind is the error for a reference to the other kind: an IMDb id or a TMDB link.
+	wrongKind := func(imdb bool) error {
+		switch {
+		case want == "movie" && imdb:
+			return MatchRefError(i18n.K("that IMDb id is for a TV show, but this is a movie"))
+		case want == "movie":
+			return MatchRefError(i18n.K("that TMDB link is for a TV show, but this is a movie"))
+		case imdb:
+			return MatchRefError(i18n.K("that IMDb id is for a movie, but this is a TV show"))
 		}
-		return MatchRefError("that " + what + " is for a movie, but this is a TV show")
+		return MatchRefError(i18n.K("that TMDB link is for a movie, but this is a TV show"))
 	}
 	if ref.imdb != "" {
 		movies, tv, err := c.Find(ctx, ref.imdb, "imdb_id")
@@ -162,12 +170,12 @@ func lookupRef(ctx context.Context, c *tmdb.Client, typ string, ref matchRef) (*
 			return &mine[0], nil
 		}
 		if len(other) > 0 {
-			return nil, wrongKind("IMDb id")
+			return nil, wrongKind(true)
 		}
 		return nil, nil
 	}
 	if ref.kind != "" && ref.kind != want {
-		return nil, wrongKind("TMDB link")
+		return nil, wrongKind(false)
 	}
 	var r tmdb.SearchResult
 	if want == "movie" {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/playback"
 	"marquee/internal/vod"
 )
@@ -174,23 +175,23 @@ func (s *Service) runQuality(ctx context.Context) {
 
 // vodQuality is what's known of a title's file: known false while nothing is; pending
 // while a check is on its way. With sync it's checked now when needed (a save request).
-func (s *Service) vodQuality(ctx context.Context, k qualityKey, stored *vod.Quality, sync bool) (q Quality, known, pending bool, note string) {
+func (s *Service) vodQuality(ctx context.Context, k qualityKey, stored *vod.Quality, sync bool) (q Quality, known, pending bool, note text) {
 	if stored != nil && fresh(*stored) {
 		if stored.Error != "" {
-			return Quality{}, false, false, "Couldn't check the quality of the VOD copy: " + stored.Error
+			return Quality{}, false, false, text{i18n.K("Couldn't check the quality of the VOD copy: {error}"), []any{"error", stored.Error}}
 		}
-		return toQuality(*stored), stored.Known(), false, ""
+		return toQuality(*stored), stored.Known(), false, text{}
 	}
 	if sync {
 		vq, err := s.checkQuality(ctx, k)
 		if err != nil {
-			return Quality{}, false, false, "Couldn't check the quality of the VOD copy: " + strings.TrimSpace(err.Error())
+			return Quality{}, false, false, text{i18n.K("Couldn't check the quality of the VOD copy: {error}"), []any{"error", strings.TrimSpace(err.Error())}}
 		}
-		return toQuality(vq), vq.Known(), false, ""
+		return toQuality(vq), vq.Known(), false, text{}
 	}
 	s.requestQuality(k)
 	if stored != nil && stored.Error == "" && stored.Known() {
-		return toQuality(*stored), true, true, "" // the old answer while a new one comes
+		return toQuality(*stored), true, true, text{} // the old answer while a new one comes
 	}
-	return Quality{}, false, true, "Checking the quality of the VOD copy…"
+	return Quality{}, false, true, text{i18n.K("Checking the quality of the VOD copy…"), nil}
 }

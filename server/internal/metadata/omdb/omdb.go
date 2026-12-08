@@ -12,11 +12,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
 	ErrLimit      = errors.New("OMDb daily request limit reached")
-	ErrInvalidKey = errors.New("OMDb rejected the API key")
+	ErrInvalidKey = errors.New(i18n.K("OMDb rejected the API key"))
 	ErrNotFound   = errors.New("not found on OMDb")
 )
 

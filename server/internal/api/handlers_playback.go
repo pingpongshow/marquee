@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/netclass"
 	"marquee/internal/playback"
@@ -32,8 +33,8 @@ func toProfile(p DeviceProfile) playback.DeviceProfile {
 	return out
 }
 
-func toAPIDecision(d playback.Decision) PlaybackDecision {
-	return PlaybackDecision{Method: PlaybackDecisionMethod(d.Method), Summary: d.String(), Reasons: orEmpty(d.Reasons),
+func toAPIDecision(ctx context.Context, d playback.Decision) PlaybackDecision {
+	return PlaybackDecision{Method: PlaybackDecisionMethod(d.Method), Summary: d.StringIn(ctx), Reasons: orEmpty(d.ReasonsIn(ctx)),
 		VideoCopy: d.VideoCopy, VideoCodec: nz(d.VideoCodec), Height: nz(d.Height), VideoKbps: nz(d.VideoKbps),
 		AudioCopy: d.AudioCopy, AudioCodec: nz(d.AudioCodec), AudioChannels: nz(d.AudioChannels), AudioKbps: nz(d.AudioKbps),
 		BurnSubtitle: d.BurnSubtitle, ToneMap: d.ToneMap}
@@ -46,7 +47,7 @@ func (h *Handlers) StartPlayback(ctx context.Context, req StartPlaybackRequestOb
 	}
 	b := req.Body
 	if err := h.Items.Visible(ctx, itemAccess(ctx), b.ItemId); errors.Is(err, items.ErrNotFound) {
-		return StartPlayback404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return StartPlayback404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "startPlayback", err)
 	}
@@ -67,7 +68,7 @@ func (h *Handlers) StartPlayback(ctx context.Context, req StartPlaybackRequestOb
 		UserID: u.ID, UserName: u.DisplayName, DeviceID: sess.DeviceID, DeviceName: devName, ItemID: b.ItemId,
 		StartMS: -1, Profile: toProfile(b.Profile), Remote: ri.Class == netclass.Remote, ClientIP: ri.ClientIP,
 		RemoteAllowed: u.IsAdmin || u.Restrictions.RemoteAllowed(),
-		UserAudioLang: u.Preferences.AudioLanguage, UserSubLang: u.Preferences.SubtitleLanguage, UserSubMode: u.Preferences.SubtitleMode,
+		UserAudioLang: u.Preferences.AudioLang(), UserSubLang: u.Preferences.SubtitleLang(), UserSubMode: u.Preferences.SubtitleMode,
 	}
 	if st := u.Preferences.SubtitleStyle; st != nil {
 		r.SubtitleStyle = playback.SubtitleStyle{Size: st.Size, Color: st.Color, Background: st.Background, Position: st.Position}
@@ -103,7 +104,7 @@ func (h *Handlers) StartPlayback(ctx context.Context, req StartPlaybackRequestOb
 	// has it, when there is one (LIVE-6).
 	if ps := h.vodStandIn(ctx, *b, r); ps != nil {
 		out := PlaybackSession{Id: ps.ID, ItemId: ps.ItemID, StartMs: ps.StartMS, DurationMs: ps.Media.DurationMS,
-			Decision: toAPIDecision(ps.Decision), LimitKbps: nz(ps.LimitKbps), LimitReason: nz(ps.LimitReason),
+			Decision: toAPIDecision(ctx, ps.Decision), LimitKbps: nz(ps.LimitKbps), LimitReason: nz(i18n.T(ctx, ps.LimitReason)),
 			NetworkClass: NetworkClass(ri.Class), Markers: []Marker{}, Url: playback.StreamPrefix + ps.ID + "/master.m3u8",
 			Protocol: Hls, ContentType: ptr("application/vnd.apple.mpegurl"), VodMovieId: ptr(ps.VODMovieID)}
 		if a := ps.Media.Audio; a != nil && a.Language != "" {
@@ -126,7 +127,7 @@ func (h *Handlers) StartPlayback(ctx context.Context, req StartPlaybackRequestOb
 
 	base := playback.StreamPrefix + s.ID + "/"
 	out := PlaybackSession{Id: s.ID, ItemId: s.ItemID, FileId: ptr(s.FileID), StartMs: s.StartMS, DurationMs: s.Media.DurationMS,
-		Decision: toAPIDecision(s.Decision), LimitKbps: nz(s.LimitKbps), LimitReason: nz(s.LimitReason),
+		Decision: toAPIDecision(ctx, s.Decision), LimitKbps: nz(s.LimitKbps), LimitReason: nz(i18n.T(ctx, s.LimitReason)),
 		NetworkClass: NetworkClass(ri.Class), AudioStreamId: nz(s.AudioStreamID), SubtitleStreamId: nz(s.SubtitleStreamID),
 		TrackGainDb: f32(s.TrackGainDB), AlbumGainDb: f32(s.AlbumGainDB), Peak: f32(s.Peak),
 		SubtitleOffsetMs: ptr(s.SubtitleOffsetMS), AudioOffsetMs: ptr(s.AudioOffsetMS), Markers: []Marker{},
@@ -197,7 +198,7 @@ func (h *Handlers) ReportPlayback(ctx context.Context, req ReportPlaybackRequest
 	if !ok {
 		// Ended by a time limit: say so, so the player shows why.
 		if reason := h.timeLimits().StoppedReason(playbackKey(req.SessionId)); reason != "" {
-			return timeLimitResponse{apiErr(errCodeTimeLimit, reason)}, nil
+			return timeLimitResponse{apiErr(errCodeTimeLimit, h.stoppedReason(ctx, me.User, reason))}, nil
 		}
 		return ReportPlayback404JSONResponse{NotFoundJSONResponse(apiErr("not_found", playback.ErrNoSession.Error()))}, nil
 	}
@@ -239,7 +240,7 @@ func (h *Handlers) StopPlayback(ctx context.Context, req StopPlaybackRequestObje
 	return StopPlayback204Response{}, nil
 }
 
-func toSessionInfo(s *playback.Session) PlaybackSessionInfo {
+func toSessionInfo(ctx context.Context, s *playback.Session) PlaybackSessionInfo {
 	snap := s.Snapshot()
 	nc := NetworkClass(netclass.Local)
 	if s.Remote {
@@ -247,7 +248,7 @@ func toSessionInfo(s *playback.Session) PlaybackSessionInfo {
 	}
 	return PlaybackSessionInfo{Id: s.ID, UserId: s.UserID, UserName: s.UserName, DeviceName: s.DeviceName, ClientIp: nz(s.ClientIP),
 		ItemId: s.ItemID, ItemType: ItemType(s.ItemType), Title: s.Title, Method: PlaybackSessionInfoMethod(s.Decision.Method),
-		Summary: s.Decision.String(), Reasons: ptr(orEmpty(s.Decision.Reasons)), Encoder: nz(snap.Encoder), NetworkClass: nc,
+		Summary: s.Decision.StringIn(ctx), Reasons: ptr(orEmpty(s.Decision.ReasonsIn(ctx))), Encoder: nz(snap.Encoder), NetworkClass: nc,
 		PositionMs: snap.PositionMS, DurationMs: s.Media.DurationMS, State: snap.State, BitrateKbps: s.BitrateKbps(), StartedAt: s.StartedAt}
 }
 
@@ -262,7 +263,7 @@ func (h *Handlers) ListPlaybackSessions(ctx context.Context, _ ListPlaybackSessi
 			continue
 		}
 		if sess.User.IsAdmin || s.UserID == sess.User.ID {
-			info := toSessionInfo(s)
+			info := toSessionInfo(ctx, s)
 			if d, err := h.Items.Get(ctx, items.Unrestricted, s.ItemID, false); err == nil {
 				switch {
 				case d.Thumb > 0:
@@ -304,7 +305,7 @@ func (h *Handlers) MarkWatched(ctx context.Context, req MarkWatchedRequestObject
 		return MarkWatched401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return MarkWatched404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return MarkWatched404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, sess.User.ID, req.ItemId, "watched", req.Params.At); err != nil {
@@ -324,7 +325,7 @@ func (h *Handlers) MarkUnwatched(ctx context.Context, req MarkUnwatchedRequestOb
 		return MarkUnwatched401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return MarkUnwatched404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return MarkUnwatched404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, sess.User.ID, req.ItemId, "watched", req.Params.At); err != nil {

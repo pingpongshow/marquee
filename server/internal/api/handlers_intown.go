@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/intown"
 	"marquee/internal/items"
 )
@@ -14,8 +15,8 @@ import (
 
 func (h *Handlers) inTownOn() bool { return h.InTown != nil && h.InTown.Enabled() }
 
-func inTownAttribution() InTownAttribution {
-	return InTownAttribution{Name: "Ticketmaster", Url: "https://www.ticketmaster.com", Text: "Show data from Ticketmaster"}
+func inTownAttribution(ctx context.Context) InTownAttribution {
+	return InTownAttribution{Name: "Ticketmaster", Url: "https://www.ticketmaster.com", Text: i18n.T(ctx, "Show data from Ticketmaster")}
 }
 
 func toIntownLocation(l *auth.Location) *intown.Location {
@@ -67,10 +68,10 @@ func (h *Handlers) GetInTown(ctx context.Context, _ GetInTownRequestObject) (Get
 	// Kids don't get In Town: nothing about it, and nothing sent on their behalf, whatever
 	// location they had before they were made one.
 	if s.User.IsKid() {
-		return GetInTown200JSONResponse{Artists: []InTownArtist{}, Near: []InTownShow{}, Attribution: inTownAttribution()}, nil
+		return GetInTown200JSONResponse{Artists: []InTownArtist{}, Near: []InTownShow{}, Attribution: inTownAttribution(ctx)}, nil
 	}
 	loc := s.User.Preferences.Location
-	out := GetInTown200JSONResponse{Enabled: false, NeedsLocation: loc == nil, Artists: []InTownArtist{}, Near: []InTownShow{}, Attribution: inTownAttribution()}
+	out := GetInTown200JSONResponse{Enabled: false, NeedsLocation: loc == nil, Artists: []InTownArtist{}, Near: []InTownShow{}, Attribution: inTownAttribution(ctx)}
 	if loc != nil {
 		out.Location = ptr(toAPILocation(*loc))
 	}
@@ -166,15 +167,15 @@ func (h *Handlers) GetItemShows(ctx context.Context, req GetItemShowsRequestObje
 		return GetItemShows401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); errors.Is(err, items.ErrNotFound) {
-		return GetItemShows404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return GetItemShows404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "itemShows", err)
 	}
 	if s.User.IsKid() {
-		return GetItemShows200JSONResponse{Shows: []InTownShow{}, Attribution: inTownAttribution()}, nil
+		return GetItemShows200JSONResponse{Shows: []InTownShow{}, Attribution: inTownAttribution(ctx)}, nil
 	}
 	loc := s.User.Preferences.Location
-	out := GetItemShows200JSONResponse{Enabled: h.inTownOn(), NeedsLocation: loc == nil, Shows: []InTownShow{}, Attribution: inTownAttribution()}
+	out := GetItemShows200JSONResponse{Enabled: h.inTownOn(), NeedsLocation: loc == nil, Shows: []InTownShow{}, Attribution: inTownAttribution(ctx)}
 	if !out.Enabled {
 		return out, nil
 	}
@@ -275,7 +276,7 @@ func (h *Handlers) SetMyLocation(ctx context.Context, req SetMyLocationRequestOb
 	// Each new location spends calls, shared by everyone, so there's a limit to changing it.
 	changed := s.User.Preferences.Location == nil || *s.User.Preferences.Location != loc
 	if changed && h.inTownOn() && !h.InTown.AllowLocationChange(s.User.ID) {
-		return SetMyLocation400JSONResponse{BadRequestJSONResponse(apiErr("too_many_changes", "You've changed your location a lot today. Try again tomorrow."))}, nil
+		return SetMyLocation400JSONResponse{BadRequestJSONResponse(apiErr("too_many_changes", i18n.K("You've changed your location a lot today. Try again tomorrow.")))}, nil
 	}
 	prefs := s.User.Preferences
 	prefs.Location = &loc

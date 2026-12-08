@@ -8,6 +8,7 @@ import (
 
 	"marquee/internal/auth"
 	"marquee/internal/avatars"
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 )
 
@@ -44,7 +45,7 @@ func avatarTarget(ctx context.Context, userID int64) (authed, allowed bool) {
 }
 
 func (h *Handlers) GetAvatar(ctx context.Context, req GetAvatarRequestObject) (GetAvatarResponseObject, error) {
-	notFound := GetAvatar404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no profile picture"))}
+	notFound := GetAvatar404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no profile picture")))}
 	// Same visibility as the names on the sign-in picker; signed-in users can see everyone's.
 	if _, ok := session(ctx); !ok && !h.pinSignInAllowed(ctx) {
 		return notFound, nil

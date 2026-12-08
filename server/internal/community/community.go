@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner/naming"
 )
 
@@ -141,7 +142,7 @@ func (s *Service) pause(ctx context.Context) error {
 // Run looks up the artists and tracks not looked up recently. It continues where it stopped.
 func (s *Service) Run(ctx context.Context) (string, error) {
 	if s.Enabled != nil && !s.Enabled() {
-		return "Similar artists and tags are turned off", nil
+		return i18n.K("Similar artists and tags are turned off"), nil
 	}
 	lib, err := s.loadLibrary(ctx)
 	if err != nil {
@@ -179,7 +180,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		}
 	}
 	if len(parts) == 0 {
-		return "Nothing new to look up", nil
+		return i18n.K("Nothing new to look up"), nil
 	}
 	return "Looked up " + strings.Join(parts, ", "), nil
 }

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"marquee/internal/i18n"
 )
 
 // DVR quotas and permissions (LIVE-5): a recording belongs to whoever scheduled it (a
@@ -257,24 +259,31 @@ func (r *Recorder) mayStart(ctx context.Context, id int64) string {
 	gb := func(b int64) string { return fmt.Sprintf("%.1f GB", float64(b)/bytesPerGB) }
 	if r.action() == "deleteOldest" && r.Trash != nil {
 		if removed := r.makeRoom(ctx, u); len(removed) > 0 {
-			r.quotaAlert(x, fmt.Sprintf("%s was over their %s recording quota, so %d watched recording(s) went to the media trash to record %q: %v.",
-				x.OwnerName, gb(u.QuotaBytes), len(removed), x.Title, removed))
+			msg := i18n.K("{owner} was over their {quota} recording quota, so watched recordings went to the media trash to record \"{title}\": {titles}.")
+			if len(removed) == 1 {
+				msg = i18n.K("{owner} was over their {quota} recording quota, so a watched recording went to the media trash to record \"{title}\": {titles}.")
+			}
+			r.quotaAlert(x, msg, "owner", x.OwnerName, "quota", gb(u.QuotaBytes), "title", x.Title, "titles", fmt.Sprint(removed))
 			if u2, err := r.UserUsage(ctx, x.UserID); err == nil && !u2.Over() {
 				return ""
 			}
 		}
 	}
-	followed := ""
+	msg := i18n.K("\"{title}\" wasn't recorded: {owner} is using {used} of their {quota} recording quota.")
 	if u.FollowedBytes > 0 {
-		followed = fmt.Sprintf(" (%s of it episodes saved for followed series)", gb(u.FollowedBytes))
+		msg = i18n.K("\"{title}\" wasn't recorded: {owner} is using {used} ({followed} of it episodes saved for followed series) of their {quota} recording quota.")
 	}
-	r.quotaAlert(x, fmt.Sprintf("%q wasn't recorded: %s is using %s%s of their %s recording quota.", x.Title, x.OwnerName, gb(u.Bytes), followed, gb(u.QuotaBytes)))
+	r.quotaAlert(x, msg, "title", x.Title, "owner", x.OwnerName, "used", gb(u.Bytes), "followed", gb(u.FollowedBytes), "quota", gb(u.QuotaBytes))
 	return msgOverQuota
 }
 
-func (r *Recorder) quotaAlert(x Recording, msg string) {
-	if r.OnQuota != nil {
-		r.OnQuota(x.UserID, x.OwnerName, x.Title, msg)
+// quotaAlert raises an alert: msg is an i18n key, filled from the name/value pairs in args.
+func (r *Recorder) quotaAlert(x Recording, msg string, args ...any) {
+	switch {
+	case r.OnQuotaText != nil:
+		r.OnQuotaText(x.UserID, x.OwnerName, x.Title, msg, args)
+	case r.OnQuota != nil:
+		r.OnQuota(x.UserID, x.OwnerName, x.Title, i18n.T(context.Background(), msg, args...))
 	}
 }
 

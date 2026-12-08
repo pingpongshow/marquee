@@ -12,10 +12,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
-var ErrNotFound = errors.New("library not found")
+var ErrNotFound = errors.New(i18n.K("library not found"))
 
 type Type string
 
@@ -92,9 +95,30 @@ type Library struct {
 	UpdatedAt     time.Time
 }
 
-type ValidationError struct{ Msg string }
+// ValidationError is invalid admin input. Msg is the English message; show it with Text.
+type ValidationError struct {
+	Msg string
+	// Key and Args, when set, are Msg's English text with {placeholders} and their values
+	// (name/value pairs), so it can be shown in another language.
+	Key  string
+	Args []any
+}
 
 func (e *ValidationError) Error() string { return e.Msg }
+
+// Text is the message in the language of ctx (USER-24).
+func (e *ValidationError) Text(ctx context.Context) string {
+	if e.Key != "" {
+		return i18n.T(ctx, e.Key, e.Args...)
+	}
+	return i18n.T(ctx, e.Msg)
+}
+
+// invalid is a ValidationError; text is English (marked with i18n.K) with {placeholders}
+// filled from kv.
+func invalid(text string, kv ...any) error {
+	return &ValidationError{Msg: i18n.T(i18n.For("en"), text, kv...), Key: text, Args: kv}
+}
 
 type Store struct{ db *sql.DB }
 
@@ -185,7 +209,7 @@ func (s *Store) Get(ctx context.Context, id int64) (Library, error) {
 
 func (s *Store) Create(ctx context.Context, name string, t Type, paths []string, opts Options) (Library, error) {
 	if !t.Valid() {
-		return Library{}, &ValidationError{"unknown library type"}
+		return Library{}, &ValidationError{Msg: i18n.K("unknown library type")}
 	}
 	if err := validateName(name); err != nil {
 		return Library{}, err
@@ -292,25 +316,25 @@ func insertPaths(ctx context.Context, tx *sql.Tx, id int64, paths []string) erro
 
 func validateName(name string) error {
 	if l := len([]rune(name)); l == 0 || l > 64 {
-		return &ValidationError{"library name must be 1–64 characters"}
+		return &ValidationError{Msg: i18n.K("library name must be 1–64 characters")}
 	}
 	return nil
 }
 
 func validatePaths(paths []string) ([]string, error) {
 	if len(paths) == 0 {
-		return nil, &ValidationError{"at least one folder is required"}
+		return nil, &ValidationError{Msg: i18n.K("at least one folder is required")}
 	}
 	seen := map[string]bool{}
 	var out []string
 	for _, p := range paths {
 		if !filepath.IsAbs(p) {
-			return nil, &ValidationError{fmt.Sprintf("folder %q must be an absolute path", p)}
+			return nil, invalid(i18n.K("folder {folder} must be an absolute path"), "folder", strconv.Quote(p))
 		}
 		p = filepath.Clean(p)
 		fi, err := os.Stat(p)
 		if err != nil || !fi.IsDir() {
-			return nil, &ValidationError{fmt.Sprintf("folder %q does not exist or is not a directory", p)}
+			return nil, invalid(i18n.K("folder {folder} does not exist or is not a directory"), "folder", strconv.Quote(p))
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -323,21 +347,21 @@ func validatePaths(paths []string) ([]string, error) {
 func validateOptions(t Type, o Options) error {
 	if o.EpisodeOrdering != nil {
 		if t != Shows && t != Anime {
-			return &ValidationError{"episode ordering only applies to TV and anime libraries"}
+			return &ValidationError{Msg: i18n.K("episode ordering only applies to TV and anime libraries")}
 		}
 		switch *o.EpisodeOrdering {
 		case "aired", "absolute", "dvd":
 		default:
-			return &ValidationError{"episode ordering must be aired, absolute or dvd"}
+			return &ValidationError{Msg: i18n.K("episode ordering must be aired, absolute or dvd")}
 		}
 	}
 	if o.ScanIntervalHours != nil && *o.ScanIntervalHours < 0 {
-		return &ValidationError{"scan interval cannot be negative"}
+		return &ValidationError{Msg: i18n.K("scan interval cannot be negative")}
 	}
 	if o.IgnorePatterns != nil {
 		for _, p := range *o.IgnorePatterns {
 			if _, err := filepath.Match(p, ""); err != nil {
-				return &ValidationError{fmt.Sprintf("invalid ignore pattern %q", p)}
+				return invalid(i18n.K("invalid ignore pattern {pattern}"), "pattern", strconv.Quote(p))
 			}
 		}
 	}

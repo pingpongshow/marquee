@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/deezer"
 	"marquee/internal/metadata/musicbrainz"
 	"marquee/internal/scanner/naming"
@@ -18,7 +19,7 @@ import (
 // brought (bio, type, country, years, styles, artist genres, release type, date and label,
 // popular tracks) are replaced at once, except fields an admin locked.
 
-var ErrNotMusicMatchable = errors.New("only artists and albums in a music library can be matched to MusicBrainz")
+var ErrNotMusicMatchable = errors.New(i18n.K("only artists and albums in a music library can be matched to MusicBrainz"))
 
 // MusicCandidate is a MusicBrainz artist or release group offered by Fix match.
 type MusicCandidate struct {
@@ -150,7 +151,7 @@ func albumCandidate(g musicbrainz.ReleaseGroup, current string) MusicCandidate {
 // lookupArtist fetches an artist by MBID (nil when MusicBrainz has none).
 func lookupArtist(ctx context.Context, mb *musicbrainz.Client, kind, mbid string) (*musicbrainz.Artist, error) {
 	if kind != "" && kind != "artist" {
-		return nil, MatchRefError("that link is for an album, but this is an artist")
+		return nil, MatchRefError(i18n.K("that link is for an album, but this is an artist"))
 	}
 	a, err := mb.Artist(ctx, mbid)
 	if errors.Is(err, musicbrainz.ErrNotFound) {
@@ -166,7 +167,7 @@ func lookupArtist(ctx context.Context, mb *musicbrainz.Client, kind, mbid string
 // MusicBrainz has neither), and the release's label when a release was given.
 func lookupReleaseGroup(ctx context.Context, mb *musicbrainz.Client, kind, mbid string) (*musicbrainz.ReleaseGroup, string, error) {
 	if kind == "artist" {
-		return nil, "", MatchRefError("that link is for an artist, but this is an album")
+		return nil, "", MatchRefError(i18n.K("that link is for an artist, but this is an album"))
 	}
 	label := ""
 	if kind != "release" {
@@ -207,7 +208,7 @@ func (s *Service) MusicMatchTo(ctx context.Context, itemID int64, ref string) er
 	}
 	kind, mbid, ok := parseMBRef(ref)
 	if !ok {
-		return MatchRefError("that isn't a MusicBrainz id")
+		return MatchRefError(i18n.K("that isn't a MusicBrainz id"))
 	}
 	mb := s.musicBrainz()
 	var a *musicbrainz.Artist
@@ -215,7 +216,7 @@ func (s *Service) MusicMatchTo(ctx context.Context, itemID int64, ref string) er
 	label := ""
 	if it.typ == "artist" {
 		if a, err = lookupArtist(ctx, mb, kind, mbid); err == nil && a == nil {
-			err = MatchRefError("MusicBrainz has no artist with that id")
+			err = MatchRefError(i18n.K("MusicBrainz has no artist with that id"))
 		}
 		if err != nil {
 			return err
@@ -223,7 +224,7 @@ func (s *Service) MusicMatchTo(ctx context.Context, itemID int64, ref string) er
 		mbid = a.ID
 	} else {
 		if g, label, err = lookupReleaseGroup(ctx, mb, kind, mbid); err == nil && g == nil {
-			err = MatchRefError("MusicBrainz has no album with that id")
+			err = MatchRefError(i18n.K("MusicBrainz has no album with that id"))
 		}
 		if err != nil {
 			return err

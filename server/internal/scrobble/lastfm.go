@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // Last.fm (MUSIC-12, D81): the owner registers an API account and enters its key and shared
@@ -19,8 +21,8 @@ import (
 // that's exchanged for a permanent session key.
 
 var (
-	ErrLastFMOff = errors.New("Last.fm isn't set up: an admin needs to add its API key and secret")
-	ErrLastFMKey = errors.New("Last.fm didn't accept this server's API key or secret: check them in Settings → Music")
+	ErrLastFMOff = errors.New(i18n.K("Last.fm isn't set up: an admin needs to add its API key and secret"))
+	ErrLastFMKey = errors.New(i18n.K("Last.fm didn't accept this server's API key or secret: check them in Settings → Music"))
 )
 
 // LastFMKeys returns the server's Last.fm API key and secret ("" when not set).

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/playback"
 	"marquee/internal/vod"
 )
@@ -112,10 +113,10 @@ func (s *Service) movieItem(ctx context.Context, movieID int64, r movieRow) (it 
 }
 
 // ErrNotInLibrary: a film saved as another version has no copy in the library to go beside.
-var ErrNotInLibrary = errors.New("the library has no copy of this film to save it beside")
+var ErrNotInLibrary = errors.New(i18n.K("the library has no copy of this film to save it beside"))
 
 // ErrLanguageUnknown: a film saved for its language isn't known to have audio in it.
-var ErrLanguageUnknown = errors.New("this copy isn't known to have audio in that language; play it once so its tracks are read")
+var ErrLanguageUnknown = errors.New(i18n.K("this copy isn't known to have audio in that language; play it once so its tracks are read"))
 
 // SaveMovieVersion queues a film to go beside the library's copy as another version of it,
 // named for an audio language it has ({Title (Year)} {edition-English} WEBDL-1080p.mkv in the

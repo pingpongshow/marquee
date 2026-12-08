@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/remote"
 )
 
@@ -138,7 +140,7 @@ func (h *Handlers) ListRemotePlayers(ctx context.Context, _ ListRemotePlayersReq
 	return out, nil
 }
 
-var errNoPlayer = apiErr("not_found", "that player isn't available")
+var errNoPlayer = apiErr("not_found", i18n.K("that player isn't available"))
 
 func (h *Handlers) GetRemotePlayer(ctx context.Context, req GetRemotePlayerRequestObject) (GetRemotePlayerResponseObject, error) {
 	s, ok := session(ctx)
@@ -163,17 +165,17 @@ func (h *Handlers) checkRemoteCommand(ctx context.Context, c *RemoteCommand, p r
 	switch c.Type {
 	case RemoteCommandTypePlay:
 		if c.ItemIds == nil || len(*c.ItemIds) == 0 {
-			return "play needs itemIds", nil
+			return i18n.K("play needs itemIds"), nil
 		}
 		ids := *c.ItemIds
 		if len(ids) > maxRemoteItems {
-			return fmt.Sprintf("play takes at most %d items", maxRemoteItems), nil
+			return i18n.T(ctx, "play takes at most {max} items", "max", strconv.Itoa(maxRemoteItems)), nil
 		}
 		if c.Index != nil && (*c.Index < 0 || *c.Index >= len(ids)) {
-			return "index is outside itemIds", nil
+			return i18n.K("index is outside itemIds"), nil
 		}
 		if c.StartMs != nil && *c.StartMs < 0 {
-			return "startMs cannot be negative", nil
+			return i18n.K("startMs cannot be negative"), nil
 		}
 		u, err := h.Auth.GetUser(ctx, p.UserID)
 		if err != nil {
@@ -192,23 +194,23 @@ func (h *Handlers) checkRemoteCommand(ctx context.Context, c *RemoteCommand, p r
 			return "", err
 		}
 		if len(visible) != len(uniq) {
-			return "some of these items can't be played on that device", nil
+			return i18n.K("some of these items can't be played on that device"), nil
 		}
 	case RemoteCommandTypeSeek:
 		if c.PositionMs == nil || *c.PositionMs < 0 {
-			return "seek needs positionMs", nil
+			return i18n.K("seek needs positionMs"), nil
 		}
 	case RemoteCommandTypeSetAudio, RemoteCommandTypeSetSubtitle:
 		if c.StreamId == nil {
-			return string(c.Type) + " needs streamId", nil
+			return i18n.T(ctx, "{command} needs streamId", "command", string(c.Type)), nil
 		}
 	case RemoteCommandTypeSetVolume:
 		if c.Volume == nil || *c.Volume < 0 || *c.Volume > 1 {
-			return "setVolume needs a volume between 0 and 1", nil
+			return i18n.K("setVolume needs a volume between 0 and 1"), nil
 		}
 	default:
 		if !c.Type.Valid() {
-			return fmt.Sprintf("unknown command %q", c.Type), nil
+			return i18n.T(ctx, "unknown command \"{command}\"", "command", string(c.Type)), nil
 		}
 	}
 	return "", nil

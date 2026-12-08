@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"marquee/internal/ai"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/lyrics"
 	"marquee/internal/muse"
@@ -126,9 +127,9 @@ func asideWords(prompt string) soundprint.Aside {
 func soundprintErr(err error) (code string, msg string, status int) {
 	switch {
 	case errors.Is(err, soundprint.ErrUnavailable):
-		return "soundprint_unavailable", "Soundprint analysis isn't running on the server.", 503
+		return "soundprint_unavailable", i18n.K("Soundprint analysis isn't running on the server."), 503
 	case errors.Is(err, soundprint.ErrNotAnalyzed):
-		return "not_analyzed", "This music hasn't had its Soundprint analysis yet.", 409
+		return "not_analyzed", i18n.K("This music hasn't had its Soundprint analysis yet."), 409
 	}
 	return "", "", 0
 }
@@ -166,7 +167,7 @@ func (h *Handlers) ChooseSoundModel(ctx context.Context, req ChooseSoundModelReq
 		return ChooseSoundModel403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if req.Body == nil {
-		return ChooseSoundModel409JSONResponse(apiErr("invalid", "action is required")), nil
+		return ChooseSoundModel409JSONResponse(apiErr("invalid", i18n.K("action is required"))), nil
 	}
 	switch req.Body.Action {
 	case SoundModelChoiceActionSwitch:
@@ -295,11 +296,11 @@ func (h *Handlers) musicRadio(ctx context.Context, req MusicRadioRequestObject) 
 	switch b.Seed {
 	case RadioRequestSeedItem:
 		if b.ItemId == nil {
-			return bad("itemId is required")
+			return bad(i18n.K("itemId is required"))
 		}
 		d, gerr := h.Items.Get(ctx, acc, *b.ItemId, false)
 		if gerr != nil {
-			return MusicRadio400JSONResponse{BadRequestJSONResponse(apiErr("not_found", "item not found"))}, nil
+			return MusicRadio400JSONResponse{BadRequestJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 		}
 		st, err = h.Soundprint.RadioFromItem(ctx, d.ID, d.Title, o)
 		if errors.Is(err, soundprint.ErrNotAnalyzed) || errors.Is(err, soundprint.ErrUnavailable) {
@@ -309,7 +310,7 @@ func (h *Handlers) musicRadio(ctx context.Context, req MusicRadioRequestObject) 
 				return nil, internal(ctx, "radio", ferr)
 			}
 			if len(ids) > 0 || len(o.Exclude) > 0 {
-				st, err = soundprint.Station{Title: d.Title + " Radio", IDs: ids}, nil
+				st, err = soundprint.Station{Title: i18n.T(ctx, "{name} Radio", "name", d.Title), IDs: ids}, nil
 			}
 		}
 		st.Context = "radio:item"
@@ -320,26 +321,26 @@ func (h *Handlers) musicRadio(ctx context.Context, req MusicRadioRequestObject) 
 		}
 		v := h.Soundprint.MeanOf(ids)
 		if v == nil {
-			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("not_analyzed", "no analysed tracks in "+value))}, nil
+			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("not_analyzed", i18n.T(ctx, "no analysed tracks in {genre}", "genre", value)))}, nil
 		}
-		st = h.Soundprint.RadioFromVector(v, value+" Radio", o)
+		st = h.Soundprint.RadioFromVector(v, i18n.T(ctx, "{name} Radio", "name", value), o)
 		st.Context = "radio:genre"
 	case RadioRequestSeedDecade:
 		dec, perr := strconv.Atoi(strings.TrimSuffix(value, "s"))
 		if perr != nil {
-			return bad("decade must be a year like 1990")
+			return bad(i18n.K("decade must be a year like 1990"))
 		}
 		inner := o.Keep
 		o.Keep = func(t *soundprint.Track) bool { return t.Year >= dec && t.Year < dec+10 && inner(t) }
 		members := h.Soundprint.Index.Where(o.Keep)
 		if len(members) == 0 {
-			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("not_analyzed", "no analysed tracks from the "+strconv.Itoa(dec)+"s"))}, nil
+			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("not_analyzed", i18n.T(ctx, "no analysed tracks from the {decade}s", "decade", strconv.Itoa(dec))))}, nil
 		}
-		st = h.Soundprint.RadioFromVector(soundprint.Mean(members), strconv.Itoa(dec)+"s Radio", o)
+		st = h.Soundprint.RadioFromVector(soundprint.Mean(members), i18n.T(ctx, "{decade}s Radio", "decade", strconv.Itoa(dec)), o)
 		st.Context = "radio:decade"
 	case RadioRequestSeedMood:
 		if value == "" {
-			return bad("value (the mood) is required")
+			return bad(i18n.K("value (the mood) is required"))
 		}
 		// Each mood's descriptions, traits, energy and tags (MUSIC-18).
 		st, err = h.Soundprint.MoodRadio(ctx, value, o)
@@ -348,9 +349,9 @@ func (h *Handlers) musicRadio(ctx context.Context, req MusicRadioRequestObject) 
 		// The sound of their favourite songs first, then what they play and rate highly.
 		taste := h.Soundprint.Taste(ctx, s.User.ID, h.Soundprint.Liked(ctx, s.User.ID))
 		if taste == nil {
-			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("no_history", "Play, rate or favourite some music first."))}, nil
+			return MusicRadio409JSONResponse{ConflictJSONResponse(apiErr("no_history", i18n.K("Play, rate or favourite some music first.")))}, nil
 		}
-		st = h.Soundprint.RadioFromVector(taste, "Your Favourites Radio", o)
+		st = h.Soundprint.RadioFromVector(taste, i18n.T(ctx, "Your Favourites Radio"), o)
 		st.Context = "radio:favourites"
 	case RadioRequestSeedLibrary:
 		all := h.Soundprint.Index.Where(o.Keep)
@@ -362,9 +363,9 @@ func (h *Handlers) musicRadio(ctx context.Context, req MusicRadioRequestObject) 
 		if len(o.Exclude) == 0 {
 			first = all[int(s.User.ID+int64(len(all)))%len(all)]
 		}
-		st = soundprint.Station{Title: "Library Radio", IDs: soundprint.TrackIDs(h.Soundprint.Index.Flow(first.Vec, first, o)), Context: "radio:library"}
+		st = soundprint.Station{Title: i18n.T(ctx, "Library Radio"), IDs: soundprint.TrackIDs(h.Soundprint.Index.Flow(first.Vec, first, o)), Context: "radio:library"}
 	default:
-		return bad("unknown seed")
+		return bad(i18n.K("unknown seed"))
 	}
 	if err != nil {
 		if code, msg, status := soundprintErr(err); status == 503 {
@@ -391,7 +392,7 @@ func (h *Handlers) MusicMuse(ctx context.Context, req MusicMuseRequestObject) (M
 	}
 	prompt := strings.TrimSpace(req.Body.Prompt)
 	if len(prompt) < 2 {
-		return MusicMuse400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "describe the music you want"))}, nil
+		return MusicMuse400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("describe the music you want")))}, nil
 	}
 	n := 30
 	set(&n, req.Body.Limit)
@@ -414,13 +415,13 @@ func (h *Handlers) MusicMuse(ctx context.Context, req MusicMuseRequestObject) (M
 	if d := reading.Query.Describe; d != "" && h.MusicDocs != nil {
 		if artists, albums := h.MusicDocs.Rank(ctx, d); len(artists)+len(albums) > 0 {
 			reading.Query.ArtistScores, reading.Query.AlbumScores = artists, albums
-			reading.Understood = append(reading.Understood, "Artists: "+d)
+			reading.Understood = append(reading.Understood, i18n.T(ctx, "Artists: {description}", "description", d))
 		}
 	}
 	if reading.Query.Theme != "" && cfg.On(cfg.LyricsThemes) {
 		if boost := h.LyricThemes.Boost(ctx, reading.Query.Theme); len(boost) > 0 {
 			o.Boost = boost
-			reading.Understood = append(reading.Understood, "About "+reading.Query.Theme)
+			reading.Understood = append(reading.Understood, i18n.T(ctx, "About {theme}", "theme", reading.Query.Theme))
 		}
 	}
 	if reading.Query.Title == "" {
@@ -438,7 +439,7 @@ func (h *Handlers) MusicMuse(ctx context.Context, req MusicMuseRequestObject) (M
 	if err != nil {
 		return nil, internal(ctx, "muse", err)
 	}
-	reading.Understood = muse.Eased(reading.Understood, reading.Query, st.Query)
+	reading.Understood = muse.EasedIn(ctx, reading.Understood, reading.Query, st.Query)
 	if len(reading.Understood) > 0 {
 		out.Description = ptr(strings.Join(reading.Understood, " · "))
 	}
@@ -453,7 +454,7 @@ func (h *Handlers) MusicJourney(ctx context.Context, req MusicJourneyRequestObje
 	b := req.Body
 	for _, id := range []int64{b.FromId, b.ToId} {
 		if err := h.Items.Visible(ctx, acc, id); err != nil {
-			return MusicJourney404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "track not found"))}, nil
+			return MusicJourney404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("track not found")))}, nil
 		}
 	}
 	from, to := h.Soundprint.Index.Get(b.FromId), h.Soundprint.Index.Get(b.ToId)
@@ -464,7 +465,7 @@ func (h *Handlers) MusicJourney(ctx context.Context, req MusicJourneyRequestObje
 	set(&n, b.Length)
 	n = clampCount(n, 3, 60)
 	ts := h.Soundprint.Index.Journey(from, to, n, soundprint.Options{Keep: h.keep(ctx, acc, nil)})
-	out, err := h.station(ctx, soundprint.Station{Title: "Sound Journey", IDs: soundprint.TrackIDs(ts), Context: "journey"})
+	out, err := h.station(ctx, soundprint.Station{Title: i18n.T(ctx, "Sound Journey"), IDs: soundprint.TrackIDs(ts), Context: "journey"})
 	if err != nil {
 		return nil, internal(ctx, "journey", err)
 	}
@@ -494,7 +495,7 @@ func (h *Handlers) MusicMixes(ctx context.Context, req MusicMixesRequestObject) 
 		if m.ID == "" {
 			st.Id = ptr("daily-" + strconv.Itoa(i+1))
 		}
-		st.Description = ptr(mixDescription(st.Items))
+		st.Description = ptr(mixDescription(ctx, st.Items))
 		if m.Description != "" {
 			st.Description = ptr(m.Description)
 		}
@@ -528,11 +529,11 @@ func (h *Handlers) favoritesMix(ctx context.Context, libraryID *int64) (*Station
 	}
 	rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] })
 	list = list[:min(len(list), favoritesMixSize)]
-	return &Station{Id: ptr("favorites"), Title: "Favourites Mix", Description: ptr("Your favourite songs, shuffled"), Context: ptr("mix:favorites"), Items: summaries(list)}, nil
+	return &Station{Id: ptr("favorites"), Title: i18n.T(ctx, "Favourites Mix"), Description: ptr(i18n.T(ctx, "Your favourite songs, shuffled")), Context: ptr("mix:favorites"), Items: summaries(list)}, nil
 }
 
 // mixDescription names a few artists in a mix ("Portishead, Massive Attack and more").
-func mixDescription(list []ItemSummary) string {
+func mixDescription(ctx context.Context, list []ItemSummary) string {
 	var names []string
 	seen := map[string]bool{}
 	for _, it := range list {
@@ -551,7 +552,7 @@ func mixDescription(list []ItemSummary) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return strings.Join(names, ", ") + " and more"
+	return i18n.T(ctx, "{artists} and more", "artists", strings.Join(names, ", "))
 }
 
 func (h *Handlers) RateItem(ctx context.Context, req RateItemRequestObject) (RateItemResponseObject, error) {
@@ -560,13 +561,13 @@ func (h *Handlers) RateItem(ctx context.Context, req RateItemRequestObject) (Rat
 		return RateItem401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, access(ctx), req.ItemId); err != nil {
-		return RateItem404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return RateItem404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	var r *float64
 	if req.Body.Rating != nil {
 		v := float64(*req.Body.Rating)
 		if v < 0 || v > 10 {
-			return RateItem400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "rating must be 0–10"))}, nil
+			return RateItem400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("rating must be 0–10")))}, nil
 		}
 		r = &v
 	}
@@ -587,7 +588,7 @@ func (h *Handlers) GetLyrics(ctx context.Context, req GetLyricsRequestObject) (G
 		return GetLyrics401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, access(ctx), req.ItemId); err != nil {
-		return GetLyrics404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return GetLyrics404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	l, err := h.Lyrics.Get(ctx, req.ItemId)
 	if errors.Is(err, lyrics.ErrNone) {
@@ -612,7 +613,7 @@ func (h *Handlers) MusicDJ(ctx context.Context, req MusicDJRequestObject) (Music
 	if !ok {
 		return MusicDJ401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	none := MusicDJ404JSONResponse{NotFoundJSONResponse(apiErr("nothing", "nothing fits right now"))}
+	none := MusicDJ404JSONResponse{NotFoundJSONResponse(apiErr("nothing", i18n.K("nothing fits right now")))}
 	b := req.Body
 	acc := access(ctx)
 	t := h.Soundprint.Index.Get(b.TrackId)

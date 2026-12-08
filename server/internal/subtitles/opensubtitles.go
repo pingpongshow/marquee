@@ -18,12 +18,14 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 const apiBase = "https://api.opensubtitles.com/api/v1"
 
 // ErrNotConfigured means there's no API key.
-var ErrNotConfigured = errors.New("Add an OpenSubtitles API key in Settings → Metadata.") //nolint:staticcheck // shown to people as is
+var ErrNotConfigured = errors.New(i18n.K("Add an OpenSubtitles API key in Settings → Metadata.")) //nolint:staticcheck // shown to people as is
 
 // Client talks to the OpenSubtitles REST API. Username and password are optional; logging
 // in raises the daily download limit.

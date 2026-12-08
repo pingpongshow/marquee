@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"marquee/internal/i18n"
 	"marquee/internal/speedtest"
 	"path/filepath"
 	"strings"
@@ -406,7 +407,7 @@ func (h *Handlers) UpdateSettings(ctx context.Context, req UpdateSettingsRequest
 	})
 	var ve *settings.ValidationError
 	if errors.As(err, &ve) {
-		return UpdateSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return UpdateSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "updateSettings", err)
@@ -527,7 +528,7 @@ func (h *Handlers) CreateLibrary(ctx context.Context, req CreateLibraryRequestOb
 	l, err := h.Libraries.Create(ctx, b.Name, library.Type(b.Type), b.Paths, fromAPIOptions(b.Options))
 	var ve *library.ValidationError
 	if errors.As(err, &ve) {
-		return CreateLibrary400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return CreateLibrary400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "createLibrary", err)
@@ -556,7 +557,7 @@ func (h *Handlers) UpdateLibrary(ctx context.Context, req UpdateLibraryRequestOb
 	var ve *library.ValidationError
 	switch {
 	case errors.As(err, &ve):
-		return UpdateLibrary400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return UpdateLibrary400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	case errors.Is(err, library.ErrNotFound):
 		return UpdateLibrary404JSONResponse{NotFoundJSONResponse(apiErr("not_found", err.Error()))}, nil
 	case err != nil:
@@ -653,7 +654,7 @@ func (h *Handlers) RunSpeedTest(ctx context.Context, _ RunSpeedTestRequestObject
 	r, err := t.Run(ctx)
 	if err != nil {
 		slog.WarnContext(ctx, "speed test failed", "err", err)
-		return RunSpeedTest502JSONResponse{BadGatewayJSONResponse(apiErr("speedtest_failed", "The speed test couldn't reach Cloudflare: "+err.Error()))}, nil
+		return RunSpeedTest502JSONResponse{BadGatewayJSONResponse(apiErr("speedtest_failed", i18n.T(ctx, "The speed test couldn't reach Cloudflare: {error}", "error", err.Error())))}, nil
 	}
 	slog.InfoContext(ctx, "speed test", "downMbps", int(r.DownloadMbps), "upMbps", int(r.UploadMbps), "latencyMs", int(r.LatencyMs))
 	return RunSpeedTest200JSONResponse{DownloadMbps: float32(r.DownloadMbps), UploadMbps: float32(r.UploadMbps),

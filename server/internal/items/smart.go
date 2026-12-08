@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // Smart playlists (MUSIC-8): rules stored as JSON on the playlist and turned into SQL when
 // the playlist is read, so they always reflect the library and the listener's history.
 
-var ErrSmartPlaylist = errors.New("smart playlists fill themselves from their rules")
+var ErrSmartPlaylist = errors.New(i18n.K("smart playlists fill themselves from their rules"))
 
 type Condition struct {
 	Field string `json:"field"`
@@ -71,10 +73,10 @@ var smartSorts = map[string]string{
 // Validate checks rules before they are saved.
 func (r SmartRules) Validate() error {
 	if r.Match != "all" && r.Match != "any" {
-		return errors.New("match must be all or any")
+		return errors.New(i18n.K("match must be all or any"))
 	}
 	if len(r.Conditions) == 0 || len(r.Conditions) > 20 {
-		return errors.New("1–20 conditions")
+		return errors.New(i18n.K("1–20 conditions"))
 	}
 	for _, c := range r.Conditions {
 		_, numeric, err := fieldExpr(c.Field)

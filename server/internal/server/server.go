@@ -12,6 +12,7 @@ import (
 	"marquee/internal/api"
 	"marquee/internal/appearance"
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 	"marquee/internal/speakers"
 	"marquee/internal/vod"
@@ -36,7 +37,7 @@ func New(d Deps) http.Handler {
 			writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeError(w, http.StatusInternalServerError, "internal", "internal server error")
+			writeError(w, http.StatusInternalServerError, "internal", i18n.K("internal server error"))
 		},
 	})
 	mux := http.NewServeMux()
@@ -64,7 +65,7 @@ func New(d Deps) http.Handler {
 		mux.Handle(speakers.ArtRoute, d.Speakers)
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not_found", "unknown API endpoint")
+		writeError(w, http.StatusNotFound, "not_found", i18n.K("unknown API endpoint"))
 	})
 	mux.Handle("/", web.Handler(d.WebDir))
 
@@ -92,15 +93,22 @@ func withIdentity(d Deps, next http.Handler) http.Handler {
 		}
 		ip := netclass.ClientIP(r)
 		ctx := api.WithRequestInfo(r.Context(), api.RequestInfo{ClientIP: ip.String(), Class: d.Classifier.Classify(r)})
+		// The request's language (USER-24): Accept-Language until the session says otherwise.
+		ctx = i18n.WithLanguage(ctx, i18n.Pick("", r.Header.Get("Accept-Language")))
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			et := &errorText{ResponseWriter: w, ctx: ctx}
+			defer et.finish()
+			w = et
+		}
 		if tok := auth.BearerToken(r); tok != "" {
 			s, ok, err := d.Auth.ResolveToken(ctx, tok, ip.String())
 			if err != nil {
 				slog.ErrorContext(ctx, "resolve token", "err", err)
-				writeError(w, http.StatusInternalServerError, "internal", "internal server error")
+				writeError(w, http.StatusInternalServerError, "internal", i18n.K("internal server error"))
 				return
 			}
 			if !ok {
-				writeError(w, http.StatusUnauthorized, "invalid_token", "session expired or revoked")
+				writeError(w, http.StatusUnauthorized, "invalid_token", i18n.K("session expired or revoked"))
 				return
 			}
 			ctx = auth.WithSession(ctx, s)
@@ -108,10 +116,17 @@ func withIdentity(d Deps, next http.Handler) http.Handler {
 			// Image URLs carry an image key, not the sign-in token (D85).
 			s, ok := d.Auth.ResolveImageKey(ctx, key)
 			if !ok {
-				writeError(w, http.StatusUnauthorized, "invalid_key", "image key not valid")
+				writeError(w, http.StatusUnauthorized, "invalid_key", i18n.K("image key not valid"))
 				return
 			}
 			ctx = auth.WithSession(ctx, s)
+		}
+		// The person's language (USER-24): their choice, else the request's Accept-Language.
+		if s, ok := auth.SessionFrom(ctx); ok && s.User.Preferences.Language != "" {
+			ctx = i18n.WithLanguage(ctx, i18n.Pick(s.User.Preferences.Language, ""))
+			if et, ok := w.(*errorText); ok {
+				et.ctx = ctx
+			}
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
@@ -159,7 +174,7 @@ func recoverer(next http.Handler) http.Handler {
 		defer func() {
 			if v := recover(); v != nil && v != http.ErrAbortHandler {
 				slog.Error("panic", "err", v, "stack", string(debug.Stack()))
-				writeError(w, http.StatusInternalServerError, "internal", "internal server error")
+				writeError(w, http.StatusInternalServerError, "internal", i18n.K("internal server error"))
 			}
 		}()
 		next.ServeHTTP(w, r)

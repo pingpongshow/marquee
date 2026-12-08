@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"marquee/internal/i18n"
 	"net/http"
 	"os"
 	"os/signal"
@@ -297,8 +298,8 @@ func run() error {
 	schedulerEnabled := scheduler.Enabled
 	taskEnabled.Store(&schedulerEnabled)
 	scheduler.Register(backups.Task())
-	scheduler.Register(tasks.Task{ID: "optimize", Name: "Optimize database", Window: true,
-		Description: "Updates query statistics and compacts the write-ahead log.",
+	scheduler.Register(tasks.Task{ID: "optimize", Name: i18n.K("Optimize database"), Window: true,
+		Description: i18n.K("Updates query statistics and compacts the write-ahead log."),
 		Run: func(ctx context.Context) (string, error) {
 			if _, err := database.ExecContext(ctx, `PRAGMA optimize`); err != nil {
 				return "", err
@@ -314,30 +315,30 @@ func run() error {
 		}
 		return false
 	}}
-	scheduler.Register(tasks.Task{ID: "empty-trash", Name: "Empty media trash", Window: true,
-		Description: "Permanently deletes everything in the .marquee-trash folders in library folders: files deleted from Library Health, originals the optimizer or commercial removal kept, recordings removed for the DVR quota. Nothing outside those folders is touched.",
+	scheduler.Register(tasks.Task{ID: "empty-trash", Name: i18n.K("Empty media trash"), Window: true,
+		Description: i18n.K("Permanently deletes everything in the .marquee-trash folders in library folders: files deleted from Library Health, originals the optimizer or commercial removal kept, recordings removed for the DVR quota. Nothing outside those folders is touched."),
 		Run:         mediaTrash.Empty})
-	scheduler.Register(tasks.Task{ID: "scan-all", Name: "Scan all libraries",
-		Description: "Looks for new, changed and removed files in every library now. Libraries also rescan on their own schedule, and the file watcher catches most changes as they happen.",
+	scheduler.Register(tasks.Task{ID: "scan-all", Name: i18n.K("Scan all libraries"),
+		Description: i18n.K("Looks for new, changed and removed files in every library now. Libraries also rescan on their own schedule, and the file watcher catches most changes as they happen."),
 		Run: func(ctx context.Context) (string, error) {
 			scans.QueueAll(ctx)
 			return "Queued", nil
 		}})
-	scheduler.Register(tasks.Task{ID: "ratings", Name: "Refresh ratings", Every: 6 * time.Hour,
-		Description: "Fetches IMDb, Rotten Tomatoes and Metacritic ratings from OMDb within the daily request budget.",
+	scheduler.Register(tasks.Task{ID: "ratings", Name: i18n.K("Refresh ratings"), Every: 6 * time.Hour,
+		Description: i18n.K("Fetches IMDb, Rotten Tomatoes and Metacritic ratings from OMDb within the daily request budget."),
 		Run: func(ctx context.Context) (string, error) {
 			refreshAllRatings(ctx, meta, libraries)
 			return "Done", nil
 		}})
-	scheduler.Register(tasks.Task{ID: "refresh-metadata", Name: "Refresh metadata", Window: true,
-		Description: "Updates shows with new or recently aired episodes (titles and summaries TMDB fills in after airing) and movies not refreshed for six months. Edited fields stay as they are.",
+	scheduler.Register(tasks.Task{ID: "refresh-metadata", Name: i18n.K("Refresh metadata"), Window: true,
+		Description: i18n.K("Updates shows with new or recently aired episodes (titles and summaries TMDB fills in after airing) and movies not refreshed for six months. Edited fields stay as they are."),
 		Run:         meta.RefreshStale})
 	metadata.MBUserAgent = "Marquee/" + config.Version + " (self-hosted media server)"
-	scheduler.Register(tasks.Task{ID: "musicbrainz", Name: "Artist and album details", Every: 24 * time.Hour,
-		Description: "With artist and album details on, looks up artists and albums on MusicBrainz, one request a second: genres and styles, solo artist or band, country, active years and a Wikipedia bio for artists; album types, original release dates and labels for albums. The first run covers the library (a few hours for a large one; it continues where it stopped), later runs new artists and albums.",
+	scheduler.Register(tasks.Task{ID: "musicbrainz", Name: i18n.K("Artist and album details"), Every: 24 * time.Hour,
+		Description: i18n.K("With artist and album details on, looks up artists and albums on MusicBrainz, one request a second: genres and styles, solo artist or band, country, active years and a Wikipedia bio for artists; album types, original release dates and labels for albums. The first run covers the library (a few hours for a large one; it continues where it stopped), later runs new artists and albums."),
 		Run:         meta.EnrichMusic, Progress: meta.MusicDetailsProgress})
-	scheduler.Register(tasks.Task{ID: "video-details", Name: "Fetch movie and show details", Every: 24 * time.Hour,
-		Description: "Fetches keywords, countries, original language and TMDB's recommendations for movies and shows matched before Marquee stored them, a few a second (new matches get them straight away).",
+	scheduler.Register(tasks.Task{ID: "video-details", Name: i18n.K("Fetch movie and show details"), Every: 24 * time.Hour,
+		Description: i18n.K("Fetches keywords, countries, original language and TMDB's recommendations for movies and shows matched before Marquee stored them, a few a second (new matches get them straight away)."),
 		Run: func(ctx context.Context) (string, error) {
 			msg, err := meta.FetchVideoDetails(ctx)
 			if err == nil && strings.HasPrefix(msg, "Fetched") {
@@ -345,11 +346,11 @@ func run() error {
 			}
 			return msg, err
 		}, Progress: meta.VideoDetailsProgress})
-	scheduler.Register(tasks.Task{ID: "anilist", Name: "Enrich anime from AniList", Window: true, Bounded: true,
-		Description: "Adds the names anime is known by (romaji, English, Japanese — all searchable), studios, genres and AniList scores to shows and films in anime libraries.",
+	scheduler.Register(tasks.Task{ID: "anilist", Name: i18n.K("Enrich anime from AniList"), Window: true, Bounded: true,
+		Description: i18n.K("Adds the names anime is known by (romaji, English, Japanese — all searchable), studios, genres and AniList scores to shows and films in anime libraries."),
 		Run:         meta.EnrichAnime})
-	scheduler.Register(tasks.Task{ID: "collections", Name: "Update collections", Every: 7 * 24 * time.Hour,
-		Description: "Groups movies into their film series (TMDB collections), including movies matched before collections existed.",
+	scheduler.Register(tasks.Task{ID: "collections", Name: i18n.K("Update collections"), Every: 7 * 24 * time.Hour,
+		Description: i18n.K("Groups movies into their film series (TMDB collections), including movies matched before collections existed."),
 		Run:         meta.SyncCollections})
 	// Music intelligence (M6.5): the Soundprint sidecar embeds tracks; the index serves radios etc.
 	soundprintSvc := &soundprint.Service{DB: database, FFmpeg: cfg.FFmpegPath, Client: &soundprint.Client{BaseURL: envOr("MARQUEE_SOUNDPRINT_URL", envOr("MARQUEE_SONIC_URL", "http://127.0.0.1:32501"))},
@@ -361,11 +362,11 @@ func run() error {
 	if err := soundprintSvc.LoadLearned(ctx); err != nil {
 		slog.Warn("music listening patterns", "err", err)
 	}
-	scheduler.Register(tasks.Task{ID: "soundprint", Name: "Soundprint analysis", Every: time.Hour,
-		Description: "Listens to new tracks on the GPU so radios, similar music, mixes and Muse include them: how they sound, and what they're like (happy, sad, danceable, sung…). Reads the language of their lyrics, and tries another sound model on the library when one is chosen in Settings.",
+	scheduler.Register(tasks.Task{ID: "soundprint", Name: i18n.K("Soundprint analysis"), Every: time.Hour,
+		Description: i18n.K("Listens to new tracks on the GPU so radios, similar music, mixes and Muse include them: how they sound, and what they're like (happy, sad, danceable, sung…). Reads the language of their lyrics, and tries another sound model on the library when one is chosen in Settings."),
 		Run:         soundprintSvc.Analyze, Progress: soundprintSvc.Progress})
-	scheduler.Register(tasks.Task{ID: "music-listening", Name: "Learn from listening", Window: true,
-		Description: "Pairs the tracks people play in one sitting or keep in one playlist, so radios and mixes play them together.",
+	scheduler.Register(tasks.Task{ID: "music-listening", Name: i18n.K("Learn from listening"), Window: true,
+		Description: i18n.K("Pairs the tracks people play in one sitting or keep in one playlist, so radios and mixes play them together."),
 		Run:         soundprintSvc.RebuildCoplays})
 	communitySvc := &community.Service{DB: database, UserAgent: metadata.MBUserAgent, Pace: 400 * time.Millisecond,
 		Enabled:   func() bool { return store.Get().Music.CommunityData },
@@ -375,8 +376,8 @@ func run() error {
 				slog.Warn("similar artists and tags", "err", err)
 			}
 		}}
-	scheduler.Register(tasks.Task{ID: "music-community", Name: "Similar artists and tags", Every: 24 * time.Hour,
-		Description: "With similar artists and tags on, looks up which artists listeners consider alike and how they tag artists and tracks, on ListenBrainz and, with a Last.fm API key, Last.fm, a few requests a second. The first run covers the library (an hour or more with Last.fm; it continues where it stopped), later runs new artists and tracks and refresh old ones.",
+	scheduler.Register(tasks.Task{ID: "music-community", Name: i18n.K("Similar artists and tags"), Every: 24 * time.Hour,
+		Description: i18n.K("With similar artists and tags on, looks up which artists listeners consider alike and how they tag artists and tracks, on ListenBrainz and, with a Last.fm API key, Last.fm, a few requests a second. The first run covers the library (an hour or more with Last.fm; it continues where it stopped), later runs new artists and tracks and refresh old ones."),
 		Run:         communitySvc.Run, Progress: communitySvc.Progress})
 	runSoundprint := func() { scheduler.Trigger(ctx, "soundprint") }
 	afterMusicScan.Store(&runSoundprint)
@@ -392,8 +393,8 @@ func run() error {
 	if err := embedder.Index.Load(ctx, database); err != nil {
 		slog.Warn("video embeddings", "err", err)
 	}
-	scheduler.Register(tasks.Task{ID: "embeddings", Name: "Index movies and shows", Window: true, Bounded: true,
-		Description: "Reads the descriptions of new and changed movies and shows so Muse, recommendations and related items include them.",
+	scheduler.Register(tasks.Task{ID: "embeddings", Name: i18n.K("Index movies and shows"), Window: true, Bounded: true,
+		Description: i18n.K("Reads the descriptions of new and changed movies and shows so Muse, recommendations and related items include them."),
 		Run:         embedder.Run, Progress: embedder.Progress})
 	// New video files get a playback check (damaged files go to Library Health → Unplayable
 	// files), straight after the scan that added them; every video file gets its frame timing
@@ -421,8 +422,8 @@ func run() error {
 	}
 	afterVideoScan.Store(&runEmbed)
 	loud := &loudness.Service{DB: database, FFmpeg: cfg.FFmpegPath, Workers: 4, Analyse: func() bool { return true }} // volume levelling is always on, so every track is measured
-	scheduler.Register(tasks.Task{ID: "loudness", Name: "Measure music loudness", Window: true,
-		Description: "Reads ReplayGain tags and measures loudness of tracks without them, so volume levelling works for everything.",
+	scheduler.Register(tasks.Task{ID: "loudness", Name: i18n.K("Measure music loudness"), Window: true,
+		Description: i18n.K("Reads ReplayGain tags and measures loudness of tracks without them, so volume levelling works for everything."),
 		Run:         loud.Run})
 	trick := &trickplay.Service{DB: database, FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.ConfigDir, "cache", "trickplay"), Workers: 2,
 		Enabled: func() bool { return store.Get().Library.Trickplay }, CUDA: player.Encoders.NVENC}
@@ -434,20 +435,20 @@ func run() error {
 		pl, err := trickplay.IFramePlaylist(p, durationMS)
 		return p, pl, err == nil
 	}
-	scheduler.Register(tasks.Task{ID: "trickplay", Name: "Make seek previews", Window: true, Bounded: true,
-		Description: "Makes the thumbnails shown while seeking through videos. A large library takes a few nights; it continues where it stopped.",
+	scheduler.Register(tasks.Task{ID: "trickplay", Name: i18n.K("Make seek previews"), Window: true, Bounded: true,
+		Description: i18n.K("Makes the thumbnails shown while seeking through videos. A large library takes a few nights; it continues where it stopped."),
 		Run:         trick.Run, Progress: trick.Progress})
 	// Thumbnails for episodes and personal videos without a still (a frame from the file);
 	// nightly, and after a scan of a video library.
 	thumbnails := &thumbs.Service{DB: database, FFmpeg: cfg.FFmpegPath, CacheDir: filepath.Join(cfg.ConfigDir, "cache", "images"),
 		CUDA: player.Encoders.NVENC, Pace: 2 * time.Second}
-	scheduler.Register(tasks.Task{ID: "thumbnails", Name: "Generate missing thumbnails", Window: true, Bounded: true,
-		Description: "Takes a frame from episodes and personal videos that have no thumbnail (TMDB has no still for many episodes). A real still found later replaces it.",
+	scheduler.Register(tasks.Task{ID: "thumbnails", Name: i18n.K("Generate missing thumbnails"), Window: true, Bounded: true,
+		Description: i18n.K("Takes a frame from episodes and personal videos that have no thumbnail (TMDB has no still for many episodes). A real still found later replaces it."),
 		Run:         thumbnails.Run, Progress: thumbnails.Progress})
 	intros := &introdetect.Service{DB: database, FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.ConfigDir, "cache", "fingerprints"),
 		Enabled: func() bool { return store.Get().Library.DetectIntros }, CUDA: player.Encoders.NVENC}
-	scheduler.Register(tasks.Task{ID: "intros", Name: "Find intros and credits", Window: true, Bounded: true,
-		Description: "Compares the audio of episodes in each season to find intros and end credits for Skip Intro and Skip Credits.",
+	scheduler.Register(tasks.Task{ID: "intros", Name: i18n.K("Find intros and credits"), Window: true, Bounded: true,
+		Description: i18n.K("Compares the audio of episodes in each season to find intros and end credits for Skip Intro and Skip Credits."),
 		Run:         intros.Run, Progress: intros.Progress})
 	subs := &subtitles.Service{DB: database, Dir: filepath.Join(cfg.ConfigDir, "subtitles"), Config: func() subtitles.Config {
 		m := store.Get().Metadata
@@ -456,8 +457,8 @@ func run() error {
 	}}
 	// The language of subtitle tracks whose files don't say, from their text (PLAY-20).
 	subLang := &sublang.Service{DB: database, FFmpeg: cfg.FFmpegPath}
-	scheduler.Register(tasks.Task{ID: "subtitle-languages", Name: "Find subtitle languages", Every: time.Hour,
-		Description: "Reads subtitle tracks whose files don't say their language (three short stretches of each) and, when they clearly agree, shows it, marked as detected. Picture subtitles (Blu-ray and DVD) have no text and stay unknown.",
+	scheduler.Register(tasks.Task{ID: "subtitle-languages", Name: i18n.K("Find subtitle languages"), Every: time.Hour,
+		Description: i18n.K("Reads subtitle tracks whose files don't say their language (three short stretches of each) and, when they clearly agree, shows it, marked as detected. Picture subtitles (Blu-ray and DVD) have no text and stay unknown."),
 		Run:         subLang.Run, Progress: subLang.Progress})
 	// Offline downloads (M7): conversions for phones and tablets.
 	dl := &downloads.Service{DB: database, Playback: player, Dir: filepath.Join(cfg.TranscodeDir, "downloads"),
@@ -676,8 +677,8 @@ func run() error {
 		}
 	}
 	go ads.Run(ctx)
-	scheduler.Register(tasks.Task{ID: "commercials", Name: "Commercials in recordings", Window: true, Bounded: true,
-		Description: "Finds the commercials in Live TV recordings not looked at yet and, when Settings → Live TV says so, cuts them out (the original goes to the media trash). One at a time.",
+	scheduler.Register(tasks.Task{ID: "commercials", Name: i18n.K("Commercials in recordings"), Window: true, Bounded: true,
+		Description: i18n.K("Finds the commercials in Live TV recordings not looked at yet and, when Settings → Live TV says so, cuts them out (the original goes to the media trash). One at a time."),
 		Run:         ads.Backlog, Progress: ads.Progress})
 
 	// The library optimizer (Library Health → Large files): re-encodes oversized files queued
@@ -690,9 +691,9 @@ func run() error {
 	// optimizer.Run starts once its failure alert is wired (wireAlerts, below).
 	// The optimizer in Scheduled Tasks: no schedule of its own (it works through its queue,
 	// inside the maintenance window when set to); off holds the queue; Run now wakes it.
-	scheduler.Register(tasks.Task{ID: optimize.TaskID, Name: "Optimize large files",
-		Description: "Converts the files queued in Library Health → Large files, one at a time, giving way to playback. Turned off, the queue waits (running conversions are suspended).",
-		Status:      func() string { return optimizer.QueueState(ctx) },
+	scheduler.Register(tasks.Task{ID: optimize.TaskID, Name: i18n.K("Optimize large files"),
+		Description: i18n.K("Converts the files queued in Library Health → Large files, one at a time, giving way to playback. Turned off, the queue waits (running conversions are suspended)."),
+		Status:      func(ctx context.Context) string { return optimizer.QueueState(ctx) },
 		Run: func(context.Context) (string, error) {
 			optimizer.Wake()
 			return optimizer.QueueState(ctx), nil
@@ -710,11 +711,11 @@ func run() error {
 	}
 	// Lyrics for the whole library from LRCLIB, paced; new lyrics are then indexed for themes.
 	lyricsSvc.Fetched = func() { scheduler.Trigger(ctx, "lyric-themes") }
-	scheduler.Register(tasks.Task{ID: "lyrics-fetch", Name: "Fetch lyrics", Every: 24 * time.Hour,
-		Description: "With online lyrics on, looks up lyrics on LRCLIB for tracks that haven't been looked up yet, about one a second (the first run covers the library, later runs new tracks).",
+	scheduler.Register(tasks.Task{ID: "lyrics-fetch", Name: i18n.K("Fetch lyrics"), Every: 24 * time.Hour,
+		Description: i18n.K("With online lyrics on, looks up lyrics on LRCLIB for tracks that haven't been looked up yet, about one a second (the first run covers the library, later runs new tracks)."),
 		Run:         lyricsSvc.FetchAll, Progress: lyricsSvc.FetchProgress})
-	scheduler.Register(tasks.Task{ID: "lyric-themes", Name: "Index lyric themes", Every: 6 * time.Hour,
-		Description: "With AI on, reads the lyrics of tracks (from their tags and .lrc files) with the embedding model, so Muse can find songs about a theme.",
+	scheduler.Register(tasks.Task{ID: "lyric-themes", Name: i18n.K("Index lyric themes"), Every: 6 * time.Hour,
+		Description: i18n.K("With AI on, reads the lyrics of tracks (from their tags and .lrc files) with the embedding model, so Muse can find songs about a theme."),
 		Run:         lyricThemes.Run, Progress: lyricThemes.Progress})
 	// Artist and album descriptions for descriptive music prompts (AI only), refreshed after
 	// artist and album details are looked up.
@@ -722,8 +723,8 @@ func run() error {
 	if err := musicDocs.Load(ctx); err != nil {
 		slog.Warn("artist and album index", "err", err)
 	}
-	scheduler.Register(tasks.Task{ID: "music-docs", Name: "Index artists and albums", Every: 24 * time.Hour,
-		Description: "With AI on, reads the descriptions of artists and albums (origin, years, styles, bio, label) with the embedding model, so Muse can find music by what the artists are like.",
+	scheduler.Register(tasks.Task{ID: "music-docs", Name: i18n.K("Index artists and albums"), Every: 24 * time.Hour,
+		Description: i18n.K("With AI on, reads the descriptions of artists and albums (origin, years, styles, bio, label) with the embedding model, so Muse can find music by what the artists are like."),
 		Run:         musicDocs.Run, Progress: musicDocs.Progress})
 	meta.AfterMusicDetails = func() { scheduler.Trigger(ctx, "music-docs") }
 	// Turning artist and album details on looks them up straight away.
@@ -782,11 +783,11 @@ func run() error {
 	// are kept in a cache file of their own, which turning it off deletes.
 	inTown := &intown.Service{Path: filepath.Join(cfg.ConfigDir, "cache", "in-town.db"), Items: itemStore,
 		Settings: func() settings.InTown { return store.Get().InTown }, Base: os.Getenv("MARQUEE_TICKETMASTER_URL")}
-	scheduler.Register(tasks.Task{ID: "in-town", Name: "In Town: artists' shows", Every: time.Hour,
-		Description: "With In Town on, asks Ticketmaster about the shows of artists in music libraries, a little at a time, two calls a second at most and inside a daily budget. Artists whose pages people open, or that someone favourited, rated or played, come first. Sends only artist names and ids.",
+	scheduler.Register(tasks.Task{ID: "in-town", Name: i18n.K("In Town: artists' shows"), Every: time.Hour,
+		Description: i18n.K("With In Town on, asks Ticketmaster about the shows of artists in music libraries, a little at a time, two calls a second at most and inside a daily budget. Artists whose pages people open, or that someone favourited, rated or played, come first. Sends only artist names and ids."),
 		Run:         inTown.Sync, Progress: inTown.Progress})
-	scheduler.Register(tasks.Task{ID: "in-town-prune", Name: "In Town: remove past shows", Window: true,
-		Description: "Deletes shows whose date has passed, and compacts the file from time to time. They're also removed at startup.",
+	scheduler.Register(tasks.Task{ID: "in-town-prune", Name: i18n.K("In Town: remove past shows"), Window: true,
+		Description: i18n.K("Deletes shows whose date has passed, and compacts the file from time to time. They're also removed at startup."),
 		Run:         inTown.Prune})
 	go inTown.Start(ctx)
 	lastInTown := store.Get().InTown

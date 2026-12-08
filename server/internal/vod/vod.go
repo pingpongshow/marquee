@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/livetv"
 	"marquee/internal/metadata/tmdb"
@@ -29,6 +30,24 @@ import (
 )
 
 var ErrNotFound = errors.New("vod: not found")
+
+// textError is an error whose message is shown to people: Error is in English, Message
+// gives it in a person's language.
+type textError struct {
+	key string // an i18n key
+	kv  []any  // the values of its {placeholders}
+}
+
+func (e *textError) Error() string { return i18n.T(context.Background(), e.key, e.kv...) }
+
+// Message is err's text for people in the context's language (a source's errors).
+func Message(ctx context.Context, err error) string {
+	var e *textError
+	if errors.As(err, &e) {
+		return i18n.T(ctx, e.key, e.kv...)
+	}
+	return i18n.T(ctx, err.Error())
+}
 
 // Matcher finds a film on TMDB (metadata.Service).
 type Matcher interface {
@@ -286,7 +305,7 @@ func (s *Service) refreshSource(ctx context.Context, src settings.VODSource) (in
 		return 0, err
 	}
 	if len(pl.Entries) == 0 {
-		return 0, errors.New("the playlist lists no films")
+		return 0, errors.New(i18n.K("the playlist lists no films"))
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

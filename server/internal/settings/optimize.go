@@ -2,6 +2,8 @@ package settings
 
 import (
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // Optimize configures the library optimizer (Library Health → Large files): re-encoding
@@ -58,13 +60,13 @@ type OptimizePreset struct {
 // BuiltInOptimizePresets are the presets every server has.
 func BuiltInOptimizePresets() []OptimizePreset {
 	return []OptimizePreset{
-		{ID: "1080p-hevc-balanced", Name: "1080p HEVC (balanced)", MaxHeight: 1080, Codec: "hevc", Quality: "balanced",
+		{ID: "1080p-hevc-balanced", Name: i18n.K("1080p HEVC (balanced)"), MaxHeight: 1080, Codec: "hevc", Quality: "balanced",
 			Audio: "copy", HDR: "keep", BuiltIn: true},
-		{ID: "1080p-hevc-small", Name: "1080p HEVC (small)", MaxHeight: 1080, Codec: "hevc", Quality: "small",
+		{ID: "1080p-hevc-small", Name: i18n.K("1080p HEVC (small)"), MaxHeight: 1080, Codec: "hevc", Quality: "small",
 			Audio: "aac_51", HDR: "keep", BuiltIn: true},
-		{ID: "720p-hevc", Name: "720p HEVC", MaxHeight: 720, Codec: "hevc", Quality: "balanced",
+		{ID: "720p-hevc", Name: i18n.K("720p HEVC"), MaxHeight: 720, Codec: "hevc", Quality: "balanced",
 			Audio: "aac_51", HDR: "tonemap", BuiltIn: true},
-		{ID: "same-hevc", Name: "Same resolution, HEVC", MaxHeight: 0, Codec: "hevc", Quality: "balanced",
+		{ID: "same-hevc", Name: i18n.K("Same resolution, HEVC"), MaxHeight: 0, Codec: "hevc", Quality: "balanced",
 			Audio: "copy", HDR: "keep", BuiltIn: true},
 	}
 }
@@ -95,13 +97,13 @@ func defaultOptimize() Optimize {
 
 func (o Optimize) validate() error {
 	if o.Concurrency < 1 || o.Concurrency > 4 {
-		return invalid("files optimized at once must be 1–4")
+		return invalid(i18n.K("files optimized at once must be 1–4"))
 	}
 	if p := o.MinSavingsPercent; p < 5 || p > 90 {
-		return invalid("the smallest saving worth keeping must be 5–90%%")
+		return invalid(i18n.K("the smallest saving worth keeping must be 5–90%"))
 	}
 	if len(o.Presets) > 30 {
-		return invalid("at most 30 custom presets")
+		return invalid(i18n.K("at most 30 custom presets"))
 	}
 	ids, names := map[string]bool{}, map[string]bool{}
 	for _, b := range BuiltInOptimizePresets() {
@@ -111,11 +113,11 @@ func (o Optimize) validate() error {
 		name := strings.ToLower(strings.TrimSpace(p.Name))
 		switch {
 		case name == "":
-			return invalid("each preset needs a name")
+			return invalid(i18n.K("each preset needs a name"))
 		case names[name]:
-			return invalid("there are two presets named %q", strings.TrimSpace(p.Name))
+			return invalid(i18n.K("there are two presets named \"{preset}\""), "preset", strings.TrimSpace(p.Name))
 		case p.ID == "" || ids[p.ID]:
-			return invalid("each preset needs its own id")
+			return invalid(i18n.K("each preset needs its own id"))
 		}
 		ids[p.ID], names[name] = true, true
 		if err := p.Validate(); err != nil {
@@ -123,7 +125,7 @@ func (o Optimize) validate() error {
 		}
 	}
 	if o.DefaultPreset != "" && !ids[o.DefaultPreset] {
-		return invalid("the default preset doesn't exist")
+		return invalid(i18n.K("the default preset doesn't exist"))
 	}
 	return nil
 }
@@ -133,33 +135,33 @@ func (p OptimizePreset) Validate() error {
 	switch p.MaxHeight {
 	case 0, 2160, 1080, 720, 480:
 	default:
-		return invalid("the preset %q: the resolution must be 2160, 1080, 720, 480 or 0 (keep)", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the resolution must be 2160, 1080, 720, 480 or 0 (keep)"), "preset", p.Name)
 	}
 	switch p.Codec {
 	case "hevc", "h264", "av1":
 	default:
-		return invalid("the preset %q: the codec must be hevc, h264 or av1", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the codec must be hevc, h264 or av1"), "preset", p.Name)
 	}
 	switch p.Quality {
 	case "high", "balanced", "small":
 	default:
-		return invalid("the preset %q: the quality must be high, balanced or small", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the quality must be high, balanced or small"), "preset", p.Name)
 	}
 	if p.VideoKbps < 0 || p.VideoKbps > 100000 {
-		return invalid("the preset %q: the video bitrate must be 0 (use the quality) to 100000 kbps", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the video bitrate must be 0 (use the quality) to 100000 kbps"), "preset", p.Name)
 	}
 	if p.MaxGBPerHour != 0 && (p.MaxGBPerHour < 0.25 || p.MaxGBPerHour > 100) {
-		return invalid("the preset %q: the maximum size must be 0 (no limit) or 0.25–100 GB per hour", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the maximum size must be 0 (no limit) or 0.25–100 GB per hour"), "preset", p.Name)
 	}
 	switch p.Audio {
 	case "copy", "aac_stereo", "aac_51":
 	default:
-		return invalid("the preset %q: the audio must be copy, aac_stereo or aac_51", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": the audio must be copy, aac_stereo or aac_51"), "preset", p.Name)
 	}
 	switch p.HDR {
 	case "keep", "tonemap":
 	default:
-		return invalid("the preset %q: HDR must be keep or tonemap", p.Name)
+		return invalid(i18n.K("the preset \"{preset}\": HDR must be keep or tonemap"), "preset", p.Name)
 	}
 	return nil
 }

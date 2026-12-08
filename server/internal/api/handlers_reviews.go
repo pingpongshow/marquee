@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 )
 
 // ---------- community ratings and comments (USER-17) ----------
@@ -16,7 +17,7 @@ func (h *Handlers) ItemReviews(ctx context.Context, req ItemReviewsRequestObject
 		return ItemReviews401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return ItemReviews404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return ItemReviews404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	avg, count, list, err := h.Items.Reviews(ctx, req.ItemId)
 	if err != nil {
@@ -43,10 +44,10 @@ func (h *Handlers) SetReview(ctx context.Context, req SetReviewRequestObject) (S
 		return SetReview401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return SetReview404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return SetReview404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if utf8.RuneCountInString(req.Body.Comment) > 2000 {
-		return SetReview400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "comments can be at most 2,000 characters"))}, nil
+		return SetReview400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("comments can be at most 2,000 characters")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, s.User.ID, req.ItemId, "comment", req.Body.At); err != nil {
@@ -69,7 +70,7 @@ func (h *Handlers) DeleteReview(ctx context.Context, req DeleteReviewRequestObje
 		return DeleteReview403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return DeleteReview404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return DeleteReview404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, req.UserId, req.ItemId, "comment", req.Params.At); err != nil {

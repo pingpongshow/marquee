@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 )
 
@@ -25,8 +26,21 @@ type ShowView struct {
 	HasDistance bool
 	Unit        string
 	Near        bool
-	// Reason says why it's suggested, on the near list.
+	// Reason says why it's suggested, on the near list, in English; BuildPage gives it in
+	// the person's language.
 	Reason, ReasonKind string
+	// reasonKey and reasonArgs, when set, are Reason's English text with {placeholders} and
+	// their values.
+	reasonKey  string
+	reasonArgs []any
+}
+
+// reasonText is Reason in the language of ctx.
+func (v ShowView) reasonText(ctx context.Context) string {
+	if v.reasonKey != "" {
+		return i18n.T(ctx, v.reasonKey, v.reasonArgs...)
+	}
+	return i18n.T(ctx, v.Reason)
 }
 
 // ArtistView is a library artist with upcoming shows.
@@ -257,6 +271,13 @@ func (s *Service) BuildPage(ctx context.Context, in PageInput) (Page, error) {
 		}
 		near.Shows = withStoredNear(near.Shows, shows, in.Location, near.Place)
 		page.Near = s.nearViews(near, in, v, newResolver(v.groups, matches, attractionCounts), now)
+	}
+	// Reasons in the person's language (USER-24).
+	for i := range page.Artists {
+		page.Artists[i].Reason = i18n.T(ctx, page.Artists[i].Reason)
+	}
+	for i := range page.Near {
+		page.Near[i].Reason = page.Near[i].reasonText(ctx)
 	}
 	return page, nil
 }

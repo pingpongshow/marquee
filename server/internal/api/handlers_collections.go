@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 )
 
@@ -15,7 +16,7 @@ func (h *Handlers) AddToWatchlist(ctx context.Context, req AddToWatchlistRequest
 		return AddToWatchlist401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, access(ctx), req.ItemId); err != nil {
-		return AddToWatchlist404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return AddToWatchlist404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, sess.User.ID, req.ItemId, "watchlist", req.Params.At); err != nil {
@@ -69,7 +70,7 @@ func (h *Handlers) AddFavorite(ctx context.Context, req AddFavoriteRequestObject
 		return AddFavorite401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return AddFavorite404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return AddFavorite404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	// A change made offline and sent later only applies if nothing newer happened (USER-18).
 	if fresh, err := h.Items.Fresh(ctx, sess.User.ID, req.ItemId, "favorite", req.Params.At); err != nil {
@@ -89,7 +90,7 @@ func (h *Handlers) RemoveFavorite(ctx context.Context, req RemoveFavoriteRequest
 		return RemoveFavorite401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.Items.Visible(ctx, itemAccess(ctx), req.ItemId); err != nil {
-		return RemoveFavorite404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return RemoveFavorite404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if fresh, err := h.Items.Fresh(ctx, sess.User.ID, req.ItemId, "favorite", req.Params.At); err != nil {
 		return nil, internal(ctx, "favorite", err)
@@ -113,10 +114,10 @@ func (h *Handlers) AddDislike(ctx context.Context, req AddDislikeRequestObject) 
 		return nil, internal(ctx, "dislike", err)
 	}
 	if !found {
-		return AddDislike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return AddDislike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if target == 0 {
-		return AddDislike400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "only songs, films and shows can have a thumbs down"))}, nil
+		return AddDislike400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("only songs, films and shows can have a thumbs down")))}, nil
 	}
 	if err := h.Items.SetDislikedAt(ctx, sess.User.ID, target, true, req.Params.At); err != nil {
 		return nil, internal(ctx, "dislike", err)
@@ -157,10 +158,10 @@ func (h *Handlers) AddLike(ctx context.Context, req AddLikeRequestObject) (AddLi
 		return nil, internal(ctx, "like", err)
 	}
 	if !found {
-		return AddLike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return AddLike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if target == 0 {
-		return AddLike400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "only songs, films and shows can have a thumbs up"))}, nil
+		return AddLike400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("only songs, films and shows can have a thumbs up")))}, nil
 	}
 	if err := h.Items.SetLikedAt(ctx, sess.User.ID, target, true, req.Params.At); err != nil {
 		return nil, internal(ctx, "like", err)
@@ -179,7 +180,7 @@ func (h *Handlers) RemoveLike(ctx context.Context, req RemoveLikeRequestObject) 
 		return nil, internal(ctx, "like", err)
 	}
 	if !found {
-		return RemoveLike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return RemoveLike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if target == 0 {
 		target = req.ItemId
@@ -201,7 +202,7 @@ func (h *Handlers) RemoveDislike(ctx context.Context, req RemoveDislikeRequestOb
 		return nil, internal(ctx, "dislike", err)
 	}
 	if !found {
-		return RemoveDislike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return RemoveDislike404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if target == 0 {
 		target = req.ItemId
@@ -223,7 +224,7 @@ func (h *Handlers) CreateCollection(ctx context.Context, req CreateCollectionReq
 		return CreateCollection403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if _, err := h.Libraries.Get(ctx, req.LibraryId); err != nil {
-		return CreateCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "library not found"))}, nil
+		return CreateCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("library not found")))}, nil
 	}
 	id, err := h.Items.CreateCollection(ctx, req.LibraryId, req.Body.Title)
 	if err != nil {
@@ -250,7 +251,7 @@ func (h *Handlers) DeleteCollection(ctx context.Context, req DeleteCollectionReq
 		return DeleteCollection403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if err := h.Items.DeleteCollection(ctx, req.CollectionId); isMissing(err) {
-		return DeleteCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "collection not found"))}, nil
+		return DeleteCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("collection not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "deleteCollection", err)
 	}
@@ -266,7 +267,7 @@ func (h *Handlers) AddToCollection(ctx context.Context, req AddToCollectionReque
 		return AddToCollection403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if err := h.Items.AddToCollection(ctx, req.CollectionId, req.Body.ItemIds); isMissing(err) {
-		return AddToCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "collection not found"))}, nil
+		return AddToCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("collection not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "addToCollection", err)
 	}
@@ -282,7 +283,7 @@ func (h *Handlers) RemoveFromCollection(ctx context.Context, req RemoveFromColle
 		return RemoveFromCollection403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if err := h.Items.RemoveFromCollection(ctx, req.CollectionId, req.ItemId); isMissing(err) {
-		return RemoveFromCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "collection not found"))}, nil
+		return RemoveFromCollection404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("collection not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "removeFromCollection", err)
 	}

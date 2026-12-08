@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 type Count struct {
@@ -52,13 +54,13 @@ type HomeRow struct {
 
 // homeRowLabels names Home rows (and families of rows) by their ids.
 var homeRowLabels = map[string]string{
-	"continue-watching": "Continue Watching", "watchlist": "Your Watchlist", "recommended": "Recommended for You",
-	"because-you-watched": "Because You Watched", "continue-saga": "Continue the Saga", "more-from": "More From People You Love",
-	"holiday": "Holiday Picks", "new-releases": "New Releases", "top-rated": "Top Rated", "hidden-gems": "Hidden Gems",
-	"trending": "Trending Now", "genres": "Your Genres", "acclaimed": "Critically Acclaimed", "binge-worthy": "Binge-Worthy Shows",
-	"short-films": "Under 95 Minutes", "decades": "Best of a Decade", "classics": "Timeless Classics",
-	"family": "Family Movie Night", "international": "International Picks", "watch-again": "Watch It Again",
-	"favorites": "Your Favourites", "recent": "Recently Added", "played": "Recently Played",
+	"continue-watching": i18n.K("Continue Watching"), "watchlist": i18n.K("Your Watchlist"), "recommended": i18n.K("Recommended for You"),
+	"because-you-watched": i18n.K("Because You Watched"), "continue-saga": i18n.K("Continue the Saga"), "more-from": i18n.K("More From People You Love"),
+	"holiday": i18n.K("Holiday Picks"), "new-releases": i18n.K("New Releases"), "top-rated": i18n.K("Top Rated"), "hidden-gems": i18n.K("Hidden Gems"),
+	"trending": i18n.K("Trending Now"), "genres": i18n.K("Your Genres"), "acclaimed": i18n.K("Critically Acclaimed"), "binge-worthy": i18n.K("Binge-Worthy Shows"),
+	"short-films": i18n.K("Under 95 Minutes"), "decades": i18n.K("Best of a Decade"), "classics": i18n.K("Timeless Classics"),
+	"family": i18n.K("Family Movie Night"), "international": i18n.K("International Picks"), "watch-again": i18n.K("Watch It Again"),
+	"favorites": i18n.K("Your Favourites"), "recent": i18n.K("Recently Added"), "played": i18n.K("Recently Played"),
 }
 
 // Playlist is how the music played from one kind of station or mix went (MUSIC-17).
@@ -71,14 +73,14 @@ type Playlist struct {
 
 // playlistLabels names the contexts the apps send (Station.context).
 var playlistLabels = map[string]string{
-	"mix:daily": "Daily Mixes", "mix:discovery": "Discovery Mix", "mix:rediscover": "Rediscover", "mix:new": "New Music Mix",
-	"mix:decade": "Decade Mix", "mix:time": "Time of day Mix", "mix:favorites": "Favourites Mix",
-	"radio:item": "Artist, album and song radios", "radio:genre": "Genre radios", "radio:decade": "Decade radios",
-	"radio:mood": "Mood radios", "radio:favourites": "Favourites Radio", "radio:library": "Library Radio",
-	"muse": "Muse playlists", "journey": "Sound Journeys", "dj": "DJ picks",
+	"mix:daily": i18n.K("Daily Mixes"), "mix:discovery": i18n.K("Discovery Mix"), "mix:rediscover": i18n.K("Rediscover"), "mix:new": i18n.K("New Music Mix"),
+	"mix:decade": i18n.K("Decade Mix"), "mix:time": i18n.K("Time of day Mix"), "mix:favorites": i18n.K("Favourites Mix"),
+	"radio:item": i18n.K("Artist, album and song radios"), "radio:genre": i18n.K("Genre radios"), "radio:decade": i18n.K("Decade radios"),
+	"radio:mood": i18n.K("Mood radios"), "radio:favourites": i18n.K("Favourites Radio"), "radio:library": i18n.K("Library Radio"),
+	"muse": i18n.K("Muse playlists"), "journey": i18n.K("Sound Journeys"), "dj": i18n.K("DJ picks"),
 }
 
-// PlaylistLabel names a context ("" for one the apps don't send).
+// PlaylistLabel names a context in English, to show with i18n.T ("" for one the apps don't send).
 func PlaylistLabel(c string) string { return playlistLabels[c] }
 
 // hours is how long a play lasted: wall time from start to stop, but never longer than
@@ -220,7 +222,7 @@ func homeRows(ctx context.Context, db *sql.DB, where string, args []any, since t
 	byRow := map[string]*HomeRow{}
 	get := func(row string) *HomeRow {
 		if byRow[row] == nil {
-			label := homeRowLabels[row]
+			label := i18n.T(ctx, homeRowLabels[row])
 			if label == "" {
 				label = row
 			}
@@ -311,7 +313,7 @@ func playlists(ctx context.Context, db *sql.DB, where string, args []any) ([]Pla
 		if err := rows.Scan(&p.Context, &p.Plays, &p.Listeners, &finished, &skipped, &p.Favourited); err != nil {
 			return nil, err
 		}
-		if p.Label = PlaylistLabel(p.Context); p.Label == "" {
+		if p.Label = i18n.T(ctx, PlaylistLabel(p.Context)); p.Label == "" {
 			p.Label = p.Context
 		}
 		if p.Plays > 0 {

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/tmdb"
 	"marquee/internal/settings"
 )
@@ -151,7 +152,7 @@ func (x *xtream) seriesInfo(ctx context.Context, id string) (xtreamSeriesInfo, e
 		return out, err
 	}
 	bad := func(err error) error {
-		return fmt.Errorf("the server's episodes weren't understood: %v", x.redactErr(err))
+		return &textError{i18n.K("the server's episodes weren't understood: {error}"), []any{"error", x.redactErr(err).Error()}}
 	}
 	if b := bytes.TrimSpace(r.Info); len(b) > 0 && b[0] == '{' {
 		json.Unmarshal(b, &out.Info) // details are a bonus; the episodes matter
@@ -596,7 +597,7 @@ func (s *Service) storeEpisodes(ctx context.Context, x *xtream, seriesID int64, 
 	// No episodes where there were some is a glitch, not every episode gone (that would take
 	// everyone's progress in them): keep them.
 	if len(existing) > 0 && !anyEpisode(info.Episodes) {
-		return errors.New("the server gave no episodes for this series")
+		return errors.New(i18n.K("the server gave no episodes for this series"))
 	}
 	// Episodes renumbered by the source keep their rows, by season and number (see carry.go).
 	var list []listedEpisode
@@ -931,9 +932,9 @@ func (s *Service) Seasons(ctx context.Context, seriesID, userID int64) ([]Season
 			return nil, err
 		}
 		if z.Name == "" {
-			z.Name = "Season " + strconv.Itoa(z.Number)
+			z.Name = i18n.T(ctx, "Season {number}", "number", z.Number)
 			if z.Number == 0 {
-				z.Name = "Specials"
+				z.Name = i18n.T(ctx, "Specials")
 			}
 		}
 		out = append(out, z)

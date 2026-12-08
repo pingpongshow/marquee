@@ -7,14 +7,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Quick Connect (USER-4): a TV shows a short code, a signed-in user approves it, and the TV
 // picks up a token for that user. Requests live in memory for a few minutes.
 
 var (
-	ErrQuickConnectUnknown = errors.New("that code isn't valid or has expired")
-	ErrQuickConnectBusy    = errors.New("too many codes are waiting; try again in a minute")
+	ErrQuickConnectUnknown = errors.New(i18n.K("that code isn't valid or has expired"))
+	ErrQuickConnectBusy    = errors.New(i18n.K("too many codes are waiting; try again in a minute"))
 )
 
 const (

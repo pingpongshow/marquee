@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"marquee/internal/appearance"
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
@@ -58,7 +59,7 @@ func (h *Handlers) UpdateAppearance(ctx context.Context, req UpdateAppearanceReq
 		a := &s.Appearance
 		if b.ThemeId != nil {
 			if !appearance.KnownTheme(*b.ThemeId) {
-				return &settings.ValidationError{Msg: "there's no such theme"}
+				return &settings.ValidationError{Msg: i18n.K("there's no such theme")}
 			}
 			a.ThemeID = *b.ThemeId
 		}
@@ -73,7 +74,7 @@ func (h *Handlers) UpdateAppearance(ctx context.Context, req UpdateAppearanceReq
 	})
 	var ve *settings.ValidationError
 	if errors.As(err, &ve) {
-		return UpdateAppearance400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return UpdateAppearance400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "updateAppearance", err)
@@ -82,7 +83,7 @@ func (h *Handlers) UpdateAppearance(ctx context.Context, req UpdateAppearanceReq
 }
 
 func (h *Handlers) GetAppearanceBackground(ctx context.Context, req GetAppearanceBackgroundRequestObject) (GetAppearanceBackgroundResponseObject, error) {
-	notFound := GetAppearanceBackground404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no background image"))}
+	notFound := GetAppearanceBackground404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no background image")))}
 	a := h.Settings.Get().Appearance
 	if a.BackgroundVersion == 0 {
 		return notFound, nil

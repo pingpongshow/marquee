@@ -12,14 +12,15 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
 var (
-	ErrNotFound  = errors.New("request not found")
-	ErrDecided   = errors.New("this request has already been decided")
-	ErrDuplicate = errors.New("already requested")
-	ErrAvailable = errors.New("already in the library")
+	ErrNotFound  = errors.New(i18n.K("request not found"))
+	ErrDecided   = errors.New(i18n.K("this request has already been decided"))
+	ErrDuplicate = errors.New(i18n.K("already requested"))
+	ErrAvailable = errors.New(i18n.K("already in the library"))
 )
 
 const tmdbImages = "https://image.tmdb.org/t/p/"
@@ -430,7 +431,7 @@ func (s *Service) refresh(ctx context.Context) {
 // Create records a request (pending approval). Details come from Seerr, not the client.
 func (s *Service) Create(ctx context.Context, userID int64, mediaType string, tmdbID int64, seasons []int) (Request, error) {
 	if mediaType != "movie" && mediaType != "tv" {
-		return Request{}, fmt.Errorf("mediaType must be movie or tv")
+		return Request{}, errors.New(i18n.K("mediaType must be movie or tv"))
 	}
 	c := s.seerr()
 	var title, poster string

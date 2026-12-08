@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Source is where shows come from. Ticketmaster is the only one so far.
@@ -77,9 +79,9 @@ type NearQuery struct {
 
 var (
 	// ErrBadKey means the source rejected the key.
-	ErrBadKey = errors.New("Ticketmaster rejected the key")
+	ErrBadKey = errors.New(i18n.K("Ticketmaster rejected the key"))
 	// ErrUnreachable means the request didn't get an answer: the network, not this one artist.
-	ErrUnreachable = errors.New("couldn't reach Ticketmaster")
+	ErrUnreachable = errors.New(i18n.K("couldn't reach Ticketmaster"))
 	// ErrOverBudget means a call was held back to stay inside the day's budget, or while
 	// the source has said to wait.
 	ErrOverBudget = errors.New("over the day's budget")
@@ -91,7 +93,7 @@ type RateLimitError struct{ Until time.Time }
 
 func (e *RateLimitError) Error() string {
 	if e.Until.IsZero() {
-		return "Ticketmaster asked us to slow down"
+		return i18n.K("Ticketmaster asked us to slow down")
 	}
 	return fmt.Sprintf("Ticketmaster's limit was reached until %s", e.Until.UTC().Format(time.RFC3339))
 }

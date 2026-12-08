@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/vod"
 	"marquee/internal/vodsuggest"
@@ -172,7 +173,7 @@ func mergeWatchlist(lib []items.Summary, libAdded map[int64]time.Time, vodList [
 // films and series on demand on it for apps that ask (mixed), in the order they were added.
 func (h *Handlers) watchlistRow(ctx context.Context, acc items.Access, n int) homeRow {
 	var vodAdded map[string]time.Time
-	return homeRow{id: "watchlist", title: "Your Watchlist",
+	return homeRow{id: "watchlist", title: i18n.T(ctx, "Your Watchlist"),
 		fill: func() ([]items.Summary, error) { return h.Items.Watchlist(ctx, acc, n) },
 		vodFill: func() ([]VodSuggestion, error) {
 			list, added, err := h.vodWatchlist(ctx, n)

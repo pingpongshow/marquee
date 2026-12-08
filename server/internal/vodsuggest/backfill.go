@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 	"marquee/internal/tasks"
 	"marquee/internal/vod"
@@ -48,8 +49,8 @@ func (b *Backfill) now() time.Time {
 
 // Task is the scheduled task.
 func (b *Backfill) Task() tasks.Task {
-	return tasks.Task{ID: BackfillTaskID, Name: "Fetch VOD suggestion data", Window: true, Bounded: true,
-		Description: "Fetches TMDB's recommendations, keywords and vote counts for films and series on demand matched before Marquee kept them, four a second, for suggestions from VOD. Runs in the maintenance window and carries on the next night where it stopped; after a VOD refresh matches new titles it also fetches up to 200 of them straight away.",
+	return tasks.Task{ID: BackfillTaskID, Name: i18n.K("Fetch VOD suggestion data"), Window: true, Bounded: true,
+		Description: i18n.K("Fetches TMDB's recommendations, keywords and vote counts for films and series on demand matched before Marquee kept them, four a second, for suggestions from VOD. Runs in the maintenance window and carries on the next night where it stopped; after a VOD refresh matches new titles it also fetches up to 200 of them straight away."),
 		Run:         b.Run, Progress: b.VOD.BackfillProgress}
 }
 

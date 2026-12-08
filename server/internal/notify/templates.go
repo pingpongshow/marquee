@@ -1,9 +1,12 @@
 package notify
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // htmlMail is a plain, inline-styled HTML body: a title, paragraphs, an optional button and
@@ -31,37 +34,52 @@ func htmlMail(title string, paras []string, linkText, linkURL, footer string) st
 	return b.String()
 }
 
-// ResetLinkMail is the mail with a password or PIN reset link.
-func ResetLinkMail(to, server, name, kind, link string, minutes int) Message {
-	what := "password"
+// ResetLinkMail is the mail with a password or PIN reset link, in the recipient's language
+// (ctx: i18n.For their language).
+func ResetLinkMail(ctx context.Context, to, server, name, kind, link string, minutes int) Message {
+	intro := i18n.T(ctx, "Hi {name},", "name", name)
+	var subject, title, button, body, ignore string
 	if kind == "pin" {
-		what = "PIN"
+		subject = i18n.T(ctx, "Reset your {server} PIN", "server", server)
+		title, button = i18n.T(ctx, "Reset your PIN"), i18n.T(ctx, "Choose a new PIN")
+		body = i18n.TN(ctx, "Someone (hopefully you) asked to reset the PIN for your {server} account. The link below works once, for {count} minute.",
+			"Someone (hopefully you) asked to reset the PIN for your {server} account. The link below works once, for {count} minutes.", minutes, "server", server)
+		ignore = i18n.T(ctx, "If you didn't ask, ignore this mail: your PIN stays as it is.")
+	} else {
+		subject = i18n.T(ctx, "Reset your {server} password", "server", server)
+		title, button = i18n.T(ctx, "Reset your password"), i18n.T(ctx, "Choose a new password")
+		body = i18n.TN(ctx, "Someone (hopefully you) asked to reset the password for your {server} account. The link below works once, for {count} minute.",
+			"Someone (hopefully you) asked to reset the password for your {server} account. The link below works once, for {count} minutes.", minutes, "server", server)
+		ignore = i18n.T(ctx, "If you didn't ask, ignore this mail: your password stays as it is.")
 	}
-	intro := fmt.Sprintf("Hi %s,", name)
-	body := fmt.Sprintf("Someone (hopefully you) asked to reset the %s for your %s account. The link below works once, for %d minutes.", what, server, minutes)
-	ignore := fmt.Sprintf("If you didn't ask, ignore this mail: your %s stays as it is.", what)
 	text := strings.Join([]string{intro, body, link, ignore}, "\n\n")
-	return Message{To: []string{to}, Subject: fmt.Sprintf("Reset your %s %s", server, what), Text: text,
-		HTML: htmlMail("Reset your "+what, []string{intro, body}, "Choose a new "+what, link, ignore)}
+	return Message{To: []string{to}, Subject: subject, Text: text,
+		HTML: htmlMail(title, []string{intro, body}, button, link, ignore)}
 }
 
-// ResetDoneMail tells someone their password or PIN was changed with a reset link.
-func ResetDoneMail(to, server, name, kind string) Message {
-	what := "password"
+// ResetDoneMail tells someone, in their language, that their password or PIN was changed
+// with a reset link.
+func ResetDoneMail(ctx context.Context, to, server, name, kind string) Message {
+	intro := i18n.T(ctx, "Hi {name},", "name", name)
+	var subject, title, body string
 	if kind == "pin" {
-		what = "PIN"
+		subject = i18n.T(ctx, "Your {server} PIN was changed", "server", server)
+		title = i18n.T(ctx, "Your PIN was changed")
+		body = i18n.T(ctx, "The PIN for your {server} account was just changed with a reset link, and every device was signed out.", "server", server)
+	} else {
+		subject = i18n.T(ctx, "Your {server} password was changed", "server", server)
+		title = i18n.T(ctx, "Your password was changed")
+		body = i18n.T(ctx, "The password for your {server} account was just changed with a reset link, and every device was signed out.", "server", server)
 	}
-	intro := fmt.Sprintf("Hi %s,", name)
-	body := fmt.Sprintf("The %s for your %s account was just changed with a reset link, and every device was signed out.", what, server)
-	warn := "If this wasn't you, tell the server's administrator straight away."
+	warn := i18n.T(ctx, "If this wasn't you, tell the server's administrator straight away.")
 	text := strings.Join([]string{intro, body, warn}, "\n\n")
-	return Message{To: []string{to}, Subject: fmt.Sprintf("Your %s %s was changed", server, what), Text: text,
-		HTML: htmlMail("Your "+what+" was changed", []string{intro, body, warn}, "", "", "")}
+	return Message{To: []string{to}, Subject: subject, Text: text,
+		HTML: htmlMail(title, []string{intro, body, warn}, "", "", "")}
 }
 
-// TestMail checks the mail settings.
-func TestMail(to, server string) Message {
-	body := "Email from " + server + " works. Password reset links and alerts will arrive like this."
-	return Message{To: []string{to}, Subject: server + ": test email", Text: body,
-		HTML: htmlMail("Test email", []string{body}, "", "", "")}
+// TestMail checks the mail settings, in the language of ctx.
+func TestMail(ctx context.Context, to, server string) Message {
+	body := i18n.T(ctx, "Email from {server} works. Password reset links and alerts will arrive like this.", "server", server)
+	return Message{To: []string{to}, Subject: i18n.T(ctx, "{server}: test email", "server", server), Text: body,
+		HTML: htmlMail(i18n.T(ctx, "Test email"), []string{body}, "", "", "")}
 }

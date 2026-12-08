@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/muse"
 	"marquee/internal/vodsave"
@@ -116,14 +117,14 @@ func (h *Handlers) HideVodSuggestion(ctx context.Context, req HideVodSuggestionR
 	}
 	u, _, _, ok := h.suggestSession(ctx)
 	if !ok {
-		return HideVodSuggestion404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "not found"))}, nil
+		return HideVodSuggestion404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("not found")))}, nil
 	}
 	ok, err := h.VODSuggest.Hide(ctx, u.ID, string(req.Kind), req.VodId)
 	if err != nil {
 		return nil, internal(ctx, "hideVodSuggestion", err)
 	}
 	if !ok {
-		return HideVodSuggestion404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "not found"))}, nil
+		return HideVodSuggestion404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("not found")))}, nil
 	}
 	return HideVodSuggestion204Response{}, nil
 }
@@ -337,7 +338,7 @@ func (h *Handlers) markSavable(ctx context.Context, v *VodRef) {
 	v.CanSave = ptr(h.VOD.Savable(source) && (v.Kind == VodRefKindSeries || strings.HasPrefix(key, "xtream:")))
 	if *v.CanSave && v.Kind == VodRefKindMovie {
 		if st, err := h.VODSaves.MovieState(ctx, v.Id); err == nil {
-			v.Save = toAPIVodSaveState(st)
+			v.Save = toAPIVodSaveState(ctx, st)
 		}
 	}
 }

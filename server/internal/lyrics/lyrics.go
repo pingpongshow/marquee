@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var ErrNone = errors.New("no lyrics found")
@@ -310,7 +312,7 @@ func PlainText(text string) string {
 // run covers the library, later ones only new tracks.
 func (s *Service) FetchAll(ctx context.Context) (string, error) {
 	if !s.Online() {
-		return "Online lyrics are off (Settings → Music)", nil
+		return i18n.K("Online lyrics are off (Settings → Music)"), nil
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT i.id FROM items i LEFT JOIN lyrics l ON l.item_id = i.id
 		WHERE i.type = 'track' AND (l.item_id IS NULL OR (l.text = '' AND l.source != 'lrclib')) ORDER BY i.id`)

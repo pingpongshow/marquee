@@ -6395,8 +6395,9 @@ components:
     UserPreferences:
       type: object
       properties:
-        audioLanguage: { type: string, description: "ISO 639-2, e.g. eng, jpn" }
-        subtitleLanguage: { type: string }
+        language: { type: string, description: "The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update." }
+        audioLanguage: { type: string, description: "ISO 639-2, e.g. eng, jpn. Empty = the language's." }
+        subtitleLanguage: { type: string, description: "ISO 639-2. Empty = the language's." }
         subtitleMode: { type: string, enum: [off, forced, foreign, always] }
         localQualityKbps: { type: integer, minimum: 0, description: 0 = original }
         remoteQualityKbps: { type: integer, minimum: 0, description: 0 = automatic }

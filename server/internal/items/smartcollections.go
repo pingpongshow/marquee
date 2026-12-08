@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner/naming"
 )
 
@@ -34,7 +35,7 @@ func (s *Store) Smart(ctx context.Context, id int64) (SmartCollection, bool) {
 	return sc, true
 }
 
-var ErrInvalidSmart = errors.New("a smart collection lists movies or shows, with a known sort")
+var ErrInvalidSmart = errors.New(i18n.K("a smart collection lists movies or shows, with a known sort"))
 
 // SaveSmart creates (id == 0) or updates a smart collection in a library.
 func (s *Store) SaveSmart(ctx context.Context, sc SmartCollection, title string) (int64, error) {
@@ -61,7 +62,7 @@ func (s *Store) SaveSmart(ctx context.Context, sc SmartCollection, title string)
 	title = strings.TrimSpace(title)
 	if id == 0 {
 		if title == "" {
-			return 0, errors.New("a collection needs a name")
+			return 0, errors.New(i18n.K("a collection needs a name"))
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO items (library_id, type, title, sort_title, match_state) VALUES (?, 'collection', ?, ?, 'local')`,
 			sc.LibraryID, title, naming.SortTitle(title))

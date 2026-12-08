@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 )
 
@@ -15,7 +16,7 @@ import (
 func (h *Handlers) GetMetrics(ctx context.Context, _ GetMetricsRequestObject) (GetMetricsResponseObject, error) {
 	if requestInfo(ctx).Class == netclass.Remote {
 		if _, admin := isAdmin(ctx); !admin {
-			return GetMetrics403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "metrics are available on the home network, or to admins"))}, nil
+			return GetMetrics403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("metrics are available on the home network, or to admins")))}, nil
 		}
 	}
 	var b strings.Builder

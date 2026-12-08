@@ -9,13 +9,15 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Sharing (USER-13, D86): an admin makes a one-time link; whoever opens it picks a username
 // and password and joins as a friend with the invite's restrictions. Only the token's hash
 // is stored. Lookups are rate limited per address, like sign-in.
 
-var ErrInviteInvalid = errors.New("this invite link isn't valid any more")
+var ErrInviteInvalid = errors.New(i18n.K("this invite link isn't valid any more"))
 
 type Invite struct {
 	ID           int64
@@ -114,7 +116,7 @@ func (s *Service) lookupInvite(ctx context.Context, q querier, clientIP, token s
 // AcceptInvite creates the friend's account and uses up the invite.
 func (s *Service) AcceptInvite(ctx context.Context, clientIP, token string, n NewUser) (User, error) {
 	if len(n.Password) < 8 {
-		return User{}, errors.New("password must be at least 8 characters")
+		return User{}, errors.New(i18n.K("password must be at least 8 characters"))
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

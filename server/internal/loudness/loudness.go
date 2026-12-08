@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Reference is ReplayGain 2.0's target loudness.
@@ -142,7 +144,7 @@ type file struct {
 // Run is the scheduled task: tags first (instant), then measurement for the rest.
 func (s *Service) Run(ctx context.Context) (string, error) {
 	if !s.mu.TryLock() {
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	defer s.mu.Unlock()
 	rows, err := s.DB.QueryContext(ctx, `SELECT f.id, f.path, COALESCE(f.probe_json, '') FROM media_files f

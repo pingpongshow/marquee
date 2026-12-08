@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/origins"
 	"marquee/internal/soundprint"
@@ -140,16 +141,17 @@ func ReadMusic(ctx context.Context, llm LLM, lib MusicLibrary, prompt string) Mu
 		}
 		var a musicAnswer
 		user := fmt.Sprintf("Library genres: %s\n\nRequest: %s", strings.Join(genres, ", "), prompt)
-		if err := llm.Chat(ctx, musicSystem, user, musicSchema, &a); err != nil {
+		if err := llm.Chat(ctx, musicSystem+writeIn(ctx, "name"), user, musicSchema, &a); err != nil {
 			slog.WarnContext(ctx, "muse: AI reading failed; using keywords", "err", err)
-		} else if r, ok := validateMusic(a, lib, prompt); ok {
+		} else if r, ok := validateMusic(ctx, a, lib, prompt); ok {
 			return r
 		}
 	}
-	return KeywordMusic(lib, prompt)
+	return keywordMusic(ctx, lib, prompt)
 }
 
-func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading, bool) {
+// validateMusic checks the answer; its labels are in the context's language.
+func validateMusic(ctx context.Context, a musicAnswer, lib MusicLibrary, prompt string) (MusicReading, bool) {
 	var q soundprint.MusicQuery
 	var lbl []string
 	gset := map[string]string{}
@@ -175,7 +177,7 @@ func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading
 	if q.YearFrom > 0 && q.YearTo > 0 && q.YearFrom > q.YearTo {
 		q.YearFrom, q.YearTo = q.YearTo, q.YearFrom
 	}
-	if l := yearLabel(q.YearFrom, q.YearTo); l != "" {
+	if l := yearLabel(ctx, q.YearFrom, q.YearTo); l != "" {
 		lbl = append(lbl, l)
 	}
 	idx := artistIndex(lib.Artists)
@@ -183,7 +185,7 @@ func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading
 	for _, n := range a.Artists {
 		if id, name, ok := idx.find(n); ok {
 			q.ArtistIDs = append(q.ArtistIDs, id)
-			lbl = append(lbl, "By "+name)
+			lbl = append(lbl, i18n.T(ctx, "By {artist}", "artist", name))
 		} else if strings.TrimSpace(n) != "" {
 			unmatched = append(unmatched, n)
 		}
@@ -191,7 +193,7 @@ func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading
 	for _, n := range a.LikeArtists {
 		if id, name, ok := idx.find(n); ok {
 			q.LikeArtistIDs = append(q.LikeArtistIDs, id)
-			lbl = append(lbl, "Like "+name)
+			lbl = append(lbl, i18n.T(ctx, "Like {artist}", "artist", name))
 		} else if strings.TrimSpace(n) != "" {
 			unmatched = append(unmatched, n)
 		}
@@ -204,26 +206,27 @@ func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading
 	for _, f := range []struct {
 		on   bool
 		name string
-	}{{q.Favourites, "Favourites"}, {q.LikeFavourites, "Like your favourites"}, {q.Unplayed, "Unplayed"}, {q.New, "Recently added"}, {q.Rediscover, "Rediscover"}} {
+	}{{q.Favourites, i18n.K("Favourites")}, {q.LikeFavourites, i18n.K("Like your favourites")}, {q.Unplayed, i18n.K("Unplayed")},
+		{q.New, i18n.K("Recently added")}, {q.Rediscover, i18n.K("Rediscover")}} {
 		if f.on {
-			lbl = append(lbl, f.name)
+			lbl = append(lbl, i18n.T(ctx, f.name))
 		}
 	}
 	if a.MaxTrackMinutes >= 1 && a.MaxTrackMinutes <= 60 {
 		q.MaxTrackMinutes = a.MaxTrackMinutes
-		lbl = append(lbl, fmt.Sprintf("Tracks under %d min", q.MaxTrackMinutes))
+		lbl = append(lbl, i18n.T(ctx, "Tracks under {minutes} min", "minutes", q.MaxTrackMinutes))
 	}
 	if a.TotalMinutes >= 10 && a.TotalMinutes <= 600 {
 		q.TotalMinutes = a.TotalMinutes
-		lbl = append(lbl, fmt.Sprintf("About %d min", q.TotalMinutes))
+		lbl = append(lbl, i18n.T(ctx, "About {minutes} min", "minutes", q.TotalMinutes))
 	}
 	var describe []string
-	lbl = append(lbl, applyMusicDetails(&q, a, lib, &describe)...)
+	lbl = append(lbl, applyMusicDetails(ctx, &q, a, lib, &describe)...)
 	q.Describe = clip(strings.TrimSpace(strings.Join(append([]string{a.Describe}, describe...), " ")), 150)
 	q.Sound = clip(strings.TrimSpace(strings.Join(append([]string{a.Sound}, unmatched...), " ")), 150)
 	q.Theme = clip(strings.TrimSpace(a.Theme), 120)
 	if q.Sound != "" {
-		lbl = append(lbl, "Sounds "+q.Sound)
+		lbl = append(lbl, i18n.T(ctx, "Sounds {sound}", "sound", q.Sound))
 	}
 	if len(lbl) == 0 && q.Theme == "" && q.Describe == "" {
 		return MusicReading{}, false
@@ -237,7 +240,7 @@ func validateMusic(a musicAnswer, lib MusicLibrary, prompt string) (MusicReading
 
 // applyMusicDetails validates the tempo, energy, key, popularity, origin, artist and album
 // fields; origins the library doesn't know go to describe. It returns the labels.
-func applyMusicDetails(q *soundprint.MusicQuery, a musicAnswer, lib MusicLibrary, describe *[]string) []string {
+func applyMusicDetails(ctx context.Context, q *soundprint.MusicQuery, a musicAnswer, lib MusicLibrary, describe *[]string) []string {
 	var lbl []string
 	lo, hi := float64(a.TempoMin), float64(a.TempoMax)
 	if lo < 40 || lo > 250 {
@@ -293,7 +296,7 @@ func applyMusicDetails(q *soundprint.MusicQuery, a musicAnswer, lib MusicLibrary
 	}
 	q.AlbumTypes, q.ExcludeAlbumTypes = valid(a.AlbumTypes), valid(a.ExcludeAlbum)
 	byNamedArtists(q)
-	return append(lbl, DetailLabels(*q)...)
+	return append(lbl, DetailLabels(ctx, *q)...)
 }
 
 // byNamedArtists drops the artist traits (origin, solo or band, gender, active years) when
@@ -308,14 +311,19 @@ func byNamedArtists(q *soundprint.MusicQuery) {
 
 // Eased takes the labels of the filters a Muse playlist had to relax (ran is the query as
 // it ran, Station.Query) out of understood, so the description doesn't promise live
-// albums that aren't there.
+// albums that aren't there. The labels are in English; EasedIn takes them in a language.
 func Eased(understood []string, asked, ran soundprint.MusicQuery) []string {
-	still := map[string]bool{yearLabel(ran.YearFrom, ran.YearTo): true}
-	for _, l := range DetailLabels(ran) {
+	return EasedIn(context.Background(), understood, asked, ran)
+}
+
+// EasedIn is Eased for labels in the context's language.
+func EasedIn(ctx context.Context, understood []string, asked, ran soundprint.MusicQuery) []string {
+	still := map[string]bool{yearLabel(ctx, ran.YearFrom, ran.YearTo): true}
+	for _, l := range DetailLabels(ctx, ran) {
 		still[l] = true
 	}
 	gone := map[string]bool{}
-	for _, l := range append(DetailLabels(asked), yearLabel(asked.YearFrom, asked.YearTo)) {
+	for _, l := range append(DetailLabels(ctx, asked), yearLabel(ctx, asked.YearFrom, asked.YearTo)) {
 		if l != "" && !still[l] {
 			gone[l] = true
 		}
@@ -376,66 +384,84 @@ func noteName(k string) string {
 	return ""
 }
 
-// DetailLabels describe the tempo, energy, key, popularity, origin, artist and album fields.
-func DetailLabels(q soundprint.MusicQuery) []string {
+// DetailLabels describe the tempo, energy, key, popularity, origin, artist and album fields,
+// in the context's language (energy, mode and gender are the values the readings allow).
+func DetailLabels(ctx context.Context, q soundprint.MusicQuery) []string {
 	var lbl []string
+	bpm := func(f float64) string { return strconv.FormatFloat(f, 'f', 0, 64) }
 	switch {
 	case q.TempoMin > 0 && q.TempoMax > 0:
-		lbl = append(lbl, fmt.Sprintf("%.0f–%.0f BPM", q.TempoMin, q.TempoMax))
+		lbl = append(lbl, i18n.T(ctx, "{from}–{to} BPM", "from", bpm(q.TempoMin), "to", bpm(q.TempoMax)))
 	case q.TempoMin > 0:
-		lbl = append(lbl, fmt.Sprintf("Over %.0f BPM", q.TempoMin))
+		lbl = append(lbl, i18n.T(ctx, "Over {bpm} BPM", "bpm", bpm(q.TempoMin)))
 	case q.TempoMax > 0:
-		lbl = append(lbl, fmt.Sprintf("Under %.0f BPM", q.TempoMax))
+		lbl = append(lbl, i18n.T(ctx, "Under {bpm} BPM", "bpm", bpm(q.TempoMax)))
 	}
-	if q.Energy != "" {
-		lbl = append(lbl, strings.ToUpper(q.Energy[:1])+q.Energy[1:]+" energy")
+	switch q.Energy {
+	case "high":
+		lbl = append(lbl, i18n.T(ctx, "High energy"))
+	case "low":
+		lbl = append(lbl, i18n.T(ctx, "Low energy"))
 	}
 	switch {
-	case q.Key != "" && q.Mode != "":
-		lbl = append(lbl, q.Key+" "+q.Mode)
+	case q.Key != "" && q.Mode == "major":
+		lbl = append(lbl, i18n.T(ctx, "{key} major", "key", q.Key))
+	case q.Key != "" && q.Mode == "minor":
+		lbl = append(lbl, i18n.T(ctx, "{key} minor", "key", q.Key))
 	case q.Key != "":
-		lbl = append(lbl, "Key of "+q.Key)
-	case q.Mode != "":
-		lbl = append(lbl, "Mostly "+q.Mode+" keys")
+		lbl = append(lbl, i18n.T(ctx, "Key of {key}", "key", q.Key))
+	case q.Mode == "major":
+		lbl = append(lbl, i18n.T(ctx, "Mostly major keys"))
+	case q.Mode == "minor":
+		lbl = append(lbl, i18n.T(ctx, "Mostly minor keys"))
 	}
 	switch q.Popular {
 	case 1:
-		lbl = append(lbl, "Hits")
+		lbl = append(lbl, i18n.T(ctx, "Hits"))
 	case -1:
-		lbl = append(lbl, "Deep cuts")
+		lbl = append(lbl, i18n.T(ctx, "Deep cuts"))
 	}
 	for _, c := range q.Countries {
-		lbl = append(lbl, "From "+strings.TrimPrefix(origins.CountryName(c), "the "))
+		lbl = append(lbl, i18n.T(ctx, "From {place}", "place", strings.TrimPrefix(origins.CountryName(c), "the ")))
 	}
 	for _, a := range q.Areas {
-		lbl = append(lbl, "From "+a)
+		lbl = append(lbl, i18n.T(ctx, "From {place}", "place", a))
 	}
 	switch {
-	case q.ArtistType == "person" && q.Gender != "":
-		lbl = append(lbl, strings.ToUpper(q.Gender[:1])+q.Gender[1:]+" solo artists")
+	case q.ArtistType == "person" && q.Gender == "female":
+		lbl = append(lbl, i18n.T(ctx, "Female solo artists"))
+	case q.ArtistType == "person" && q.Gender == "male":
+		lbl = append(lbl, i18n.T(ctx, "Male solo artists"))
 	case q.ArtistType == "person":
-		lbl = append(lbl, "Solo artists")
+		lbl = append(lbl, i18n.T(ctx, "Solo artists"))
 	case q.ArtistType == "group":
-		lbl = append(lbl, "Bands")
-	case q.Gender != "":
-		lbl = append(lbl, strings.ToUpper(q.Gender[:1])+q.Gender[1:]+" artists")
+		lbl = append(lbl, i18n.T(ctx, "Bands"))
+	case q.Gender == "female":
+		lbl = append(lbl, i18n.T(ctx, "Female artists"))
+	case q.Gender == "male":
+		lbl = append(lbl, i18n.T(ctx, "Male artists"))
 	}
-	if l := yearLabel(q.ActiveFrom, q.ActiveTo); l != "" {
-		lbl = append(lbl, "Active "+l)
+	if l := yearLabel(ctx, q.ActiveFrom, q.ActiveTo); l != "" {
+		lbl = append(lbl, i18n.T(ctx, "Active {years}", "years", l))
 	}
 	for _, t := range q.AlbumTypes {
-		lbl = append(lbl, albumTypeLabel(t))
+		lbl = append(lbl, i18n.T(ctx, albumTypeLabels[t]))
 	}
 	for _, t := range q.ExcludeAlbumTypes {
-		lbl = append(lbl, "No "+strings.ToLower(albumTypeLabel(t)))
+		lbl = append(lbl, i18n.T(ctx, noAlbumTypeLabels[t]))
 	}
 	return lbl
 }
 
-func albumTypeLabel(t string) string {
-	return map[string]string{"album": "Studio albums", "ep": "EPs", "single": "Singles", "live": "Live albums", "compilation": "Compilations",
-		"soundtrack": "Soundtracks", "remix": "Remixes", "demo": "Demos"}[t]
-}
+// albumTypeLabels and noAlbumTypeLabels name release types (English; shown with i18n.T).
+var (
+	albumTypeLabels = map[string]string{"album": i18n.K("Studio albums"), "ep": i18n.K("EPs"), "single": i18n.K("Singles"),
+		"live": i18n.K("Live albums"), "compilation": i18n.K("Compilations"), "soundtrack": i18n.K("Soundtracks"),
+		"remix": i18n.K("Remixes"), "demo": i18n.K("Demos")}
+	noAlbumTypeLabels = map[string]string{"album": i18n.K("No studio albums"), "ep": i18n.K("No eps"), "single": i18n.K("No singles"),
+		"live": i18n.K("No live albums"), "compilation": i18n.K("No compilations"), "soundtrack": i18n.K("No soundtracks"),
+		"remix": i18n.K("No remixes"), "demo": i18n.K("No demos")}
+)
 
 func clip(s string, n int) string {
 	if r := []rune(s); len(r) > n {
@@ -444,18 +470,18 @@ func clip(s string, n int) string {
 	return s
 }
 
-func yearLabel(from, to int) string {
+func yearLabel(ctx context.Context, from, to int) string {
 	switch {
 	case from > 0 && to == from+9 && from%10 == 0:
-		return fmt.Sprintf("%ds", from)
+		return i18n.T(ctx, "{decade}s", "decade", strconv.Itoa(from))
 	case from > 0 && from == to:
 		return fmt.Sprint(from)
 	case from > 0 && to > 0:
 		return fmt.Sprintf("%d–%d", from, to)
 	case from > 0:
-		return fmt.Sprintf("%d or later", from)
+		return i18n.T(ctx, "{year} or later", "year", strconv.Itoa(from))
 	case to > 0:
-		return fmt.Sprintf("%d or earlier", to)
+		return i18n.T(ctx, "{year} or earlier", "year", strconv.Itoa(to))
 	}
 	return ""
 }
@@ -575,7 +601,7 @@ var (
 
 // keywordDetails reads tempo, energy, mode and key, popularity, origin, artist and album
 // words without the AI.
-func keywordDetails(q *soundprint.MusicQuery, lib MusicLibrary, low string) []string {
+func keywordDetails(ctx context.Context, q *soundprint.MusicQuery, lib MusicLibrary, low string) []string {
 	has := func(words []string) bool {
 		for _, w := range words {
 			if strings.Contains(low, " "+w+" ") {
@@ -644,13 +670,18 @@ func keywordDetails(q *soundprint.MusicQuery, lib MusicLibrary, low string) []st
 		q.ExcludeAlbumTypes = []string{"compilation"}
 	}
 	byNamedArtists(q)
-	return DetailLabels(*q)
+	return DetailLabels(ctx, *q)
 }
 
 // KeywordMusic reads a prompt without the AI: decades and years, genre and artist names
 // as whole words ("like X" and bare names steer the sound; "by X" filters), history words
 // and "songs about X" themes. The whole prompt still describes the sound, as before.
 func KeywordMusic(lib MusicLibrary, prompt string) MusicReading {
+	return keywordMusic(context.Background(), lib, prompt)
+}
+
+// keywordMusic is KeywordMusic with its labels in the context's language.
+func keywordMusic(ctx context.Context, lib MusicLibrary, prompt string) MusicReading {
 	var q soundprint.MusicQuery
 	var lbl []string
 	low := " " + strings.ToLower(strings.Join(strings.Fields(prompt), " ")) + " "
@@ -659,7 +690,7 @@ func KeywordMusic(lib MusicLibrary, prompt string) MusicReading {
 	// Years and genres: the movie parser's rules, with the music genres.
 	vq := items.ParseVideoPrompt(low, lib.Genres)
 	q.YearFrom, q.YearTo = vq.YearFrom, vq.YearTo
-	if l := yearLabel(q.YearFrom, q.YearTo); l != "" {
+	if l := yearLabel(ctx, q.YearFrom, q.YearTo); l != "" {
 		lbl = append(lbl, l)
 	}
 	gset := map[string]string{}
@@ -690,10 +721,10 @@ func KeywordMusic(lib MusicLibrary, prompt string) MusicReading {
 		switch {
 		case strings.HasSuffix(before, "by") || strings.HasSuffix(before, "only"):
 			q.ArtistIDs = append(q.ArtistIDs, id)
-			lbl = append(lbl, "By "+idx.names[id])
+			lbl = append(lbl, i18n.T(ctx, "By {artist}", "artist", idx.names[id]))
 		case strings.HasSuffix(before, "like") || strings.HasSuffix(before, "similar to") || strings.HasSuffix(before, "style of") || len(k) >= 5 || strings.Contains(k, " "):
 			q.LikeArtistIDs = append(q.LikeArtistIDs, id)
-			lbl = append(lbl, "Like "+idx.names[id])
+			lbl = append(lbl, i18n.T(ctx, "Like {artist}", "artist", idx.names[id]))
 		default:
 			continue // a short bare word ("air", "yes") is more likely just a word
 		}
@@ -721,12 +752,13 @@ func KeywordMusic(lib MusicLibrary, prompt string) MusicReading {
 	for _, f := range []struct {
 		on   bool
 		name string
-	}{{q.Favourites, "Favourites"}, {q.LikeFavourites, "Like your favourites"}, {q.Unplayed, "Unplayed"}, {q.New, "Recently added"}, {q.Rediscover, "Rediscover"}} {
+	}{{q.Favourites, i18n.K("Favourites")}, {q.LikeFavourites, i18n.K("Like your favourites")}, {q.Unplayed, i18n.K("Unplayed")},
+		{q.New, i18n.K("Recently added")}, {q.Rediscover, i18n.K("Rediscover")}} {
 		if f.on {
-			lbl = append(lbl, f.name)
+			lbl = append(lbl, i18n.T(ctx, f.name))
 		}
 	}
-	lbl = append(lbl, keywordDetails(&q, lib, low)...)
+	lbl = append(lbl, keywordDetails(ctx, &q, lib, low)...)
 	if m := reAbout.FindStringSubmatch(strings.TrimSpace(low)); m != nil {
 		q.Theme = clip(strings.TrimSpace(m[1]), 120)
 	} else if m := reNoun.FindStringSubmatch(low); m != nil {

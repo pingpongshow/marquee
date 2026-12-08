@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/scanner/naming"
 )
@@ -330,10 +331,10 @@ func (im *Importer) Start(ctx context.Context, opts Options) error {
 	im.mu.Lock()
 	if im.running {
 		im.mu.Unlock()
-		return errors.New("an import is already running")
+		return errors.New(i18n.K("an import is already running"))
 	}
 	im.running, im.lastErr = true, ""
-	im.progress = Progress{Step: "Copying the Plex database"}
+	im.progress = Progress{Step: i18n.K("Copying the Plex database")}
 	im.mu.Unlock()
 	go func() {
 		rep, err := im.run(ctx, opts)
@@ -367,7 +368,7 @@ func (im *Importer) run(ctx context.Context, opts Options) (*Report, error) {
 	rep.SnapshotAt = src.TakenAt
 
 	// ---- items: Plex leaf → Marquee item, then containers through the hierarchy ----
-	im.setProgress("Pairing Plex items with Marquee files", 0, 0)
+	im.setProgress(i18n.K("Pairing Plex items with Marquee files"), 0, 0)
 	files, err := im.marqueeFiles(ctx)
 	if err != nil {
 		return rep, err
@@ -407,7 +408,7 @@ func (im *Importer) run(ctx context.Context, opts Options) (*Report, error) {
 	}
 
 	// ---- users ----
-	im.setProgress("Setting up users", 0, len(opts.Accounts))
+	im.setProgress(i18n.K("Setting up users"), 0, len(opts.Accounts))
 	userFor := map[int64]int64{} // Plex account → Marquee user
 	for _, a := range opts.Accounts {
 		switch a.Action {
@@ -636,7 +637,7 @@ func (im *Importer) importMatches(ctx context.Context, src *Source, plexItems ma
 	sort.Slice(jobs, func(i, j int) bool { return jobs[i].ours < jobs[j].ours })
 	sort.Strings(rep.MatchesKept)
 	for i, j := range jobs {
-		im.setProgress("Applying Plex matches", i, len(jobs))
+		im.setProgress(i18n.K("Applying Plex matches"), i, len(jobs))
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -666,7 +667,7 @@ func relToMapping(path string, mappings []PathMapping) string {
 
 // importArtwork copies posters/backgrounds the owner chose in Plex (locked fields 9 and 10).
 func (im *Importer) importArtwork(ctx context.Context, src *Source, plexItems map[int64]Item, toOurs map[int64]int64, rep *Report) {
-	im.setProgress("Copying chosen artwork", 0, 0)
+	im.setProgress(i18n.K("Copying chosen artwork"), 0, 0)
 	for pid, ours := range toOurs {
 		it := plexItems[pid]
 		locks := lockedFields(it.UserFields)
@@ -759,7 +760,7 @@ func (im *Importer) importWatchState(ctx context.Context, src *Source, byGUID ma
 	defer tx.Rollback()
 	for i, st := range settings {
 		if i%500 == 0 {
-			im.setProgress("Importing watch status", i, len(settings))
+			im.setProgress(i18n.K("Importing watch status"), i, len(settings))
 		}
 		user, ok := userFor[st.AccountID]
 		if !ok {
@@ -814,7 +815,7 @@ func (im *Importer) importHistory(ctx context.Context, src *Source, byGUID map[s
 	defer tx.Rollback()
 	for i, v := range views {
 		if i%500 == 0 {
-			im.setProgress("Importing play history", i, len(views))
+			im.setProgress(i18n.K("Importing play history"), i, len(views))
 		}
 		user, ok := userFor[v.AccountID]
 		if !ok {
@@ -850,7 +851,7 @@ func (im *Importer) importMarkers(ctx context.Context, src *Source, toOurs map[i
 	if err != nil {
 		return err
 	}
-	im.setProgress("Importing intro and credits markers", 0, len(markers))
+	im.setProgress(i18n.K("Importing intro and credits markers"), 0, len(markers))
 	tx, err := im.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -895,7 +896,7 @@ func (im *Importer) importPlaylists(ctx context.Context, src *Source, plexItems 
 	if err != nil {
 		return err
 	}
-	im.setProgress("Importing playlists", 0, len(lists))
+	im.setProgress(i18n.K("Importing playlists"), 0, len(lists))
 	for _, pl := range lists {
 		user, ok := userFor[pl.OwnerID]
 		if !ok {

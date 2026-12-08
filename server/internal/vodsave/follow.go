@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Following series on demand: a follower's series has its new episodes saved to the library
@@ -34,8 +36,8 @@ const followBatch = 3
 const bytesPerGB = 1_000_000_000
 
 var (
-	ErrFollowOff   = errors.New("following series isn't turned on")
-	ErrNotFollowed = errors.New("not followed")
+	ErrFollowOff   = errors.New(i18n.K("following series isn't turned on"))
+	ErrNotFollowed = errors.New(i18n.K("not followed"))
 )
 
 // Follow is one follower's followed series.
@@ -99,7 +101,7 @@ func (s *Service) resolveDestination(v string) (string, error) {
 			return d.ID, err
 		}
 	}
-	return "", destError("that save folder isn't in Settings any more")
+	return "", destError(i18n.K("that save folder isn't in Settings any more"))
 }
 
 const followCols = `f.id, f.user_id, COALESCE(NULLIF(u.display_name,''), u.username, ''), f.source_id, f.series_key,
@@ -471,13 +473,13 @@ func (s *Service) evaluate(ctx context.Context, f Follow, seriesThere bool) (sta
 	c := s.cfg()
 	switch {
 	case !c.FollowEnabled:
-		return FollowPaused, "Paused: following series is turned off"
+		return FollowPaused, i18n.K("Paused: following series is turned off")
 	case s.MayFollow != nil && !s.MayFollow(ctx, f.UserID):
-		return FollowPaused, "Paused: this profile may not record"
+		return FollowPaused, i18n.K("Paused: this profile may not record")
 	case !seriesThere:
-		return FollowPaused, "Paused: the series isn't on the source now"
+		return FollowPaused, i18n.K("Paused: the series isn't on the source now")
 	case s.VOD == nil || !s.VOD.Savable(f.SourceID):
-		return FollowPaused, "Paused: episodes from this source can't be saved"
+		return FollowPaused, i18n.K("Paused: episodes from this source can't be saved")
 	}
 	if _, _, err := s.destination(f.Destination, "episode"); err != nil {
 		return FollowPaused, "Paused: " + err.Error()

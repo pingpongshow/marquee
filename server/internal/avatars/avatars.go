@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"image"
 	"image/jpeg"
 	_ "image/png"
@@ -20,6 +19,8 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+
+	"marquee/internal/i18n"
 )
 
 const (
@@ -28,8 +29,8 @@ const (
 )
 
 var (
-	ErrInvalid  = errors.New("not a JPEG, PNG or WebP image")
-	ErrTooLarge = fmt.Errorf("image is larger than %d MB", MaxBytes>>20)
+	ErrInvalid  = errors.New(i18n.K("not a JPEG, PNG or WebP image"))
+	ErrTooLarge = errors.New(i18n.K("image is larger than 10 MB")) // MaxBytes
 )
 
 type Store struct {

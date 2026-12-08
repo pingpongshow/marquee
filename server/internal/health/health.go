@@ -9,17 +9,21 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"marquee/internal/bazarr"
+	"marquee/internal/encode"
 	"marquee/internal/frametiming"
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrUnknownCheck = errors.New("unknown health check")
-	ErrNotFound     = errors.New("item not found")
+	ErrUnknownCheck = errors.New(i18n.K("unknown health check"))
+	ErrNotFound     = errors.New(i18n.K("item not found"))
 )
 
 // Check is one health check with how many items it found.
@@ -68,7 +72,8 @@ type Service struct {
 
 type check struct {
 	id, title, description, severity string
-	// query yields item_id, file_id, path, detail, rank (higher first, then by title).
+	// query yields item_id, file_id, path, detail, rank (higher first, then by title); detail
+	// is a kind and its values, separated by sep, for Issues to put in words.
 	query string
 }
 
@@ -85,41 +90,44 @@ const resolution = `CASE WHEN COALESCE(f.width, 0) >= 3200 OR COALESCE(f.height,
 const lowBitrate = `kbps > 0 AND kbps < (CASE res WHEN '4K' THEN 10000 ELSE 3000 END) /
 	(CASE WHEN codec IN ('hevc', 'h265', 'av1', 'vp9') THEN 2 ELSE 1 END)`
 
+// sep separates a detail's kind and values (SQLite's char(31), the unit separator).
+const sep = "\x1f"
+
 var checks = []check{
-	{id: "unplayable", title: "Unplayable files", severity: "error",
-		description: "Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong.",
+	{id: "unplayable", title: i18n.K("Unplayable files"), severity: "error",
+		description: i18n.K("Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong."),
 		query: `SELECT i.id AS item_id, f.id AS file_id, f.path AS path, CASE
-			WHEN pf.error IS NOT NULL THEN 'Couldn''t be read: ' || pf.error
-			WHEN f.check_error IS NOT NULL THEN f.check_error
-			WHEN NOT EXISTS (SELECT 1 FROM streams s WHERE s.file_id = f.id AND s.kind IN ('video', 'audio')) THEN 'No audio or video streams'
-			ELSE 'Zero duration' END AS detail, 0 AS rank
+			WHEN pf.error IS NOT NULL THEN 'unreadable' || char(31) || pf.error
+			WHEN f.check_error IS NOT NULL THEN 'damaged' || char(31) || f.check_error
+			WHEN NOT EXISTS (SELECT 1 FROM streams s WHERE s.file_id = f.id AND s.kind IN ('video', 'audio')) THEN 'noStreams'
+			ELSE 'zeroDuration' END AS detail, 0 AS rank
 		FROM media_files f CROSS JOIN media_versions v ON v.id = f.version_id CROSS JOIN items i ON i.id = v.item_id
 		LEFT JOIN probe_failures pf ON pf.path = f.path
 		WHERE f.available = 1 AND i.extra_type IS NULL AND i.type NOT IN ('photo')
 			AND (pf.path IS NOT NULL OR f.check_error IS NOT NULL OR COALESCE(f.duration_ms, 0) <= 0
 				OR NOT EXISTS (SELECT 1 FROM streams s WHERE s.file_id = f.id AND s.kind IN ('video', 'audio')))`},
-	{id: "frameTiming", title: "Frame timing errors", severity: "warning",
-		description: "Video files whose frames are timed in the order they're decoded instead of the order they're shown. Played as they are, the picture stutters, so Marquee converts them while playing. Repair puts the timing right without re-encoding anything (MP4 and MOV files); the original goes to the media trash.",
+	{id: "frameTiming", title: i18n.K("Frame timing errors"), severity: "warning",
+		description: i18n.K("Video files whose frames are timed in the order they're decoded instead of the order they're shown. Played as they are, the picture stutters, so Marquee converts them while playing. Repair puts the timing right without re-encoding anything (MP4 and MOV files); the original goes to the media trash."),
 		// The file being repaired comes first; the queue then works down the list (by title).
-		query: `SELECT i.id AS item_id, f.id AS file_id, f.path AS path, f.timing_error AS detail,
+		query: `SELECT i.id AS item_id, f.id AS file_id, f.path AS path, 'timing' || char(31) || f.timing_error AS detail,
 			CASE WHEN r.state = 'running' THEN 1 ELSE 0 END AS rank
 		FROM media_files f CROSS JOIN media_versions v ON v.id = f.version_id CROSS JOIN items i ON i.id = v.item_id
 		LEFT JOIN timing_repairs r ON r.file_id = f.id
 		WHERE f.timing_error IS NOT NULL AND f.available = 1 AND i.extra_type IS NULL`},
-	{id: "playbackErrors", title: "Playback errors", severity: "error",
-		description: "Titles that failed to play in the last 30 days.",
+	{id: "playbackErrors", title: i18n.K("Playback errors"), severity: "error",
+		description: i18n.K("Titles that failed to play in the last 30 days."),
 		query: `SELECT pe.item_id AS item_id, pe.file_id AS file_id, f.path AS path,
-			CASE WHEN pe.n > 1 THEN pe.n || ' errors · ' ELSE '' END || CASE WHEN pe.message = '' THEN 'Playback failed' ELSE pe.message END AS detail,
+			'playback' || char(31) || pe.n || char(31) || pe.message AS detail,
 			julianday(pe.at) AS rank
 		FROM (SELECT item_id, file_id, message, at, COUNT(*) OVER (PARTITION BY item_id) AS n,
 				ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY at DESC, id DESC) AS rn
 			FROM playback_errors WHERE at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')) pe
 		CROSS JOIN items i ON i.id = pe.item_id LEFT JOIN media_files f ON f.id = pe.file_id
 		WHERE pe.rn = 1 AND i.extra_type IS NULL`},
-	{id: "duplicates", title: "Duplicates", severity: "warning",
-		description: "The same film or show more than once in a library, or a title with two files of the same resolution and edition.",
+	{id: "duplicates", title: i18n.K("Duplicates"), severity: "warning",
+		description: i18n.K("The same film or show more than once in a library, or a title with two files of the same resolution and edition."),
 		query: `SELECT item_id, MAX(file_id) AS file_id, MAX(path) AS path, MAX(detail) AS detail, 0 AS rank FROM (
-			SELECT i.id AS item_id, NULL AS file_id, NULL AS path, (COUNT(DISTINCT j.id) + 1) || ' copies in this library' AS detail
+			SELECT i.id AS item_id, NULL AS file_id, NULL AS path, 'copies' || char(31) || (COUNT(DISTINCT j.id) + 1) AS detail
 			FROM (SELECT provider, value FROM external_ids WHERE provider IN ('tmdb', 'imdb')
 				GROUP BY provider, value HAVING COUNT(*) > 1) d
 			CROSS JOIN external_ids e ON e.provider = d.provider AND e.value = d.value
@@ -130,8 +138,7 @@ var checks = []check{
 				AND j.library_id = i.library_id AND j.type = i.type AND j.extra_type IS NULL
 			GROUP BY i.id
 			UNION ALL
-			SELECT i.id, f2.id, f2.path, '2 files at ' || ` + resolution + ` ||
-				CASE WHEN v.label <> '' THEN ' (' || v.label || ')' ELSE '' END
+			SELECT i.id, f2.id, f2.path, 'files' || char(31) || ` + resolution + ` || char(31) || v.label
 			FROM (SELECT item_id FROM media_versions GROUP BY item_id HAVING COUNT(*) > 1) m
 			CROSS JOIN items i ON i.id = m.item_id
 			CROSS JOIN media_versions v ON v.item_id = m.item_id
@@ -142,26 +149,25 @@ var checks = []check{
 				AND f.part_index = 0 AND f.available = 1 AND f2.part_index = 0 AND f2.available = 1
 				AND ` + resolution + ` = ` + strings.ReplaceAll(resolution, "f.", "f2.") + `
 		) GROUP BY item_id`},
-	{id: "unmatched", title: "Unmatched", severity: "warning",
-		description: "Movies, shows, artists and albums without online metadata. Fix the match from the title's menu.",
+	{id: "unmatched", title: i18n.K("Unmatched"), severity: "warning",
+		description: i18n.K("Movies, shows, artists and albums without online metadata. Fix the match from the title's menu."),
 		query: `SELECT i.id AS item_id, NULL AS file_id, NULL AS path,
-			CASE i.match_state WHEN 'failed' THEN 'Matching failed' ELSE 'Not matched' END AS detail, 0 AS rank
+			CASE i.match_state WHEN 'failed' THEN 'matchFailed' ELSE 'notMatched' END AS detail, 0 AS rank
 		FROM items i WHERE i.type IN ('movie', 'show', 'artist', 'album') AND i.match_state IN ('unmatched', 'failed') AND i.extra_type IS NULL`},
-	{id: "missingSubtitles", title: "Missing subtitles", severity: "warning",
-		description: "Movies and episodes still missing subtitles their Bazarr language profile asks for."},
-	{id: "upgrades", title: "Upgrade candidates", severity: "info",
-		description: "Movies and episodes whose best file is SD or 720p, or has a low bitrate for its resolution.",
-		query: `SELECT item_id, file_id, path, res || CASE WHEN kbps > 0 THEN ' · ' || printf('%.1f', kbps / 1000.0) || ' Mbps' ELSE '' END ||
-			CASE WHEN res IN ('4K', '1080p') THEN ' (low bitrate)' ELSE '' END AS detail, 0 AS rank
+	{id: "missingSubtitles", title: i18n.K("Missing subtitles"), severity: "warning",
+		description: i18n.K("Movies and episodes still missing subtitles their Bazarr language profile asks for.")},
+	{id: "upgrades", title: i18n.K("Upgrade candidates"), severity: "info",
+		description: i18n.K("Movies and episodes whose best file is SD or 720p, or has a low bitrate for its resolution."),
+		query: `SELECT item_id, file_id, path, 'upgrade' || char(31) || res || char(31) || kbps AS detail, 0 AS rank
 		FROM (SELECT i.id AS item_id, f.id AS file_id, f.path, COALESCE(f.bitrate_kbps, 0) AS kbps, LOWER(COALESCE(f.video_codec, '')) AS codec,
 				CASE WHEN ` + resolution + ` = 'SD' THEN COALESCE(f.height, 0) || 'p' ELSE ` + resolution + ` END AS res,
 				ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY COALESCE(f.width, 0) * COALESCE(f.height, 0) DESC, COALESCE(f.bitrate_kbps, 0) DESC) AS rn
 			FROM items i CROSS JOIN media_versions v ON v.item_id = i.id CROSS JOIN media_files f ON f.version_id = v.id AND f.part_index = 0
 			WHERE i.type IN ('movie', 'episode') AND i.extra_type IS NULL AND f.available = 1 AND COALESCE(f.width, 0) > 0)
 		WHERE rn = 1 AND (res NOT IN ('4K', '1080p') OR (` + lowBitrate + `))`},
-	{id: "missingArtwork", title: "Missing artwork", severity: "info",
-		description: "Movies, shows and albums without a poster.",
-		query: `SELECT i.id AS item_id, NULL AS file_id, NULL AS path, 'No poster' AS detail, 0 AS rank FROM items i
+	{id: "missingArtwork", title: i18n.K("Missing artwork"), severity: "info",
+		description: i18n.K("Movies, shows and albums without a poster."),
+		query: `SELECT i.id AS item_id, NULL AS file_id, NULL AS path, 'noPoster' AS detail, 0 AS rank FROM items i
 		WHERE i.type IN ('movie', 'show', 'album') AND i.extra_type IS NULL
 			AND NOT EXISTS (SELECT 1 FROM artwork a WHERE a.item_id = i.id AND a.kind = 'poster' AND a.selected = 1)`},
 }
@@ -184,7 +190,7 @@ const notIgnored = ` WHERE NOT EXISTS (SELECT 1 FROM health_ignored h WHERE h.ch
 func (s *Service) Checks(ctx context.Context) ([]Check, error) {
 	out := make([]Check, 0, len(checks))
 	for _, c := range checks {
-		ck := Check{ID: c.id, Title: c.title, Description: c.description, Severity: c.severity, Available: true}
+		ck := Check{ID: c.id, Title: i18n.T(ctx, c.title), Description: i18n.T(ctx, c.description), Severity: c.severity, Available: true}
 		if c.query == "" {
 			list, err := s.wanted(ctx, 20*time.Second)
 			ck.Count, ck.Available = len(list), err == nil
@@ -231,7 +237,7 @@ func (s *Service) Issues(ctx context.Context, id string, offset, limit int) ([]I
 		if err := rows.Scan(&is.ItemID, &is.FileID, &is.Path, &is.Detail); err != nil {
 			return nil, 0, err
 		}
-		is.Detail = clip(is.Detail, 300)
+		is.Detail = clip(detail(ctx, is.Detail), 300)
 		out = append(out, is)
 	}
 	if err := rows.Err(); err != nil {
@@ -344,10 +350,77 @@ func (s *Service) wanted(ctx context.Context, timeout time.Duration) ([]Issue, e
 	out := make([]Issue, 0, len(list))
 	for _, w := range list {
 		if !ignored[w.ItemID] {
-			out = append(out, Issue{ItemID: w.ItemID, FileID: w.FileID, Path: w.Path, Detail: "Missing " + bazarr.Describe(w.Missing)})
+			out = append(out, Issue{ItemID: w.ItemID, FileID: w.FileID, Path: w.Path, Detail: i18n.T(ctx, "Missing {subtitles}", "subtitles", bazarr.Describe(w.Missing))})
 		}
 	}
 	return out, rows.Err()
+}
+
+// damage are the reasons Check files gives a damaged file (filecheck; media_files.check_error).
+var damage = []string{
+	i18n.K("The start doesn't decode: {error}"),
+	i18n.K("The end doesn't decode: {error}"),
+	i18n.K("It is {length} long; expected {expected}"),
+}
+
+// detail puts what a check's query found (a kind and its values, see check.query) in words.
+func detail(ctx context.Context, raw string) string {
+	kind, rest, _ := strings.Cut(raw, sep)
+	vals := strings.Split(rest, sep)
+	val := func(i int) string {
+		if i < len(vals) {
+			return vals[i]
+		}
+		return ""
+	}
+	switch kind {
+	case "unreadable":
+		return i18n.T(ctx, "Couldn't be read: {error}", "error", rest)
+	case "damaged":
+		return encode.Reword(ctx, rest, damage)
+	case "noStreams":
+		return i18n.T(ctx, "No audio or video streams")
+	case "zeroDuration":
+		return i18n.T(ctx, "Zero duration")
+	case "timing":
+		return frametiming.Describe(ctx, rest)
+	case "playback":
+		n, _ := strconv.Atoi(val(0))
+		msg := strings.Join(vals[min(1, len(vals)):], sep)
+		if msg == "" {
+			msg = i18n.T(ctx, "Playback failed")
+		}
+		if n > 1 {
+			return i18n.TN(ctx, "{count} error · {message}", "{count} errors · {message}", n, "message", msg)
+		}
+		return msg
+	case "copies":
+		n, _ := strconv.Atoi(val(0))
+		return i18n.TN(ctx, "{count} copy in this library", "{count} copies in this library", n)
+	case "files":
+		if label := val(1); label != "" {
+			return i18n.T(ctx, "2 files at {resolution} ({version})", "resolution", val(0), "version", label)
+		}
+		return i18n.T(ctx, "2 files at {resolution}", "resolution", val(0))
+	case "matchFailed":
+		return i18n.T(ctx, "Matching failed")
+	case "notMatched":
+		return i18n.T(ctx, "Not matched")
+	case "upgrade":
+		res := val(0)
+		kbps, _ := strconv.Atoi(val(1))
+		if kbps <= 0 {
+			return res
+		}
+		rate := fmt.Sprintf("%.1f", float64(kbps)/1000)
+		if res == "4K" || res == "1080p" {
+			return i18n.T(ctx, "{resolution} · {rate} Mbps (low bitrate)", "resolution", res, "rate", rate)
+		}
+		return i18n.T(ctx, "{resolution} · {rate} Mbps", "resolution", res, "rate", rate)
+	case "noPoster":
+		return i18n.T(ctx, "No poster")
+	}
+	return raw
 }
 
 func page(list []Issue, offset, limit int) []Issue {
@@ -429,6 +502,7 @@ func (s *Service) repairs(ctx context.Context, issues []Issue) error {
 		s.DB.QueryRowContext(ctx, `SELECT COALESCE(container, '') FROM media_files WHERE id = ?`, is.FileID).Scan(&container)
 		is.Repairable = frametiming.Repairable(container, is.Path)
 		if st, ok := states[is.FileID]; ok {
+			st.Error = frametiming.Describe(ctx, st.Error)
 			is.Repair = &st
 		}
 	}

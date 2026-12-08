@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"marquee/internal/i18n"
 	"marquee/internal/subtitles"
 )
 
@@ -13,7 +14,7 @@ func (h *Handlers) SearchSubtitles(ctx context.Context, req SearchSubtitlesReque
 		return SearchSubtitles401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if h.Subtitles == nil || h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
-		return SearchSubtitles404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return SearchSubtitles404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	langs := "en"
 	if req.Params.Languages != nil && *req.Params.Languages != "" {
@@ -22,7 +23,7 @@ func (h *Handlers) SearchSubtitles(ctx context.Context, req SearchSubtitlesReque
 	res, err := h.Subtitles.Search(ctx, req.ItemId, langs)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return SearchSubtitles404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this item has no file"))}, nil
+		return SearchSubtitles404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this item has no file")))}, nil
 	case errors.Is(err, subtitles.ErrNotVideo), errors.Is(err, subtitles.ErrNotConfigured), errors.Is(err, subtitles.ErrInvalid):
 		return SearchSubtitles400JSONResponse{BadRequestJSONResponse(apiErr("not_available", err.Error()))}, nil
 	case err != nil:
@@ -41,7 +42,7 @@ func (h *Handlers) DownloadSubtitle(ctx context.Context, req DownloadSubtitleReq
 		return DownloadSubtitle401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if h.Subtitles == nil || h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
-		return DownloadSubtitle404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return DownloadSubtitle404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	b := req.Body
 	release := ""
@@ -51,7 +52,7 @@ func (h *Handlers) DownloadSubtitle(ctx context.Context, req DownloadSubtitleReq
 	id, left, err := h.Subtitles.Download(ctx, req.ItemId, b.FileId, b.Language, release, b.HearingImpaired != nil && *b.HearingImpaired)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return DownloadSubtitle404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this item has no file"))}, nil
+		return DownloadSubtitle404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this item has no file")))}, nil
 	case errors.Is(err, subtitles.ErrNotVideo), errors.Is(err, subtitles.ErrNotConfigured):
 		return DownloadSubtitle400JSONResponse{BadRequestJSONResponse(apiErr("not_available", err.Error()))}, nil
 	case err != nil:

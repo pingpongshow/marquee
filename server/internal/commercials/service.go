@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marquee/internal/encode"
+	"marquee/internal/i18n"
 	"marquee/internal/mediatrash"
 	"marquee/internal/settings"
 )
@@ -35,13 +37,13 @@ const (
 
 var (
 	// ErrNotRecording is returned for items and files that aren't Live TV recordings.
-	ErrNotRecording = errors.New("this isn't a Live TV recording")
+	ErrNotRecording = errors.New(i18n.K("this isn't a Live TV recording"))
 	// ErrUnavailable is returned when this build has no Comskip.
-	ErrUnavailable = errors.New("commercials can't be found: Comskip isn't installed")
+	ErrUnavailable = errors.New(i18n.K("commercials can't be found: Comskip isn't installed"))
 	// ErrBusy is returned when a recording is being watched or recorded.
-	ErrBusy = errors.New("the recording is being watched or recorded; try again when it isn't")
+	ErrBusy = errors.New(i18n.K("the recording is being watched or recorded; try again when it isn't"))
 	// ErrCantRestore is returned when there's no original to put back.
-	ErrCantRestore = errors.New("the original isn't in the media trash any more")
+	ErrCantRestore = errors.New(i18n.K("the original isn't in the media trash any more"))
 )
 
 // Status is where a recording stands.
@@ -273,6 +275,7 @@ func (s *Service) Status(ctx context.Context, fileID int64) (Status, error) {
 	var original string
 	err = s.DB.QueryRowContext(ctx, `SELECT mtime, status, error, removed_ms, original, scanned_at FROM commercial_scans WHERE file_id = ?`, fileID).
 		Scan(&mtime, &st.Status, &st.Error, &st.RemovedMS, &original, &scanned)
+	st.Error = encode.Reword(ctx, st.Error, texts)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return st, nil
@@ -811,7 +814,7 @@ func (s *Service) Restore(ctx context.Context, fileID int64) (Status, error) {
 		return Status{}, ErrBusy
 	}
 	if s.Trash == nil {
-		return Status{}, errors.New("the media trash isn't available")
+		return Status{}, errors.New(i18n.K("the media trash isn't available"))
 	}
 	removed, err := s.breaks(ctx, f.id)
 	if err != nil {
@@ -819,11 +822,11 @@ func (s *Service) Restore(ctx context.Context, fileID int64) (Status, error) {
 	}
 	_, undo, err := s.Trash.Stash(ctx, f.id, "original restored")
 	if err != nil {
-		return Status{}, fmt.Errorf("couldn't move the cut recording to the media trash: %w", err)
+		return Status{}, errors.New(i18n.T(ctx, "couldn't move the cut recording to the media trash: {error}", "error", err.Error()))
 	}
 	if err := os.Rename(original, f.path); err != nil {
 		undo()
-		return Status{}, fmt.Errorf("couldn't put the original back: %w", err)
+		return Status{}, errors.New(i18n.T(ctx, "couldn't put the original back: {error}", "error", err.Error()))
 	}
 	var mtime int64
 	if fi, err := os.Stat(f.path); err == nil {
@@ -843,6 +846,33 @@ func (s *Service) Restore(ctx context.Context, fileID int64) (Status, error) {
 	}
 	slog.Info("commercials: original restored", "path", f.path)
 	return s.Status(ctx, fileID)
+}
+
+// texts are the English texts kept in commercial_scans.error (why a recording failed) and
+// the errors inside them, for Status to show in each person's language (USER-24).
+var texts = []string{
+	i18n.K("Couldn't remove the commercials (the recording is unchanged): {error}"),
+	i18n.K("the file can't be read: {error}"),
+	i18n.K("Comskip took longer than {duration}"),
+	i18n.K("Comskip failed: {error}"),
+	i18n.K("Comskip didn't write a cut list"),
+	i18n.K("Comskip didn't write a cut list: {output}"),
+	i18n.K("the media trash isn't available"),
+	i18n.K("the recording has no video or no known length"),
+	i18n.K("nothing to cut"),
+	i18n.K("stream copy can't cut it cleanly"),
+	i18n.K("couldn't move the original to the media trash: {error}"),
+	i18n.K("Marquee couldn't move the file to the trash: {error}"),
+	i18n.K("couldn't put the cut recording in place: {error}"),
+	i18n.K("ffprobe couldn't read it"),
+	i18n.K("ffprobe couldn't read it: {output}"),
+	i18n.K("listing keyframes: {error}"),
+	i18n.K("FFmpeg failed"),
+	i18n.K("FFmpeg failed: {output}"),
+	i18n.K("it has {video} video, {audio} audio and {subtitles} subtitle streams; the recording has {recordingVideo}, {recordingAudio} and {recordingSubtitles}"),
+	i18n.K("it is {length} long; expected {expected}"),
+	i18n.K("the cut at {time} doesn't play cleanly: {error}"),
+	i18n.K("{file} isn't in the library yet"),
 }
 
 func tail(s string) string {
@@ -896,10 +926,10 @@ func (s *Service) pending(ctx context.Context, cut bool) ([]file, error) {
 func (s *Service) Backlog(ctx context.Context) (string, error) {
 	mode := s.mode()
 	if mode == settings.CommercialsOff {
-		return "Turned off", nil
+		return i18n.K("Turned off"), nil
 	}
 	if !s.Available() {
-		return "Comskip isn't installed", nil
+		return i18n.K("Comskip isn't installed"), nil
 	}
 	cut := mode == settings.CommercialsRemove
 	list, err := s.pending(ctx, cut)

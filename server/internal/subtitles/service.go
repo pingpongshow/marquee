@@ -11,12 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"marquee/internal/i18n"
 )
 
 // ErrNotVideo is returned for items that can't have subtitles.
 var (
-	ErrNotVideo = errors.New("only movies, episodes and videos have subtitles")
-	ErrInvalid  = errors.New("invalid subtitle request")
+	ErrNotVideo = errors.New(i18n.K("only movies, episodes and videos have subtitles"))
+	ErrInvalid  = errors.New(i18n.K("invalid subtitle request"))
 )
 
 // Service searches for an item's subtitles and attaches downloads to it.
@@ -172,7 +174,7 @@ func (s *Service) Remove(ctx context.Context, streamID int64) error {
 	var path string
 	err := s.DB.QueryRowContext(ctx, `SELECT d.path FROM streams st JOIN downloaded_subtitles d ON d.path = st.external_path WHERE st.id = ?`, streamID).Scan(&path)
 	if errors.Is(err, sql.ErrNoRows) {
-		return errors.New("only downloaded subtitles can be removed")
+		return errors.New(i18n.K("only downloaded subtitles can be removed"))
 	}
 	if err != nil {
 		return err

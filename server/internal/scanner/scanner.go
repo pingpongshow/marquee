@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/probe"
 )
@@ -114,7 +115,7 @@ func (s *Scanner) Scan(ctx context.Context, lib library.Library, ignore []string
 		liveRoots = append(liveRoots, root)
 	}
 	if len(liveRoots) == 0 {
-		return st, fmt.Errorf("no library folders are available")
+		return st, errors.New(i18n.K("no library folders are available"))
 	}
 	st.Found = len(wr.Media)
 

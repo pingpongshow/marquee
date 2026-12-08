@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/vodsuggest"
 )
@@ -28,17 +29,17 @@ var decades = []int{1970, 1980, 1990, 2000, 2010}
 
 // genreTitles are friendlier row titles for common genres.
 var genreTitles = map[string]string{
-	"action": "Action Movies & Shows", "adventure": "Adventures", "animation": "Animated Favourites", "comedy": "Comedies",
-	"crime": "Crime Stories", "documentary": "Documentaries", "drama": "Dramas", "family": "Family Time",
-	"fantasy": "Fantasy Worlds", "horror": "Horror", "mystery": "Mysteries", "romance": "Romance",
-	"science fiction": "Sci-Fi", "sci-fi & fantasy": "Sci-Fi & Fantasy", "thriller": "Thrillers", "war": "War Stories",
-	"western": "Westerns", "action & adventure": "Action & Adventure", "kids": "For the Kids", "music": "Music & Musicals",
-	"history": "Based on History", "reality": "Reality TV",
+	"action": i18n.K("Action Movies & Shows"), "adventure": i18n.K("Adventures"), "animation": i18n.K("Animated Favourites"), "comedy": i18n.K("Comedies"),
+	"crime": i18n.K("Crime Stories"), "documentary": i18n.K("Documentaries"), "drama": i18n.K("Dramas"), "family": i18n.K("Family Time"),
+	"fantasy": i18n.K("Fantasy Worlds"), "horror": i18n.K("Horror"), "mystery": i18n.K("Mysteries"), "romance": i18n.K("Romance"),
+	"science fiction": i18n.K("Sci-Fi"), "sci-fi & fantasy": i18n.K("Sci-Fi & Fantasy"), "thriller": i18n.K("Thrillers"), "war": i18n.K("War Stories"),
+	"western": i18n.K("Westerns"), "action & adventure": i18n.K("Action & Adventure"), "kids": i18n.K("For the Kids"), "music": i18n.K("Music & Musicals"),
+	"history": i18n.K("Based on History"), "reality": i18n.K("Reality TV"),
 }
 
-func genreTitle(g string) string {
+func genreTitle(ctx context.Context, g string) string {
 	if t, ok := genreTitles[strings.ToLower(g)]; ok {
-		return t
+		return i18n.T(ctx, t)
 	}
 	return g
 }
@@ -114,7 +115,7 @@ func (m *moreRows) discover(id, title string, q items.DiscoverQuery, vod func() 
 }
 
 func (m *moreRows) holiday(hd items.Holiday) homeRow {
-	return homeRow{id: "holiday-" + hd.ID, title: hd.Title,
+	return homeRow{id: "holiday-" + hd.ID, title: i18n.T(m.ctx, hd.Title),
 		fill: func() ([]items.Summary, error) {
 			return m.h.Items.HolidayVideos(m.ctx, m.acc, hd, m.home, m.n, m.taste())
 		},
@@ -127,13 +128,13 @@ func (m *moreRows) genre(g string, all []string) homeRow {
 	if len(group) == 0 {
 		group = []string{g}
 	}
-	return homeRow{id: genreID(g), title: genreTitle(g),
+	return homeRow{id: genreID(g), title: genreTitle(m.ctx, g),
 		fill:    func() ([]items.Summary, error) { return m.h.Items.GenreVideos(m.ctx, m.acc, g, m.home, m.n) },
 		vodFill: m.muse(vodsuggest.MuseQuery{Genres: [][]string{group}})}
 }
 
 func (m *moreRows) decade(from int) homeRow {
-	return m.discover(fmt.Sprintf("decade-%d", from), fmt.Sprintf("Best of the %02ds", from%100),
+	return m.discover(fmt.Sprintf("decade-%d", from), i18n.T(m.ctx, "Best of the {decade}s", "decade", fmt.Sprintf("%02d", from%100)),
 		items.DiscoverQuery{YearFrom: from, YearTo: from + 9, MinRating: 6.5},
 		m.muse(vodsuggest.MuseQuery{YearFrom: from, YearTo: from + 9, MinRating: 6.5}))
 }
@@ -150,9 +151,9 @@ func (m *moreRows) peopleRows() ([]homeRow, error) {
 	}
 	out := make([]homeRow, len(people))
 	for i, p := range people {
-		title := "More With " + p.Name
+		title := i18n.T(m.ctx, "More With {name}", "name", p.Name)
 		if p.Director {
-			title = "More From " + p.Name
+			title = i18n.T(m.ctx, "More From {name}", "name", p.Name)
 		}
 		list := p.Items
 		out[i] = homeRow{id: fmt.Sprintf("person-%d", p.PersonID), title: title, fill: func() ([]items.Summary, error) { return list, nil }}
@@ -164,23 +165,23 @@ func (m *moreRows) peopleRows() ([]homeRow, error) {
 func (m *moreRows) rows() []homeRow {
 	year := time.Now().Year()
 	return []homeRow{
-		{id: "continue-saga", title: "Continue the Saga",
+		{id: "continue-saga", title: i18n.T(m.ctx, "Continue the Saga"),
 			fill: func() ([]items.Summary, error) { return m.h.Items.NextInCollections(m.ctx, m.acc, m.home, m.n) }},
-		{id: "more-from", title: "More From People You Love", expand: m.peopleRows},
-		{id: "holiday", title: "Holiday Picks", expand: func() ([]homeRow, error) {
+		{id: "more-from", title: i18n.T(m.ctx, "More From People You Love"), expand: m.peopleRows},
+		{id: "holiday", title: i18n.T(m.ctx, "Holiday Picks"), expand: func() ([]homeRow, error) {
 			var out []homeRow
 			for _, hd := range items.HolidaysOn(time.Now()) {
 				out = append(out, m.holiday(hd))
 			}
 			return out, nil
 		}},
-		m.discover("new-releases", "New Releases", items.DiscoverQuery{YearFrom: year - 2, Newest: true},
+		m.discover("new-releases", i18n.T(m.ctx, "New Releases"), items.DiscoverQuery{YearFrom: year - 2, Newest: true},
 			m.muse(vodsuggest.MuseQuery{YearFrom: year - 2})),
-		m.discover("top-rated", "Top Rated", items.DiscoverQuery{MinRating: 7.5}, m.muse(vodsuggest.MuseQuery{MinRating: 7.5})),
+		m.discover("top-rated", i18n.T(m.ctx, "Top Rated"), items.DiscoverQuery{MinRating: 7.5}, m.muse(vodsuggest.MuseQuery{MinRating: 7.5})),
 		m.hiddenGems(),
-		{id: "trending", title: "Trending Now", vodFill: m.vodRow("popular"),
+		{id: "trending", title: i18n.T(m.ctx, "Trending Now"), vodFill: m.vodRow("popular"),
 			fill: func() ([]items.Summary, error) { return m.h.Items.Trending(m.ctx, m.acc, m.home, m.n) }},
-		{id: "genres", title: "Your Genres", expand: func() ([]homeRow, error) {
+		{id: "genres", title: i18n.T(m.ctx, "Your Genres"), expand: func() ([]homeRow, error) {
 			genres, err := m.h.Items.TasteGenres(m.ctx, m.acc, m.home, 2*genreRows)
 			if err != nil || len(genres) == 0 {
 				return nil, err
@@ -197,32 +198,32 @@ func (m *moreRows) rows() []homeRow {
 			}
 			return out, nil
 		}},
-		m.discover("acclaimed", "Critically Acclaimed", items.DiscoverQuery{MinCritic: 85}, m.vodRow("acclaimed")),
-		m.discover("binge-worthy", "Binge-Worthy Shows", items.DiscoverQuery{Types: []string{"show"}, MinEpisodes: 20, MinRating: 7},
+		m.discover("acclaimed", i18n.T(m.ctx, "Critically Acclaimed"), items.DiscoverQuery{MinCritic: 85}, m.vodRow("acclaimed")),
+		m.discover("binge-worthy", i18n.T(m.ctx, "Binge-Worthy Shows"), items.DiscoverQuery{Types: []string{"show"}, MinEpisodes: 20, MinRating: 7},
 			m.muse(vodsuggest.MuseQuery{Kinds: []string{vodsuggest.Series}, MinRating: 7.5})),
-		m.discover("short-films", "Under 95 Minutes", items.DiscoverQuery{Types: []string{"movie"}, MaxMinutes: 95, MinRating: 6.5},
+		m.discover("short-films", i18n.T(m.ctx, "Under 95 Minutes"), items.DiscoverQuery{Types: []string{"movie"}, MaxMinutes: 95, MinRating: 6.5},
 			m.muse(vodsuggest.MuseQuery{Kinds: []string{vodsuggest.Movie}, MaxMinutes: 95, MinRating: 6.5})),
-		{id: "decades", title: "Best of a Decade", expand: func() ([]homeRow, error) {
+		{id: "decades", title: i18n.T(m.ctx, "Best of a Decade"), expand: func() ([]homeRow, error) {
 			return []homeRow{m.decade(decades[time.Now().YearDay()%len(decades)])}, nil
 		}},
-		m.discover("classics", "Timeless Classics", items.DiscoverQuery{YearTo: 1979, MinRating: 7},
+		m.discover("classics", i18n.T(m.ctx, "Timeless Classics"), items.DiscoverQuery{YearTo: 1979, MinRating: 7},
 			m.muse(vodsuggest.MuseQuery{YearTo: 1979, MinRating: 7})),
-		m.discover("family", "Family Movie Night", items.DiscoverQuery{Family: true},
+		m.discover("family", i18n.T(m.ctx, "Family Movie Night"), items.DiscoverQuery{Family: true},
 			m.muse(vodsuggest.MuseQuery{MaxRating: "PG", Genres: [][]string{{"family", "animation", "kids"}}})),
-		m.discover("international", "International Picks", items.DiscoverQuery{Foreign: true, MinRating: 6.5}, nil),
-		{id: "watch-again", title: "Watch It Again",
+		m.discover("international", i18n.T(m.ctx, "International Picks"), items.DiscoverQuery{Foreign: true, MinRating: 6.5}, nil),
+		{id: "watch-again", title: i18n.T(m.ctx, "Watch It Again"),
 			fill: func() ([]items.Summary, error) { return m.h.Items.WatchAgain(m.ctx, m.acc, m.home, m.n) }},
 	}
 }
 
 // hiddenGems are well-rated titles nobody on the server has watched yet.
 func (m *moreRows) hiddenGems() homeRow {
-	r := m.discover("hidden-gems", "Hidden Gems", items.DiscoverQuery{MinRating: 7.3, Unplayed: true}, nil)
+	r := m.discover("hidden-gems", i18n.T(m.ctx, "Hidden Gems"), items.DiscoverQuery{MinRating: 7.3, Unplayed: true}, nil)
 	fill := r.fill
 	r.fill = func() ([]items.Summary, error) {
 		list, err := fill()
 		for i := range list {
-			list[i].Reason = "No one here has watched it yet"
+			list[i].Reason = i18n.T(m.ctx, "No one here has watched it yet")
 		}
 		return list, err
 	}
@@ -344,7 +345,7 @@ func (h *Handlers) HomeHub(ctx context.Context, req HomeHubRequestObject) (HomeH
 	set(&n, req.Params.Limit)
 	n = min(max(n, 1), 200)
 	mixed := req.Params.Mixed != nil && *req.Params.Mixed
-	notFound := HomeHub404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such Home row"))}
+	notFound := HomeHub404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such Home row")))}
 	home, err := h.homeLibraries(ctx)
 	if err != nil {
 		return nil, internal(ctx, "homeHub", err)

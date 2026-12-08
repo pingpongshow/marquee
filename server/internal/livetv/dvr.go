@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // DVR (LIVE-5, D76): series rules and one-off recordings of guide programmes. Recordings copy
@@ -24,19 +26,20 @@ import (
 // files them as shows or movies in the "Recorded TV" and "Recorded Movies" libraries.
 
 var (
-	ErrRecordingNotFound = errors.New("recording not found")
-	ErrProgrammeNotFound = errors.New("that programme isn't in the guide")
-	ErrDVRUnavailable    = errors.New("recording isn't available: the recordings folder can't be written")
-	ErrQuotaExceeded     = errors.New("you're at your recording quota: delete some recordings to record more")
-	ErrNotRecording      = errors.New("it isn't recording now")
+	ErrRecordingNotFound = errors.New(i18n.K("recording not found"))
+	ErrProgrammeNotFound = errors.New(i18n.K("that programme isn't in the guide"))
+	ErrDVRUnavailable    = errors.New(i18n.K("recording isn't available: the recordings folder can't be written"))
+	ErrQuotaExceeded     = errors.New(i18n.K("you're at your recording quota: delete some recordings to record more"))
+	ErrNotRecording      = errors.New(i18n.K("it isn't recording now"))
 )
 
-// Messages for recordings that weren't made.
-const (
-	msgOverQuota    = "Over your recording quota"
-	msgRecordingOff = "Recording is turned off for this profile"
-	bytesPerGB      = 1_000_000_000
+// Messages for recordings that weren't made (kept in English, shown in each person's language).
+var (
+	msgOverQuota    = i18n.K("Over your recording quota")
+	msgRecordingOff = i18n.K("Recording is turned off for this profile")
 )
+
+const bytesPerGB = 1_000_000_000
 
 // Recording statuses.
 const (
@@ -83,8 +86,11 @@ type Recorder struct {
 	// Trash moves a recording's file to the media trash and out of the library.
 	Trash func(ctx context.Context, path string) error
 	// OnQuota hears a recording that wasn't made, or recordings removed to make room
-	// (admin alerts).
-	OnQuota func(userID int64, owner, title, msg string)
+	// (admin alerts), with the message in English. OnQuotaText, when set, is called instead
+	// with the message as an i18n key and the values of its {placeholders}, to show it in
+	// each administrator's language.
+	OnQuota     func(userID int64, owner, title, msg string)
+	OnQuotaText func(userID int64, owner, title, msg string, args []any)
 	// FollowedBytes is, by user, the size of the episodes on demand their followed series
 	// saved that are still in the library: they count towards the DVR quota like recordings.
 	FollowedBytes func(ctx context.Context) map[int64]int64
@@ -316,7 +322,7 @@ func (r *Recorder) Tick(ctx context.Context) {
 	for _, d := range list {
 		end := d.stop.Add(after)
 		if !end.After(now) {
-			r.finish(ctx, d.id, nil, "missed: the server wasn't running")
+			r.finish(ctx, d.id, nil, i18n.K("missed: the server wasn't running"))
 			continue
 		}
 		if msg := r.mayStart(ctx, d.id); msg != "" {
@@ -732,12 +738,12 @@ func (r *Recorder) record(rctx, ctx context.Context, id int64) {
 		return
 	}
 	if x.ChannelID == nil {
-		r.finish(ctx, id, nil, "the channel is gone")
+		r.finish(ctx, id, nil, i18n.K("the channel is gone"))
 		return
 	}
 	ch, err := r.Live.Channel(ctx, *x.ChannelID)
 	if err != nil {
-		r.finish(ctx, id, nil, "the channel is gone")
+		r.finish(ctx, id, nil, i18n.K("the channel is gone"))
 		return
 	}
 	work := r.workDir(ctx, id)
@@ -829,7 +835,7 @@ func (r *Recorder) record(rctx, ctx context.Context, id int64) {
 	sort.Strings(parts)
 	if len(parts) == 0 {
 		if lastErr == "" {
-			lastErr = "the channel didn't send anything"
+			lastErr = i18n.K("the channel didn't send anything")
 		}
 		os.RemoveAll(work)
 		r.finish(ctx, id, nil, lastErr)

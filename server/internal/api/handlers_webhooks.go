@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
@@ -17,7 +18,7 @@ func (h *Handlers) TestWebhook(ctx context.Context, req TestWebhookRequestObject
 	}
 	u, err := url.Parse(req.Body.Url)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return TestWebhook400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "an http(s) URL is required"))}, nil
+		return TestWebhook400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("an http(s) URL is required")))}, nil
 	}
 	hook := settings.Webhook{Name: "test", URL: req.Body.Url}
 	if req.Body.Secret != nil {

@@ -7,14 +7,17 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"marquee/internal/i18n"
 	"marquee/internal/images"
 	"marquee/internal/items"
 	"marquee/internal/library"
+	"marquee/internal/playback"
 	"marquee/internal/scanner"
 	"marquee/internal/tasks"
 	"marquee/internal/vodsave"
@@ -58,11 +61,11 @@ func (h *Handlers) RemoveMissingTitles(ctx context.Context, req RemoveMissingTit
 	}
 	// A running scan holds its own picture of the library's files.
 	if h.Scans != nil && h.Scans.Status(l.ID).State != tasks.Idle {
-		return RemoveMissingTitles409JSONResponse{ConflictJSONResponse(apiErr("scanning", "The library is being scanned; try again when the scan has finished."))}, nil
+		return RemoveMissingTitles409JSONResponse{ConflictJSONResponse(apiErr("scanning", i18n.K("The library is being scanned; try again when the scan has finished.")))}, nil
 	}
 	n, err := scanner.RemoveMissing(ctx, h.DB, l)
 	if errors.Is(err, scanner.ErrNoReachableFolder) {
-		return RemoveMissingTitles409JSONResponse{ConflictJSONResponse(apiErr("unreachable", "None of the library's folders can be reached, so nothing was removed: the files might only be offline."))}, nil
+		return RemoveMissingTitles409JSONResponse{ConflictJSONResponse(apiErr("unreachable", i18n.K("None of the library's folders can be reached, so nothing was removed: the files might only be offline.")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "removeMissingTitles", err)
@@ -320,7 +323,7 @@ func (h *Handlers) MarkNotInterested(ctx context.Context, req MarkNotInterestedR
 	case err != nil:
 		return nil, internal(ctx, "markNotInterested", err)
 	case !found:
-		return MarkNotInterested404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such movie or show"))}, nil
+		return MarkNotInterested404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such movie or show")))}, nil
 	}
 	return MarkNotInterested204Response{}, nil
 }
@@ -333,7 +336,7 @@ func (h *Handlers) UnmarkNotInterested(ctx context.Context, req UnmarkNotInteres
 	case err != nil:
 		return nil, internal(ctx, "unmarkNotInterested", err)
 	case !found:
-		return UnmarkNotInterested404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such movie or show"))}, nil
+		return UnmarkNotInterested404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such movie or show")))}, nil
 	}
 	return UnmarkNotInterested204Response{}, nil
 }
@@ -478,7 +481,7 @@ func (h *Handlers) GetImage(ctx context.Context, req GetImageRequestObject) (Get
 		var itemID int64
 		if h.DB.QueryRowContext(ctx, `SELECT item_id FROM artwork WHERE id = ?`, req.ArtworkId).Scan(&itemID) != nil ||
 			h.Items.Visible(ctx, itemAccess(ctx), itemID) != nil {
-			return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "image not found"))}, nil
+			return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("image not found")))}, nil
 		}
 	}
 	w := 0
@@ -488,11 +491,11 @@ func (h *Handlers) GetImage(ctx context.Context, req GetImageRequestObject) (Get
 	}
 	path, ctype, err := h.Images.Path(ctx, req.ArtworkId, w)
 	if errors.Is(err, images.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
-		return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "image not found"))}, nil
+		return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("image not found")))}, nil
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "image", "artwork", req.ArtworkId, "err", err)
-		return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("unavailable", "image unavailable"))}, nil
+		return GetImage404JSONResponse{NotFoundJSONResponse(apiErr("unavailable", i18n.K("image unavailable")))}, nil
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -519,7 +522,7 @@ func (h *Handlers) GetPersonPhoto(ctx context.Context, req GetPersonPhotoRequest
 		if !errors.Is(err, images.ErrNotFound) {
 			slog.WarnContext(ctx, "person photo", "person", req.PersonId, "err", err)
 		}
-		return GetPersonPhoto404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "photo not found"))}, nil
+		return GetPersonPhoto404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("photo not found")))}, nil
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -546,27 +549,31 @@ func (h *Handlers) GetActivity(ctx context.Context, _ GetActivityRequestObject) 
 				continue
 			}
 			snap := s.Snapshot()
-			verb := map[string]string{"paused": "paused"}[snap.State]
-			if verb == "" {
-				verb = "playing"
+			title := i18n.T(ctx, "{name} is playing {title}", "name", s.UserName, "title", s.Title)
+			if snap.State == "paused" {
+				title = i18n.T(ctx, "{name} is paused {title}", "name", s.UserName, "title", s.Title)
+			}
+			where := i18n.T(ctx, "Local")
+			if s.Remote {
+				where = i18n.T(ctx, "Remote")
 			}
 			out.Tasks = append(out.Tasks, ActivityTask{Id: "stream:" + s.ID, Kind: ActivityTaskKindStream, State: ActivityTaskStateRunning,
-				Title: fmt.Sprintf("%s is %s %s", s.UserName, verb, s.Title),
+				Title: title,
 				Progress: &ScanProgress{Phase: Probing, Done: int(snap.PositionMS / 1000), Total: int(s.Media.DurationMS / 1000),
-					Current: ptr(fmt.Sprintf("%s · %s · %d kbps", s.Decision.String(), map[bool]string{true: "Remote", false: "Local"}[s.Remote], s.BitrateKbps()))}})
+					Current: ptr(decisionText(ctx, s.Decision) + " · " + where + " · " + i18n.T(ctx, "{kbps} kbps", "kbps", strconv.Itoa(s.BitrateKbps())))}})
 		}
 	}
 	if h.Plex != nil {
 		if running, p, _ := h.Plex.Status(); running {
 			out.Tasks = append(out.Tasks, ActivityTask{Id: "import:plex", Kind: ActivityTaskKindImport, State: ActivityTaskStateRunning,
-				Title:    "Importing from Plex: " + p.Step,
+				Title:    i18n.T(ctx, "Importing from Plex: {step}", "step", p.Step),
 				Progress: &ScanProgress{Phase: Metadata, Done: p.Done, Total: p.Total}})
 		}
 	}
 	if h.PlexSync != nil {
 		if running, p := h.PlexSync.Running(); running {
 			out.Tasks = append(out.Tasks, ActivityTask{Id: "import:plex-sync", Kind: ActivityTaskKindImport, State: ActivityTaskStateRunning,
-				Title:    "Syncing with Plex: " + p.Step,
+				Title:    i18n.T(ctx, "Syncing with Plex: {step}", "step", p.Step),
 				Progress: &ScanProgress{Phase: Metadata, Done: p.Done, Total: p.Total}})
 		}
 	}
@@ -576,11 +583,11 @@ func (h *Handlers) GetActivity(ctx context.Context, _ GetActivityRequestObject) 
 				continue // short tasks aren't worth showing
 			}
 			done, total := t.Progress()
-			out.Tasks = append(out.Tasks, ActivityTask{Id: "task:" + t.ID, Kind: ActivityTaskKindTask, State: ActivityTaskStateRunning, Title: t.Name,
+			out.Tasks = append(out.Tasks, ActivityTask{Id: "task:" + t.ID, Kind: ActivityTaskKindTask, State: ActivityTaskStateRunning, Title: i18n.T(ctx, t.Name),
 				Progress: &ScanProgress{Phase: Metadata, Done: done, Total: total}})
 		}
 	}
-	out.Tasks = append(out.Tasks, h.recordingActivity()...)
+	out.Tasks = append(out.Tasks, h.recordingActivity(ctx)...)
 	out.Tasks = append(out.Tasks, h.vodSaveActivity(ctx)...)
 	out.Tasks = append(out.Tasks, h.optimizeActivity(ctx)...)
 	if h.Scans == nil {
@@ -600,13 +607,13 @@ func (h *Handlers) GetActivity(ctx context.Context, _ GetActivityRequestObject) 
 			continue
 		}
 		t := ActivityTask{Id: fmt.Sprintf("scan:%d", l.ID), Kind: ActivityTaskKindScan, LibraryId: ptr(l.ID), State: ActivityTaskStateQueued}
-		t.Title = "Waiting to scan " + l.Name
+		t.Title = i18n.T(ctx, "Waiting to scan {library}", "library", l.Name)
 		if st.State == "scanning" {
 			t.State = ActivityTaskStateRunning
-			t.Title = "Scanning " + l.Name
+			t.Title = i18n.T(ctx, "Scanning {library}", "library", l.Name)
 			if p := st.Progress; p != nil {
 				if p.Phase == "metadata" {
-					t.Title = "Getting metadata for " + l.Name
+					t.Title = i18n.T(ctx, "Getting metadata for {library}", "library", l.Name)
 				}
 				t.Progress = &ScanProgress{Phase: ScanProgressPhase(p.Phase), Done: p.Done, Total: p.Total, Current: nz(p.Current)}
 			}
@@ -619,23 +626,23 @@ func (h *Handlers) GetActivity(ctx context.Context, _ GetActivityRequestObject) 
 // recordingActivity lists the Live TV recordings in progress (LIVE-5): "Recording Gold Rush
 // on Discovery", progress = time elapsed of the programme's scheduled length, linking to
 // Live TV → Recordings, where they can be stopped.
-func (h *Handlers) recordingActivity() []ActivityTask {
+func (h *Handlers) recordingActivity(ctx context.Context) []ActivityTask {
 	if h.DVR == nil {
 		return nil
 	}
 	var out []ActivityTask
 	now := time.Now()
 	for _, r := range h.DVR.ActiveRecordings() {
-		title := "Recording " + r.Title
+		title := i18n.T(ctx, "Recording {title}", "title", r.Title)
 		if r.Channel != "" {
-			title += " on " + r.Channel
+			title = i18n.T(ctx, "Recording {title} on {channel}", "title", r.Title, "channel", r.Channel)
 		}
 		total := int(r.Stop.Sub(r.Start).Seconds())
 		done := min(max(int(now.Sub(r.Start).Seconds()), 0), max(total, 0))
 		left := r.Stop.Sub(now).Round(time.Minute)
-		detail := "Finishing"
+		detail := i18n.T(ctx, "Finishing")
 		if left > 0 {
-			detail = fmt.Sprintf("%s left", strings.TrimSuffix(left.String(), "0s"))
+			detail = i18n.T(ctx, "{time} left", "time", strings.TrimSuffix(left.String(), "0s"))
 		}
 		out = append(out, ActivityTask{Id: fmt.Sprintf("recording:%d", r.ID), Kind: ActivityTaskKindTask, State: ActivityTaskStateRunning, Title: title,
 			Progress: &ScanProgress{Phase: Probing, Done: done, Total: total, Current: ptr(detail)}, Link: ptr("/livetv?tab=recordings")})
@@ -660,7 +667,7 @@ func (h *Handlers) vodSaveActivity(ctx context.Context) []ActivityTask {
 		case vodsave.Queued, vodsave.Paused:
 			waiting++
 			if reason == "" && v.PauseReason != "" {
-				reason = v.PauseReason
+				reason = i18n.T(ctx, v.PauseReason)
 			}
 			continue
 		case vodsave.Downloading, vodsave.Processing, vodsave.Verifying:
@@ -671,33 +678,47 @@ func (h *Handlers) vodSaveActivity(ctx context.Context) []ActivityTask {
 		const mb = 1 << 20
 		switch v.State {
 		case vodsave.Downloading:
-			t.Title = "Downloading " + v.Title
+			t.Title = i18n.T(ctx, "Downloading {title}", "title", v.Title)
 			if v.Connections > 1 {
-				t.Title += fmt.Sprintf(" (%d connections)", v.Connections)
+				t.Title = i18n.TN(ctx, "Downloading {title} ({count} connection)", "Downloading {title} ({count} connections)", v.Connections, "title", v.Title)
 			}
-			detail := fmt.Sprintf("%.1f of %.1f GB", float64(v.BytesDone)/(1<<30), float64(v.BytesTotal)/(1<<30))
+			detail := i18n.T(ctx, "{done} of {total} GB", "done", fmt.Sprintf("%.1f", float64(v.BytesDone)/(1<<30)), "total", fmt.Sprintf("%.1f", float64(v.BytesTotal)/(1<<30)))
 			if v.SpeedBps > 0 {
-				detail += fmt.Sprintf(" · %.1f MB/s", v.SpeedBps/mb)
+				detail += " · " + i18n.T(ctx, "{speed} MB/s", "speed", fmt.Sprintf("%.1f", v.SpeedBps/mb))
 			}
 			if v.ETASeconds > 0 {
-				detail += fmt.Sprintf(" · %s left", (time.Duration(v.ETASeconds) * time.Second).Round(time.Minute))
+				detail += " · " + i18n.T(ctx, "{time} left", "time", (time.Duration(v.ETASeconds)*time.Second).Round(time.Minute).String())
 			}
 			t.Progress = &ScanProgress{Phase: Probing, Done: int(v.BytesDone / mb), Total: int(v.BytesTotal / mb), Current: ptr(detail)}
 		default:
-			t.Title = map[string]string{vodsave.Processing: "Converting ", vodsave.Verifying: "Checking "}[v.State] + v.Title
+			t.Title = i18n.T(ctx, "Converting {title}", "title", v.Title)
+			if v.State == vodsave.Verifying {
+				t.Title = i18n.T(ctx, "Checking {title}", "title", v.Title)
+			}
 			t.Progress = &ScanProgress{Phase: Probing, Done: int(v.Progress * 100), Total: 100}
 		}
 		out = append(out, t)
 	}
 	if waiting > 0 {
 		t := ActivityTask{Id: "download:waiting", Kind: ActivityTaskKindDownload, State: ActivityTaskStateQueued,
-			Title: fmt.Sprintf("%d VOD download%s waiting", waiting, map[bool]string{true: "", false: "s"}[waiting == 1])}
+			Title: i18n.TN(ctx, "{count} VOD download waiting", "{count} VOD downloads waiting", waiting)}
 		if reason != "" {
 			t.Progress = &ScanProgress{Phase: Walking, Current: ptr(reason)}
 		}
 		out = append(out, t)
 	}
 	return out
+}
+
+// decisionText is how a stream is played, for the activity list.
+func decisionText(ctx context.Context, d playback.Decision) string {
+	switch d.Method {
+	case playback.DirectPlay:
+		return i18n.T(ctx, "Direct Play")
+	case playback.DirectStream:
+		return i18n.T(ctx, "Direct Stream")
+	}
+	return i18n.T(ctx, "Transcode {codec} {height}p {kbps} kbps", "codec", d.VideoCodec, "height", strconv.Itoa(d.Height), "kbps", strconv.Itoa(d.VideoKbps))
 }
 
 // ---------- logs ----------

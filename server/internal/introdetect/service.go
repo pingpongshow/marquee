@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 const (
@@ -58,7 +60,7 @@ type episode struct {
 // when ctx ends and continues next time.
 func (s *Service) Run(ctx context.Context) (string, error) {
 	if s.Enabled != nil && !s.Enabled() {
-		return "Turned off", nil
+		return i18n.K("Turned off"), nil
 	}
 	seasons, err := s.pendingSeasons(ctx)
 	if err != nil {

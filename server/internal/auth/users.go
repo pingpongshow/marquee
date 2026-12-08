@@ -9,13 +9,15 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrLastAdmin        = errors.New("there must be at least one administrator")
-	ErrPasswordRequired = errors.New("this profile signs in with a password")
-	ErrWrongPIN         = errors.New("incorrect PIN or password")
-	ErrNoAuthMeans      = errors.New("administrators need a password")
+	ErrLastAdmin        = errors.New(i18n.K("there must be at least one administrator"))
+	ErrPasswordRequired = errors.New(i18n.K("this profile signs in with a password"))
+	ErrWrongPIN         = errors.New(i18n.K("incorrect PIN or password"))
+	ErrNoAuthMeans      = errors.New(i18n.K("administrators need a password"))
 )
 
 // Restrictions limit what a user can see and how they can stream (USER-2, WAN-4).
@@ -81,6 +83,8 @@ func (r Restrictions) RemoteAllowed() bool { return r.AllowRemote == nil || *r.A
 
 // Preferences are per-user playback defaults.
 type Preferences struct {
+	// Language is the apps' language (USER-24): a tag from Languages; empty = the device's.
+	Language          string `json:"language,omitempty"`
 	AudioLanguage     string `json:"audioLanguage,omitempty"`
 	SubtitleLanguage  string `json:"subtitleLanguage,omitempty"`
 	SubtitleMode      string `json:"subtitleMode,omitempty"`
@@ -242,7 +246,7 @@ func (s *Service) Update(ctx context.Context, id int64, u UserUpdate) (User, err
 	}
 	if u.IsAdmin != nil && *u.IsAdmin != cur.IsAdmin {
 		if cur.IsManaged && *u.IsAdmin {
-			return User{}, fmt.Errorf("managed profiles cannot be administrators")
+			return User{}, errors.New(i18n.K("managed profiles cannot be administrators"))
 		}
 		if !*u.IsAdmin {
 			if err := ensureAnotherAdmin(ctx, tx, id); err != nil {
@@ -284,7 +288,7 @@ func NormalizeEmail(e string) (string, error) {
 	}
 	a, err := mail.ParseAddress(e)
 	if err != nil || a.Address != e || len(e) > 254 || !strings.Contains(e[strings.LastIndex(e, "@")+1:], ".") {
-		return "", errors.New("enter an email address like name@example.com")
+		return "", errors.New(i18n.K("enter an email address like name@example.com"))
 	}
 	return e, nil
 }
@@ -451,4 +455,46 @@ func (s *Service) PINSignIn(ctx context.Context, clientIP string, userID int64, 
 	}
 	s.pins.success(clientIP, key)
 	return getUser(ctx, s.db, userID)
+}
+
+// Languages are the languages the apps come in (USER-24), by tag, with the ISO 639-2 code
+// that a person's audio and subtitle languages default to when they choose one.
+var Languages = map[string]string{
+	"en": "eng", "de": "ger", "es": "spa", "fr": "fre", "pt-BR": "por", "it": "ita",
+	"nl": "dut", "pl": "pol", "ja": "jpn", "ko": "kor", "ru": "rus", "uk": "ukr",
+	"fil": "tgl",
+}
+
+// AudioLang is the language a person's audio tracks are picked in: the one they chose, else
+// their app language's (USER-24).
+func (p Preferences) AudioLang() string {
+	if p.AudioLanguage != "" {
+		return p.AudioLanguage
+	}
+	return Languages[p.Language]
+}
+
+// SubtitleLang is the language a person's subtitles are picked in: the one they chose, else
+// their app language's (USER-24).
+func (p Preferences) SubtitleLang() string {
+	if p.SubtitleLanguage != "" {
+		return p.SubtitleLanguage
+	}
+	return Languages[p.Language]
+}
+
+// FollowLanguage applies a change of app language to the audio and subtitle languages
+// (USER-24): choosing a language makes it the audio and subtitle language too, except for
+// those changed at the same time. prev is the preferences before the change.
+func (p *Preferences) FollowLanguage(prev Preferences) {
+	code, ok := Languages[p.Language]
+	if !ok || p.Language == prev.Language {
+		return
+	}
+	if p.AudioLanguage == prev.AudioLanguage {
+		p.AudioLanguage = code
+	}
+	if p.SubtitleLanguage == prev.SubtitleLanguage {
+		p.SubtitleLanguage = code
+	}
 }

@@ -11,12 +11,13 @@ import (
 	"marquee/internal/bazarr"
 	"marquee/internal/frametiming"
 	"marquee/internal/health"
+	"marquee/internal/i18n"
 	"marquee/internal/mediatrash"
 )
 
 // ---------- Bazarr subtitles (META-12) ----------
 
-var errBazarrOff = apiErr("not_configured", "Bazarr isn't set up on this server (Settings → Integrations)")
+var errBazarrOff = apiErr("not_configured", i18n.K("Bazarr isn't set up on this server (Settings → Integrations)"))
 
 // bazarrCode is a Bazarr language code: ISO 639-1, optionally with a region (pt-BR).
 var bazarrCode = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$`)
@@ -25,7 +26,7 @@ var bazarrCode = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$`)
 // API error to send: nf=true for 404 (not set up, not visible, not managed), else 502.
 func (h *Handlers) bazarrTarget(ctx context.Context, itemID int64) (t bazarr.Target, apiError *Error, nf bool) {
 	if h.Items.Visible(ctx, itemAccess(ctx), itemID) != nil {
-		e := apiErr("not_found", "item not found")
+		e := apiErr("not_found", i18n.K("item not found"))
 		return t, &e, true
 	}
 	if !h.Bazarr.Configured() {
@@ -34,11 +35,11 @@ func (h *Handlers) bazarrTarget(ctx context.Context, itemID int64) (t bazarr.Tar
 	t, err := h.Bazarr.Resolve(ctx, itemID)
 	switch {
 	case errors.Is(err, bazarr.ErrNotManaged):
-		e := apiErr("not_managed", "Bazarr doesn't manage this title (only movies and episodes from Radarr and Sonarr)")
+		e := apiErr("not_managed", i18n.K("Bazarr doesn't manage this title (only movies and episodes from Radarr and Sonarr)"))
 		return t, &e, true
 	case err != nil:
 		slog.WarnContext(ctx, "bazarr lookup failed", "item", itemID, "err", err)
-		e := apiErr("bazarr", err.Error())
+		e := apiErr("bazarr", bazarr.Message(ctx, err))
 		return t, &e, false
 	}
 	return t, nil, false
@@ -49,7 +50,7 @@ func (h *Handlers) BazarrStatus(ctx context.Context, req BazarrStatusRequestObje
 		return BazarrStatus401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
-		return BazarrStatus404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return BazarrStatus404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	out := BazarrStatus200JSONResponse{Configured: h.Bazarr.Configured(), Languages: []BazarrSubtitleLanguage{}}
 	if !out.Configured {
@@ -63,7 +64,7 @@ func (h *Handlers) BazarrStatus(ctx context.Context, req BazarrStatusRequestObje
 		out.Languages = bazarrLanguages(have, missing)
 	}
 	if err != nil && !errors.Is(err, bazarr.ErrNotManaged) {
-		out.Error = ptr(err.Error())
+		out.Error = ptr(bazarr.Message(ctx, err))
 	}
 	return out, nil
 }
@@ -103,7 +104,7 @@ func (h *Handlers) BazarrDownload(ctx context.Context, req BazarrDownloadRequest
 	}
 	b := req.Body
 	if !bazarrCode.MatchString(b.Language) {
-		return BazarrDownload400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "language must be an ISO 639-1 code such as en"))}, nil
+		return BazarrDownload400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("language must be an ISO 639-1 code such as en")))}, nil
 	}
 	t, e, nf := h.bazarrTarget(ctx, req.ItemId)
 	switch {
@@ -130,7 +131,7 @@ func (h *Handlers) BazarrSearch(ctx context.Context, req BazarrSearchRequestObje
 	res, err := h.Bazarr.Search(ctx, t)
 	if err != nil {
 		slog.WarnContext(ctx, "bazarr search failed", "item", req.ItemId, "err", err)
-		return BazarrSearch502JSONResponse{BadGatewayJSONResponse(apiErr("bazarr", err.Error()))}, nil
+		return BazarrSearch502JSONResponse{BadGatewayJSONResponse(apiErr("bazarr", bazarr.Message(ctx, err)))}, nil
 	}
 	out := make(BazarrSearch200JSONResponse, 0, len(res))
 	for _, c := range res {
@@ -154,7 +155,7 @@ func (h *Handlers) BazarrPick(ctx context.Context, req BazarrPickRequestObject) 
 	}
 	b := req.Body
 	if strings.TrimSpace(b.Provider) == "" || b.Subtitle == "" {
-		return BazarrPick404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "pick a result from a search"))}, nil
+		return BazarrPick404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("pick a result from a search")))}, nil
 	}
 	h.Bazarr.Pick(t, bazarr.Pick{Provider: b.Provider, Subtitle: b.Subtitle, Forced: b.Forced != nil && *b.Forced,
 		HI: b.Hi != nil && *b.Hi, OriginalFormat: b.OriginalFormat != nil && *b.OriginalFormat})
@@ -193,7 +194,7 @@ func (h *Handlers) LibraryHealth(ctx context.Context, _ LibraryHealthRequestObje
 	}
 	out := make(LibraryHealth200JSONResponse, len(list))
 	for i, c := range list {
-		out[i] = HealthCheck{Id: HealthCheckId(c.ID), Title: c.Title, Description: c.Description, Count: c.Count,
+		out[i] = HealthCheck{Id: HealthCheckId(c.ID), Title: i18n.T(ctx, c.Title), Description: i18n.T(ctx, c.Description), Count: c.Count,
 			Severity: HealthCheckSeverity(c.Severity), Available: ptr(c.Available)}
 		if c.Repairable {
 			out[i].Repairable, out[i].Repairing = ptr(true), ptr(c.Repairing)
@@ -210,7 +211,7 @@ func (h *Handlers) LibraryHealthIssues(ctx context.Context, req LibraryHealthIss
 		return LibraryHealthIssues403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if !health.Valid(req.CheckId) {
-		return LibraryHealthIssues404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such check"))}, nil
+		return LibraryHealthIssues404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such check")))}, nil
 	}
 	offset, limit := paging(req.Params.Offset, req.Params.Limit)
 	list, total, err := h.health().Issues(ctx, req.CheckId, offset, limit)
@@ -305,14 +306,14 @@ func (h *Handlers) RepairFrameTiming(ctx context.Context, req RepairFrameTimingR
 		ids = *b.FileIds
 	}
 	if all == (len(ids) > 0) {
-		return RepairFrameTiming400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "give either fileIds or all"))}, nil
+		return RepairFrameTiming400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("give either fileIds or all")))}, nil
 	}
 	if all {
 		ids = nil
 	}
 	n, err := h.repairs().Queue(ctx, ids)
 	if errors.Is(err, frametiming.ErrNotRepairable) {
-		return RepairFrameTiming404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "none of those files has a frame timing error that can be repaired"))}, nil
+		return RepairFrameTiming404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("none of those files has a frame timing error that can be repaired")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "repairFrameTiming", err)
@@ -360,15 +361,15 @@ func (h *Handlers) DeleteMediaFile(ctx context.Context, req DeleteMediaFileReque
 	case err == nil:
 		return DeleteMediaFile204Response{}, nil
 	case errors.Is(err, mediatrash.ErrNotFound):
-		return DeleteMediaFile404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "file not found"))}, nil
+		return DeleteMediaFile404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("file not found")))}, nil
 	case errors.As(err, &me):
 		slog.WarnContext(ctx, "delete media file", "file", req.FileId, "err", err)
-		return DeleteMediaFile409JSONResponse{ConflictJSONResponse(apiErr("cannot_move", me.Msg))}, nil
+		return DeleteMediaFile409JSONResponse{ConflictJSONResponse(apiErr("cannot_move", me.Text(ctx)))}, nil
 	}
 	return nil, internal(ctx, "deleteMediaFile", err)
 }
 
-var errDeletionOff = apiErr("deletion_off", "Deleting media is turned off. Turn on Allow media deletion in Library settings.")
+var errDeletionOff = apiErr("deletion_off", i18n.K("Deleting media is turned off. Turn on Allow media deletion in Library settings."))
 
 // DeleteItem deletes a title from its page (ADM-11): its files and those of everything under
 // it go to the media trash, and the title leaves the library.
@@ -388,10 +389,10 @@ func (h *Handlers) DeleteItem(ctx context.Context, req DeleteItemRequestObject) 
 	case err == nil:
 		return DeleteItem200JSONResponse{Deleted: n}, nil
 	case errors.Is(err, mediatrash.ErrNoItem):
-		return DeleteItem404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return DeleteItem404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	case errors.As(err, &me):
 		slog.WarnContext(ctx, "delete item", "item", req.ItemId, "err", err)
-		return DeleteItem409JSONResponse{ConflictJSONResponse(apiErr("cannot_move", me.Msg))}, nil
+		return DeleteItem409JSONResponse{ConflictJSONResponse(apiErr("cannot_move", me.Text(ctx)))}, nil
 	}
 	return nil, internal(ctx, "deleteItem", err)
 }
@@ -399,9 +400,9 @@ func (h *Handlers) DeleteItem(ctx context.Context, req DeleteItemRequestObject) 
 // healthNotFoundMsg names what wasn't found: the check or the item.
 func healthNotFoundMsg(err error) Error {
 	if errors.Is(err, health.ErrUnknownCheck) {
-		return apiErr("not_found", "no such check")
+		return apiErr("not_found", i18n.K("no such check"))
 	}
-	return apiErr("not_found", "item not found")
+	return apiErr("not_found", i18n.K("item not found"))
 }
 
 func (h *Handlers) IgnoreHealthIssue(ctx context.Context, req IgnoreHealthIssueRequestObject) (IgnoreHealthIssueResponseObject, error) {

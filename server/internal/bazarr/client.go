@@ -8,17 +8,38 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // ErrNotConfigured means no Bazarr address or API key has been set.
-var ErrNotConfigured = errors.New("Bazarr isn't set up")
+var ErrNotConfigured = errors.New(i18n.K("Bazarr isn't set up"))
+
+// textError is an error whose message is shown to people: Error is in English, Message
+// gives it in a person's language.
+type textError struct {
+	key string // an i18n key
+	kv  []any  // the values of its {placeholders}
+	err error  // what it wraps, if anything
+}
+
+func (e *textError) Error() string { return i18n.T(context.Background(), e.key, e.kv...) }
+func (e *textError) Unwrap() error { return e.err }
+
+// Message is err's text for people in the context's language.
+func Message(ctx context.Context, err error) string {
+	var e *textError
+	if errors.As(err, &e) {
+		return i18n.T(ctx, e.key, e.kv...)
+	}
+	return i18n.T(ctx, err.Error())
+}
 
 // Timeouts: status checks and lookups are quick; whole-library lists take a few seconds;
 // downloads and provider searches run Bazarr's providers synchronously and can take minutes.
@@ -146,27 +167,27 @@ func (c *Client) do(ctx context.Context, timeout time.Duration, method, path str
 	resp, err := hc.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return fmt.Errorf("Bazarr didn't answer within %s", timeout)
+			return &textError{key: i18n.K("Bazarr didn't answer within {timeout}"), kv: []any{"timeout", timeout.String()}}
 		}
-		return fmt.Errorf("Bazarr didn't answer: %w", err)
+		return &textError{i18n.K("Bazarr didn't answer: {error}"), []any{"error", err.Error()}, err}
 	}
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return errors.New("Bazarr refused the API key")
+		return errors.New(i18n.K("Bazarr refused the API key"))
 	case resp.StatusCode >= 300:
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
 		msg := strings.TrimSpace(string(b))
 		if msg == "" {
 			msg = resp.Status
 		}
-		return fmt.Errorf("Bazarr answered %d: %s", resp.StatusCode, msg)
+		return &textError{key: i18n.K("Bazarr answered {status}: {message}"), kv: []any{"status", strconv.Itoa(resp.StatusCode), "message", msg}}
 	}
 	if out == nil {
 		return nil
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 256<<20)).Decode(out); err != nil {
-		return fmt.Errorf("Bazarr sent an unexpected answer: %w", err)
+		return &textError{i18n.K("Bazarr sent an unexpected answer: {error}"), []any{"error", err.Error()}, err}
 	}
 	return nil
 }

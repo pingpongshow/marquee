@@ -10,12 +10,14 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrNotFound  = errors.New("group not found")
-	ErrNotMember = errors.New("join the group first")
-	ErrAction    = errors.New("unknown action")
+	ErrNotFound  = errors.New(i18n.K("group not found"))
+	ErrNotMember = errors.New(i18n.K("join the group first"))
+	ErrAction    = errors.New(i18n.K("unknown action"))
 )
 
 // Idle is how long a member stays without polling; empty groups end.

@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 const (
@@ -90,7 +92,7 @@ type job struct {
 // ctx ends (the maintenance window closes) and continues from there next time.
 func (s *Service) Run(ctx context.Context) (string, error) {
 	if s.Enabled != nil && !s.Enabled() {
-		return "Turned off", nil
+		return i18n.K("Turned off"), nil
 	}
 	todo, err := s.pending(ctx)
 	if err != nil {
@@ -99,7 +101,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 	s.done.Store(0)
 	s.total.Store(int64(len(todo)))
 	if len(todo) == 0 {
-		return "Nothing to do", s.cleanup(ctx)
+		return i18n.K("Nothing to do"), s.cleanup(ctx)
 	}
 	start := time.Now()
 	jobs := make(chan job)

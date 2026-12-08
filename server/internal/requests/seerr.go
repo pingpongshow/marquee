@@ -15,10 +15,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // ErrNotConfigured means no Seerr address or API key has been set.
-var ErrNotConfigured = errors.New("Seerr isn't set up")
+var ErrNotConfigured = errors.New(i18n.K("Seerr isn't set up"))
 
 // Seerr is a client for the Seerr (Overseerr/Jellyseerr) API.
 type Seerr struct {

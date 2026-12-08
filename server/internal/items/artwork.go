@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	"marquee/internal/i18n"
 )
 
 // ---------- Choosing artwork (META-13) ----------
@@ -14,7 +16,7 @@ import (
 // nothing is selected) until the item is set back to automatic.
 
 // ErrArtworkKind is returned for an artwork kind that can't be chosen.
-var ErrArtworkKind = errors.New("artwork kind must be poster, backdrop, logo or thumb")
+var ErrArtworkKind = errors.New(i18n.K("artwork kind must be poster, backdrop, logo or thumb"))
 
 var choosableKinds = map[string]bool{"poster": true, "backdrop": true, "logo": true, "thumb": true}
 

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Personal Home suggestions (USER-16). A person's taste is a few clusters of what they liked:
@@ -34,6 +36,7 @@ type TasteModel struct {
 	vodBoost  map[int64]float64
 	vodReason map[int64]string
 	favs      []int64
+	lang      string // the language of the reasons it gives (the request's)
 }
 
 type tasteCluster struct {
@@ -72,7 +75,7 @@ const maxClusters = 4
 func (s *Store) TasteModel(ctx context.Context, uid int64, idx *VideoIndex, vod VODTaste) (*TasteModel, error) {
 	m := &TasteModel{uid: uid, idx: idx, day: time.Now().Format("2006-01-02"), seeds: map[int64]modelSeed{},
 		passed: map[int64]int{}, collection: map[int64]int64{}, vodSeen: map[int64]bool{}, vodBoost: map[int64]float64{},
-		vodReason: map[int64]string{}}
+		vodReason: map[int64]string{}, lang: i18n.Lang(ctx)}
 	if uid == 0 {
 		return m, nil
 	}
@@ -329,12 +332,12 @@ func (m *TasteModel) nearestSeed(id int64, c int) (int64, bool) {
 // becauseReason is "Because you loved/watched X" for a title chosen near a liked one.
 func (m *TasteModel) becauseReason(id int64, c int) string {
 	if name := m.vodReason[id]; name != "" && m.vodBoost[id] > 0 && c < 0 {
-		return "Because you watched " + name
+		return i18n.T(i18n.For(m.lang), "Because you watched {title}", "title", name)
 	}
 	sd, ok := m.nearestSeed(id, c)
 	if !ok {
 		if name := m.vodReason[id]; name != "" {
-			return "Because you watched " + name
+			return i18n.T(i18n.For(m.lang), "Because you watched {title}", "title", name)
 		}
 		return ""
 	}
@@ -343,15 +346,15 @@ func (m *TasteModel) becauseReason(id int64, c int) string {
 		return ""
 	}
 	if s.loved {
-		return "Because you loved " + s.title
+		return i18n.T(i18n.For(m.lang), "Because you loved {title}", "title", s.title)
 	}
-	return "Because you watched " + s.title
+	return i18n.T(i18n.For(m.lang), "Because you watched {title}", "title", s.title)
 }
 
 // likeReason is "Like X" for a category row's title that fits a liked one closely.
 func (m *TasteModel) likeReason(id int64, c int) string {
 	if sd, ok := m.nearestSeed(id, c); ok && m.seeds[sd].title != "" {
-		return "Like " + m.seeds[sd].title
+		return i18n.T(i18n.For(m.lang), "Like {title}", "title", m.seeds[sd].title)
 	}
 	return ""
 }

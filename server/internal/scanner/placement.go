@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/probe"
 )
@@ -19,9 +20,9 @@ import (
 // its plays, ratings and favourites go with it.
 
 var (
-	ErrNotTrack          = errors.New("only tracks in a music library can be moved")
-	ErrAlbumNotInLibrary = errors.New("that album isn't in this track's library")
-	ErrNoAlbum           = errors.New("choose an album, or give an album artist and an album title")
+	ErrNotTrack          = errors.New(i18n.K("only tracks in a music library can be moved"))
+	ErrAlbumNotInLibrary = errors.New(i18n.K("that album isn't in this track's library"))
+	ErrNoAlbum           = errors.New(i18n.K("choose an album, or give an album artist and an album title"))
 )
 
 // Placement is where an admin puts a track: AlbumID, an album in the same library, or an

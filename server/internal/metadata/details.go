@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/tmdb"
 )
 
@@ -116,7 +117,7 @@ var DetailsPace = 250 * time.Millisecond
 func (s *Service) FetchVideoDetails(ctx context.Context) (string, error) {
 	c, err := s.tmdb(s.Settings.Get().General.MetadataLanguage) // the matcher's client
 	if err != nil {
-		return "TMDB isn't set up", nil
+		return i18n.K("TMDB isn't set up"), nil
 	}
 	type todo struct {
 		id     int64
@@ -143,7 +144,7 @@ func (s *Service) FetchVideoDetails(ctx context.Context) (string, error) {
 	}
 	rows.Close()
 	if len(list) == 0 {
-		return "Every matched movie and show has its details", nil
+		return i18n.K("Every matched movie and show has its details"), nil
 	}
 	defer setDetailsProgress(0, 0)
 	done, failed := 0, 0

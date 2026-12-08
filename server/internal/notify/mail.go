@@ -19,11 +19,12 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
 // ErrNotConfigured: no mail server is set up.
-var ErrNotConfigured = errors.New("email isn't set up (Settings → Notifications)")
+var ErrNotConfigured = errors.New(i18n.K("email isn't set up (Settings → Notifications)"))
 
 // MailTimeout bounds a whole delivery: connecting, TLS, authentication and sending.
 const MailTimeout = 30 * time.Second
@@ -62,7 +63,7 @@ func (m *Mailer) SendWith(ctx context.Context, n settings.Notifications, msg Mes
 		return ErrNotConfigured
 	}
 	if len(msg.To) == 0 {
-		return errors.New("no recipients")
+		return errors.New(i18n.K("no recipients"))
 	}
 	for _, to := range msg.To {
 		if a, err := mail.ParseAddress(to); err != nil || a.Address != to {
@@ -109,7 +110,7 @@ func (m *Mailer) SendWith(ctx context.Context, n settings.Notifications, msg Mes
 	}
 	if n.SMTPSecurity == "starttls" {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return errors.New("the mail server doesn't offer STARTTLS; choose another security setting")
+			return errors.New(i18n.K("the mail server doesn't offer STARTTLS; choose another security setting"))
 		}
 		if err := c.StartTLS(tlsCfg); err != nil {
 			return fmt.Errorf("STARTTLS: %w", err)
@@ -117,7 +118,7 @@ func (m *Mailer) SendWith(ctx context.Context, n settings.Notifications, msg Mes
 	}
 	if n.SMTPUsername != "" {
 		if ok, _ := c.Extension("AUTH"); !ok {
-			return errors.New("the mail server doesn't accept a sign-in; clear the username")
+			return errors.New(i18n.K("the mail server doesn't accept a sign-in; clear the username"))
 		}
 		// PlainAuth refuses to send the password unencrypted (except to localhost).
 		if err := c.Auth(smtp.PlainAuth("", n.SMTPUsername, n.SMTPPassword, n.SMTPHost)); err != nil {

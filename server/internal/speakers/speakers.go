@@ -13,19 +13,21 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
 	// ErrNotFound means there's no such room.
-	ErrNotFound = errors.New("speaker not found")
+	ErrNotFound = errors.New(i18n.K("speaker not found"))
 	// ErrUnreachable means the room didn't answer, or answered with something unusable.
-	ErrUnreachable = errors.New("speaker unreachable")
+	ErrUnreachable = errors.New(i18n.K("speaker unreachable"))
 	// ErrNotOurs means Marquee isn't what's playing in the room.
-	ErrNotOurs = errors.New("marquee isn't playing there")
+	ErrNotOurs = errors.New(i18n.K("marquee isn't playing there"))
 	// ErrNothingToPlay means none of the songs could be played.
-	ErrNothingToPlay = errors.New("nothing to play")
+	ErrNothingToPlay = errors.New(i18n.K("nothing to play"))
 	// ErrRefused means the room can't do that right now (seek while stopped, say).
-	ErrRefused = errors.New("the speaker can't do that now")
+	ErrRefused = errors.New(i18n.K("the speaker can't do that now"))
 )
 
 const (

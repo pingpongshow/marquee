@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/mediatrash"
 	"marquee/internal/metadata/tmdb"
@@ -40,12 +41,12 @@ const (
 
 var (
 	ErrNotFound = errors.New("not found")
-	ErrNoFolder = errors.New("choose a folder to save to in Settings → VOD")
+	ErrNoFolder = errors.New(i18n.K("choose a folder to save to in Settings → VOD"))
 	// ErrDestination is an unknown save folder, or one that doesn't take the kind saved.
-	ErrDestination = errors.New("no such save folder")
+	ErrDestination = errors.New(i18n.K("no such save folder"))
 	ErrNotSavable  = vod.ErrNotSavable
-	ErrWrongState  = errors.New("the save can't do that now")
-	errNoEpisodes  = errors.New("the source gave no episodes for this series")
+	ErrWrongState  = errors.New(i18n.K("the save can't do that now"))
+	errNoEpisodes  = errors.New(i18n.K("the source gave no episodes for this series"))
 	activeStates   = []any{Queued, Downloading, Processing, Verifying, Paused}
 	runningStates  = []any{Downloading, Processing, Verifying}
 	finishedStates = []any{Done, Failed, Cancelled, Skipped}
@@ -321,16 +322,16 @@ func (s *Service) List(ctx context.Context) ([]Save, error) {
 		if v.State == Queued {
 			switch {
 			case paused:
-				v.PauseReason = "Queue paused"
+				v.PauseReason = i18n.T(ctx, "Queue paused")
 			case waitWindow:
-				v.PauseReason = "Waiting for the maintenance window"
+				v.PauseReason = i18n.T(ctx, "Waiting for the maintenance window")
 			case s.pauseReason[v.SourceID] != "":
-				v.PauseReason = s.pauseReason[v.SourceID]
+				v.PauseReason = i18n.T(ctx, s.pauseReason[v.SourceID])
 			case s.waitReason[v.SourceID] != "":
-				v.PauseReason = s.waitReason[v.SourceID]
+				v.PauseReason = i18n.T(ctx, s.waitReason[v.SourceID])
 			case s.down[v.SourceID].err != "":
 				d := s.down[v.SourceID]
-				v.PauseReason = "Source unreachable (" + d.err + "); trying again at " + d.until.Local().Format("15:04")
+				v.PauseReason = i18n.T(ctx, "Source unreachable ({error}); trying again at {time}", "error", d.err, "time", d.until.Local().Format("15:04"))
 			}
 		}
 	}
@@ -655,7 +656,7 @@ func (s *Service) destination(id, kind string) (root string, d settings.VODSaveD
 	}
 	d, ok := c.Destination(id)
 	if !ok {
-		return "", d, destError("that save folder isn't in Settings any more")
+		return "", d, destError(i18n.K("that save folder isn't in Settings any more"))
 	}
 	if !d.Takes(kind) {
 		what := "episodes"

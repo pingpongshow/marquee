@@ -3,9 +3,12 @@
 package playback
 
 import (
-	"fmt"
+	"context"
 	"slices"
+	"strconv"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // DeviceProfile describes what a client can play. Clients send it with every session request.
@@ -132,8 +135,27 @@ type Decision struct {
 	// NightMode: the audio is converted to stereo with the dialogue lifted and loud scenes
 	// compressed (NightModeFilter). Only for video played over HLS.
 	NightMode bool
-	Reasons   []string
-	retag     bool // video is fine apart from its codec tag; direct stream fixes it
+	Reasons   []string // in English, for logs; ReasonsIn for people
+	why       []text   // Reasons, to show in a person's language
+	retag     bool     // video is fine apart from its codec tag; direct stream fixes it
+}
+
+// text is a sentence (an i18n key) and the values of its {placeholders}.
+type text struct {
+	key string
+	kv  []any
+}
+
+// ReasonsIn are the Reasons in the context's language.
+func (d Decision) ReasonsIn(ctx context.Context) []string {
+	if len(d.why) != len(d.Reasons) {
+		return d.Reasons
+	}
+	out := make([]string, len(d.why))
+	for i, t := range d.why {
+		out[i] = i18n.T(ctx, t.key, t.kv...)
+	}
+	return out
 }
 
 func has(list []string, v string) bool { return slices.Contains(list, strings.ToLower(v)) }
@@ -152,19 +174,24 @@ func normalizeContainer(c string) string {
 // Decide chooses how to play m on a device with profile p under limits l.
 func Decide(m Media, p DeviceProfile, l Limits) Decision {
 	var d Decision
-	reason := func(f string, a ...any) { d.Reasons = append(d.Reasons, fmt.Sprintf(f, a...)) }
+	// Numbers that may run to thousands are passed as text, so the English reasons stay as they were.
+	reason := func(key string, kv ...any) {
+		d.why = append(d.why, text{key, kv})
+		d.Reasons = append(d.Reasons, i18n.T(context.Background(), key, kv...))
+	}
+	num := strconv.Itoa
 	container := normalizeContainer(m.Container)
 
 	// ---- audio-only (music) ----
 	if m.Video == nil {
 		switch {
 		case m.Audio == nil:
-			reason("no audio or video stream")
+			reason(i18n.K("no audio or video stream"))
 			d.Method = DirectPlay
 		case !has(p.AudioCodecs, m.Audio.Codec):
-			reason("audio codec %s not supported", m.Audio.Codec)
+			reason(i18n.K("audio codec {codec} not supported"), "codec", m.Audio.Codec)
 		case l.MaxKbps > 0 && m.BitrateKbps > l.MaxKbps:
-			reason("bitrate %d kbps over the %d kbps limit", m.BitrateKbps, l.MaxKbps)
+			reason(i18n.K("bitrate {bitrate} kbps over the {limit} kbps limit"), "bitrate", num(m.BitrateKbps), "limit", num(l.MaxKbps))
 		default:
 			d.Method = DirectPlay
 			return d
@@ -185,43 +212,43 @@ func Decide(m Media, p DeviceProfile, l Limits) Decision {
 	switch {
 	case !has(p.VideoCodecs, v.Codec):
 		videoOK = false
-		reason("video codec %s not supported", v.Codec)
+		reason(i18n.K("video codec {codec} not supported"), "codec", v.Codec)
 	case v.Codec == "hevc" && strings.EqualFold(v.Tag, "hev1") && container == "mp4":
 		// Apple players (and Safari) only play HEVC tagged hvc1; repackaging retags it.
 		videoOK = false
 		d.retag = true
-		reason("HEVC tagged hev1 must be repackaged as hvc1")
+		reason(i18n.K("HEVC tagged hev1 must be repackaged as hvc1"))
 	case v.BitDepth > 8 && !p.TenBit:
 		videoOK = false
-		reason("%d-bit video not supported", v.BitDepth)
+		reason(i18n.K("{bits}-bit video not supported"), "bits", v.BitDepth)
 	case v.HDR != "" && !has(p.HDR, v.HDR):
 		videoOK = false
 		d.ToneMap = true
-		reason("%s not supported by this display", strings.ReplaceAll(v.HDR, "_", " "))
+		reason(i18n.K("{hdr} not supported by this display"), "hdr", strings.ReplaceAll(v.HDR, "_", " "))
 	case maxH > 0 && v.Height > maxH:
 		videoOK = false
-		reason("%dp is above the %dp limit", v.Height, maxH)
+		reason(i18n.K("{height}p is above the {limit}p limit"), "height", num(v.Height), "limit", num(maxH))
 	}
 	if m.MistimedFrames {
 		videoOK = false
-		reason("frames are timed out of order, so the video must be converted")
+		reason(i18n.K("frames are timed out of order, so the video must be converted"))
 	}
 	bitrateOK := l.MaxKbps == 0 || m.BitrateKbps == 0 || m.BitrateKbps <= l.MaxKbps
 	if !bitrateOK {
-		reason("bitrate %d kbps over the %d kbps limit", m.BitrateKbps, l.MaxKbps)
+		reason(i18n.K("bitrate {bitrate} kbps over the {limit} kbps limit"), "bitrate", num(m.BitrateKbps), "limit", num(l.MaxKbps))
 	}
 	audioOK := a == nil || (has(p.AudioCodecs, a.Codec) && (p.MaxAudioChannels == 0 || a.Channels <= p.MaxAudioChannels))
 	if !audioOK {
-		reason("audio %s (%d ch) not supported", a.Codec, a.Channels)
+		reason(i18n.K("audio {codec} ({channels} ch) not supported"), "codec", a.Codec, "channels", a.Channels)
 	}
 	containerOK := has(p.Containers, container)
 	if !containerOK {
-		reason("container %s not supported", container)
+		reason(i18n.K("container {container} not supported"), "container", container)
 	}
 	if s := m.Subtitle; s != nil {
 		if s.IsImage() {
 			d.BurnSubtitle = true
-			reason("image subtitles (%s) must be burned in", s.Codec)
+			reason(i18n.K("image subtitles ({codec}) must be burned in"), "codec", s.Codec)
 		} else if (s.Codec == "ass" || s.Codec == "ssa") && p.ASSSubtitles {
 			d.SubtitleASS = true
 		} else if p.HLSSubtitles && p.HLS {
@@ -230,21 +257,21 @@ func Decide(m Media, p DeviceProfile, l Limits) Decision {
 			d.SubtitleVTT = true
 		} else {
 			d.BurnSubtitle = true
-			reason("this device can't show text subtitles")
+			reason(i18n.K("this device can't show text subtitles"))
 		}
 	}
 
 	if d.SubtitleHLS && videoOK && audioOK && containerOK && bitrateOK {
-		reason("subtitles are delivered inside HLS")
+		reason(i18n.K("subtitles are delivered inside HLS"))
 	}
 	if l.Resync && p.HLS {
-		reason("audio sync offset needs repackaging")
+		reason(i18n.K("audio sync offset needs repackaging"))
 	}
 	// Night mode needs the audio converted, so the file can't be played as-is; clients that
 	// can't play HLS keep the original audio.
 	d.NightMode = l.NightMode && a != nil && p.HLS
 	if d.NightMode {
-		reason("night mode converts the audio")
+		reason(i18n.K("night mode converts the audio"))
 	}
 	if videoOK && audioOK && containerOK && bitrateOK && !d.BurnSubtitle && !d.SubtitleHLS && !(l.Resync && p.HLS) && !d.NightMode {
 		d.Method = DirectPlay
@@ -255,7 +282,7 @@ func Decide(m Media, p DeviceProfile, l Limits) Decision {
 	// Keep the original video, repackaged as HLS (audio converted if needed).
 	copyable := (videoOK || d.retag) && !m.MistimedFrames
 	if copyable && bitrateOK && !d.BurnSubtitle && p.HLS && has(p.HLSVideoCodecs, v.Codec) && l.NoVideoCopy {
-		reason("no keyframe index, so the video can't be repackaged")
+		reason(i18n.K("no keyframe index, so the video can't be repackaged"))
 	}
 	if copyable && bitrateOK && !d.BurnSubtitle && p.HLS && has(p.HLSVideoCodecs, v.Codec) && !l.NoVideoCopy {
 		d.Method = DirectStream

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"marquee/internal/ai"
+	"marquee/internal/i18n"
 	"marquee/internal/origins"
 )
 
@@ -261,15 +262,15 @@ func (m *MusicDocs) docs(ctx context.Context) ([]musicDoc, error) {
 // Run embeds new and changed descriptions (and everything after a model change).
 func (m *MusicDocs) Run(ctx context.Context) (string, error) {
 	if m.Enabled == nil || !m.Enabled() {
-		return "AI is off", nil
+		return i18n.K("AI is off"), nil
 	}
 	if !m.AI.Ready() {
-		return "The AI service isn't available; the artist and album index waits for it", nil
+		return i18n.K("The AI service isn't available; the artist and album index waits for it"), nil
 	}
 	m.mu.Lock()
 	if m.running {
 		m.mu.Unlock()
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	m.running = true
 	m.mu.Unlock()

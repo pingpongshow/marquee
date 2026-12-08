@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/settings"
 )
@@ -63,7 +64,7 @@ const (
 )
 
 // ErrOff means In Town isn't on.
-var ErrOff = errors.New("In Town is off")
+var ErrOff = errors.New(i18n.K("In Town is off"))
 
 // Service runs In Town: background lookups, searches by location and the cache file.
 type Service struct {
@@ -218,7 +219,7 @@ func (s *Service) Changed(cfg settings.InTown, keyChanged bool) {
 func (s *Service) Prune(ctx context.Context) (string, error) {
 	c, err := s.open(ctx)
 	if errors.Is(err, ErrOff) {
-		return "In Town is off", nil
+		return i18n.K("In Town is off"), nil
 	}
 	if err != nil {
 		return "", err
@@ -363,7 +364,7 @@ func showsDue(m matchRow, cared, upcoming bool, now time.Time) bool {
 func (s *Service) Sync(ctx context.Context) (string, error) {
 	c, err := s.open(ctx)
 	if errors.Is(err, ErrOff) {
-		return "In Town is off", nil
+		return i18n.K("In Town is off"), nil
 	}
 	if err != nil {
 		return "", err
@@ -438,7 +439,7 @@ func (s *Service) Sync(ctx context.Context) (string, error) {
 		}
 	}
 	if s.cur.Load() == nil {
-		return "In Town was turned off", nil
+		return i18n.K("In Town was turned off"), nil
 	}
 	if problem == nil && checked > 0 && failures == 0 && failedArtists == 0 {
 		s.noteError(ctx, c, nil)
@@ -763,16 +764,16 @@ type nearResult struct {
 	Error string
 }
 
-// userMessage turns a failed call into words for the page.
-func (s *Service) userMessage(err error) string {
+// userMessage turns a failed call into words for the page, in the language of ctx.
+func (s *Service) userMessage(ctx context.Context, err error) string {
 	var limited *RateLimitError
 	switch {
 	case errors.Is(err, ErrBadKey):
-		return "Shows near you aren't available right now: the server's Ticketmaster key isn't working."
+		return i18n.T(ctx, "Shows near you aren't available right now: the server's Ticketmaster key isn't working.")
 	case errors.Is(err, ErrOverBudget), errors.As(err, &limited):
-		return "Shows near you may be out of date: the server has used its Ticketmaster calls for now."
+		return i18n.T(ctx, "Shows near you may be out of date: the server has used its Ticketmaster calls for now.")
 	}
-	return "Shows near you may be out of date: Ticketmaster couldn't be reached."
+	return i18n.T(ctx, "Shows near you may be out of date: Ticketmaster couldn't be reached.")
 }
 
 // Near searches by location, cached per rounded location for a few hours. On a failure it gives
@@ -786,7 +787,7 @@ func (s *Service) Near(ctx context.Context, c *cache, l Location) nearResult {
 	defer cancel()
 	p, err := s.Locate(wait, c, l)
 	if err != nil {
-		res.Error = s.userMessage(err)
+		res.Error = s.userMessage(ctx, err)
 	}
 	res.Place = p
 	q := NearQuery{CountryCode: l.CountryCode, Unit: "miles", Size: nearPageSize, Radius: roundRadius(int(toMiles(float64(l.Distance), l.Unit) + 0.5))}
@@ -805,13 +806,13 @@ func (s *Service) Near(ctx context.Context, c *cache, l Location) nearResult {
 			err = s.callOnce(wait, c, flightKey, func(run context.Context) error { return s.fetchNear(run, c, key, q) })
 		}
 		if err != nil {
-			res.Error = s.userMessage(err)
+			res.Error = s.userMessage(ctx, err)
 		}
 	}
 	shows, err := c.showsOfSearch(read, key)
 	if err != nil {
 		s.check(err)
-		res.Error = s.userMessage(err)
+		res.Error = s.userMessage(ctx, err)
 	}
 	res.Shows = shows
 	return res
@@ -863,7 +864,8 @@ func (s *Service) Status(ctx context.Context) Status {
 		return st
 	}
 	st.LastSync = parseTime(c.meta(ctx, "last_sync"))
-	st.LastError = s.redact(c.meta(ctx, "last_error"))
+	// Fixed messages in the admin's language; others (with an HTTP status, a time) in English.
+	st.LastError = i18n.T(ctx, s.redact(c.meta(ctx, "last_error")))
 	st.ArtistsChecked, st.ArtistsMatch, st.ShowsCached = c.counts(ctx)
 	b := s.budget.snapshot()
 	st.CallsToday, st.QuotaLimit, st.QuotaRemaining = b.Used, b.Limit, b.Available

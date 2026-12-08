@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 	"marquee/internal/playback"
 	"marquee/internal/probe"
@@ -43,7 +44,7 @@ func (h *Handlers) vodSession(ctx context.Context) (s auth.Session, maxRating st
 	return s, maxRating, authed, allowed
 }
 
-var errVodNotAllowed = apiErr("not_allowed", "Movies on demand aren't available for this profile.")
+var errVodNotAllowed = apiErr("not_allowed", i18n.K("Movies on demand aren't available for this profile."))
 
 func vodImageURL(id int64, kind string) string {
 	return "/api/v1/livetv/vod/movies/" + strconv.FormatInt(id, 10) + "/image?kind=" + kind
@@ -264,7 +265,7 @@ func (h *Handlers) vodMovie(ctx context.Context, s auth.Session, maxRating strin
 	return &m, nil
 }
 
-var errVodNotFound = apiErr("not_found", "film not found")
+var errVodNotFound = apiErr("not_found", i18n.K("film not found"))
 
 func (h *Handlers) GetVodMovie(ctx context.Context, req GetVodMovieRequestObject) (GetVodMovieResponseObject, error) {
 	s, maxRating, authed, allowed := h.vodSession(ctx)
@@ -315,15 +316,15 @@ func (h *Handlers) GetVodMovie(ctx context.Context, req GetVodMovieRequestObject
 			out.SaveDefault, out.SaveDestinations = ptr(movies), &dests
 		}
 		if st, err := h.VODSaves.MovieState(ctx, m.ID); err == nil {
-			out.Save = toAPIVodSaveState(st)
+			out.Save = toAPIVodSaveState(ctx, st)
 		}
 		// How it compares with the library's copy (its quality is checked when unknown).
 		if *out.CanSave {
 			if lm, err := h.VODSaves.MovieMatch(ctx, m.ID); err == nil {
-				out.Library = toAPIVodLibraryMatch(lm)
+				out.Library = toAPIVodLibraryMatch(ctx, lm)
 				// A language this copy has and the library's doesn't (LIVE-6).
 				if lm.Library != nil {
-					lang := standInLanguage(s.User.Preferences.AudioLanguage)
+					lang := standInLanguage(s.User.Preferences.AudioLang())
 					if langs, known, err := h.VOD.MovieAudio(ctx, m.ID); err == nil && known && hasLanguage(langs, lang) {
 						if lacks, err := h.libraryLacksLanguage(ctx, lm.Library.ItemID, lang); err == nil && lacks {
 							out.Library.AddsLanguage = ptr(lang)
@@ -366,11 +367,11 @@ func (h *Handlers) VodMovieImage(ctx context.Context, req VodMovieImageRequestOb
 		kind = string(*req.Params.Kind)
 	}
 	if h.VOD == nil {
-		return VodMovieImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no image"))}, nil
+		return VodMovieImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no image")))}, nil
 	}
 	b, ct, err := h.VOD.Image(ctx, req.MovieId, kind)
 	if err != nil {
-		return VodMovieImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no image"))}, nil
+		return VodMovieImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no image")))}, nil
 	}
 	b, ct = h.vodSized(b, ct, req.Params.W)
 	return VodMovieImage200ImageResponse{Body: bytes.NewReader(b), ContentType: ct, ContentLength: int64(len(b))}, nil
@@ -427,7 +428,7 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 		return PlayVodMovie403JSONResponse{ForbiddenJSONResponse(errVodNotAllowed)}, nil
 	}
 	if requestInfo(ctx).Class == netclass.Remote && !(s.User.IsAdmin || s.User.Restrictions.RemoteAllowed()) {
-		return PlayVodMovie403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", "Movies on demand are only available at home for this profile."))}, nil
+		return PlayVodMovie403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", i18n.K("Movies on demand are only available at home for this profile.")))}, nil
 	}
 	if e := h.timeLimitRefusal(ctx, s.User); e != nil {
 		return PlayVodMovie403JSONResponse{ForbiddenJSONResponse(*e)}, nil
@@ -456,7 +457,7 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 	if b := req.Body; b != nil {
 		opts = vodPlayOptions{Profile: b.Profile, MaxBitrateKbps: b.MaxBitrateKbps}
 	}
-	opts.AudioLang, opts.MovieID = s.User.Preferences.AudioLanguage, m.ID
+	opts.AudioLang, opts.MovieID = s.User.Preferences.AudioLang(), m.ID
 	ps, apiErr503, apiErr502, err := h.startVodFile(ctx, s, "film", m.Title, link, ua, start, m.SourceID, opts)
 	switch {
 	case apiErr503 != nil:
@@ -497,7 +498,7 @@ func (h *Handlers) yieldForVOD(ctx context.Context, sourceID string) {
 func (h *Handlers) startVodFile(ctx context.Context, s auth.Session, noun, title, link, ua string, startMS int64, sourceID string,
 	o vodPlayOptions) (ps *playback.Session, unavailable, badGateway *Error, err error) {
 	if h.Playback == nil {
-		return nil, ptr(apiErr("unavailable", "playback isn't available")), nil, nil
+		return nil, ptr(apiErr("unavailable", i18n.K("playback isn't available"))), nil, nil
 	}
 	ri := requestInfo(ctx)
 	r := playback.ExternalRequest{UserID: s.User.ID, UserName: s.User.DisplayName, DeviceID: s.DeviceID, Title: title,
@@ -534,7 +535,11 @@ func (h *Handlers) startVodFile(ctx context.Context, s auth.Session, noun, title
 	case errors.Is(err, playback.ErrBusy):
 		return nil, ptr(apiErr("busy", err.Error())), nil, nil
 	case errors.Is(err, playback.ErrUnavailable):
-		return nil, nil, ptr(apiErr("unavailable", "The "+noun+" didn't load from its source: "+err.Error())), nil
+		msg := i18n.T(ctx, "The film didn't load from its source: {error}", "error", err.Error())
+		if noun == "episode" {
+			msg = i18n.T(ctx, "The episode didn't load from its source: {error}", "error", err.Error())
+		}
+		return nil, nil, ptr(apiErr("unavailable", msg)), nil
 	case err != nil:
 		if ctx.Err() != nil {
 			return nil, nil, nil, ctx.Err()
@@ -555,9 +560,9 @@ func (h *Handlers) ReportVodPlayback(ctx context.Context, req ReportVodPlaybackR
 	}
 	if st == nil || st.UserID != s.User.ID {
 		if reason := h.timeLimits().StoppedReason(vodKey(req.SessionId)); reason != "" {
-			return timeLimitResponse{apiErr(errCodeTimeLimit, reason)}, nil // ended by a time limit
+			return timeLimitResponse{apiErr(errCodeTimeLimit, h.stoppedReason(ctx, s.User, reason))}, nil // ended by a time limit
 		}
-		return ReportVodPlayback404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "session not found"))}, nil
+		return ReportVodPlayback404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("session not found")))}, nil
 	}
 	if e := h.timeLimitOnReport(ctx, s.User, vodKey(st.ID), true, func() { h.stopVodStream(ctx, st) }); e != nil {
 		return timeLimitResponse{*e}, nil
@@ -622,14 +627,14 @@ func (h *Handlers) TestVodSource(ctx context.Context, req TestVodSourceRequestOb
 		return TestVodSource403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if req.Body == nil || h.VOD == nil {
-		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "a source is required"))}, nil
+		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("a source is required")))}, nil
 	}
 	src := fromAPIVodSource(*req.Body, h.Settings.Get().Integrations.VODSources)
 	if !(strings.HasPrefix(src.URL, "http://") || strings.HasPrefix(src.URL, "https://")) {
-		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "the address must start with http:// or https://"))}, nil
+		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("the address must start with http:// or https://")))}, nil
 	}
 	if src.Xtream() && (src.Username == "" || src.Password == "") {
-		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "a username and password are needed"))}, nil
+		return TestVodSource400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("a username and password are needed")))}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()

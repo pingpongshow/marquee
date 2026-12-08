@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // More Home rows from what the person watches (USER-16): the next film of a series they've
@@ -70,7 +72,7 @@ func (s *Store) NextInCollections(ctx context.Context, acc Access, libIDs []int6
 	}
 	out := make([]Pick, len(picks))
 	for i, p := range picks {
-		out[i] = Pick{ID: p.id, Reason: "Next in " + p.title}
+		out[i] = Pick{ID: p.id, Reason: i18n.T(ctx, "Next in {series}", "series", p.title)}
 	}
 	return s.picked(ctx, acc, out)
 }

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // DefaultTicketmasterBase is the Discovery API v2. MARQUEE_TICKETMASTER_URL replaces it, for
@@ -67,7 +69,7 @@ func (t *Ticketmaster) get(ctx context.Context, path string, q url.Values, out a
 	q.Set("apikey", t.Key())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+path+"?"+q.Encode(), nil)
 	if err != nil {
-		return errors.New("couldn't build the request to Ticketmaster")
+		return errors.New(i18n.K("couldn't build the request to Ticketmaster"))
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := t.client().Do(req)
@@ -96,7 +98,7 @@ func (t *Ticketmaster) get(ctx context.Context, path string, q url.Values, out a
 		return fmt.Errorf("Ticketmaster answered HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out); err != nil {
-		return errors.New("Ticketmaster's answer couldn't be read")
+		return errors.New(i18n.K("Ticketmaster's answer couldn't be read"))
 	}
 	return nil
 }

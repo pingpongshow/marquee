@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/tasks"
 )
 
@@ -27,15 +28,15 @@ func (h *Handlers) ListTasks(ctx context.Context, _ ListTasksRequestObject) (Lis
 	}
 	out := make(ListTasks200JSONResponse, len(list))
 	for i, t := range list {
-		out[i] = toAPITask(t)
+		out[i] = toAPITask(ctx, t)
 	}
 	return out, nil
 }
 
-func toAPITask(t tasks.TaskInfo) TaskInfo {
-	out := TaskInfo{Id: t.ID, Name: t.Name, Description: t.Description, Schedule: t.Schedule(), Running: t.Running, Enabled: ptr(t.Enabled)}
+func toAPITask(ctx context.Context, t tasks.TaskInfo) TaskInfo {
+	out := TaskInfo{Id: t.ID, Name: i18n.T(ctx, t.Name), Description: i18n.T(ctx, t.Description), Schedule: t.Schedule(), Running: t.Running, Enabled: ptr(t.Enabled)}
 	if t.Last != nil {
-		out.LastRun = &TaskRun{Status: TaskRunStatus(t.Last.Status), StartedAt: t.Last.StartedAt, FinishedAt: t.Last.FinishedAt, Message: nz(t.Last.Message)}
+		out.LastRun = &TaskRun{Status: TaskRunStatus(t.Last.Status), StartedAt: t.Last.StartedAt, FinishedAt: t.Last.FinishedAt, Message: nz(i18n.T(ctx, t.Last.Message))}
 	}
 	return out
 }
@@ -49,7 +50,7 @@ func (h *Handlers) UpdateTask(ctx context.Context, req UpdateTaskRequestObject) 
 		return UpdateTask403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if req.Body == nil {
-		return UpdateTask400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "enabled is needed"))}, nil
+		return UpdateTask400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("enabled is needed")))}, nil
 	}
 	switch err := h.Tasks.SetEnabled(ctx, req.TaskId, req.Body.Enabled); {
 	case errors.Is(err, tasks.ErrUnknownTask):
@@ -63,7 +64,7 @@ func (h *Handlers) UpdateTask(ctx context.Context, req UpdateTaskRequestObject) 
 	}
 	for _, t := range list {
 		if t.ID == req.TaskId {
-			return UpdateTask200JSONResponse(toAPITask(t)), nil
+			return UpdateTask200JSONResponse(toAPITask(ctx, t)), nil
 		}
 	}
 	return UpdateTask404JSONResponse{NotFoundJSONResponse(apiErr("not_found", tasks.ErrUnknownTask.Error()))}, nil

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/plexsync"
 	"marquee/internal/settings"
 	"marquee/internal/tasks"
@@ -31,7 +32,7 @@ func (h *Handlers) plexSyncStatus(ctx context.Context) PlexSyncStatus {
 			Done  int    `json:"done"`
 			Step  string `json:"step"`
 			Total int    `json:"total"`
-		}{Done: p.Done, Step: p.Step, Total: p.Total}
+		}{Done: p.Done, Step: i18n.T(ctx, p.Step), Total: p.Total}
 	}
 	out.Reachable = h.PlexSync.Reachable(ctx)
 	out.LastError = nz(h.PlexSync.LastError(ctx))
@@ -104,13 +105,13 @@ func (h *Handlers) UpdatePlexSync(ctx context.Context, req UpdatePlexSyncRequest
 			}
 		}
 		if c.Enabled && !c.Configured() {
-			return &settings.ValidationError{Msg: "set the Plex server address and token before turning on automatic sync"}
+			return &settings.ValidationError{Msg: i18n.K("set the Plex server address and token before turning on automatic sync")}
 		}
 		return nil
 	})
 	var ve *settings.ValidationError
 	if errors.As(err, &ve) {
-		return UpdatePlexSync400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return UpdatePlexSync400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "updatePlexSync", err)
@@ -126,7 +127,7 @@ func (h *Handlers) RunPlexSync(ctx context.Context, _ RunPlexSyncRequestObject) 
 		return RunPlexSync403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if h.PlexSync == nil || h.Tasks == nil {
-		return RunPlexSync400JSONResponse{BadRequestJSONResponse(apiErr("unavailable", "Plex sync isn't available"))}, nil
+		return RunPlexSync400JSONResponse{BadRequestJSONResponse(apiErr("unavailable", i18n.K("Plex sync isn't available")))}, nil
 	}
 	if h.Settings.Get().PlexSync.Off {
 		return RunPlexSync400JSONResponse{BadRequestJSONResponse(apiErr("off", plexsync.ErrOff.Error()))}, nil
@@ -156,7 +157,7 @@ func (h *Handlers) PreviewPlexSync(ctx context.Context, _ PreviewPlexSyncRequest
 		return PreviewPlexSync403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if h.PlexSync == nil {
-		return PreviewPlexSync400JSONResponse{BadRequestJSONResponse(apiErr("unavailable", "Plex sync isn't available"))}, nil
+		return PreviewPlexSync400JSONResponse{BadRequestJSONResponse(apiErr("unavailable", i18n.K("Plex sync isn't available")))}, nil
 	}
 	rep, err := h.PlexSync.Run(ctx, true)
 	switch {
@@ -181,7 +182,7 @@ func (h *Handlers) SetPlexSyncUser(ctx context.Context, req SetPlexSyncUserReque
 		return SetPlexSyncUser403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if h.PlexSync == nil {
-		return SetPlexSyncUser404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such Plex account"))}, nil
+		return SetPlexSyncUser404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such Plex account")))}, nil
 	}
 	var uid int64
 	if req.Body != nil && req.Body.UserId != nil {
@@ -206,11 +207,11 @@ func (h *Handlers) StartPlexSignIn(ctx context.Context, _ StartPlexSignInRequest
 		return StartPlexSignIn403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if h.PlexSync == nil {
-		return StartPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("unavailable", "Plex sync isn't available"))}, nil
+		return StartPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("unavailable", i18n.K("Plex sync isn't available")))}, nil
 	}
 	p, err := h.PlexSync.StartPin(ctx)
 	if err != nil {
-		return StartPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("plex_tv", "couldn't reach plex.tv: "+err.Error()))}, nil
+		return StartPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("plex_tv", i18n.T(ctx, "couldn't reach plex.tv: {error}", "error", err.Error())))}, nil
 	}
 	return StartPlexSignIn200JSONResponse{Id: p.ID, Code: p.Code, AuthUrl: p.AuthURL}, nil
 }
@@ -223,11 +224,11 @@ func (h *Handlers) CheckPlexSignIn(ctx context.Context, req CheckPlexSignInReque
 		return CheckPlexSignIn403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
 	if h.PlexSync == nil {
-		return CheckPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("unavailable", "Plex sync isn't available"))}, nil
+		return CheckPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("unavailable", i18n.K("Plex sync isn't available")))}, nil
 	}
 	ok, err := h.PlexSync.CheckPin(ctx, req.PinId)
 	if err != nil {
-		return CheckPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("plex_tv", "couldn't check with plex.tv: "+err.Error()))}, nil
+		return CheckPlexSignIn502JSONResponse{BadGatewayJSONResponse(apiErr("plex_tv", i18n.T(ctx, "couldn't check with plex.tv: {error}", "error", err.Error())))}, nil
 	}
 	return CheckPlexSignIn200JSONResponse{SignedIn: ok}, nil
 }

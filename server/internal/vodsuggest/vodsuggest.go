@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/vod"
 	"marquee/internal/vodsave"
@@ -515,15 +516,15 @@ func (s *Service) For(ctx context.Context, u User, kind string, limit int) ([]Su
 		if (kind != "" && c.t.kind != kind) || x.excluded(c.t) {
 			continue
 		}
-		out = append(out, e.suggestion(c))
+		out = append(out, e.suggestion(ctx, c))
 	}
 	return out, nil
 }
 
-func (e *entry) suggestion(c scored) Suggestion {
+func (e *entry) suggestion(ctx context.Context, c scored) Suggestion {
 	reason := c.reason
 	if reason == "" {
-		reason = reasonText(c.why, c.seed, e.prof.favouriteGenre(c.t))
+		reason = reasonText(ctx, c.why, c.seed, e.prof.favouriteGenre(c.t))
 	}
 	return Suggestion{Kind: c.t.kind, ID: c.t.id, TMDBID: c.t.tmdb, Score: round(c.score), Reason: reason}
 }
@@ -633,12 +634,12 @@ func (s *Service) Similar(ctx context.Context, u User, it items.TasteTitle, limi
 			taste = max(sc, 0) / e.prof.top
 		}
 		sc := rec + 0.4*g + 0.3*kw + 0.3*taste + 0.1*t.rating/10
-		ranked = append(ranked, scored{t: t, score: sc, reason: "Similar to " + it.Title})
+		ranked = append(ranked, scored{t: t, score: sc, reason: i18n.T(ctx, "Similar to {title}", "title", it.Title)})
 	}
 	sortScored(ranked)
 	out := []Suggestion{}
 	for _, c := range diversify(ranked, limit) {
-		out = append(out, e.suggestion(c))
+		out = append(out, e.suggestion(ctx, c))
 	}
 	return out, nil
 }
@@ -739,11 +740,11 @@ func (s *Service) Muse(ctx context.Context, u User, q MuseQuery, limit int) ([]S
 			sc, w, seedName := e.prof.score(t)
 			taste = max(sc, 0) / e.prof.top
 			if w >= whySimilar {
-				reason = reasonText(w, seedName, "")
+				reason = reasonText(ctx, w, seedName, "")
 			}
 		}
 		if rec > 0 {
-			reason = "Like " + seedOf[k]
+			reason = i18n.T(ctx, "Like {title}", "title", seedOf[k])
 		}
 		sc := 1.0*rec + 0.12*min(kw, 2) + 0.3*wm + 0.4*taste + 0.1*t.rating/10
 		ranked = append(ranked, scored{t: t, score: sc, reason: reason})
@@ -751,7 +752,7 @@ func (s *Service) Muse(ctx context.Context, u User, q MuseQuery, limit int) ([]S
 	sortScored(ranked)
 	out := []Suggestion{}
 	for _, c := range diversify(ranked, limit) {
-		sg := e.suggestion(c)
+		sg := e.suggestion(ctx, c)
 		sg.Reason = c.reason
 		out = append(out, sg)
 	}

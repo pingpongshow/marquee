@@ -7,6 +7,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"marquee/internal/i18n"
 	"marquee/internal/storage"
 )
 
@@ -51,7 +52,7 @@ func (h *Handlers) StorageReport(ctx context.Context, req StorageReportRequestOb
 		}
 		name := l.Name
 		if l.Recordings && !strings.Contains(strings.ToLower(name), "record") {
-			name += " (recordings)"
+			name = i18n.T(ctx, "{library} (recordings)", "library", name)
 		}
 		out.Libraries = append(out.Libraries, StorageLibrary{Id: l.ID, Name: name, Type: LibraryType(l.Type),
 			Bytes: l.Bytes, Files: l.Files, History: samples})

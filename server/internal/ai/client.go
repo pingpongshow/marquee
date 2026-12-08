@@ -18,13 +18,15 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
 	// ErrDisabled means AI is turned off in settings.
-	ErrDisabled = errors.New("AI is turned off")
+	ErrDisabled = errors.New(i18n.K("AI is turned off"))
 	// ErrUnavailable means Ollama didn't answer (or recently failed and is paused).
-	ErrUnavailable = errors.New("the AI service isn't available")
+	ErrUnavailable = errors.New(i18n.K("the AI service isn't available"))
 )
 
 // Config is the part of the settings the client needs.
