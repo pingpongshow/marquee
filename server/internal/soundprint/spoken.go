@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ---------- Spoken language (PLAY-19) ----------
@@ -16,7 +17,8 @@ import (
 // Audio tracks of films and episodes whose files don't say what language they're in are heard
 // by the sidecar (Whisper's language identification); a clear answer becomes the track's
 // language, marked as detected, so track menus, remembered choices (PLAY-8) and the HLS
-// renditions show it. A file is heard once while its size and time stay the same.
+// renditions show it. A file is heard once while its size and time stay the same. A track whose
+// title names its language ("Filipino", "Japanese 5.1") takes that language without being heard.
 
 // SpokenConfidence is the least share of Whisper's odds, averaged over the stretches heard,
 // for a detected language to be used.
@@ -53,31 +55,57 @@ func (c *Client) SpokenLanguage(ctx context.Context, items []SpokenClips) (strin
 	return out.Model, out.Results, err
 }
 
-// What the sidecar hears of a track: three stretches of speechClip seconds at these shares of
-// its length (fewer when it's short), at SpeechRate. The same as soundprint/speech.py.
+// What the sidecar hears of a track: stretches of speechClip seconds at these shares of its
+// length (fewer when it's short), at SpeechRate. The same as soundprint/speech.py. Sidecars
+// from analysis version 4 take eight stretches and decide by a majority of them; three often
+// left a film unknown, two of them landing on music.
 const (
 	SpeechRate = 16000
 	speechClip = 20.0
 )
 
-var speechSpots = []float64{0.25, 0.5, 0.75}
+var (
+	speechSpots  = []float64{0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85}
+	speechSpots3 = []float64{0.25, 0.5, 0.75} // sidecars before version 4 hear five at most
+)
 
-func speechStarts(durationSec float64) []float64 {
+func speechSpotsFor(version int) []float64 {
+	if version >= 4 {
+		return speechSpots
+	}
+	return speechSpots3
+}
+
+func speechStarts(durationSec float64, spots []float64) []float64 {
 	if durationSec <= speechClip {
 		return []float64{0}
 	}
-	if durationSec <= speechClip*float64(len(speechSpots)) {
+	if durationSec <= speechClip*float64(len(spots)) {
 		var out []float64
-		for i := 0; float64(i+1)*speechClip <= durationSec; i++ {
+		for i := 0; float64(i+1)*speechClip <= durationSec && i < len(spots); i++ {
 			out = append(out, float64(i)*speechClip)
 		}
 		return out
 	}
-	out := make([]float64, len(speechSpots))
-	for i, f := range speechSpots {
+	out := make([]float64, len(spots))
+	for i, f := range spots {
 		out[i] = max(0, durationSec*f-speechClip/2)
 	}
 	return out
+}
+
+// centreChannel reports whether a track's dialogue is best heard from its centre channel alone:
+// surround mixes (5.1, 7.1) put it there, and folding in the music and effects of the other
+// channels often left Whisper hearing no speech at all.
+func centreChannel(channels int, layout string) bool {
+	if channels < 5 {
+		return false
+	}
+	switch strings.ToLower(layout) {
+	case "", "5.0", "5.0(side)", "5.1", "5.1(side)", "6.1", "6.1(back)", "6.1(front)", "7.1", "7.1(wide)", "7.1(wide-side)", "7.1(top)":
+		return true
+	}
+	return strings.Contains(layout, "5.1") || strings.Contains(layout, "7.1")
 }
 
 // speechVersion is the sidecar's spoken-language analysis version ("model#3" → 3): from 3 it
@@ -91,25 +119,44 @@ func speechVersion(id string) int {
 	return n
 }
 
-// cutSpeech cuts a track's stretches with FFmpeg: one audio stream of the file, mono, at
-// SpeechRate. Stretches that can't be read are left out; an error only when none could be.
-func (s *Service) cutSpeech(ctx context.Context, path string, stream int, durationMS int64) ([][]byte, error) {
+// cutSpeech cuts a track's stretches with FFmpeg: one audio stream of the file, mono (its
+// centre channel when centre is set), at SpeechRate. Stretches that can't be read are left
+// out; an error only when none could be.
+func (s *Service) cutSpeech(ctx context.Context, path string, stream int, durationMS int64, spots []float64, centre bool) ([][]byte, error) {
 	var clips [][]byte
 	var lastErr error
-	for _, start := range speechStarts(float64(durationMS) / 1000) {
+	cut := func(start float64, mono []string) ([]byte, error) {
 		cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-		cmd := exec.CommandContext(cctx, s.FFmpeg, "-nostdin", "-v", "error", "-ss", strconv.FormatFloat(start, 'f', 2, 64),
-			"-t", strconv.FormatFloat(speechClip, 'f', 2, 64), "-i", path, "-map", "0:"+strconv.Itoa(stream),
-			"-vn", "-ac", "1", "-ar", strconv.Itoa(SpeechRate), "-f", "s16le", "pipe:1")
+		defer cancel()
+		args := []string{"-nostdin", "-v", "error", "-ss", strconv.FormatFloat(start, 'f', 2, 64),
+			"-t", strconv.FormatFloat(speechClip, 'f', 2, 64), "-i", path, "-map", "0:" + strconv.Itoa(stream), "-vn"}
+		args = append(append(args, mono...), "-ar", strconv.Itoa(SpeechRate), "-f", "s16le", "pipe:1")
+		cmd := exec.CommandContext(cctx, s.FFmpeg, args...)
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
-		cancel()
+		if err != nil {
+			return nil, fmt.Errorf("%v: %s", err, strings.TrimSpace(stderr.String()))
+		}
+		return out, nil
+	}
+	for _, start := range speechStarts(float64(durationMS)/1000, spots) {
+		var out []byte
+		var err error
+		if centre {
+			out, err = cut(start, []string{"-af", "pan=mono|c0=FC"})
+			if err != nil && ctx.Err() == nil {
+				centre = false // a layout without a centre channel after all: fold them all in
+			}
+		}
+		if !centre {
+			out, err = cut(start, []string{"-ac", "1"})
+		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		if err != nil {
-			lastErr = fmt.Errorf("%v: %s", err, strings.TrimSpace(stderr.String()))
+			lastErr = err
 			continue
 		}
 		if len(out) > 0 {
@@ -133,11 +180,12 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 	}
 	type todo struct {
 		fileID, size, mtime, durationMS int64
-		index                           int
-		path                            string
+		index, channels                 int
+		path, layout, title             string
 	}
 	var list []todo
-	rows, err := s.DB.QueryContext(ctx, `SELECT f.id, f.size, f.mtime, COALESCE(f.duration_ms, 0), st.stream_index, f.path FROM streams st
+	rows, err := s.DB.QueryContext(ctx, `SELECT f.id, f.size, f.mtime, COALESCE(f.duration_ms, 0), st.stream_index, f.path,
+		COALESCE(st.channels, 0), COALESCE(st.channel_layout, ''), COALESCE(st.title, '') FROM streams st
 		JOIN media_files f ON f.id = st.file_id AND f.available = 1
 		JOIN media_versions v ON v.id = f.version_id
 		JOIN items i ON i.id = v.item_id AND i.type IN ('movie', 'episode', 'video') AND i.extra_type IS NULL
@@ -150,7 +198,7 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 	}
 	for rows.Next() {
 		var t todo
-		if err := rows.Scan(&t.fileID, &t.size, &t.mtime, &t.durationMS, &t.index, &t.path); err != nil {
+		if err := rows.Scan(&t.fileID, &t.size, &t.mtime, &t.durationMS, &t.index, &t.path, &t.channels, &t.layout, &t.title); err != nil {
 			rows.Close()
 			return "", err
 		}
@@ -183,7 +231,34 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 			t.fileID, t.index, t.size, t.mtime, h.Speech)
 		return err
 	}
-	const batch = 4
+	setLanguage := func(t todo, lang string) error {
+		_, err := s.DB.ExecContext(ctx, `UPDATE streams SET language = ?, language_detected = 1
+			WHERE file_id = ? AND stream_index = ? AND kind = 'audio' AND COALESCE(language, '') IN ('', 'und')`, lang, t.fileID, t.index)
+		return err
+	}
+	// Tracks whose titles name their language need no hearing.
+	rest := list[:0:0]
+	for _, t := range list {
+		lang := titleLanguage(t.title)
+		if lang == "" {
+			rest = append(rest, t)
+			continue
+		}
+		if err := record(t, lang, 1, h.Speech); err != nil {
+			return "", err
+		}
+		if err := setLanguage(t, lang); err != nil {
+			return "", err
+		}
+		found++
+	}
+	list = rest
+	version := speechVersion(h.Speech)
+	spots := speechSpotsFor(version)
+	batch := 4
+	if len(spots) > 4 {
+		batch = 2 // eight stretches a track: keep each request to a few megabytes
+	}
 	for i := 0; i < len(list); i += batch {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -195,7 +270,7 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 		var items []SpokenClips
 		var sent []todo
 		for _, t := range chunk {
-			clips, err := s.cutSpeech(ctx, t.path, t.index, t.durationMS)
+			clips, err := s.cutSpeech(ctx, t.path, t.index, t.durationMS, spots, centreChannel(t.channels, t.layout))
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
@@ -242,8 +317,7 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 					if err := record(t, lang, r.Confidence, model); err != nil {
 						return "", err
 					}
-					if _, err := s.DB.ExecContext(ctx, `UPDATE streams SET language = ?, language_detected = 1
-						WHERE file_id = ? AND stream_index = ? AND kind = 'audio' AND COALESCE(language, '') IN ('', 'und')`, lang, t.fileID, t.index); err != nil {
+					if err := setLanguage(t, lang); err != nil {
 						return "", err
 					}
 					found++
@@ -284,6 +358,34 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 		return "", nil
 	}
 	return fmt.Sprintf("found the language of %d audio tracks", found), nil
+}
+
+// titleLanguage returns the ISO 639-2 code of the language a track's title starts with
+// ("Filipino [Original]", "Japanese 5.1", "English - Stereo"), or "".
+func titleLanguage(title string) string {
+	words := strings.FieldsFunc(strings.ToLower(title), func(r rune) bool { return !unicode.IsLetter(r) })
+	if len(words) == 0 {
+		return ""
+	}
+	if len(words) > 1 {
+		if c, ok := languageNames[words[0]+" "+words[1]]; ok {
+			return c
+		}
+	}
+	return languageNames[words[0]]
+}
+
+var languageNames = map[string]string{
+	"english": "eng", "japanese": "jpn", "french": "fre", "français": "fre", "francais": "fre", "german": "ger", "deutsch": "ger",
+	"spanish": "spa", "español": "spa", "espanol": "spa", "castellano": "spa", "latino": "spa", "italian": "ita", "italiano": "ita",
+	"portuguese": "por", "português": "por", "portugues": "por", "brazilian": "por", "korean": "kor", "chinese": "chi",
+	"mandarin": "chi", "cantonese": "chi", "russian": "rus", "hindi": "hin", "tamil": "tam", "telugu": "tel", "malayalam": "mal",
+	"kannada": "kan", "bengali": "ben", "thai": "tha", "vietnamese": "vie", "indonesian": "ind", "malay": "may",
+	"filipino": "fil", "tagalog": "tgl", "turkish": "tur", "arabic": "ara", "hebrew": "heb", "persian": "per", "farsi": "per",
+	"polish": "pol", "czech": "cze", "slovak": "slo", "hungarian": "hun", "romanian": "rum", "bulgarian": "bul", "greek": "gre",
+	"dutch": "dut", "flemish": "dut", "swedish": "swe", "norwegian": "nor", "danish": "dan", "finnish": "fin", "icelandic": "ice",
+	"ukrainian": "ukr", "serbian": "srp", "croatian": "hrv", "slovenian": "slv", "catalan": "cat", "basque": "baq",
+	"galician": "glg", "urdu": "urd", "punjabi": "pan", "marathi": "mar", "gujarati": "guj",
 }
 
 // SpokenCode turns Whisper's ISO 639-1 code into the ISO 639-2 (bibliographic) code files
