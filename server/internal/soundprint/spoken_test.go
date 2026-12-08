@@ -257,3 +257,32 @@ func TestSpokenLanguageTrackFailures(t *testing.T) {
 		t.Fatalf("after the file changed: asked %d times, %d failures", calls, failures())
 	}
 }
+
+// Sidecars from version 4 hear eight stretches; older ones three. Surround tracks are heard
+// from their centre channel, and a title that names the language is enough.
+func TestSpokenStretchesAndTitles(t *testing.T) {
+	if n := len(speechStarts(6000, speechSpotsFor(4))); n != 8 {
+		t.Errorf("version 4: %d stretches, want 8", n)
+	}
+	if n := len(speechStarts(6000, speechSpotsFor(3))); n != 3 {
+		t.Errorf("version 3: %d stretches, want 3", n)
+	}
+	if got := speechStarts(70, speechSpotsFor(4)); len(got) != 3 || got[2] != 40 {
+		t.Errorf("a short track: %v", got)
+	}
+	for _, c := range []struct {
+		channels int
+		layout   string
+		want     bool
+	}{{6, "5.1", true}, {6, "5.1(side)", true}, {8, "7.1", true}, {6, "", true}, {2, "stereo", false}, {1, "mono", false}, {4, "quad", false}} {
+		if got := centreChannel(c.channels, c.layout); got != c.want {
+			t.Errorf("centreChannel(%d, %q) = %v", c.channels, c.layout, got)
+		}
+	}
+	for title, want := range map[string]string{"Filipino [Original]": "fil", "Japanese 5.1": "jpn", "english - stereo": "eng",
+		"Stereo": "", "Track 1": "", "The Fall - YIFY": "", "": "", "Commentary 2": "", "Brazilian Portuguese": "por"} {
+		if got := titleLanguage(title); got != want {
+			t.Errorf("titleLanguage(%q) = %q, want %q", title, got, want)
+		}
+	}
+}

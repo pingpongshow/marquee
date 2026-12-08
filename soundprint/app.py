@@ -62,7 +62,7 @@ FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 DOC_MODEL_ID = env("DOC_MODEL", "BAAI/bge-base-en-v1.5")
 # A multilingual Whisper (not a ".en" one): base tells languages apart well, small better.
 SPEECH_MODEL_ID = env("SPEECH_MODEL", "openai/whisper-base")
-SPEECH_ID = f"{SPEECH_MODEL_ID}#3"
+SPEECH_ID = f"{SPEECH_MODEL_ID}#4"  # 4: eight stretches, a majority vote
 # bge wants this instruction on short queries (not on the documents they search).
 DOC_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
@@ -444,14 +444,15 @@ class ClipsRequest(BaseModel):
 def spoken_language_clips(req: ClipsRequest):
     """The language each track is spoken in, from short stretches of it the server cut and sent
     (so films and episodes needn't be mounted here): the language at least two stretches agree
-    on, with its averaged share of Whisper's odds (0–1). No language when nothing could be heard
-    (a silent or music-only track) or the stretches don't agree."""
+    on and most of those heard voted for, with its averaged share of Whisper's odds in those
+    stretches (0–1). No language when nothing could be heard (a silent or music-only track) or
+    the stretches don't agree."""
     if len(req.items) > 16:
         raise HTTPException(400, "at most 16 items per request")
     results = []
     for it in req.items:
         try:
-            clips = [np.frombuffer(base64.b64decode(c), dtype="<i2").astype(np.float32) / 32768.0 for c in it.clips[:5]]
+            clips = [np.frombuffer(base64.b64decode(c), dtype="<i2").astype(np.float32) / 32768.0 for c in it.clips[:10]]
             results.append({"id": it.id, **verdict(*hear(clips))})
         except Exception as e:  # noqa: BLE001 — report per item, keep the batch going
             results.append({"id": it.id, "error": str(e)[:300]})
