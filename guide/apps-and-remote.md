@@ -179,6 +179,7 @@ Each person sets their own preferences in the web app under avatar → **Account
 | **Last.fm** | Connect your Last.fm account to scrobble what you listen to on any device. |
 | **ListenBrainz** | Paste your **User token** (listenbrainz.org → Settings → User token). Tracks played halfway or more are sent as listens. |
 | **Profile PIN** | A 4-digit PIN asked when someone switches to your profile. **Remove PIN** to drop it. |
+| **Language** | The language of every Marquee app you sign in to: **Device language** (the default), English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Русский, Українська, 日本語, 한국어 or Tagalog. It changes as soon as you choose it. Choosing a language also makes it your preferred audio and subtitle language; you can still set those separately under **Playback**. |
 | **Playback** | See below. |
 | **Subtitle appearance** | See below. |
 | **Your stats** | What you've watched and listened to, and Your Year in Music. |
@@ -187,8 +188,8 @@ Each person sets their own preferences in the web app under avatar → **Account
 
 | Setting | Default | Options |
 |---|---|---|
-| **Preferred audio language** | Default | Default, English, Japanese, Spanish, French, German, Italian, Korean, Chinese, Portuguese |
-| **Preferred subtitle language** | Default | As above |
+| **Preferred audio language** | Default (your **Language**) | Default, English, Japanese, Spanish, French, German, Italian, Korean, Chinese, Portuguese, Dutch, Polish, Russian, Ukrainian, Tagalog |
+| **Preferred subtitle language** | Default (your **Language**) | As above |
 | **Subtitles** | When audio is in another language | Off, Forced only, When audio is in another language, Always |
 | **Quality at home** | Original (no transcoding) | Original, or 1080p · 12 Mbps down to 360p · 1 Mbps |
 | **Quality away from home** | Automatic | Automatic (adapts to your connection), or a fixed step |
