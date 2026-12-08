@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"marquee/internal/encode"
+	"marquee/internal/i18n"
 	"marquee/internal/plex"
 	"marquee/internal/settings"
 )
@@ -34,7 +36,7 @@ type User struct {
 	token string // its token for this server (only during a run)
 }
 
-// Users lists the Plex accounts known to the sync.
+// Users lists the Plex accounts known to the sync, with why one can't sync in ctx's language.
 func (s *Service) Users(ctx context.Context) ([]User, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT plex_account_id, name, COALESCE(user_id, 0), kind, can_sync, reason
 		FROM plex_sync_users ORDER BY plex_account_id != 1, name COLLATE NOCASE, plex_account_id`)
@@ -48,16 +50,17 @@ func (s *Service) Users(ctx context.Context) ([]User, error) {
 		if err := rows.Scan(&u.PlexAccountID, &u.Name, &u.UserID, &u.Kind, &u.CanSync, &u.Reason); err != nil {
 			return nil, err
 		}
+		u.Reason = encode.Reword(ctx, u.Reason, texts)
 		out = append(out, u)
 	}
 	return out, rows.Err()
 }
 
 // ErrNoAccount: no such Plex account.
-var ErrNoAccount = errors.New("no such Plex account")
+var ErrNoAccount = errors.New(i18n.K("no such Plex account"))
 
 // ErrNoUser: no such Marquee user.
-var ErrNoUser = errors.New("no such Marquee user")
+var ErrNoUser = errors.New(i18n.K("no such Marquee user"))
 
 // SetUser links a Plex account to a Marquee user (0 unlinks).
 func (s *Service) SetUser(ctx context.Context, plexAccountID, userID int64) error {
@@ -162,7 +165,7 @@ func (s *Service) resolveUsers(ctx context.Context, srv, tv *client, ownerToken,
 				}
 				if u.UserID != 0 {
 					if h.Protected {
-						u.Reason = "can't sync: this Plex Home user has a PIN"
+						u.Reason = i18n.K("can't sync: this Plex Home user has a PIN")
 					} else if tok, err := s.homeToken(ctx, tv, ownerToken, h.UUID, machineID); err != nil {
 						u.Reason = "can't sync: " + tv.secrets.redact(err.Error())
 					} else {
@@ -182,11 +185,11 @@ func (s *Service) resolveUsers(ctx context.Context, srv, tv *client, ownerToken,
 					}
 					switch {
 					case errors.Is(homeErr, ErrUnreachable):
-						u.Reason = "can't sync now: plex.tv isn't reachable"
+						u.Reason = i18n.K("can't sync now: plex.tv isn't reachable")
 					case errors.Is(homeErr, ErrUnauthorized):
-						u.Reason = "can't sync: plex.tv doesn't accept the token (use Sign in with Plex to sync other Plex users)"
+						u.Reason = i18n.K("can't sync: plex.tv doesn't accept the token (use Sign in with Plex to sync other Plex users)")
 					default:
-						u.Reason = "can't sync (shared user): the owner's token can't act for this account"
+						u.Reason = i18n.K("can't sync (shared user): the owner's token can't act for this account")
 					}
 				}
 			}
@@ -194,7 +197,7 @@ func (s *Service) resolveUsers(ctx context.Context, srv, tv *client, ownerToken,
 		switch {
 		case u.UserID == 0:
 			if u.Reason == "" {
-				u.Reason = "not linked to a Marquee user"
+				u.Reason = i18n.K("not linked to a Marquee user")
 			}
 		case u.token != "":
 			u.CanSync = true

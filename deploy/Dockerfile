@@ -8,6 +8,7 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY api /src/api
+COPY i18n /src/i18n
 COPY web ./
 RUN npm run build   # writes to /src/server/internal/web/dist
 
@@ -17,6 +18,9 @@ WORKDIR /src/server
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server ./
+# The translations, embedded in the server (USER-24).
+COPY i18n/*.json ./internal/i18n/catalogs/
+RUN rm -f internal/i18n/catalogs/keys.json
 COPY --from=web /src/server/internal/web/dist ./internal/web/dist
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X marquee/internal/config.Version=${VERSION}" -o /out/marquee ./cmd/marquee

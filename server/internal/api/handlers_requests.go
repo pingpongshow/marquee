@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/requests"
 )
 
@@ -56,7 +57,7 @@ func toAPIRequest(r requests.Request) MediaRequest {
 
 func seerrErr(err error) (unavailable bool, e Error) {
 	if errors.Is(err, requests.ErrNotConfigured) {
-		return true, apiErr("not_configured", "Requests aren't set up on this server.")
+		return true, apiErr("not_configured", i18n.K("Requests aren't set up on this server."))
 	}
 	return false, apiErr("seerr_error", err.Error())
 }
@@ -203,9 +204,9 @@ func (h *Handlers) CreateRequest(ctx context.Context, req CreateRequestRequestOb
 	case !ok:
 		return CreateRequest401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	case !canRequest(s):
-		return CreateRequest403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "Ask an admin to let you request titles."))}, nil
+		return CreateRequest403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("Ask an admin to let you request titles.")))}, nil
 	case !h.Requests.Enabled():
-		return CreateRequest503JSONResponse{ServiceUnavailableJSONResponse(apiErr("not_configured", "Requests aren't set up on this server."))}, nil
+		return CreateRequest503JSONResponse{ServiceUnavailableJSONResponse(apiErr("not_configured", i18n.K("Requests aren't set up on this server.")))}, nil
 	}
 	var seasons []int
 	if req.Body.Seasons != nil {
@@ -214,9 +215,9 @@ func (h *Handlers) CreateRequest(ctx context.Context, req CreateRequestRequestOb
 	r, err := h.Requests.Create(ctx, s.User.ID, string(req.Body.MediaType), req.Body.TmdbId, seasons)
 	switch {
 	case errors.Is(err, requests.ErrDuplicate):
-		return CreateRequest409JSONResponse{ConflictJSONResponse(apiErr("duplicate", "That has already been requested."))}, nil
+		return CreateRequest409JSONResponse{ConflictJSONResponse(apiErr("duplicate", i18n.K("That has already been requested.")))}, nil
 	case errors.Is(err, requests.ErrAvailable):
-		return CreateRequest409JSONResponse{ConflictJSONResponse(apiErr("available", "That's already in the library."))}, nil
+		return CreateRequest409JSONResponse{ConflictJSONResponse(apiErr("available", i18n.K("That's already in the library.")))}, nil
 	case err != nil:
 		return CreateRequest400JSONResponse{BadRequestJSONResponse(apiErr("invalid", err.Error()))}, nil
 	}
@@ -252,7 +253,7 @@ func (h *Handlers) CancelRequest(ctx context.Context, req CancelRequestRequestOb
 	}
 	r, err := h.Requests.Get(ctx, req.RequestId)
 	if errors.Is(err, requests.ErrNotFound) {
-		return CancelRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "request not found"))}, nil
+		return CancelRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("request not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "cancelRequest", err)
 	}
@@ -278,7 +279,7 @@ func (h *Handlers) ApproveRequest(ctx context.Context, req ApproveRequestRequest
 	r, err := h.Requests.Approve(ctx, req.RequestId, s.User.ID, h.seerrUser(ctx))
 	switch {
 	case errors.Is(err, requests.ErrNotFound):
-		return ApproveRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "request not found"))}, nil
+		return ApproveRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("request not found")))}, nil
 	case errors.Is(err, requests.ErrDecided):
 		return ApproveRequest409JSONResponse{ConflictJSONResponse(apiErr("decided", err.Error()))}, nil
 	case err != nil:
@@ -302,7 +303,7 @@ func (h *Handlers) DeclineRequest(ctx context.Context, req DeclineRequestRequest
 	r, err := h.Requests.Decline(ctx, req.RequestId, s.User.ID, reason)
 	switch {
 	case errors.Is(err, requests.ErrNotFound):
-		return DeclineRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "request not found"))}, nil
+		return DeclineRequest404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("request not found")))}, nil
 	case errors.Is(err, requests.ErrDecided):
 		return DeclineRequest409JSONResponse{ConflictJSONResponse(apiErr("decided", err.Error()))}, nil
 	case err != nil:

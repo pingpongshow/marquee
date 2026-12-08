@@ -13,10 +13,11 @@ import (
 	"time"
 
 	"marquee/internal/db"
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrBackupNotFound = errors.New("backup not found")
+	ErrBackupNotFound = errors.New(i18n.K("backup not found"))
 	validBackupName   = regexp.MustCompile(`^[A-Za-z0-9._-]+\.db$`)
 )
 
@@ -149,8 +150,8 @@ func (b *Backups) StageRestore(name string) error {
 
 // Task is the daily backup-and-prune maintenance task.
 func (b *Backups) Task() Task {
-	return Task{ID: "backup", Name: "Back up database", Window: true,
-		Description: "Saves a copy of the database and removes old copies beyond the number to keep.",
+	return Task{ID: "backup", Name: i18n.K("Back up database"), Window: true,
+		Description: i18n.K("Saves a copy of the database and removes old copies beyond the number to keep."),
 		Run: func(ctx context.Context) (string, error) {
 			bk, err := b.Create(ctx, "scheduled")
 			if err != nil {

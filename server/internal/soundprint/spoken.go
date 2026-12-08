@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"marquee/internal/i18n"
 )
 
 // ---------- Spoken language (PLAY-19) ----------
@@ -208,7 +210,7 @@ func (s *Service) spokenPass(ctx context.Context, h Health) (string, error) {
 	if len(list) == 0 {
 		return "", nil
 	}
-	s.setPhase("Hearing which language audio tracks are in", len(list))
+	s.setPhase(i18n.K("Hearing which language audio tracks are in"), len(list))
 	start := time.Now()
 	found, unclear, unreadable, failed := 0, 0, 0, 0
 	firstErr := ""

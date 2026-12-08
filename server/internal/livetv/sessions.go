@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Idle is how long a live stream runs without anyone fetching it.
@@ -27,7 +29,7 @@ const Idle = 60 * time.Second
 // SegmentSeconds is the live HLS segment length.
 const SegmentSeconds = 4
 
-var ErrUnavailable = errors.New("the channel isn't available right now")
+var ErrUnavailable = errors.New(i18n.K("the channel isn't available right now"))
 
 // Sessions runs live streams: FFmpeg reads the channel and writes a sliding-window HLS
 // playlist, copying H.264 when the device can play it and transcoding otherwise.
@@ -60,6 +62,23 @@ const (
 	ReasonRecordingDone = "The recording this stream shared has ended: tune the channel again"
 	ReasonEnded         = "This stream has ended"
 )
+
+// goneText is a 410's reason in the context's language. "Stopped:" stays in English: players
+// look for it to tell a stop to show the viewer from one that tuning again gets past. Other
+// "Stopped:" reasons (a time limit's) are already in the viewer's language.
+func goneText(ctx context.Context, reason string) string {
+	switch reason {
+	case ReasonPreempted:
+		return "Stopped: " + i18n.T(ctx, "a recording needed the connection")
+	case ReasonMoved:
+		return i18n.T(ctx, "Moved to the recording's stream: tune the channel again")
+	case ReasonRecordingDone:
+		return i18n.T(ctx, "The recording this stream shared has ended: tune the channel again")
+	case ReasonEnded:
+		return i18n.T(ctx, "This stream has ended")
+	}
+	return reason
+}
 
 // Session is one viewer's live stream.
 type Session struct {
@@ -566,7 +585,7 @@ func (m *Sessions) Handler() http.Handler {
 			if reason == "" {
 				reason = ReasonEnded
 			}
-			http.Error(w, reason, http.StatusGone)
+			http.Error(w, goneText(r.Context(), reason), http.StatusGone)
 			return
 		}
 		s.mu.Lock()
@@ -580,7 +599,7 @@ func (m *Sessions) Handler() http.Handler {
 			if s.Shared {
 				reason = ReasonRecordingDone
 			}
-			http.Error(w, reason, http.StatusGone)
+			http.Error(w, goneText(r.Context(), reason), http.StatusGone)
 			return
 		}
 		path := filepath.Join(s.dir, file)

@@ -25,6 +25,8 @@ import (
 	"time"
 
 	"github.com/abadojack/whatlanggo"
+
+	"marquee/internal/i18n"
 )
 
 // Model names the reading in use: tracks read by another are read again.
@@ -113,7 +115,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		}
 	}
 	if len(pending) == 0 {
-		return "No subtitles to read", nil
+		return i18n.K("No subtitles to read"), nil
 	}
 	s.total.Store(int64(len(pending)))
 	s.done.Store(0)

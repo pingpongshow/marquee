@@ -19,15 +19,16 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
 var (
-	ErrNoMedia        = errors.New("this item has no playable file")
-	ErrUnavailable    = errors.New("the file for this item is unavailable")
-	ErrBusy           = errors.New("the server is already running its maximum number of transcodes")
-	ErrRemoteDisabled = errors.New("your account isn't allowed to stream away from home")
-	ErrNoSession      = errors.New("playback session not found")
+	ErrNoMedia        = errors.New(i18n.K("this item has no playable file"))
+	ErrUnavailable    = errors.New(i18n.K("the file for this item is unavailable"))
+	ErrBusy           = errors.New(i18n.K("the server is already running its maximum number of transcodes"))
+	ErrRemoteDisabled = errors.New(i18n.K("your account isn't allowed to stream away from home"))
+	ErrNoSession      = errors.New(i18n.K("playback session not found"))
 )
 
 // Request starts a session.
@@ -869,6 +870,7 @@ var langAliases = map[string]string{
 	"da": "dan", "fi": "fin", "pl": "pol", "cs": "cze", "ces": "cze", "el": "gre", "ell": "gre", "tr": "tur", "ar": "ara",
 	"he": "heb", "hi": "hin", "hu": "hun", "ro": "rum", "ron": "rum", "th": "tha", "vi": "vie", "id": "ind", "uk": "ukr",
 	"fa": "per", "fas": "per", "ms": "may", "msa": "may", "is": "ice", "isl": "ice", "sk": "slo", "slk": "slo",
+	"tl": "tgl", "fil": "tgl",
 }
 
 // SameLanguage reports whether two language tags name the same language (en, eng; fre, fra).
@@ -1176,6 +1178,18 @@ func (d Decision) String() string {
 		return "Direct Stream"
 	}
 	return fmt.Sprintf("Transcode %s %dp %d kbps", d.VideoCodec, d.Height, d.VideoKbps)
+}
+
+// StringIn is String in the context's language, for the info panel.
+func (d Decision) StringIn(ctx context.Context) string {
+	switch d.Method {
+	case DirectPlay:
+		return i18n.T(ctx, "Direct Play")
+	case DirectStream:
+		return i18n.T(ctx, "Direct Stream")
+	}
+	return i18n.T(ctx, "Transcode {codec} {height}p {bitrate} kbps", "codec", d.VideoCodec,
+		"height", strconv.Itoa(d.Height), "bitrate", strconv.Itoa(d.VideoKbps))
 }
 
 // codecTag reads a stream's container codec tag (hvc1, hev1, avc1…) from the stored ffprobe output.

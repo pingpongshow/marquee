@@ -5,20 +5,22 @@ import (
 	"errors"
 	"net/url"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Helpers for saving films and episodes into the library (package vodsave).
 
 // ErrNotSavable is a film or episode whose source isn't an Xtream Codes server (its films
 // are streams, not files).
-var ErrNotSavable = errors.New("only films and episodes from Xtream Codes sources can be saved")
+var ErrNotSavable = errors.New(i18n.K("only films and episodes from Xtream Codes sources can be saved"))
 
 // FileLink is the link a source's file ("{id}.{ext}") downloads from, and the user agent the
 // source asks for. The link holds the password: never store or log it (see Redact).
 func (s *Service) FileLink(sourceID string, episode bool, file string) (link, userAgent string, err error) {
 	src, ok := s.source(sourceID)
 	if !ok {
-		return "", "", errors.New("the source no longer exists")
+		return "", "", errors.New(i18n.K("the source no longer exists"))
 	}
 	if !src.Xtream() {
 		return "", "", ErrNotSavable
@@ -41,7 +43,7 @@ func (s *Service) Savable(sourceID string) bool {
 func (s *Service) CheckSource(ctx context.Context, sourceID string) error {
 	src, ok := s.source(sourceID)
 	if !ok || !src.Xtream() {
-		return errors.New("the source no longer exists")
+		return errors.New(i18n.K("the source no longer exists"))
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

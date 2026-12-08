@@ -45,15 +45,17 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 const libraryIdentifier = "com.plexapp.plugins.library"
 
 var (
 	// ErrUnreachable: Plex (or plex.tv) couldn't be reached; the sync waits for the next run.
-	ErrUnreachable = errors.New("Plex isn't reachable")
+	ErrUnreachable = errors.New(i18n.K("Plex isn't reachable"))
 	// ErrUnauthorized: Plex rejected the token.
-	ErrUnauthorized = errors.New("Plex rejected the token")
+	ErrUnauthorized = errors.New(i18n.K("Plex rejected the token"))
 )
 
 // limiter spaces requests at least every apart (shared by every client of a run).
@@ -414,7 +416,7 @@ func (c *client) switchHomeUser(ctx context.Context, token, uuid string) (string
 		return "", err
 	}
 	if out.AuthToken == "" {
-		return "", errors.New("plex.tv didn't return a token for the Home user")
+		return "", errors.New(i18n.K("plex.tv didn't return a token for the Home user"))
 	}
 	c.secrets.add(out.AuthToken)
 	return out.AuthToken, nil
@@ -435,7 +437,7 @@ func (c *client) serverToken(ctx context.Context, userToken, machineID string) (
 			return r.AccessToken, nil
 		}
 	}
-	return "", errors.New("this Plex server isn't shared with the user")
+	return "", errors.New(i18n.K("this Plex server isn't shared with the user"))
 }
 
 // sharedTokens returns the server tokens of users the server is shared with, by plex.tv

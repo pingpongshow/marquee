@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/livetv"
 	"marquee/internal/netclass"
 )
@@ -103,7 +104,7 @@ func (h *Handlers) ListLiveChannels(ctx context.Context, req ListLiveChannelsReq
 	out := make(ListLiveChannels200JSONResponse, len(list))
 	// As this device sees it: the stream it's watching itself doesn't make other channels
 	// unavailable, since changing channel gives that connection up.
-	avail := h.LiveTV.AvailabilityFor(s.User.ID, s.DeviceID)
+	avail := h.LiveTV.AvailabilityIn(ctx, s.User.ID, s.DeviceID)
 	for i, c := range list {
 		ok, why := avail(c)
 		out[i] = LiveChannel{Id: c.ID, Number: nz(c.Number), Name: c.Name, Group: nz(c.Group), Favorite: c.Favorite, Hidden: nz(c.Hidden),
@@ -147,7 +148,7 @@ func (h *Handlers) LiveGuide(ctx context.Context, req LiveGuideRequestObject) (L
 	}
 	from, to := req.Params.Start, req.Params.End
 	if !to.After(from) || to.Sub(from) > 24*time.Hour {
-		return LiveGuide400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "end must be after start and at most 24 hours later"))}, nil
+		return LiveGuide400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("end must be after start and at most 24 hours later")))}, nil
 	}
 	rows, err := h.LiveTV.Guide(ctx, s.User.ID, liveFilter(s, req.Params.Group, req.Params.Favorites, req.Params.Recent, req.Params.Hidden), from, to)
 	if err != nil {
@@ -170,7 +171,7 @@ func (h *Handlers) FavoriteLiveChannel(ctx context.Context, req FavoriteLiveChan
 		return FavoriteLiveChannel401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if err := h.LiveTV.SetFavorite(ctx, s.User.ID, req.ChannelId, true); errors.Is(err, livetv.ErrNotFound) {
-		return FavoriteLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "channel not found"))}, nil
+		return FavoriteLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("channel not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "favoriteChannel", err)
 	}
@@ -195,7 +196,7 @@ func (h *Handlers) HideLiveChannel(ctx context.Context, req HideLiveChannelReque
 	}
 	err := h.LiveTV.SetHidden(ctx, s.User.ID, req.ChannelId, true)
 	if errors.Is(err, livetv.ErrNotFound) {
-		return HideLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "channel not found"))}, nil
+		return HideLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("channel not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "hideChannel", err)
 	}
@@ -209,7 +210,7 @@ func (h *Handlers) UnhideLiveChannel(ctx context.Context, req UnhideLiveChannelR
 	}
 	err := h.LiveTV.SetHidden(ctx, s.User.ID, req.ChannelId, false)
 	if errors.Is(err, livetv.ErrNotFound) {
-		return UnhideLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "channel not found"))}, nil
+		return UnhideLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("channel not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "unhideChannel", err)
 	}
@@ -219,7 +220,7 @@ func (h *Handlers) UnhideLiveChannel(ctx context.Context, req UnhideLiveChannelR
 func (h *Handlers) LiveChannelLogo(ctx context.Context, req LiveChannelLogoRequestObject) (LiveChannelLogoResponseObject, error) {
 	b, ct, err := h.LiveTV.Logo(ctx, req.ChannelId)
 	if err != nil {
-		return LiveChannelLogo404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no logo"))}, nil
+		return LiveChannelLogo404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no logo")))}, nil
 	}
 	return logoResponse{LiveChannelLogo200ImageResponse{Body: bytes.NewReader(b), ContentType: ct, ContentLength: int64(len(b))}}, nil
 }
@@ -245,16 +246,16 @@ func (h *Handlers) PlayLiveChannel(ctx context.Context, req PlayLiveChannelReque
 	remote := ri.Class == netclass.Remote
 	u := s.User
 	if remote && !(u.IsAdmin || u.Restrictions.RemoteAllowed()) {
-		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", "Live TV is only available at home for this profile."))}, nil
+		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", i18n.K("Live TV is only available at home for this profile.")))}, nil
 	}
 	c, err := h.LiveTV.Channel(ctx, req.ChannelId)
 	if errors.Is(err, livetv.ErrNotFound) {
-		return PlayLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "channel not found"))}, nil
+		return PlayLiveChannel404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("channel not found")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "playLive", err)
 	}
 	if !liveOK(s) {
-		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(apiErr("not_allowed", "Live TV isn't available for this profile."))}, nil
+		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(apiErr("not_allowed", i18n.K("Live TV isn't available for this profile.")))}, nil
 	}
 	if e := h.timeLimitRefusal(ctx, u); e != nil {
 		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(*e)}, nil
@@ -269,7 +270,7 @@ func (h *Handlers) PlayLiveChannel(ctx context.Context, req PlayLiveChannelReque
 	ls, err := h.LiveTV.Tune(ctx, c, u.ID, o)
 	if err != nil {
 		if livetv.IsNoTuner(err) {
-			return PlayLiveChannel409JSONResponse(apiErr("no_tuner", err.Error())), nil
+			return PlayLiveChannel409JSONResponse(apiErr("no_tuner", livetv.Message(ctx, err))), nil
 		}
 		if errors.Is(err, livetv.ErrUnavailable) {
 			return PlayLiveChannel502JSONResponse{BadGatewayJSONResponse(apiErr("unavailable", err.Error()))}, nil

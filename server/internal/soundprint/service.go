@@ -9,14 +9,17 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrUnavailable = errors.New("Soundprint analysis isn't running")
-	ErrNotAnalyzed = errors.New("this hasn't had its Soundprint analysis yet")
+	ErrUnavailable = errors.New(i18n.K("Soundprint analysis isn't running"))
+	ErrNotAnalyzed = errors.New(i18n.K("this hasn't had its Soundprint analysis yet"))
 )
 
 // Service owns the index and the analysis task.
@@ -38,10 +41,12 @@ type Service struct {
 
 	mu      sync.Mutex
 	running bool
-	phase   string // what the run is doing ("" = analysing new tracks)
+	phase   string // what the run is doing ("" = analysing new tracks), English with {placeholders}
 	done    int
 	total   int
 	model   string
+	// phaseArgs fill phase's {placeholders} (name/value pairs).
+	phaseArgs []any
 
 	// What listeners do (coplays.go) and say elsewhere (community.go), loaded from the
 	// database and replaced whole when rebuilt.
@@ -79,7 +84,7 @@ func (s *Service) Status(ctx context.Context) Status {
 		FROM soundprint`).Scan(&st.Analyzed, &st.Failed, &st.Traits, &st.Languages)
 	st.SoundModel, st.Trial = s.ActiveModel(ctx), s.Trial(ctx)
 	s.mu.Lock()
-	st.Running, st.Progress, st.RunTotal, st.Phase = s.running, s.done, s.total, s.phase
+	st.Running, st.Progress, st.RunTotal, st.Phase = s.running, s.done, s.total, i18n.T(ctx, s.phase, s.phaseArgs...)
 	s.mu.Unlock()
 	return st
 }
@@ -94,10 +99,11 @@ func (s *Service) Progress() (int, int) {
 	return s.done, s.total
 }
 
-// setPhase starts a stage of the run over total tracks.
-func (s *Service) setPhase(phase string, total int) {
+// setPhase starts a stage of the run over total tracks. phase is English (marked with
+// i18n.K), its {placeholders} filled from kv.
+func (s *Service) setPhase(phase string, total int, kv ...any) {
 	s.mu.Lock()
-	s.phase, s.done, s.total = phase, 0, total
+	s.phase, s.phaseArgs, s.done, s.total = phase, kv, 0, total
 	s.mu.Unlock()
 }
 
@@ -118,7 +124,7 @@ type pending struct {
 // as a scheduled task.
 func (s *Service) Analyze(ctx context.Context) (string, error) {
 	if !s.Enabled() {
-		return "Soundprint analysis is turned off", nil
+		return i18n.K("Soundprint analysis is turned off"), nil
 	}
 	// The sidecar may still be starting; give it a few minutes.
 	h, err := s.Client.Health(ctx)
@@ -136,7 +142,7 @@ func (s *Service) Analyze(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	active := s.ActiveModel(ctx)
 	id := h.ModelID(active)
@@ -501,7 +507,7 @@ func (s *Service) RadioFromItem(ctx context.Context, itemID int64, title string,
 	if o.CoPlay == nil {
 		o.CoPlay = s.CoPlay
 	}
-	return Station{Title: title + " Radio", IDs: TrackIDs(s.Index.Flow(anchor, first, o))}, nil
+	return Station{Title: i18n.T(ctx, "{name} Radio", "name", title), IDs: TrackIDs(s.Index.Flow(anchor, first, o))}, nil
 }
 
 // CoPlay is how strongly two tracks are played together (0–1).
@@ -580,6 +586,21 @@ type Mix struct {
 	SeedIDs     []int64 // tracks from the listener's taste that shaped it
 	ID          string  // stable for the day: daily-1, discovery, rediscover, new, decade
 	Description string  // what it is, when not just its artists
+	// titleArgs, when set, fill the {placeholders} of titleKey, Title's English text.
+	titleKey  string
+	titleArgs []any
+}
+
+// inLanguage is the mix with its title and description in the language of ctx (mixes are
+// made and kept in English).
+func (m Mix) inLanguage(ctx context.Context) Mix {
+	if m.titleKey != "" {
+		m.Title = i18n.T(ctx, m.titleKey, m.titleArgs...)
+	} else {
+		m.Title = i18n.T(ctx, m.Title)
+	}
+	m.Description = i18n.T(ctx, m.Description)
+	return m
 }
 
 type mixCacheKey struct {
@@ -621,7 +642,11 @@ func (s *Service) DailyMixes(ctx context.Context, userID int64, scope string, ke
 	if m := s.timeMix(ctx, userID, scope, keep, now, mixes); m != nil {
 		mixes = append(append([]Mix{}, mixes...), *m)
 	}
-	return mixes
+	out := make([]Mix, len(mixes))
+	for i, m := range mixes {
+		out[i] = m.inLanguage(ctx)
+	}
+	return out
 }
 
 // mixJitter varies daily picks: enough to change most of a mix from day to day while the
@@ -773,7 +798,8 @@ func (s *Service) dailyMixes(ctx context.Context, userID int64, scope string, ke
 		o := Options{Keep: keep, Avoid: avoid, Rand: r, Jitter: mixJitter, Favour: favour, Arc: true,
 			Languages: LanguagesOf(members[i]), Affinity: addAffinity(nil, s.coplayWith(members[i]), mixCoplayAffinity)}
 		ts := s.pick(dayCentre(c, keepLiked, r), 25, 0, o, used)
-		mixes = append(mixes, Mix{Station: Station{Title: fmt.Sprintf("Daily Mix %d", i+1), IDs: TrackIDs(ts)}, ID: fmt.Sprintf("daily-%d", i+1)})
+		mixes = append(mixes, Mix{Station: Station{Title: fmt.Sprintf("Daily Mix %d", i+1), IDs: TrackIDs(ts)}, ID: fmt.Sprintf("daily-%d", i+1),
+			titleKey: i18n.K("Daily Mix {number}"), titleArgs: []any{"number", i + 1}})
 	}
 	mixes = append(mixes, s.historyMixes(ctx, userID, keep, keepLiked, avoid, favour, r, used)...)
 	var today []int64
@@ -880,8 +906,8 @@ func (s *Service) historyMixes(ctx context.Context, userID int64, keep Filter, l
 	}
 	disc.Affinity = addAffinity(nil, s.similarArtistBoost(lovedArtists(liked, artistPlays), 1, disc.Keep), discoverySimilarAffinity)
 	if ts := s.pick(taste, 25, 10, disc, used); len(ts) >= 10 {
-		out = append(out, Mix{Station: Station{Title: "Discovery Mix", IDs: TrackIDs(ts)}, ID: "discovery",
-			Description: "Tracks in your library you haven't played yet, close to what you love"})
+		out = append(out, Mix{Station: Station{Title: i18n.K("Discovery Mix"), IDs: TrackIDs(ts)}, ID: "discovery",
+			Description: i18n.K("Tracks in your library you haven't played yet, close to what you love")})
 	}
 
 	// Rediscover: favourites (the heart, 4+ stars, or played 3+ times) not played for six months.
@@ -914,8 +940,8 @@ func (s *Service) historyMixes(ctx context.Context, userID int64, keep Filter, l
 		}
 		old = spreadOut(free, 25, mixPerArtist)
 		used.add(old)
-		out = append(out, Mix{Station: Station{Title: "Rediscover", IDs: TrackIDs(arcOrder(old, Mean(old), true))}, ID: "rediscover",
-			Description: "Favourites you haven't played in a while"})
+		out = append(out, Mix{Station: Station{Title: i18n.K("Rediscover"), IDs: TrackIDs(arcOrder(old, Mean(old), true))}, ID: "rediscover",
+			Description: i18n.K("Favourites you haven't played in a while")})
 	}
 
 	// New Music: added in the last 60 days, near their taste.
@@ -934,8 +960,8 @@ func (s *Service) historyMixes(ctx context.Context, userID int64, keep Filter, l
 		o := Options{Keep: func(t *Track) bool { return allowed(t) && fresh[t.ItemID] }, Avoid: avoid, Rand: r, Jitter: mixJitter, Favour: favour,
 			Arc: true, Languages: langs}
 		if ts := s.pick(taste, 25, 10, o, used); len(ts) >= 10 {
-			out = append(out, Mix{Station: Station{Title: "New Music Mix", IDs: TrackIDs(ts)}, ID: "new",
-				Description: "Recently added music that fits your taste"})
+			out = append(out, Mix{Station: Station{Title: i18n.K("New Music Mix"), IDs: TrackIDs(ts)}, ID: "new",
+				Description: i18n.K("Recently added music that fits your taste")})
 		}
 	}
 
@@ -962,12 +988,13 @@ func (s *Service) historyMixes(ctx context.Context, userID int64, keep Filter, l
 			}
 		}
 		if ts := s.pick(Mean(inDecade), 25, 10, o, used); len(ts) >= 10 {
-			label := fmt.Sprintf("%ds", best%100)
+			decade := strconv.Itoa(best % 100)
 			if best < 1950 || best >= 2000 {
-				label = fmt.Sprintf("%ds", best)
+				decade = strconv.Itoa(best)
 			}
-			out = append(out, Mix{Station: Station{Title: label + " Mix", IDs: TrackIDs(ts)}, ID: "decade",
-				Description: "Your favourite decade, with more like it"})
+			out = append(out, Mix{Station: Station{Title: decade + "s Mix", IDs: TrackIDs(ts)}, ID: "decade",
+				Description: i18n.K("Your favourite decade, with more like it"),
+				titleKey:    i18n.K("{decade}s Mix"), titleArgs: []any{"decade", decade}})
 		}
 	}
 	return out
@@ -1033,10 +1060,10 @@ var daySlots = []struct {
 	id, title, desc string
 	from, to        int // hours, [from, to)
 }{
-	{"morning", "Your Morning Mix", "What you play in the mornings, with more like it", 5, 11},
-	{"afternoon", "Your Afternoon Mix", "What you play in the afternoons, with more like it", 11, 17},
-	{"evening", "Your Evening Mix", "What you play in the evenings, with more like it", 17, 22},
-	{"night", "Your Late Night Mix", "What you play late at night, with more like it", 22, 29},
+	{"morning", i18n.K("Your Morning Mix"), i18n.K("What you play in the mornings, with more like it"), 5, 11},
+	{"afternoon", i18n.K("Your Afternoon Mix"), i18n.K("What you play in the afternoons, with more like it"), 11, 17},
+	{"evening", i18n.K("Your Evening Mix"), i18n.K("What you play in the evenings, with more like it"), 17, 22},
+	{"night", i18n.K("Your Late Night Mix"), i18n.K("What you play late at night, with more like it"), 22, 29},
 }
 
 func slotOf(hour int) int {

@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"marquee/internal/i18n"
 	"marquee/internal/speedtest"
 	"strings"
+	"time"
 
 	"marquee/internal/ai"
 	"marquee/internal/appearance"
@@ -159,10 +161,16 @@ func requestInfo(ctx context.Context) RequestInfo {
 
 func apiErr(code, msg string) Error { return Error{Code: code, Message: msg} }
 
+// rateLimitedErr is the "rate_limited" error for too many failed sign-ins, in the caller's
+// language.
+func rateLimitedErr(ctx context.Context, rl *auth.RateLimitedError) Error {
+	return apiErr("rate_limited", i18n.T(ctx, "too many failed logins; retry in {wait}", "wait", rl.RetryAfter.Round(time.Second).String()))
+}
+
 var (
-	errUnauthorized = apiErr("unauthorized", "authentication required")
-	errForbidden    = apiErr("forbidden", "administrator access required")
-	errMuseOff      = apiErr("muse_off", "Muse is turned off on this server.")
+	errUnauthorized = apiErr("unauthorized", i18n.K("authentication required"))
+	errForbidden    = apiErr("forbidden", i18n.K("administrator access required"))
+	errMuseOff      = apiErr("muse_off", i18n.K("Muse is turned off on this server."))
 )
 
 // session returns the caller's session; ok=false means unauthenticated.
@@ -247,13 +255,13 @@ func (h *Handlers) CompleteSetup(ctx context.Context, req CompleteSetupRequestOb
 	username := strings.TrimSpace(b.Username)
 	switch {
 	case name == "" || len(name) > 64:
-		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "server name must be 1–64 characters"))}, nil
+		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("server name must be 1–64 characters")))}, nil
 	case username == "" || len(username) > 64:
-		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "username must be 1–64 characters"))}, nil
+		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("username must be 1–64 characters")))}, nil
 	case len(b.Password) < 8:
-		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "password must be at least 8 characters"))}, nil
+		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("password must be at least 8 characters")))}, nil
 	case !validDevice(b.Device):
-		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "device clientId and name are required"))}, nil
+		return CompleteSetup400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("device clientId and name are required")))}, nil
 	}
 
 	// The user-count check and insert share one IMMEDIATE transaction so two concurrent
@@ -268,7 +276,7 @@ func (h *Handlers) CompleteSetup(ctx context.Context, req CompleteSetupRequestOb
 		return nil, internal(ctx, "setup", err)
 	}
 	if n > 0 {
-		return CompleteSetup409JSONResponse{ConflictJSONResponse(apiErr("setup_complete", "setup has already been completed"))}, nil
+		return CompleteSetup409JSONResponse{ConflictJSONResponse(apiErr("setup_complete", i18n.K("setup has already been completed")))}, nil
 	}
 	u, err := h.Auth.CreateUser(ctx, tx, username, username, b.Password, true)
 	if err != nil {
@@ -294,14 +302,14 @@ func (h *Handlers) CompleteSetup(ctx context.Context, req CompleteSetupRequestOb
 func (h *Handlers) Login(ctx context.Context, req LoginRequestObject) (LoginResponseObject, error) {
 	b := req.Body
 	if !validDevice(b.Device) {
-		return Login401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", "device clientId and name are required"))}, nil
+		return Login401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", i18n.K("device clientId and name are required")))}, nil
 	}
 	ip := requestInfo(ctx).ClientIP
 	u, err := h.Auth.Authenticate(ctx, ip, strings.TrimSpace(b.Username), b.Password)
 	var rl *auth.RateLimitedError
 	switch {
 	case errors.As(err, &rl):
-		return Login429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", rl.Error()))}, nil
+		return Login429JSONResponse{TooManyRequestsJSONResponse(rateLimitedErr(ctx, rl))}, nil
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		slog.WarnContext(ctx, "failed login", "username", b.Username, "ip", ip)
 		return Login401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_credentials", err.Error()))}, nil
@@ -316,7 +324,7 @@ func (h *Handlers) Login(ctx context.Context, req LoginRequestObject) (LoginResp
 			return Login401JSONResponse{UnauthorizedJSONResponse(apiErr("totp_required", err.Error()))}, nil
 		}
 		if errors.As(err, &rl) {
-			return Login429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", rl.Error()))}, nil
+			return Login429JSONResponse{TooManyRequestsJSONResponse(rateLimitedErr(ctx, rl))}, nil
 		}
 		slog.WarnContext(ctx, "wrong two-factor code", "username", b.Username, "ip", ip)
 		return Login401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_totp", err.Error()))}, nil
@@ -379,11 +387,11 @@ func (h *Handlers) ListSignInProfiles(ctx context.Context, _ ListSignInProfilesR
 
 func (h *Handlers) PinLogin(ctx context.Context, req PinLoginRequestObject) (PinLoginResponseObject, error) {
 	if !h.pinSignInAllowed(ctx) {
-		return PinLogin403JSONResponse{ForbiddenJSONResponse(apiErr("pin_disabled", "PIN sign-in isn't allowed from this network; use your password"))}, nil
+		return PinLogin403JSONResponse{ForbiddenJSONResponse(apiErr("pin_disabled", i18n.K("PIN sign-in isn't allowed from this network; use your password")))}, nil
 	}
 	b := req.Body
 	if !validDevice(b.Device) {
-		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", "device clientId and name are required"))}, nil
+		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", i18n.K("device clientId and name are required")))}, nil
 	}
 	pin := ""
 	set(&pin, b.Pin)
@@ -399,12 +407,12 @@ func (h *Handlers) PinLogin(ctx context.Context, req PinLoginRequestObject) (Pin
 	var rl *auth.RateLimitedError
 	switch {
 	case errors.As(err, &rl):
-		return PinLogin429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", rl.Error()))}, nil
+		return PinLogin429JSONResponse{TooManyRequestsJSONResponse(rateLimitedErr(ctx, rl))}, nil
 	case errors.Is(err, auth.ErrWrongPIN):
 		slog.WarnContext(ctx, "wrong PIN", "user", b.UserId, "ip", ip)
-		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("wrong_pin", "incorrect PIN"))}, nil
+		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("wrong_pin", i18n.K("incorrect PIN")))}, nil
 	case err == nil && u.Restrictions.Friend:
-		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("password_required", "sign in with your username and password"))}, nil
+		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("password_required", i18n.K("sign in with your username and password")))}, nil
 	case err == nil && pinBlockedBy2FA(ctx, u):
 		return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("password_required", errPinNeeds2FA))}, nil
 	case errors.Is(err, auth.ErrPasswordRequired):
@@ -418,9 +426,9 @@ func (h *Handlers) PinLogin(ctx context.Context, req PinLoginRequestObject) (Pin
 		u, err = h.Auth.Authenticate(ctx, ip, target.Username, *b.Password)
 		switch {
 		case errors.As(err, &rl):
-			return PinLogin429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", rl.Error()))}, nil
+			return PinLogin429JSONResponse{TooManyRequestsJSONResponse(rateLimitedErr(ctx, rl))}, nil
 		case errors.Is(err, auth.ErrInvalidCredentials):
-			return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_credentials", "incorrect password"))}, nil
+			return PinLogin401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_credentials", i18n.K("incorrect password")))}, nil
 		case err != nil:
 			return nil, internal(ctx, "pinLogin", err)
 		}
@@ -442,7 +450,7 @@ func (h *Handlers) PinLogin(ctx context.Context, req PinLoginRequestObject) (Pin
 	return PinLogin200JSONResponse{Token: token, User: toAPIUser(u)}, nil
 }
 
-const errPinNeeds2FA = "This account uses two-factor sign-in: away from home, sign in with its password and authenticator code."
+var errPinNeeds2FA = i18n.K("This account uses two-factor sign-in: away from home, sign in with its password and authenticator code.")
 
 // pinBlockedBy2FA: a PIN alone mustn't open a two-factor account from outside the home (D75).
 func pinBlockedBy2FA(ctx context.Context, u auth.User) bool {

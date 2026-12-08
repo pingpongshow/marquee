@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+
+	"marquee/internal/i18n"
 )
 
 // RefreshStale re-fetches metadata that is likely out of date (ADM-2): shows with recently
@@ -12,7 +14,7 @@ import (
 // stay locked. At most 150 shows and 100 movies per run, oldest first.
 func (s *Service) RefreshStale(ctx context.Context) (string, error) {
 	if _, err := s.tmdb(""); err != nil {
-		return "TMDB isn't set up", nil
+		return i18n.K("TMDB isn't set up"), nil
 	}
 	ids := func(q string) ([]int64, error) {
 		rows, err := s.DB.QueryContext(ctx, q)

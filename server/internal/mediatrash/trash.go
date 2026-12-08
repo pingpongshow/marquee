@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/scanner"
 )
@@ -25,14 +26,29 @@ import (
 const dateLayout = "2006-01-02"
 
 var (
-	ErrNotFound = errors.New("file not found")
-	ErrNoItem   = errors.New("item not found")
+	ErrNotFound = errors.New(i18n.K("file not found"))
+	ErrNoItem   = errors.New(i18n.K("item not found"))
 )
 
-// MoveError says why a file couldn't be moved to the trash.
-type MoveError struct{ Msg string }
+// MoveError says why a file couldn't be moved to the trash. Msg is the English message;
+// show it with Text.
+type MoveError struct {
+	Msg string
+	// Key and Args, when set, are Msg's English text with {placeholders} and their values
+	// (name/value pairs), so it can be shown in another language.
+	Key  string
+	Args []any
+}
 
 func (e *MoveError) Error() string { return e.Msg }
+
+// Text is the message in the language of ctx (USER-24).
+func (e *MoveError) Text(ctx context.Context) string {
+	if e.Key != "" {
+		return i18n.T(ctx, e.Key, e.Args...)
+	}
+	return i18n.T(ctx, e.Msg)
+}
 
 // Service deletes files to the trash and empties it.
 type Service struct {
@@ -80,14 +96,14 @@ func (s *Service) DeleteItem(ctx context.Context, itemID int64, by string) (int,
 		return 0, err
 	}
 	if typ == "collection" {
-		return 0, &MoveError{"A collection has no files of its own: delete the collection instead, and its titles stay in the library"}
+		return 0, &MoveError{Msg: i18n.K("A collection has no files of its own: delete the collection instead, and its titles stay in the library")}
 	}
 	ids, err := s.itemFiles(ctx, itemID)
 	if err != nil {
 		return 0, err
 	}
 	if len(ids) == 0 {
-		return 0, &MoveError{"It has no media files to delete"}
+		return 0, &MoveError{Msg: i18n.K("It has no media files to delete")}
 	}
 	var done []moved
 	undo := func() {
@@ -177,7 +193,7 @@ func (s *Service) Stash(ctx context.Context, fileID int64, why string) (to strin
 	}
 	rel, err := filepath.Rel(root, path)
 	if err != nil || strings.HasPrefix(rel, "..") {
-		return "", func() {}, &MoveError{"The file isn't inside its library folder"}
+		return "", func() {}, &MoveError{Msg: i18n.K("The file isn't inside its library folder")}
 	}
 	to = free(filepath.Join(root, library.TrashDir, s.now().Format(dateLayout), rel))
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
@@ -222,7 +238,7 @@ func (s *Service) move(ctx context.Context, fileID int64) (moved, error) {
 	}
 	if _, err := os.Lstat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return m, &MoveError{"The file isn't on disk any more, so there's nothing to move to the trash"}
+			return m, &MoveError{Msg: i18n.K("The file isn't on disk any more, so there's nothing to move to the trash")}
 		}
 		return m, moveError(err)
 	}
@@ -237,7 +253,7 @@ func (s *Service) move(ctx context.Context, fileID int64) (moved, error) {
 		rel, err := filepath.Rel(root, from)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			m.undo()
-			return m, &MoveError{"The file isn't inside its library folder"}
+			return m, &MoveError{Msg: i18n.K("The file isn't inside its library folder")}
 		}
 		to := free(filepath.Join(day, rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
@@ -294,7 +310,7 @@ func (s *Service) rootFor(ctx context.Context, libID int64, path string) (string
 		}
 	}
 	if best == "" {
-		return "", &MoveError{"The file isn't inside one of its library's folders"}
+		return "", &MoveError{Msg: i18n.K("The file isn't inside one of its library's folders")}
 	}
 	return best, nil
 }
@@ -395,13 +411,14 @@ func free(p string) string {
 func moveError(err error) error {
 	switch {
 	case errors.Is(err, syscall.EROFS):
-		return &MoveError{"Marquee can't write to this folder; the media mount is read-only"}
+		return &MoveError{Msg: i18n.K("Marquee can't write to this folder; the media mount is read-only")}
 	case errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
-		return &MoveError{"Marquee can't write to this folder; check the media mount isn't read-only and the folder's permissions"}
+		return &MoveError{Msg: i18n.K("Marquee can't write to this folder; check the media mount isn't read-only and the folder's permissions")}
 	case errors.Is(err, syscall.EXDEV):
-		return &MoveError{"Marquee can't move the file to the trash: the folder is on a different filesystem from its library folder"}
+		return &MoveError{Msg: i18n.K("Marquee can't move the file to the trash: the folder is on a different filesystem from its library folder")}
 	}
-	return &MoveError{"Marquee couldn't move the file to the trash: " + err.Error()}
+	text := i18n.K("Marquee couldn't move the file to the trash: {error}")
+	return &MoveError{Msg: i18n.T(i18n.For("en"), text, "error", err.Error()), Key: text, Args: []any{"error", err.Error()}}
 }
 
 // Empty permanently deletes everything in the media trash folders (.marquee-trash in each
@@ -472,7 +489,7 @@ func (s *Service) Empty(ctx context.Context) (string, error) {
 	}
 	msg := fmt.Sprintf("Freed %s (%d file%s)", humanBytes(freed), removed, plural(removed))
 	if removed == 0 {
-		msg = "The media trash was empty"
+		msg = i18n.K("The media trash was empty")
 	}
 	if skipped > 0 {
 		msg += fmt.Sprintf("; %d file%s being played kept for next time", skipped, plural(skipped))

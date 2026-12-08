@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"marquee/internal/i18n"
 	"marquee/internal/plex"
 )
 
@@ -29,7 +30,7 @@ func (h *Handlers) plexStatus(ctx context.Context) (PlexImportStatus, error) {
 			Done  int    `json:"done"`
 			Step  string `json:"step"`
 			Total int    `json:"total"`
-		}{Done: prog.Done, Step: prog.Step, Total: prog.Total}
+		}{Done: prog.Done, Step: i18n.T(ctx, prog.Step), Total: prog.Total}
 	}
 	rep, err := h.Plex.LastReport(ctx)
 	if err != nil {
@@ -84,7 +85,7 @@ func (h *Handlers) PreviewPlexImport(ctx context.Context, req PreviewPlexImportR
 	}
 	pv, err := h.Plex.Preview(ctx, mappings)
 	if errors.Is(err, plex.ErrNoDatabase) {
-		return PreviewPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("no_plex", "no Plex database found; mount your Plex data folder at /plex"))}, nil
+		return PreviewPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("no_plex", i18n.K("no Plex database found; mount your Plex data folder at /plex")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "plexPreview", err)
@@ -120,7 +121,7 @@ func (h *Handlers) StartPlexImport(ctx context.Context, req StartPlexImportReque
 	}
 	b := req.Body
 	if len(b.PathMappings) == 0 {
-		return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "at least one folder mapping is required"))}, nil
+		return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("at least one folder mapping is required")))}, nil
 	}
 	opts := plex.Options{Mappings: toPlexMappings(b.PathMappings), Matches: true, WatchState: true, History: true,
 		Playlists: true, Markers: true, Artwork: true}
@@ -138,13 +139,13 @@ func (h *Handlers) StartPlexImport(ctx context.Context, req StartPlexImportReque
 		set(&c.Username, a.Username)
 		set(&c.MergeInto, a.MergeInto)
 		if c.Action == "merge" && c.MergeInto == 0 {
-			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "choose which account to merge into"))}, nil
+			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("choose which account to merge into")))}, nil
 		}
 		if c.Action == "link" && c.UserID == 0 {
-			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "choose a Marquee user to link each account to"))}, nil
+			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("choose a Marquee user to link each account to")))}, nil
 		}
 		if c.Action == "create" && c.Username == "" {
-			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "new users need a username"))}, nil
+			return StartPlexImport400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("new users need a username")))}, nil
 		}
 		opts.Accounts = append(opts.Accounts, c)
 	}

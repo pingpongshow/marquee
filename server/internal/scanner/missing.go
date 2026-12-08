@@ -11,12 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 )
 
 // ErrNoReachableFolder is returned by RemoveMissing when none of the library's folders can
 // be read: nothing can be told missing there, so nothing is removed.
-var ErrNoReachableFolder = errors.New("none of the library's folders can be reached, so nothing was removed")
+var ErrNoReachableFolder = errors.New(i18n.K("none of the library's folders can be reached, so nothing was removed"))
 
 // timeLayout matches the timestamps SQLite writes (strftime('%Y-%m-%dT%H:%M:%fZ')), so
 // they compare as strings.

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/library"
 	"marquee/internal/livetv"
@@ -85,11 +86,12 @@ func (h *Handlers) visibleRecordings(ctx context.Context, list []livetv.Recordin
 // onlyMine reports whether a list asks for the caller's own recordings or series only.
 func onlyMine[T ~string](owner *T) bool { return owner != nil && *owner == "me" }
 
-func toAPIRecording(x livetv.Recording) Recording {
+func toAPIRecording(ctx context.Context, x livetv.Recording) Recording {
+	// A failed recording's reason is kept in English; the fixed ones are translated here.
 	status := RecordingStatus(x.Status)
 	return Recording{Id: x.ID, ChannelId: x.ChannelID, ChannelName: x.ChannelName, Start: x.Start, End: x.Stop, Title: x.Title,
 		Subtitle: nz(x.Subtitle), Description: nz(x.Description), Episode: nz(x.Episode), Category: nz(x.Category), ImageUrl: nz(x.Image),
-		Status: status, Series: x.RuleID != nil, RuleId: x.RuleID, Error: nz(x.Error), SizeBytes: nz(x.Size), ItemId: x.ItemID, UserId: &x.UserID,
+		Status: status, Series: x.RuleID != nil, RuleId: x.RuleID, Error: nz(i18n.T(ctx, x.Error)), SizeBytes: nz(x.Size), ItemId: x.ItemID, UserId: &x.UserID,
 		OwnerName: nz(x.OwnerName), Rating: nz(x.Rating), StoppedEarly: nz(x.StoppedEarly)}
 }
 
@@ -120,7 +122,7 @@ func (h *Handlers) ListRecordings(ctx context.Context, req ListRecordingsRequest
 		if mine && x.UserID != s.User.ID {
 			continue
 		}
-		r := toAPIRecording(x)
+		r := toAPIRecording(ctx, x)
 		r.CanDelete = ptr(canManage(s, x.UserID))
 		if x.Status == livetv.StatusCompleted && x.ItemID != nil {
 			// Recordings aren't in Home's Continue Watching: the list shows where to resume.
@@ -162,7 +164,7 @@ func (h *Handlers) ScheduleRecording(ctx context.Context, req ScheduleRecordingR
 	}
 	var out ScheduleRecording201JSONResponse
 	if rec != nil {
-		r := toAPIRecording(*rec)
+		r := toAPIRecording(ctx, *rec)
 		r.CanDelete = ptr(canManage(s, rec.UserID))
 		out.Recording = &r
 	}
@@ -191,7 +193,7 @@ func (h *Handlers) CancelRecording(ctx context.Context, req CancelRecordingReque
 	}
 	deleteFile := req.Params.DeleteFile != nil && *req.Params.DeleteFile
 	if !canManage(s, x.UserID) {
-		return CancelRecording403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "only an admin or whoever scheduled it can cancel or delete a recording"))}, nil
+		return CancelRecording403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("only an admin or whoever scheduled it can cancel or delete a recording")))}, nil
 	}
 	if err := h.DVR.Cancel(ctx, x.ID, deleteFile); err != nil {
 		return nil, internal(ctx, "cancelRecording", err)
@@ -215,13 +217,13 @@ func (h *Handlers) StopRecording(ctx context.Context, req StopRecordingRequestOb
 		return nil, internal(ctx, "stopRecording", err)
 	}
 	if !canManage(s, x.UserID) {
-		return StopRecording403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "only an admin or whoever scheduled it can stop a recording"))}, nil
+		return StopRecording403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("only an admin or whoever scheduled it can stop a recording")))}, nil
 	}
 	keep := req.Body == nil || req.Body.Keep == nil || *req.Body.Keep
 	// Filing a long recording takes a while; it carries on if the caller goes away.
 	err = h.DVR.Stop(context.WithoutCancel(ctx), x.ID, keep)
 	if errors.Is(err, livetv.ErrNotRecording) {
-		return StopRecording409JSONResponse(apiErr("not_recording", "It isn't recording now.")), nil
+		return StopRecording409JSONResponse(apiErr("not_recording", i18n.K("It isn't recording now."))), nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "stopRecording", err)
@@ -264,13 +266,13 @@ func (h *Handlers) DeleteRecordingRule(ctx context.Context, req DeleteRecordingR
 	}
 	owner, err := h.DVR.RuleOwner(ctx, req.RuleId)
 	if err == nil && !canManage(s, owner) {
-		return DeleteRecordingRule403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "only an admin or whoever made it can stop a series"))}, nil
+		return DeleteRecordingRule403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("only an admin or whoever made it can stop a series")))}, nil
 	}
 	if err == nil {
 		err = h.DVR.DeleteRule(ctx, req.RuleId)
 	}
 	if errors.Is(err, livetv.ErrRecordingNotFound) {
-		return DeleteRecordingRule404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "series not found"))}, nil
+		return DeleteRecordingRule404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("series not found")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "deleteRecordingRule", err)

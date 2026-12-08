@@ -18,15 +18,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Two-factor sign-in (TOTP, RFC 6238): 6 digits, 30 s steps, one step of clock drift allowed.
 
 var (
-	ErrTOTPRequired = errors.New("enter the code from your authenticator app")
-	ErrTOTPInvalid  = errors.New("that code isn't right")
-	ErrTOTPNotSetUp = errors.New("start two-factor setup first")
-	ErrTOTPEnabled  = errors.New("two-factor sign-in is already on")
+	ErrTOTPRequired = errors.New(i18n.K("enter the code from your authenticator app"))
+	ErrTOTPInvalid  = errors.New(i18n.K("that code isn't right"))
+	ErrTOTPNotSetUp = errors.New(i18n.K("start two-factor setup first"))
+	ErrTOTPEnabled  = errors.New(i18n.K("two-factor sign-in is already on"))
 )
 
 const totpStep = 30

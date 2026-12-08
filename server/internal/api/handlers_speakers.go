@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/netclass"
 	"marquee/internal/speakers"
@@ -12,7 +13,7 @@ import (
 // Sonos rooms (MUSIC-26): the server plays to them itself, so these only ever tell it what to
 // do. They're home speakers: signed in and at home only.
 
-var errSpeakersAway = apiErr("forbidden", "Sonos rooms are only available at home")
+var errSpeakersAway = apiErr("forbidden", i18n.K("Sonos rooms are only available at home"))
 
 // speakersAway reports a request from outside the home.
 func speakersAway(ctx context.Context) bool { return requestInfo(ctx).Class == netclass.Remote }
@@ -168,13 +169,13 @@ func (h *Handlers) PlayOnSpeaker(ctx context.Context, req PlayOnSpeakerRequestOb
 	}
 	switch {
 	case len(b.ItemIds) == 0:
-		return bad("play needs itemIds")
+		return bad(i18n.K("play needs itemIds"))
 	case len(b.ItemIds) > speakers.MaxQueue:
-		return bad("play takes at most 2,000 items")
+		return bad(i18n.K("play takes at most 2,000 items"))
 	case index < 0 || index >= len(b.ItemIds):
-		return bad("index is outside itemIds")
+		return bad(i18n.K("index is outside itemIds"))
 	case startMS < 0:
-		return bad("startMs cannot be negative")
+		return bad(i18n.K("startMs cannot be negative"))
 	}
 	if h.Speakers == nil {
 		return PlayOnSpeaker404JSONResponse{NotFoundJSONResponse(errNoSpeaker)}, nil
@@ -188,7 +189,7 @@ func (h *Handlers) PlayOnSpeaker(ctx context.Context, req PlayOnSpeakerRequestOb
 	case errors.Is(err, speakers.ErrNotFound):
 		return PlayOnSpeaker404JSONResponse{NotFoundJSONResponse(errNoSpeaker)}, nil
 	case errors.Is(err, speakers.ErrNothingToPlay):
-		return PlayOnSpeaker404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "none of these can be played"))}, nil
+		return PlayOnSpeaker404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("none of these can be played")))}, nil
 	case err != nil:
 		return PlayOnSpeaker503JSONResponse{ServiceUnavailableJSONResponse(apiErr("unavailable", err.Error()))}, nil
 	}
@@ -218,7 +219,7 @@ func (h *Handlers) AddToSpeakerQueue(ctx context.Context, req AddToSpeakerQueueR
 		return nil, internal(ctx, "addToSpeakerQueue", err)
 	}
 	if len(tracks) == 0 {
-		return AddToSpeakerQueue404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "none of these can be played"))}, nil
+		return AddToSpeakerQueue404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("none of these can be played")))}, nil
 	}
 	st, err := h.Speakers.Add(ctx, req.SpeakerId, tracks)
 	switch {
@@ -245,13 +246,13 @@ func (h *Handlers) ControlSpeaker(ctx context.Context, req ControlSpeakerRequest
 		return ControlSpeaker400JSONResponse{BadRequestJSONResponse(apiErr("bad_request", msg))}, nil
 	}
 	if !b.Action.Valid() {
-		return bad("unknown action")
+		return bad(i18n.K("unknown action"))
 	}
 	if b.Action == ControlSpeakerJSONBodyActionSeek && (b.PositionMs == nil || *b.PositionMs < 0) {
-		return bad("seek needs positionMs")
+		return bad(i18n.K("seek needs positionMs"))
 	}
 	if b.Action == ControlSpeakerJSONBodyActionSetVolume && (b.Volume == nil || *b.Volume < 0 || *b.Volume > 100) {
-		return bad("setVolume needs a volume from 0 to 100")
+		return bad(i18n.K("setVolume needs a volume from 0 to 100"))
 	}
 	if h.Speakers == nil {
 		return ControlSpeaker404JSONResponse{NotFoundJSONResponse(errNoSpeaker)}, nil

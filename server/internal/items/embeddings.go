@@ -15,11 +15,12 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/origins"
 )
 
 // ErrEmbedderUnavailable means the sidecar that embeds text isn't reachable.
-var ErrEmbedderUnavailable = errors.New("the analysis service isn't running")
+var ErrEmbedderUnavailable = errors.New(i18n.K("the analysis service isn't running"))
 
 // TextEmbedder embeds text with the Soundprint sidecar's text model (soundprint.Client.EmbedDocs).
 // kind is "doc" for descriptions and "query" for prompts. An empty texts list only
@@ -288,7 +289,7 @@ func (e *Embedder) Run(ctx context.Context) (string, error) {
 	model, _, err := e.Client.EmbedDocs(ctx, nil, "doc")
 	if err != nil {
 		// Not a failure: servers without the sidecar simply don't get Muse for movies.
-		return "The analysis service isn't running; Muse for movies and recommendations wait for it", nil
+		return i18n.K("The analysis service isn't running; Muse for movies and recommendations wait for it"), nil
 	}
 	defer e.setProgress(0, 0)
 	start := time.Now()

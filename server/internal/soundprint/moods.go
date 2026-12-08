@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // Moods (MUSIC-18). A mood was a single phrase put to CLAP ("chill music"), which knows how
@@ -215,7 +217,9 @@ func (s *Service) MoodRadio(ctx context.Context, name string, o Options) (Statio
 			return fit[t.ItemID] >= moodOffFit && (inner == nil || inner(t))
 		}
 	}
-	return Station{Title: upperFirst(strings.TrimSpace(name)) + " Radio", IDs: TrackIDs(s.Index.Flow(anchor, nil, o))}, nil
+	// The mood's name as the apps show it (Chill, Melancholy…), in the person's language.
+	mood := i18n.T(ctx, upperFirst(strings.TrimSpace(name)))
+	return Station{Title: i18n.T(ctx, "{name} Radio", "name", mood), IDs: TrackIDs(s.Index.Flow(anchor, nil, o))}, nil
 }
 
 func upperFirst(s string) string {

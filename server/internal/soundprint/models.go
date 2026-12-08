@@ -10,6 +10,8 @@ import (
 	"math/rand/v2"
 	"sort"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Sound models (MUSIC-1). The general model knows all kinds of sound; the music model was
@@ -30,7 +32,7 @@ const activeKey = "soundprint_model"
 const trialKey = "soundprint_trial"
 
 // ErrNoTrial is a switch asked for before a model has been tried on the whole library.
-var ErrNoTrial = errors.New("no other sound model has finished its trial")
+var ErrNoTrial = errors.New(i18n.K("no other sound model has finished its trial"))
 
 // ActiveModel is the sound model the index's embeddings come from.
 func (s *Service) ActiveModel(ctx context.Context) string {
@@ -125,7 +127,7 @@ func (s *Service) trialPass(ctx context.Context, h Health) (string, error) {
 	rows.Close()
 	tried := 0
 	if len(todo) > 0 {
-		s.setPhase("Trying the "+want+" sound model", len(todo))
+		s.setPhase(i18n.K("Trying the {model} sound model"), len(todo), "model", want)
 		const batch = 32
 		for i := 0; i < len(todo); i += batch {
 			if ctx.Err() != nil {

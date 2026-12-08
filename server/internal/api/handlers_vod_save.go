@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/settings"
 	"marquee/internal/vodsave"
@@ -15,7 +16,7 @@ import (
 // Saving films and episodes on demand into the library (admins, and users allowed VOD
 // downloads; the queue and upgrades are for admins).
 
-var errVodSaveUnavailable = apiErr("unavailable", "Saving to the library isn't available on this server.")
+var errVodSaveUnavailable = apiErr("unavailable", i18n.K("Saving to the library isn't available on this server."))
 
 // vodSaveAdmin reports whether the caller is signed in and an administrator, and whether
 // saving is available.
@@ -36,7 +37,7 @@ func (h *Handlers) canSaveVod(ctx context.Context) (authed, allowed, admin, avai
 }
 
 // errUpgradeAdmin: replacing the library's copy is for admins.
-var errUpgradeAdmin = apiErr("forbidden", "Only an admin can replace the library's copy.")
+var errUpgradeAdmin = apiErr("forbidden", i18n.K("Only an admin can replace the library's copy."))
 
 func toAPIVodSaveSettings(v settings.VODSave) *VodSaveSettings {
 	return &VodSaveSettings{
@@ -171,36 +172,53 @@ func cleanFolder(p string) string {
 	return filepath.Clean(p)
 }
 
+// saveFolderText is what checkSaveFolder says of a folder that doesn't exist, isn't a folder,
+// or can't be written in, by its kind ("" for a save destination, by its name).
+var saveFolderText = map[string][3]string{
+	"recordings": {i18n.K("the recordings folder {folder} doesn't exist (as the server sees it)"),
+		i18n.K("the recordings folder {folder} isn't a folder"), i18n.K("the server can't write in the recordings folder {folder}")},
+	"movies": {i18n.K("the movies folder {folder} doesn't exist (as the server sees it)"),
+		i18n.K("the movies folder {folder} isn't a folder"), i18n.K("the server can't write in the movies folder {folder}")},
+	"shows": {i18n.K("the shows folder {folder} doesn't exist (as the server sees it)"),
+		i18n.K("the shows folder {folder} isn't a folder"), i18n.K("the server can't write in the shows folder {folder}")},
+	"": {i18n.K("the {name} folder {folder} doesn't exist (as the server sees it)"),
+		i18n.K("the {name} folder {folder} isn't a folder"), i18n.K("the server can't write in the {name} folder {folder}")},
+}
+
 // checkSaveFolder is a folder to save to that exists and the server can write in.
 func checkSaveFolder(kind, dir string) error {
+	text, ok := saveFolderText[kind]
+	if !ok {
+		text = saveFolderText[""]
+	}
 	st, err := os.Stat(dir)
 	switch {
 	case err != nil:
-		return &settings.ValidationError{Msg: "the " + kind + " folder " + dir + " doesn't exist (as the server sees it)"}
+		return invalidInput(text[0], "name", kind, "folder", dir)
 	case !st.IsDir():
-		return &settings.ValidationError{Msg: "the " + kind + " folder " + dir + " isn't a folder"}
+		return invalidInput(text[1], "name", kind, "folder", dir)
 	}
 	f, err := os.CreateTemp(dir, ".marquee-write-check-*")
 	if err != nil {
-		return &settings.ValidationError{Msg: "the server can't write in the " + kind + " folder " + dir}
+		return invalidInput(text[2], "name", kind, "folder", dir)
 	}
 	f.Close()
 	os.Remove(f.Name())
 	return nil
 }
 
-func toAPIVodSaveState(st vodsave.ItemState) *VodSaveState {
+func toAPIVodSaveState(ctx context.Context, st vodsave.ItemState) *VodSaveState {
 	if st.ID == 0 {
 		return nil
 	}
-	return &VodSaveState{Id: st.ID, State: VodSaveStateName(st.State), Progress: float32(st.Progress), Verified: st.Verified, Error: nz(st.Error)}
+	return &VodSaveState{Id: st.ID, State: VodSaveStateName(st.State), Progress: float32(st.Progress), Verified: st.Verified, Error: nz(i18n.T(ctx, st.Error))}
 }
 
-func toAPIVodSave(v vodsave.Save) VodSave {
+func toAPIVodSave(ctx context.Context, v vodsave.Save) VodSave {
 	out := VodSave{Id: v.ID, SourceId: v.SourceID, SourceName: nz(v.SourceName), Kind: VodSaveKind(v.Kind), Title: v.Title,
 		TargetPath: v.TargetPath, Quality: VodSaveQuality(v.Quality), State: VodSaveStateName(v.State), BytesDone: v.BytesDone,
 		BytesTotal: v.BytesTotal, Progress: float32(v.Progress), Attempts: v.Attempts, Verified: v.Verified,
-		VerifyNote: nz(v.VerifyNote), Sha256: nz(v.SHA256), Error: nz(v.Error), PauseReason: nz(v.PauseReason),
+		VerifyNote: nz(i18n.T(ctx, v.VerifyNote)), Sha256: nz(v.SHA256), Error: nz(i18n.T(ctx, v.Error)), PauseReason: nz(i18n.T(ctx, v.PauseReason)),
 		CreatedAt: v.CreatedAt, StartedAt: v.StartedAt, FinishedAt: v.FinishedAt, NextAttemptAt: v.NextAttemptAt,
 		EtaSeconds: nz(v.ETASeconds), Connections: nz(v.Connections), ReplacedPath: nz(v.ReplacedPath), DestinationName: nz(v.DestinationName),
 		DestinationFolder: nz(v.DestinationFolder)}
@@ -221,17 +239,17 @@ func toAPIVodSave(v vodsave.Save) VodSave {
 	return out
 }
 
-func toAPIVodSaveResult(r vodsave.Result) VodSaveResult {
+func toAPIVodSaveResult(ctx context.Context, r vodsave.Result) VodSaveResult {
 	out := VodSaveResult{Queued: r.Queued, Already: r.Already, Skipped: r.Skipped, Upgrades: nz(r.Upgrades), Saves: make([]VodSave, len(r.Saves))}
 	for i, v := range r.Saves {
-		out.Saves[i] = toAPIVodSave(v)
+		out.Saves[i] = toAPIVodSave(ctx, v)
 	}
 	return out
 }
 
 // inLibrary is the 409 for a title the library already has: in_library when its copy is
 // as good or better, upgrade_available when this one is better and no upgrade was asked for.
-func inLibrary(err error) (Error, bool) {
+func inLibrary(ctx context.Context, err error) (Error, bool) {
 	var e *vodsave.InLibraryError
 	if !errors.As(err, &e) {
 		return Error{}, false
@@ -240,24 +258,24 @@ func inLibrary(err error) (Error, bool) {
 	if e.Match.Verdict == vodsave.VerdictBetter {
 		code = "upgrade_available"
 	}
-	return apiErr(code, e.Error()), true
+	return apiErr(code, e.Text(ctx)), true
 }
 
-func toAPIVodQuality(q vodsave.Quality) *VodQuality {
+func toAPIVodQuality(ctx context.Context, q vodsave.Quality) *VodQuality {
 	if !q.Known() && q.BitrateKbps == 0 {
 		return nil
 	}
 	return &VodQuality{Width: nz(q.Width), Height: nz(q.Height), Resolution: nz(q.Tier()), Codec: nz(q.Codec), Hdr: nz(q.HDR),
-		BitrateKbps: nz(q.BitrateKbps), Summary: q.Summary()}
+		BitrateKbps: nz(q.BitrateKbps), Summary: q.SummaryIn(ctx)}
 }
 
-func toAPIVodLibraryMatch(m vodsave.Match) *VodLibraryMatch {
-	out := &VodLibraryMatch{Verdict: VodLibraryMatchVerdict(m.Verdict), Reason: m.Reason, Quality: toAPIVodQuality(m.VOD)}
+func toAPIVodLibraryMatch(ctx context.Context, m vodsave.Match) *VodLibraryMatch {
+	out := &VodLibraryMatch{Verdict: VodLibraryMatchVerdict(m.Verdict), Reason: i18n.T(ctx, m.Reason), Quality: toAPIVodQuality(ctx, m.VOD)}
 	if m.Pending {
 		out.Pending = ptr(true)
 	}
 	if m.Library != nil {
-		out.LibraryItemId, out.LibraryQuality = ptr(m.Library.ItemID), toAPIVodQuality(m.Library.Quality)
+		out.LibraryItemId, out.LibraryQuality = ptr(m.Library.ItemID), toAPIVodQuality(ctx, m.Library.Quality)
 		if out.LibraryQuality == nil {
 			out.LibraryQuality = &VodQuality{Summary: ""}
 		}
@@ -273,7 +291,7 @@ func toAPIVodRollup(r vodsave.Rollup) *VodLibraryRollup {
 func vodSaveErr(err error) (code, msg string) {
 	switch {
 	case errors.Is(err, vodsave.ErrNotFound):
-		return "not_found", "not found"
+		return "not_found", i18n.K("not found")
 	case errors.Is(err, vodsave.ErrNoFolder):
 		return "no_folder", err.Error()
 	case errors.Is(err, vodsave.ErrNotSavable):
@@ -310,7 +328,7 @@ func (h *Handlers) SaveVodMovie(ctx context.Context, req SaveVodMovieRequestObje
 	} else {
 		r, err = h.VODSaves.SaveMovieTo(ctx, req.MovieId, s.User.ID, req.Params.Upgrade != nil && *req.Params.Upgrade, strings.TrimSpace(nzs(req.Params.Destination)))
 	}
-	if e, ok := inLibrary(err); ok {
+	if e, ok := inLibrary(ctx, err); ok {
 		return SaveVodMovie409JSONResponse{ConflictJSONResponse(e)}, nil
 	}
 	switch code, msg := vodSaveErr(err); {
@@ -321,7 +339,7 @@ func (h *Handlers) SaveVodMovie(ctx context.Context, req SaveVodMovieRequestObje
 	case err != nil:
 		return nil, internal(ctx, "saveVodMovie", err)
 	}
-	return SaveVodMovie200JSONResponse(toAPIVodSaveResult(r)), nil
+	return SaveVodMovie200JSONResponse(toAPIVodSaveResult(ctx, r)), nil
 }
 
 func (h *Handlers) SaveVodEpisode(ctx context.Context, req SaveVodEpisodeRequestObject) (SaveVodEpisodeResponseObject, error) {
@@ -337,18 +355,18 @@ func (h *Handlers) SaveVodEpisode(ctx context.Context, req SaveVodEpisodeRequest
 		return SaveVodEpisode503JSONResponse{ServiceUnavailableJSONResponse(errVodSaveUnavailable)}, nil
 	}
 	r, err := h.VODSaves.SaveEpisodeTo(ctx, req.EpisodeId, s.User.ID, req.Params.Upgrade != nil && *req.Params.Upgrade, strings.TrimSpace(nzs(req.Params.Destination)))
-	if e, ok := inLibrary(err); ok {
+	if e, ok := inLibrary(ctx, err); ok {
 		return SaveVodEpisode409JSONResponse{ConflictJSONResponse(e)}, nil
 	}
 	switch code, msg := vodSaveErr(err); {
 	case code == "not_found":
-		return SaveVodEpisode404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "episode not found"))}, nil
+		return SaveVodEpisode404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("episode not found")))}, nil
 	case code != "":
 		return SaveVodEpisode400JSONResponse{BadRequestJSONResponse(apiErr(code, msg))}, nil
 	case err != nil:
 		return nil, internal(ctx, "saveVodEpisode", err)
 	}
-	return SaveVodEpisode200JSONResponse(toAPIVodSaveResult(r)), nil
+	return SaveVodEpisode200JSONResponse(toAPIVodSaveResult(ctx, r)), nil
 }
 
 func (h *Handlers) SaveVodSeries(ctx context.Context, req SaveVodSeriesRequestObject) (SaveVodSeriesResponseObject, error) {
@@ -367,7 +385,7 @@ func (h *Handlers) SaveVodSeries(ctx context.Context, req SaveVodSeriesRequestOb
 		strings.TrimSpace(nzs(req.Params.Destination)))
 	switch code, msg := vodSaveErr(err); {
 	case code == "not_found":
-		return SaveVodSeries404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "series not found"))}, nil
+		return SaveVodSeries404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("series not found")))}, nil
 	case code != "":
 		return SaveVodSeries400JSONResponse{BadRequestJSONResponse(apiErr(code, msg))}, nil
 	case err != nil:
@@ -375,9 +393,9 @@ func (h *Handlers) SaveVodSeries(ctx context.Context, req SaveVodSeriesRequestOb
 			return nil, ctx.Err()
 		}
 		// The source didn't give the episodes (the message is redacted).
-		return SaveVodSeries502JSONResponse{BadGatewayJSONResponse(apiErr("source", "The source didn't give the episodes: "+err.Error()))}, nil
+		return SaveVodSeries502JSONResponse{BadGatewayJSONResponse(apiErr("source", i18n.T(ctx, "The source didn't give the episodes: {error}", "error", err.Error())))}, nil
 	}
-	return SaveVodSeries200JSONResponse(toAPIVodSaveResult(r)), nil
+	return SaveVodSeries200JSONResponse(toAPIVodSaveResult(ctx, r)), nil
 }
 
 func (h *Handlers) ListVodSaves(ctx context.Context, _ ListVodSavesRequestObject) (ListVodSavesResponseObject, error) {
@@ -399,7 +417,7 @@ func (h *Handlers) ListVodSaves(ctx context.Context, _ ListVodSavesRequestObject
 	out := VodSaveQueue{Saves: make([]VodSave, len(list)), Active: h.VODSaves.Active(ctx), Paused: h.VODSaves.QueuePaused(ctx),
 		MoviesFolderSet: movies, ShowsFolderSet: shows}
 	for i, v := range list {
-		out.Saves[i] = toAPIVodSave(v)
+		out.Saves[i] = toAPIVodSave(ctx, v)
 	}
 	return ListVodSaves200JSONResponse(out), nil
 }
@@ -468,7 +486,7 @@ func (h *Handlers) saveAction(ctx context.Context, op string, fn func() error) (
 }
 
 var (
-	errVodSaveNotFound = apiErr("not_found", "save not found")
+	errVodSaveNotFound = apiErr("not_found", i18n.K("save not found"))
 	errVodSaveState    = apiErr("wrong_state", vodsave.ErrWrongState.Error())
 )
 

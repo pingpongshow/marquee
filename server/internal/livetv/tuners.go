@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Connection limits (LIVE-3, LIVE-5): a source may allow only so many streams at once
@@ -22,9 +24,22 @@ import (
 // recording that needs a connection takes it from live streams on other channels.
 
 // NoTunerError says every connection a source allows is in use, and by what.
-type NoTunerError struct{ Msg string }
+type NoTunerError struct {
+	Msg string
+	use sourceUse
+}
 
 func (e *NoTunerError) Error() string { return e.Msg }
+
+// Message is err's text for people, in the context's language: a NoTunerError's says what
+// holds the connections; other errors' are as they are.
+func Message(ctx context.Context, err error) string {
+	var e *NoTunerError
+	if errors.As(err, &e) && e.Msg == e.use.reason(context.Background()) {
+		return e.use.reason(ctx)
+	}
+	return err.Error()
+}
 
 // IsNoTuner reports whether err is a NoTunerError.
 func IsNoTuner(err error) bool {
@@ -89,7 +104,7 @@ func (u sourceUse) own(userID, deviceID int64) []*Session {
 
 // reason says what holds the connections: "All connections are in use: recording Gold
 // Rush, watching News One".
-func (u sourceUse) reason() string {
+func (u sourceUse) reason(ctx context.Context) string {
 	var parts []string
 	add := func(p string) {
 		if !slices.Contains(parts, p) {
@@ -97,19 +112,19 @@ func (u sourceUse) reason() string {
 		}
 	}
 	for _, r := range u.recordings {
-		add("recording " + r.Title)
+		add(i18n.T(ctx, "recording {title}", "title", r.Title))
 	}
 	for _, l := range u.live {
-		name := l.ChannelName
-		if name == "" {
-			name = "another channel"
+		if l.ChannelName == "" {
+			add(i18n.T(ctx, "watching another channel"))
+		} else {
+			add(i18n.T(ctx, "watching {channel}", "channel", l.ChannelName))
 		}
-		add("watching " + name)
 	}
 	if len(parts) == 0 {
-		return "All connections are in use"
+		return i18n.T(ctx, "All connections are in use")
 	}
-	return "All connections are in use: " + strings.Join(parts, ", ")
+	return i18n.T(ctx, "All connections are in use: {uses}", "uses", strings.Join(parts, ", "))
 }
 
 func (s *Service) use(sourceID string) sourceUse {
@@ -157,11 +172,16 @@ func (s *Service) beforeConnect(sourceID string) {
 // not. Usage is read once, so call it once per listing.
 func (s *Service) Availability() func(c Channel) (bool, string) { return s.AvailabilityFor(0, 0) }
 
-// AvailabilityFor is Availability as one viewer's device sees it: the stream it's watching
-// itself doesn't count, since tuning another channel gives that connection up (Tune). Without
-// this, on a source with one connection, watching a channel made every other one unavailable
-// to the very device that would free it.
+// AvailabilityFor is AvailabilityIn with the reasons in English.
 func (s *Service) AvailabilityFor(userID, deviceID int64) func(c Channel) (bool, string) {
+	return s.AvailabilityIn(context.Background(), userID, deviceID)
+}
+
+// AvailabilityIn is Availability as one viewer's device sees it, with the reasons in the
+// context's language: the stream it's watching itself doesn't count, since tuning another
+// channel gives that connection up (Tune). Without this, on a source with one connection,
+// watching a channel made every other one unavailable to the very device that would free it.
+func (s *Service) AvailabilityIn(ctx context.Context, userID, deviceID int64) func(c Channel) (bool, string) {
 	type sourceState struct {
 		use  sourceUse
 		free int // connections in use that aren't this device's own
@@ -181,7 +201,7 @@ func (s *Service) AvailabilityFor(userID, deviceID int64) func(c Channel) (bool,
 		if u.free < limit || u.use.receiving(c.ID) {
 			return true, ""
 		}
-		return false, u.use.reason()
+		return false, u.use.reason(ctx)
 	}
 }
 
@@ -216,7 +236,7 @@ func (s *Service) Tune(ctx context.Context, c Channel, userID int64, o Options) 
 			own := u.own(userID, o.DeviceID)
 			if len(own) == 0 || u.n()-len(own) >= limit {
 				s.tuneMu.Unlock()
-				return nil, &NoTunerError{u.reason()}
+				return nil, &NoTunerError{u.reason(context.Background()), u}
 			}
 			for _, l := range own {
 				slog.Info("live TV: changing channel on the connection in use", "from", l.ChannelID, "to", c.ID, "source", c.SourceID)

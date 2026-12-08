@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/notify"
 	"marquee/internal/settings"
 )
@@ -120,13 +121,13 @@ func (h *Handlers) TestEmail(ctx context.Context, req TestEmailRequestObject) (T
 	}
 	to, err := auth.NormalizeEmail(req.Body.To)
 	if err != nil || to == "" {
-		return TestEmail400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "enter the address to send the test to"))}, nil
+		return TestEmail400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("enter the address to send the test to")))}, nil
 	}
 	if h.Mail == nil {
-		return TestEmail200JSONResponse{Ok: false, Error: ptr(notify.ErrNotConfigured.Error())}, nil
+		return TestEmail200JSONResponse{Ok: false, Error: ptr(i18n.T(ctx, notify.ErrNotConfigured.Error()))}, nil
 	}
-	if err := h.Mail.Send(ctx, notify.TestMail(to, h.Settings.Get().General.ServerName)); err != nil {
-		return TestEmail200JSONResponse{Ok: false, Error: ptr(err.Error())}, nil
+	if err := h.Mail.Send(ctx, notify.TestMail(ctx, to, h.Settings.Get().General.ServerName)); err != nil {
+		return TestEmail200JSONResponse{Ok: false, Error: ptr(i18n.T(ctx, err.Error()))}, nil
 	}
 	return TestEmail200JSONResponse{Ok: true}, nil
 }
@@ -150,8 +151,8 @@ func (h *Handlers) ListNotifications(ctx context.Context, _ ListNotificationsReq
 	}
 	out.Unread = unread
 	for _, n := range list {
-		out.Items = append(out.Items, AdminNotification{Id: n.ID, Type: n.Type, Subject: nz(n.Subject), Title: n.Title,
-			Message: n.Message, CreatedAt: n.CreatedAt, Read: n.Read})
+		out.Items = append(out.Items, AdminNotification{Id: n.ID, Type: n.Type, Subject: nz(n.Subject), Title: i18n.T(ctx, n.Title),
+			Message: i18n.T(ctx, n.Message), CreatedAt: n.CreatedAt, Read: n.Read})
 	}
 	return out, nil
 }
@@ -220,16 +221,16 @@ func (h *Handlers) ForgotPassword(ctx context.Context, req ForgotPasswordRequest
 	b := req.Body
 	kind := string(b.Kind)
 	if kind != auth.ResetPassword && kind != auth.ResetPIN {
-		return ForgotPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "kind must be password or pin"))}, nil
+		return ForgotPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("kind must be password or pin")))}, nil
 	}
 	login := strings.TrimSpace(b.Login)
 	if login == "" || len(login) > 254 {
-		return ForgotPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "enter your username or email address"))}, nil
+		return ForgotPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("enter your username or email address")))}, nil
 	}
 	ip := requestInfo(ctx).ClientIP
 	// The per-address limit is the same for every login, so saying so reveals nothing.
 	if ipOK, _ := h.Auth.ForgotAllowed(ip, ""); !ipOK {
-		return ForgotPassword429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", "too many reset requests; try again later"))}, nil
+		return ForgotPassword429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", i18n.K("too many reset requests; try again later")))}, nil
 	}
 	go h.sendResetLink(context.WithoutCancel(ctx), login, kind, ip)
 	return ForgotPassword204Response{}, nil
@@ -263,7 +264,7 @@ func (h *Handlers) sendResetLink(ctx context.Context, login, kind, ip string) {
 		return
 	}
 	link := base + "/reset?token=" + token
-	msg := notify.ResetLinkMail(u.Email, cfg.General.ServerName, u.DisplayName, kind, link, int(auth.ResetTTL/time.Minute))
+	msg := notify.ResetLinkMail(i18n.For(u.Preferences.Language), u.Email, cfg.General.ServerName, u.DisplayName, kind, link, int(auth.ResetTTL/time.Minute))
 	if err := h.Mail.Send(ctx, msg); err != nil {
 		slog.Warn("reset: mail", "err", err)
 		return
@@ -292,9 +293,9 @@ func (h *Handlers) ResetPassword(ctx context.Context, req ResetPasswordRequestOb
 	case errors.Is(err, auth.ErrResetInvalid):
 		return ResetPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid_token", err.Error()))}, nil
 	case errors.Is(err, auth.ErrResetValue):
-		msg := "the new password must be at least 8 characters"
+		msg := i18n.K("the new password must be at least 8 characters")
 		if kind == auth.ResetPIN {
-			msg = "the new PIN must be 4 digits"
+			msg = i18n.K("the new PIN must be 4 digits")
 		}
 		return ResetPassword400JSONResponse{BadRequestJSONResponse(apiErr("invalid", msg))}, nil
 	case err != nil:
@@ -305,7 +306,7 @@ func (h *Handlers) ResetPassword(ctx context.Context, req ResetPasswordRequestOb
 		h.Remote.DropUser(u.ID)
 	}
 	if u.Email != "" && h.Mail.Configured() {
-		msg := notify.ResetDoneMail(u.Email, h.Settings.Get().General.ServerName, u.DisplayName, kind)
+		msg := notify.ResetDoneMail(i18n.For(u.Preferences.Language), u.Email, h.Settings.Get().General.ServerName, u.DisplayName, kind)
 		go func() {
 			if err := h.Mail.Send(context.WithoutCancel(ctx), msg); err != nil {
 				slog.Warn("reset: confirmation mail", "err", err)

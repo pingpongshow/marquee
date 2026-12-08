@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/origins"
 )
@@ -22,6 +23,21 @@ import (
 type LLM interface {
 	Ready() bool
 	Chat(ctx context.Context, system, user string, schema any, out any) error
+}
+
+// languageNames are the apps' languages by tag, in English, for telling the model which
+// language to write in (its instructions stay in English).
+var languageNames = map[string]string{"de": "German", "es": "Spanish", "fr": "French", "it": "Italian", "nl": "Dutch",
+	"pl": "Polish", "pt-BR": "Brazilian Portuguese", "ru": "Russian", "uk": "Ukrainian", "ja": "Japanese", "ko": "Korean",
+	"fil": "Filipino"}
+
+// writeIn asks the model to write the answer's field (e.g. "reason") in the person's
+// language: "" in English.
+func writeIn(ctx context.Context, field string) string {
+	if name := languageNames[i18n.Lang(ctx)]; name != "" {
+		return "\nWrite the \"" + field + "\" text in " + name + "; keep the JSON keys in English."
+	}
+	return ""
 }
 
 // VideoLookup resolves names and titles the AI mentions to the library (items.Store).
@@ -131,7 +147,7 @@ func ReadVideo(ctx context.Context, llm LLM, look VideoLookup, acc items.Access,
 	}
 	var a videoAnswer
 	user := fmt.Sprintf("Library genres: %s\n\nRequest: %s", strings.Join(genres, ", "), prompt)
-	if err := llm.Chat(ctx, videoSystem, user, videoSchema, &a); err != nil {
+	if err := llm.Chat(ctx, videoSystem+writeIn(ctx, "title"), user, videoSchema, &a); err != nil {
 		slog.WarnContext(ctx, "muse: AI reading failed; using keywords", "err", err)
 		return VideoReading{Query: KeywordVideo(ctx, look, acc, prompt, vocab)}
 	}
@@ -394,7 +410,7 @@ func Rerank(ctx context.Context, llm LLM, prompt string, seeds, cands []Candidat
 		b.WriteByte('\n')
 	}
 	var a rerankAnswer
-	if err := llm.Chat(ctx, rerankSystem, b.String(), rerankSchema, &a); err != nil {
+	if err := llm.Chat(ctx, rerankSystem+writeIn(ctx, "reason"), b.String(), rerankSchema, &a); err != nil {
 		return nil, nil, err
 	}
 	order, reasons := applyRerank(cands, a)
@@ -440,13 +456,17 @@ func cleanReason(s string) string {
 // ---------- reasons for recommendations ----------
 
 // Reasons writes one-line "why this" reasons for recommended items, given titles the
-// person enjoyed. Results are cached per person and item for a week.
+// person enjoyed, in the person's language. Results are cached per person, language and
+// item for a week.
 type Reasons struct {
 	mu    sync.Mutex
 	cache map[reasonKey]reasonEntry
 }
 
-type reasonKey struct{ user, item int64 }
+type reasonKey struct {
+	user, item int64
+	lang       string
+}
 
 type reasonEntry struct {
 	text string
@@ -471,7 +491,7 @@ func (r *Reasons) Get(ctx context.Context, llm LLM, userID int64, liked []string
 	var todo []Candidate
 	now := time.Now()
 	for _, c := range cands {
-		if e, ok := r.cache[reasonKey{userID, c.ID}]; ok && now.Sub(e.at) < reasonTTL {
+		if e, ok := r.cache[reasonKey{userID, c.ID, i18n.Lang(ctx)}]; ok && now.Sub(e.at) < reasonTTL {
 			out[c.ID] = e.text
 		} else {
 			todo = append(todo, c)
@@ -494,7 +514,7 @@ func (r *Reasons) Get(ctx context.Context, llm LLM, userID int64, liked []string
 		b.WriteByte('\n')
 	}
 	var a rerankAnswer
-	if err := llm.Chat(ctx, reasonsSystem, b.String(), rerankSchema, &a); err != nil {
+	if err := llm.Chat(ctx, reasonsSystem+writeIn(ctx, "reason"), b.String(), rerankSchema, &a); err != nil {
 		slog.WarnContext(ctx, "muse: reasons failed", "err", err)
 		return out
 	}
@@ -509,7 +529,7 @@ func (r *Reasons) Get(ctx context.Context, llm LLM, userID int64, liked []string
 		}
 	}
 	for id, text := range reasons {
-		r.cache[reasonKey{userID, id}] = reasonEntry{text, now}
+		r.cache[reasonKey{userID, id, i18n.Lang(ctx)}] = reasonEntry{text, now}
 		out[id] = text
 	}
 	return out

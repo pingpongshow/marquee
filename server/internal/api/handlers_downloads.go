@@ -17,6 +17,7 @@ import (
 
 	"marquee/internal/auth"
 	"marquee/internal/downloads"
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 )
 
@@ -51,10 +52,10 @@ func (h *Handlers) CreateDownload(ctx context.Context, req CreateDownloadRequest
 	}
 	b := req.Body
 	if h.Items.Visible(ctx, itemAccess(ctx), b.ItemId) != nil {
-		return CreateDownload404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return CreateDownload404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	if requestInfo(ctx).Class == netclass.Remote && !sess.User.IsAdmin && !sess.User.Restrictions.RemoteAllowed() {
-		return CreateDownload403JSONResponse{ForbiddenJSONResponse(apiErr("remote_disabled", "downloading away from home isn't allowed for this account"))}, nil
+		return CreateDownload403JSONResponse{ForbiddenJSONResponse(apiErr("remote_disabled", i18n.K("downloading away from home isn't allowed for this account")))}, nil
 	}
 	if h.itemCountsAsVideo(ctx, b.ItemId) {
 		if e := h.timeLimitRefusal(ctx, sess.User); e != nil {
@@ -68,7 +69,7 @@ func (h *Handlers) CreateDownload(ctx context.Context, req CreateDownloadRequest
 	if b.Quality == CreateDownloadJSONBodyQualityOriginal {
 		id, path, size, err := h.originalFile(ctx, b.ItemId, fileID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return CreateDownload404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no available file"))}, nil
+			return CreateDownload404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no available file")))}, nil
 		}
 		if err != nil {
 			return nil, internal(ctx, "createDownload", err)
@@ -137,7 +138,7 @@ func (h *Handlers) SyncProgress(ctx context.Context, req SyncProgressRequestObje
 		return SyncProgress401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
-		return SyncProgress404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return SyncProgress404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	b := req.Body
 	at := time.Now().UTC()
@@ -187,7 +188,7 @@ func (h *Handlers) DownloadFiles() http.Handler {
 		}
 		// Same rule as streaming: accounts without remote access can't download away from home.
 		if requestInfo(r.Context()).Class == netclass.Remote && !sess.User.IsAdmin && !sess.User.Restrictions.RemoteAllowed() {
-			http.Error(w, "downloading away from home isn't allowed for this account", http.StatusForbidden)
+			http.Error(w, i18n.T(r.Context(), "downloading away from home isn't allowed for this account"), http.StatusForbidden)
 			return
 		}
 		rest := strings.TrimPrefix(r.URL.Path, "/api/v1/download/")
@@ -249,7 +250,7 @@ func (h *Handlers) serveZip(w http.ResponseWriter, r *http.Request, itemID int64
 	var typ, title, parent string
 	if err := h.DB.QueryRowContext(ctx, `SELECT i.type, i.title, COALESCE(p.title, '') FROM items i LEFT JOIN items p ON p.id = i.parent_id
 		WHERE i.id = ?`, itemID).Scan(&typ, &title, &parent); err != nil || (typ != "season" && typ != "show") {
-		http.Error(w, "only seasons and shows download as a zip", http.StatusBadRequest)
+		http.Error(w, i18n.T(ctx, "only seasons and shows download as a zip"), http.StatusBadRequest)
 		return
 	}
 	col := "parent_id"

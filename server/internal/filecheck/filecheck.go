@@ -29,6 +29,7 @@ import (
 
 	"marquee/internal/encode"
 	"marquee/internal/frametiming"
+	"marquee/internal/i18n"
 	"marquee/internal/tasks"
 )
 
@@ -38,8 +39,8 @@ const TaskID = "check-new-files"
 // Task is the scheduled task: hourly (new files are also checked straight after a scan
 // adds them), at low priority, one file at a time.
 func (s *Service) Task() tasks.Task {
-	return tasks.Task{ID: TaskID, Name: "Check files", Every: time.Hour,
-		Description: "Checks each movie, episode and personal video added to the library (or replaced) for damage: a few seconds at its start and near its end must decode. Damaged files are listed in Library Health → Unplayable files. Also checks every video file's frame timing once, those already in the library included; files whose frames are timed out of order are listed in Library Health → Frame timing errors. Runs after a scan adds files, at low priority, one file at a time.",
+	return tasks.Task{ID: TaskID, Name: i18n.K("Check files"), Every: time.Hour,
+		Description: i18n.K("Checks each movie, episode and personal video added to the library (or replaced) for damage: a few seconds at its start and near its end must decode. Damaged files are listed in Library Health → Unplayable files. Also checks every video file's frame timing once, those already in the library included; files whose frames are timed out of order are listed in Library Health → Frame timing errors. Runs after a scan adds files, at low priority, one file at a time."),
 		Run:         s.Run, Progress: s.Progress}
 }
 
@@ -183,7 +184,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if done+timed+timingSkipped == 0 {
-		return "No new files", nil
+		return i18n.K("No new files"), nil
 	}
 	var parts []string
 	if done > 0 {

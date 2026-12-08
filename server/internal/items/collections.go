@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner/naming"
 )
 
@@ -65,13 +66,13 @@ func (s *Store) WatchlistAdded(ctx context.Context, uid int64, ids []int64) (map
 // ---------- Collections (META-7) ----------
 
 // ErrNotCollection is returned when an id isn't a collection.
-var ErrNotCollection = errors.New("not a collection")
+var ErrNotCollection = errors.New(i18n.K("not a collection"))
 
 // CreateCollection makes an empty manual collection in a library.
 func (s *Store) CreateCollection(ctx context.Context, libID int64, title string) (int64, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return 0, errors.New("a collection needs a name")
+		return 0, errors.New(i18n.K("a collection needs a name"))
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO items (library_id, type, title, sort_title, match_state) VALUES (?, 'collection', ?, ?, 'local')`,
 		libID, title, naming.SortTitle(title))

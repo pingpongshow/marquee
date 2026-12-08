@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // OfflineQuality is a preset for converting a video to download (offline playback on
@@ -29,7 +31,7 @@ var OfflineQualities = map[string]OfflineQuality{
 var OfflineAudioKbps = map[string]int{"high": 256, "medium": 160, "low": 96}
 
 // ErrNotVideo is returned when converting something that isn't a video.
-var ErrNotVideo = errors.New("only videos can be converted")
+var ErrNotVideo = errors.New(i18n.K("only videos can be converted"))
 
 // OfflineJob prepares an FFmpeg job that converts an item to a fast-start MP4 at out:
 // HEVC at the preset's size (never upscaled), tone-mapped to SDR when the source is HDR,
@@ -115,7 +117,7 @@ func (m *Manager) ConvertAudio(ctx context.Context, r Request, quality, out stri
 		return err
 	}
 	if s.Media.Audio == nil {
-		return errors.New("this song has no audio")
+		return errors.New(i18n.K("this song has no audio"))
 	}
 	return m.runConversion(ctx, "aac", offlineAudioArgsAt(s.Path, s.Media.Audio, s.Media.BitrateKbps, kbps, r.SampleRate, out), s.Media.DurationMS, progress)
 }

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/origins"
 )
 
@@ -39,8 +40,20 @@ type VideoQuery struct {
 	Keywords  []string         // TMDB keyword tags ("heist", "time loop"): a ranking boost, not a filter
 	MaxRating string           // content rating limit ("PG" for "PG or under")
 	MinCritic int              // critics' score threshold, 0–100 (Rotten Tomatoes, else Metacritic)
-	labels    []string
+	labels    []label
 }
+
+// label is one part of a reading's description: English text (a translation key) and its
+// values, or, when raw, a name shown as it is (a genre, a year range).
+type label struct {
+	text string
+	kv   []any
+	raw  bool
+}
+
+func lab(text string, kv ...any) label { return label{text: text, kv: kv} }
+
+func rawLabel(text string) label { return label{text: text, raw: true} }
 
 // VideoVocab is what a prompt's words are matched against: the libraries' genre names and
 // TMDB keyword tags (lower case).
@@ -85,93 +98,104 @@ func without(list []string, s string) []string {
 // Relabel rebuilds the "understood" labels from the fields (for a query filled in by the
 // AI reading rather than ParseVideoPrompt).
 func (q *VideoQuery) Relabel() {
-	var lbl []string
+	var lbl []label
 	switch {
 	case len(q.Types) == 1 && q.Types[0] == "movie":
-		lbl = append(lbl, "Movies")
+		lbl = append(lbl, lab(i18n.K("Movies")))
 	case len(q.Types) == 1 && q.Types[0] == "show":
-		lbl = append(lbl, "Shows")
+		lbl = append(lbl, lab(i18n.K("Shows")))
 	}
 	switch {
 	case q.YearFrom > 0 && q.YearTo == q.YearFrom+9 && q.YearFrom%10 == 0:
-		lbl = append(lbl, fmt.Sprintf("%ds", q.YearFrom))
+		lbl = append(lbl, lab(i18n.K("{decade}s"), "decade", strconv.Itoa(q.YearFrom)))
 	case q.YearFrom > 0 && q.YearFrom == q.YearTo:
-		lbl = append(lbl, strconv.Itoa(q.YearFrom))
+		lbl = append(lbl, rawLabel(strconv.Itoa(q.YearFrom)))
 	case q.YearFrom > 0 && q.YearTo > 0:
-		lbl = append(lbl, fmt.Sprintf("%d–%d", q.YearFrom, q.YearTo))
+		lbl = append(lbl, rawLabel(fmt.Sprintf("%d–%d", q.YearFrom, q.YearTo)))
 	case q.YearFrom > 0:
-		lbl = append(lbl, fmt.Sprintf("%d or later", q.YearFrom))
+		lbl = append(lbl, lab(i18n.K("{year} or later"), "year", strconv.Itoa(q.YearFrom)))
 	case q.YearTo > 0:
-		lbl = append(lbl, fmt.Sprintf("%d or earlier", q.YearTo))
+		lbl = append(lbl, lab(i18n.K("{year} or earlier"), "year", strconv.Itoa(q.YearTo)))
 	}
 	for _, g := range q.Genres {
-		lbl = append(lbl, g[0])
+		lbl = append(lbl, rawLabel(g[0]))
 	}
 	for _, g := range q.ExcludeGenres {
-		lbl = append(lbl, "Not "+g)
+		lbl = append(lbl, lab(i18n.K("Not {genre}"), "genre", g))
 	}
 	for _, p := range q.People {
-		lbl = append(lbl, "With "+p)
+		lbl = append(lbl, lab(i18n.K("With {person}"), "person", p))
 	}
 	for _, t := range q.SeedTitles {
-		lbl = append(lbl, "Like "+t)
+		lbl = append(lbl, lab(i18n.K("Like {title}"), "title", t))
 	}
 	if q.LikeFavourites {
-		lbl = append(lbl, "Like your favourites")
+		lbl = append(lbl, lab(i18n.K("Like your favourites")))
 	}
 	if q.Favourites {
-		lbl = append(lbl, "Your favourites")
+		lbl = append(lbl, lab(i18n.K("Your favourites")))
 	}
 	if q.Unwatched {
-		lbl = append(lbl, "Unwatched")
+		lbl = append(lbl, lab(i18n.K("Unwatched")))
 	}
 	if q.MaxMinutes > 0 {
-		lbl = append(lbl, fmt.Sprintf("Under %d min", q.MaxMinutes))
+		lbl = append(lbl, lab(i18n.K("Under {minutes} min"), "minutes", q.MaxMinutes))
 	}
 	if q.MinMinutes > 0 {
-		lbl = append(lbl, fmt.Sprintf("Over %d min", q.MinMinutes))
+		lbl = append(lbl, lab(i18n.K("Over {minutes} min"), "minutes", q.MinMinutes))
 	}
 	if q.MinRating > 0 {
-		lbl = append(lbl, "Highly rated")
+		lbl = append(lbl, lab(i18n.K("Highly rated")))
 	}
 	if q.Family {
-		lbl = append(lbl, "Family-friendly")
+		lbl = append(lbl, lab(i18n.K("Family-friendly")))
 	}
 	lbl = append(lbl, q.detailLabels()...)
 	q.labels = lbl
 }
 
 // detailLabels describe the library-details fields.
-func (q VideoQuery) detailLabels() []string {
-	var lbl []string
+func (q VideoQuery) detailLabels() []label {
+	var lbl []label
 	for _, o := range q.Origins {
 		if n := origins.CountryName(o.Country); n != "" {
-			lbl = append(lbl, "From "+strings.TrimPrefix(n, "the "))
+			lbl = append(lbl, lab(i18n.K("From {place}"), "place", strings.TrimPrefix(n, "the ")))
 		}
 	}
 	if q.Foreign {
-		lbl = append(lbl, "Not in English")
+		lbl = append(lbl, lab(i18n.K("Not in English")))
 	}
 	if len(q.Keywords) > 0 {
-		lbl = append(lbl, "Themes: "+strings.Join(q.Keywords, ", "))
+		lbl = append(lbl, lab(i18n.K("Themes: {keywords}"), "keywords", strings.Join(q.Keywords, ", ")))
 	}
 	if q.MaxRating != "" {
-		lbl = append(lbl, q.MaxRating+" or under")
+		lbl = append(lbl, lab(i18n.K("{rating} or under"), "rating", q.MaxRating))
 	}
 	if q.MinCritic > 0 {
-		lbl = append(lbl, fmt.Sprintf("Critics %d%%+", q.MinCritic))
+		lbl = append(lbl, lab(i18n.K("Critics {score}%+"), "score", q.MinCritic))
 	}
 	return lbl
 }
 
-// Understood describes the reading, e.g. "Movies · 1990s · Science Fiction · like 'time travel'".
-func (q VideoQuery) Understood() string {
-	parts := append([]string{}, q.labels...)
+// Understood describes the reading in English, e.g. "Movies · 1990s · Science Fiction · like
+// 'time travel'".
+func (q VideoQuery) Understood() string { return q.UnderstoodIn(context.Background()) }
+
+// UnderstoodIn is Understood in the context's language.
+func (q VideoQuery) UnderstoodIn(ctx context.Context) string {
+	var parts []string
+	for _, l := range q.labels {
+		if l.raw {
+			parts = append(parts, l.text)
+		} else {
+			parts = append(parts, i18n.T(ctx, l.text, l.kv...))
+		}
+	}
 	if q.Rest != "" {
-		parts = append(parts, "like '"+q.Rest+"'")
+		parts = append(parts, i18n.T(ctx, "like '{words}'", "words", q.Rest))
 	}
 	if len(parts) == 0 {
-		return "Top rated"
+		return i18n.T(ctx, "Top rated")
 	}
 	return strings.Join(parts, " · ")
 }
@@ -318,7 +342,7 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 	s := " " + strings.ToLower(reSpace.ReplaceAllString(strings.TrimSpace(prompt), " ")) + " "
 	s = strings.NewReplacer("’", "'", "“", " ", "”", " ", "\"", " ", ",", " , ", "!", " ", "?", " ", ";", " ").Replace(s)
 	s = stripStops(s)
-	var lbl []string
+	var lbl []label
 	for cut(&s, fillerPhrases) {
 	}
 
@@ -330,9 +354,9 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 	}
 	switch {
 	case movies && !shows:
-		q.Types, lbl = []string{"movie"}, append(lbl, "Movies")
+		q.Types, lbl = []string{"movie"}, append(lbl, lab(i18n.K("Movies")))
 	case shows && !movies:
-		q.Types, lbl = []string{"show"}, append(lbl, "Shows")
+		q.Types, lbl = []string{"show"}, append(lbl, lab(i18n.K("Shows")))
 	}
 
 	// Years and decades.
@@ -388,15 +412,15 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 	}
 	switch {
 	case decade > 0:
-		lbl = append(lbl, fmt.Sprintf("%ds", decade))
+		lbl = append(lbl, lab(i18n.K("{decade}s"), "decade", strconv.Itoa(decade)))
 	case q.YearFrom > 0 && q.YearFrom == q.YearTo:
-		lbl = append(lbl, strconv.Itoa(q.YearFrom))
+		lbl = append(lbl, rawLabel(strconv.Itoa(q.YearFrom)))
 	case q.YearFrom > 0 && q.YearTo > 0:
-		lbl = append(lbl, fmt.Sprintf("%d–%d", q.YearFrom, q.YearTo))
+		lbl = append(lbl, rawLabel(fmt.Sprintf("%d–%d", q.YearFrom, q.YearTo)))
 	case q.YearFrom > 0:
-		lbl = append(lbl, fmt.Sprintf("%d or later", q.YearFrom))
+		lbl = append(lbl, lab(i18n.K("{year} or later"), "year", strconv.Itoa(q.YearFrom)))
 	case q.YearTo > 0:
-		lbl = append(lbl, fmt.Sprintf("%d or earlier", q.YearTo))
+		lbl = append(lbl, lab(i18n.K("{year} or earlier"), "year", strconv.Itoa(q.YearTo)))
 	}
 
 	// Family before genres, so "family" means the ratings rather than the Family genre.
@@ -438,18 +462,18 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 			if !seen[grp[0]] {
 				seen[grp[0]] = true
 				q.Genres = append(q.Genres, grp)
-				lbl = append(lbl, grp[0])
+				lbl = append(lbl, rawLabel(grp[0]))
 			}
 		}
 	}
 
 	if cut(&s, likeFavouriteWords) {
-		q.LikeFavourites, lbl = true, append(lbl, "Like your favourites")
+		q.LikeFavourites, lbl = true, append(lbl, lab(i18n.K("Like your favourites")))
 	} else if cut(&s, favouriteWords) {
-		q.Favourites, lbl = true, append(lbl, "Your favourites")
+		q.Favourites, lbl = true, append(lbl, lab(i18n.K("Your favourites")))
 	}
 	if cut(&s, unwatchedWords) {
-		q.Unwatched, lbl = true, append(lbl, "Unwatched")
+		q.Unwatched, lbl = true, append(lbl, lab(i18n.K("Unwatched")))
 	}
 	if m := reUnder.FindStringSubmatch(s); m != nil {
 		q.MaxMinutes = toMinutes(numberWord(m[1]), m[2])
@@ -468,10 +492,10 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 		q.MinMinutes = 140
 	}
 	if q.MaxMinutes > 0 {
-		lbl = append(lbl, fmt.Sprintf("Under %d min", q.MaxMinutes))
+		lbl = append(lbl, lab(i18n.K("Under {minutes} min"), "minutes", q.MaxMinutes))
 	}
 	if q.MinMinutes > 0 {
-		lbl = append(lbl, fmt.Sprintf("Over %d min", q.MinMinutes))
+		lbl = append(lbl, lab(i18n.K("Over {minutes} min"), "minutes", q.MinMinutes))
 	}
 	// Critics before "acclaimed" alone, which is about ratings in general.
 	if m := reCritic.FindStringSubmatch(s); m != nil {
@@ -489,10 +513,10 @@ func ParseVideoPromptWith(prompt string, vocab VideoVocab) VideoQuery {
 		q.MinCritic = 75
 	}
 	if cut(&s, ratedWords) {
-		q.MinRating, lbl = 7.5, append(lbl, "Highly rated")
+		q.MinRating, lbl = 7.5, append(lbl, lab(i18n.K("Highly rated")))
 	}
 	if q.Family {
-		lbl = append(lbl, "Family-friendly")
+		lbl = append(lbl, lab(i18n.K("Family-friendly")))
 	}
 	if m := reRatingMax.FindStringSubmatch(s); m != nil {
 		q.MaxRating = normRating(m[1])

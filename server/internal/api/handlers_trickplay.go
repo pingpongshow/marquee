@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 
+	"marquee/internal/i18n"
 	"marquee/internal/trickplay"
 )
 
@@ -14,7 +15,7 @@ func (h *Handlers) GetTrickplay(ctx context.Context, req GetTrickplayRequestObje
 	if _, ok := session(ctx); !ok {
 		return GetTrickplay401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	notFound := GetTrickplay404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no previews for this item"))}
+	notFound := GetTrickplay404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no previews for this item")))}
 	if h.Trickplay == nil || h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
 		return notFound, nil
 	}
@@ -34,7 +35,7 @@ func (h *Handlers) GetTrickplaySheet(ctx context.Context, req GetTrickplaySheetR
 	if _, ok := session(ctx); !ok {
 		return GetTrickplaySheet401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	notFound := GetTrickplaySheet404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such sheet"))}
+	notFound := GetTrickplaySheet404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such sheet")))}
 	if h.Trickplay == nil || h.Items.Visible(ctx, itemAccess(ctx), req.ItemId) != nil {
 		return notFound, nil
 	}

@@ -26,6 +26,8 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/encode"
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/notify"
 	"marquee/internal/plex"
@@ -51,9 +53,9 @@ const (
 )
 
 var (
-	ErrNotConfigured = errors.New("set the Plex server address and token first")
-	ErrOff           = errors.New("Plex sync is turned off")
-	ErrRunning       = errors.New("a Plex sync is already running")
+	ErrNotConfigured = errors.New(i18n.K("set the Plex server address and token first"))
+	ErrOff           = errors.New(i18n.K("Plex sync is turned off"))
+	ErrRunning       = errors.New(i18n.K("a Plex sync is already running"))
 )
 
 // Alerter raises admin alerts (notify.Alerts).
@@ -130,7 +132,7 @@ type Report struct {
 // Summary is a one-line account of the run.
 func (r *Report) Summary() string {
 	if r.Waiting {
-		return "Plex isn't reachable; the sync waits for the next run"
+		return i18n.K("Plex isn't reachable; the sync waits for the next run")
 	}
 	verb := "Pushed"
 	if r.DryRun {
@@ -216,8 +218,8 @@ func (s *Service) Running() (bool, Progress) {
 // Task is the scheduled "Plex sync" task: every IntervalMinutes while automatic sync is
 // on; Run Now (and Sync now) work either way.
 func (s *Service) Task() tasks.Task {
-	return tasks.Task{ID: TaskID, Name: "Plex sync",
-		Description: "Syncs watch status, plays, resume positions and ratings with Plex, both ways (Settings → Plex). Runs on its interval while automatic sync is on.",
+	return tasks.Task{ID: TaskID, Name: i18n.K("Plex sync"),
+		Description: i18n.K("Syncs watch status, plays, resume positions and ratings with Plex, both ways (Settings → Plex). Runs on its interval while automatic sync is on."),
 		EveryFunc: func() time.Duration {
 			c := s.Settings.Get().PlexSync
 			if !c.Enabled || !c.Active() {
@@ -249,11 +251,18 @@ func (s *Service) NextRun(ctx context.Context) *time.Time {
 	return &next
 }
 
-// LastError is the last run's error ("" when it worked).
+// LastError is the last run's error ("" when it worked), in ctx's language.
 func (s *Service) LastError(ctx context.Context) string {
 	var st state
 	s.loadJSON(ctx, stateKey, &st)
-	return st.LastError
+	return encode.Reword(ctx, st.LastError, texts)
+}
+
+// texts are English texts kept in the database (a user's reason, the last error) with
+// {placeholders}, for encode.Reword to show in each person's language (fixed ones are
+// marked where they're made).
+var texts = []string{
+	i18n.K("can't sync: {error}"),
 }
 
 func (s *Service) clients(cfg settings.PlexSync) (srv, tv *client) {
@@ -324,7 +333,7 @@ func (s *Service) Run(ctx context.Context, dry bool) (*Report, error) {
 		s.mu.Unlock()
 		return nil, ErrRunning
 	}
-	s.running, s.progress = true, Progress{Step: "Connecting to Plex"}
+	s.running, s.progress = true, Progress{Step: i18n.K("Connecting to Plex")}
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
@@ -378,6 +387,7 @@ func (s *Service) Run(ctx context.Context, dry bool) (*Report, error) {
 // alert raises (or resolves) the "Plex sync failing" alert.
 func (s *Service) alert(ctx context.Context, st *state, rep *Report, err error) {
 	failing, msg := false, ""
+	var args []any // msg's {placeholders}
 	switch {
 	case err != nil:
 		st.LastError = err.Error()
@@ -386,7 +396,8 @@ func (s *Service) alert(ctx context.Context, st *state, rep *Report, err error) 
 		st.Unreachable++
 		st.LastError = ""
 		if st.Unreachable >= unreachableAlertAfter {
-			failing, msg = true, fmt.Sprintf("Plex hasn't been reachable for %d sync runs in a row. The sync waits and carries on when Plex is back.", st.Unreachable)
+			failing, msg = true, i18n.K("Plex hasn't been reachable for {count} sync runs in a row. The sync waits and carries on when Plex is back.")
+			args = []any{"count", st.Unreachable}
 		}
 	default:
 		st.Unreachable, st.LastError = 0, ""
@@ -395,12 +406,12 @@ func (s *Service) alert(ctx context.Context, st *state, rep *Report, err error) 
 		return
 	}
 	if failing {
-		if s.Alerts.Raise(ctx, notify.Alert{Type: settings.AlertPlexSync, Subject: "plex-sync", Title: "Plex sync is failing", Message: msg}) {
+		if s.Alerts.Raise(ctx, notify.Alert{Type: settings.AlertPlexSync, Subject: "plex-sync", Title: i18n.K("Plex sync is failing"), Message: msg, Args: args}) {
 			st.Alerted = true
 		}
 	} else if st.Alerted && !rep.Waiting {
 		st.Alerted = false
-		s.Alerts.Raise(ctx, notify.Alert{Type: settings.AlertPlexSync, Subject: "plex-sync", Title: "Plex sync is working again",
+		s.Alerts.Raise(ctx, notify.Alert{Type: settings.AlertPlexSync, Subject: "plex-sync", Title: i18n.K("Plex sync is working again"),
 			Message: rep.Summary(), Resolved: true})
 	}
 }
@@ -415,7 +426,7 @@ func (s *Service) run(ctx context.Context, cfg settings.PlexSync, srv, tv *clien
 	if err != nil {
 		return err
 	}
-	s.setProgress("Finding Plex users", 0, 0)
+	s.setProgress(i18n.K("Finding Plex users"), 0, 0)
 	users, err := s.resolveUsers(ctx, srv, tv, cfg.Token, machineID)
 	if err != nil {
 		return err
@@ -523,7 +534,7 @@ func (s *Service) run(ctx context.Context, cfg settings.PlexSync, srv, tv *clien
 		}
 	}
 	if cfg.PlayHistory {
-		s.setProgress("Pulling Plex play history", 0, 0)
+		s.setProgress(i18n.K("Pulling Plex play history"), 0, 0)
 		if err := s.pullHistory(ctx, srv, cfg.Token, users, keyToItem, st, rep, dry); err != nil {
 			return err
 		}

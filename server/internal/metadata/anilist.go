@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/anilist"
 	"marquee/internal/scanner/naming"
 )
@@ -32,7 +33,7 @@ type aniTodo struct {
 // EnrichAnime looks up anime not checked in the last 30 days, until done or ctx ends.
 func (s *Service) EnrichAnime(ctx context.Context) (string, error) {
 	if !s.aniRun.TryLock() {
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	defer s.aniRun.Unlock()
 	s.mu.Lock()
@@ -62,7 +63,7 @@ func (s *Service) EnrichAnime(ctx context.Context) (string, error) {
 	}
 	rows.Close()
 	if len(list) == 0 {
-		return "Nothing to look up", nil
+		return i18n.K("Nothing to look up"), nil
 	}
 	mapping, err := c.LoadMapping(ctx, filepath.Join(s.CacheDir, "anime-lists.json"))
 	if err != nil {

@@ -13,9 +13,11 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
-var ErrBadToken = errors.New("ListenBrainz didn't accept that token")
+var ErrBadToken = errors.New(i18n.K("ListenBrainz didn't accept that token"))
 
 type Service struct {
 	DB   *sql.DB

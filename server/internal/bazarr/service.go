@@ -14,12 +14,13 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner"
 )
 
 // ErrNotManaged means Bazarr doesn't know the item: it isn't a movie or an episode, or
 // Radarr/Sonarr don't manage its file.
-var ErrNotManaged = errors.New("Bazarr doesn't manage this item")
+var ErrNotManaged = errors.New(i18n.K("Bazarr doesn't manage this item"))
 
 // CacheTTL is how long the movie and series lists (used to match files) are kept.
 var CacheTTL = 10 * time.Minute

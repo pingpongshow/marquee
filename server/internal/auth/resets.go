@@ -8,6 +8,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Password and PIN resets by email: a single-use link, valid for ResetTTL. Only the token's
@@ -24,9 +26,9 @@ const (
 
 var (
 	// ErrResetInvalid: the link is unknown, used or expired.
-	ErrResetInvalid = errors.New("this reset link has expired or was already used; ask for a new one")
+	ErrResetInvalid = errors.New(i18n.K("this reset link has expired or was already used; ask for a new one"))
 	// ErrResetValue: the new password or PIN is missing or doesn't meet the rules.
-	ErrResetValue = errors.New("enter a new password of at least 8 characters, or a 4-digit PIN")
+	ErrResetValue = errors.New(i18n.K("enter a new password of at least 8 characters, or a 4-digit PIN"))
 )
 
 const timeFmt = "2006-01-02T15:04:05.000Z"

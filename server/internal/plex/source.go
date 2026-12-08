@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"modernc.org/sqlite"
+
+	"marquee/internal/i18n"
 )
 
 const dbRel = "Library/Application Support/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db"
@@ -36,7 +38,7 @@ const (
 	typePlaylist = 15
 )
 
-var ErrNoDatabase = errors.New("Plex database not found")
+var ErrNoDatabase = errors.New(i18n.K("Plex database not found"))
 
 // DatabasePath returns the Plex library database under a Plex data folder (the folder that
 // contains "Library"), or ErrNoDatabase.

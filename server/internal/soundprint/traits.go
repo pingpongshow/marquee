@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"sort"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 func parseTraits(s string) *Traits {
@@ -99,7 +101,7 @@ func (s *Service) traitsPass(ctx context.Context, h Health) (string, error) {
 	if len(todo) == 0 {
 		return "", nil
 	}
-	s.setPhase("Measuring what tracks are like", len(todo))
+	s.setPhase(i18n.K("Measuring what tracks are like"), len(todo))
 	start := time.Now()
 	done, failed := 0, 0
 	const batch = 32

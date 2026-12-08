@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/images"
 	"marquee/internal/items"
 )
@@ -55,7 +56,7 @@ func rulesToAPI(r *items.SmartRules) *SmartRules {
 	return &out
 }
 
-var errPlaylistNotFound = apiErr("not_found", "playlist not found")
+var errPlaylistNotFound = apiErr("not_found", i18n.K("playlist not found"))
 
 func (h *Handlers) ListPlaylists(ctx context.Context, req ListPlaylistsRequestObject) (ListPlaylistsResponseObject, error) {
 	_, ok := session(ctx)
@@ -92,14 +93,14 @@ func (h *Handlers) CreatePlaylist(ctx context.Context, req CreatePlaylistRequest
 	}
 	b := req.Body
 	if strings.TrimSpace(b.Title) == "" || (b.Kind != PlaylistKindVideo && b.Kind != PlaylistKindAudio) {
-		return CreatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "a title and a kind (video or audio) are required"))}, nil
+		return CreatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("a title and a kind (video or audio) are required")))}, nil
 	}
 	var ids []int64
 	set(&ids, b.ItemIds)
 	if b.Kind == PlaylistKindVideo {
 		// A collection (USER-23): it belongs to a video library, and has no rules.
 		if b.Rules != nil {
-			return CreatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid_rules", "a collection can't have rules"))}, nil
+			return CreatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid_rules", i18n.K("a collection can't have rules")))}, nil
 		}
 		var lib int64
 		set(&lib, b.LibraryId)
@@ -146,7 +147,7 @@ func (h *Handlers) UpdatePlaylist(ctx context.Context, req UpdatePlaylistRequest
 	}
 	if t := req.Body.Title; t != nil {
 		if strings.TrimSpace(*t) == "" {
-			return UpdatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "the title can't be empty"))}, nil
+			return UpdatePlaylist400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("the title can't be empty")))}, nil
 		}
 		if err := h.Items.RenamePlaylist(ctx, s.User.ID, req.PlaylistId, *t); errors.Is(err, items.ErrNotFound) {
 			return UpdatePlaylist404JSONResponse{NotFoundJSONResponse(errPlaylistNotFound)}, nil
@@ -290,7 +291,7 @@ func (h *Handlers) SetPlaylistSharing(ctx context.Context, req SetPlaylistSharin
 		return SetPlaylistSharing401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if req.Body.All != nil && *req.Body.All && !s.User.IsAdmin {
-		return SetPlaylistSharing403JSONResponse{ForbiddenJSONResponse(apiErr("admin_only", "only admins can share a playlist with everyone"))}, nil
+		return SetPlaylistSharing403JSONResponse{ForbiddenJSONResponse(apiErr("admin_only", i18n.K("only admins can share a playlist with everyone")))}, nil
 	}
 	// Left out, it stays as it is: someone no longer an admin can still choose names.
 	everyone, _, err := h.Items.PlaylistShares(ctx, s.User.ID, req.PlaylistId)
@@ -400,7 +401,7 @@ func (h *Handlers) MergePlaylists(ctx context.Context, req MergePlaylistsRequest
 	}
 	b := req.Body
 	if len(b.SourceIds) == 0 {
-		return MergePlaylists400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "choose the playlists to combine"))}, nil
+		return MergePlaylists400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("choose the playlists to combine")))}, nil
 	}
 	var opt items.MergeOptions
 	set(&opt.IntoID, b.IntoId)
@@ -414,7 +415,7 @@ func (h *Handlers) MergePlaylists(ctx context.Context, req MergePlaylistsRequest
 	case errors.Is(err, items.ErrPlaylistMix):
 		return MergePlaylists400JSONResponse{BadRequestJSONResponse(apiErr("wrong_kind", err.Error()))}, nil
 	case errors.Is(err, items.ErrSmartPlaylist):
-		return MergePlaylists400JSONResponse{BadRequestJSONResponse(apiErr("smart_playlist", "a smart playlist fills itself from its rules: combine into a new playlist or one of your own"))}, nil
+		return MergePlaylists400JSONResponse{BadRequestJSONResponse(apiErr("smart_playlist", i18n.K("a smart playlist fills itself from its rules: combine into a new playlist or one of your own")))}, nil
 	case err != nil:
 		return nil, internal(ctx, "mergePlaylists", err)
 	}
@@ -427,7 +428,7 @@ func (h *Handlers) GetPlaylistImage(ctx context.Context, req GetPlaylistImageReq
 	if _, ok := session(ctx); !ok {
 		return GetPlaylistImage401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	missing := GetPlaylistImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "image not found"))}
+	missing := GetPlaylistImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("image not found")))}
 	p, err := h.Items.ReadablePlaylist(ctx, access(ctx), req.PlaylistId)
 	if err != nil || p.Cover == "" || h.Images == nil {
 		return missing, nil
@@ -456,10 +457,10 @@ func (h *Handlers) GetPlaylistImage(ctx context.Context, req GetPlaylistImageReq
 func (h *Handlers) keepPlaylistImage(ctx context.Context, uid, id int64, data []byte) (p items.Playlist, msg string, err error) {
 	ext := map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[http.DetectContentType(data)]
 	if ext == "" {
-		return p, "use a JPEG, PNG or WebP image", nil
+		return p, i18n.K("use a JPEG, PNG or WebP image"), nil
 	}
 	if _, _, err := images.CheckImage(data); err != nil {
-		return p, "that image couldn't be read: use a JPEG, PNG or WebP image", nil
+		return p, i18n.K("that image couldn't be read: use a JPEG, PNG or WebP image"), nil
 	}
 	if _, err := h.Items.Playlist(ctx, uid, id); err != nil {
 		return p, "", err
@@ -501,14 +502,14 @@ func (h *Handlers) UploadPlaylistImage(ctx context.Context, req UploadPlaylistIm
 		return UploadPlaylistImage400JSONResponse{BadRequestJSONResponse(apiErr("invalid", msg))}, nil
 	}
 	if h.Images == nil {
-		return bad("images aren't available")
+		return bad(i18n.K("images aren't available"))
 	}
 	data, err := io.ReadAll(io.LimitReader(req.Body, maxArtworkUpload+1))
 	if err != nil {
-		return bad("couldn't read the image")
+		return bad(i18n.K("couldn't read the image"))
 	}
 	if len(data) > maxArtworkUpload {
-		return bad("the image is larger than 20 MB")
+		return bad(i18n.K("the image is larger than 20 MB"))
 	}
 	p, msg, err := h.keepPlaylistImage(ctx, s.User.ID, req.PlaylistId, data)
 	switch {
@@ -531,11 +532,11 @@ func (h *Handlers) SetPlaylistImageLink(ctx context.Context, req SetPlaylistImag
 		return SetPlaylistImageLink400JSONResponse{BadRequestJSONResponse(apiErr("invalid", msg))}, nil
 	}
 	if h.Images == nil {
-		return bad("images aren't available")
+		return bad(i18n.K("images aren't available"))
 	}
 	u, perr := url.Parse(strings.TrimSpace(req.Body.Url))
 	if perr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return bad("an image link starts with https://")
+		return bad(i18n.K("an image link starts with https://"))
 	}
 	// Whose playlist it is comes first: nothing is fetched for one that isn't theirs.
 	if _, err := h.Items.Playlist(ctx, s.User.ID, req.PlaylistId); errors.Is(err, items.ErrNotFound) {
@@ -546,12 +547,12 @@ func (h *Handlers) SetPlaylistImageLink(ctx context.Context, req SetPlaylistImag
 	data, err := h.Images.FetchLink(ctx, u.String())
 	switch {
 	case errors.Is(err, images.ErrPrivateAddress):
-		return bad("that link leads to this server or your home network: use an image on the web, or upload it")
+		return bad(i18n.K("that link leads to this server or your home network: use an image on the web, or upload it"))
 	case errors.Is(err, images.ErrNotImage):
-		return bad("that link isn't a JPEG, PNG or WebP image: use the image's own address")
+		return bad(i18n.K("that link isn't a JPEG, PNG or WebP image: use the image's own address"))
 	case err != nil:
 		slog.WarnContext(ctx, "playlist image link", "playlist", req.PlaylistId, "err", err)
-		return bad("the image couldn't be downloaded from that link")
+		return bad(i18n.K("the image couldn't be downloaded from that link"))
 	}
 	p, msg, err := h.keepPlaylistImage(ctx, s.User.ID, req.PlaylistId, data)
 	switch {

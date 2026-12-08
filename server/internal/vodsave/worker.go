@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner/naming"
 	"marquee/internal/settings"
 )
@@ -335,9 +336,9 @@ func (s *Service) step(ctx context.Context) {
 		if spare == 0 && running < maxConnections {
 			switch {
 			case cap < full:
-				s.waitReason[src] = "Waiting: connections in use by viewers"
+				s.waitReason[src] = i18n.K("Waiting: connections in use by viewers")
 			case full < min(b.Limit, maxConnections):
-				s.waitReason[src] = "Waiting: connections in use by recordings"
+				s.waitReason[src] = i18n.K("Waiting: connections in use by recordings")
 			}
 		}
 		down := time.Now().Before(s.down[src].until)
@@ -470,21 +471,21 @@ func pauseReasonFor(scope, sourceID, host string, playing []Playing) string {
 		if scope == "any" {
 			switch p.Kind {
 			case "live":
-				return "Paused while Live TV is playing"
+				return i18n.K("Paused while Live TV is playing")
 			case "vod":
-				return "Paused while VOD is playing"
+				return i18n.K("Paused while VOD is playing")
 			default:
-				return "Paused while something is playing"
+				return i18n.K("Paused while something is playing")
 			}
 		}
 		switch p.Kind {
 		case "vod":
 			if p.SourceID == sourceID || (host != "" && strings.EqualFold(p.Host, host)) {
-				return "Paused while something from this source is playing"
+				return i18n.K("Paused while something from this source is playing")
 			}
 		case "live":
 			if host != "" && strings.EqualFold(p.Host, host) {
-				return "Paused while Live TV is playing"
+				return i18n.K("Paused while Live TV is playing")
 			}
 		}
 	}

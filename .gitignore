@@ -40,3 +40,6 @@ deploy/empty-plex/
 
 # A server binary built in place (go build in server/)
 /server/marquee
+
+# Copies of i18n/*.json embedded in the server (go generate ./internal/i18n, deploy/Dockerfile).
+server/internal/i18n/catalogs/*.json

@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // What each person watched and rated on demand, kept by the title (vod_memory) rather than the
@@ -31,7 +33,7 @@ type Memory struct {
 }
 
 // ErrBadRating is a rating outside 0–10.
-var ErrBadRating = errors.New("a rating is from 0 to 10")
+var ErrBadRating = errors.New(i18n.K("a rating is from 0 to 10"))
 
 // ident is how vod_memory knows a title: its TMDB id once matched, else its title and year.
 func ident(tmdb int64, title string, year int) string {

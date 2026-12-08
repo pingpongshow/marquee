@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/vodsave"
 )
 
@@ -103,9 +104,9 @@ func (h *Handlers) FollowVodSeries(ctx context.Context, req FollowVodSeriesReque
 	case !allowed:
 		return FollowVodSeries403JSONResponse{ForbiddenJSONResponse(errVodNotAllowed)}, nil
 	case !canRecord(s):
-		return FollowVodSeries403JSONResponse{ForbiddenJSONResponse(apiErr("not_allowed", "This profile may not record, so it can't follow series."))}, nil
+		return FollowVodSeries403JSONResponse{ForbiddenJSONResponse(apiErr("not_allowed", i18n.K("This profile may not record, so it can't follow series.")))}, nil
 	case h.VODSaves == nil:
-		return FollowVodSeries409JSONResponse{ConflictJSONResponse(apiErr("follow_off", "Following series isn't available on this server."))}, nil
+		return FollowVodSeries409JSONResponse{ConflictJSONResponse(apiErr("follow_off", i18n.K("Following series isn't available on this server.")))}, nil
 	}
 	m, err := h.vodSeries(ctx, s, maxRating, req.SeriesId)
 	if err != nil {
@@ -131,13 +132,13 @@ func (h *Handlers) FollowVodSeries(ctx context.Context, req FollowVodSeriesReque
 	case err == nil:
 		return FollowVodSeries200JSONResponse(toAPIVodFollow(f)), nil
 	case errors.Is(err, vodsave.ErrFollowOff):
-		return conflict("follow_off", "Following series is turned off (Settings → VOD).")
+		return conflict("follow_off", i18n.K("Following series is turned off (Settings → VOD)."))
 	case errors.Is(err, vodsave.ErrNoFolder):
-		return conflict("no_folder", "There's no shows folder to save episodes to (Settings → VOD).")
+		return conflict("no_folder", i18n.K("There's no shows folder to save episodes to (Settings → VOD)."))
 	case errors.Is(err, vodsave.ErrDestination):
 		return conflict("destination", err.Error())
 	case errors.Is(err, vodsave.ErrNotSavable):
-		return conflict("not_savable", "Episodes from this source can't be saved.")
+		return conflict("not_savable", i18n.K("Episodes from this source can't be saved."))
 	case errors.Is(err, vodsave.ErrNotFound):
 		return FollowVodSeries404JSONResponse{NotFoundJSONResponse(errVodSeriesNotFound)}, nil
 	}
@@ -149,7 +150,7 @@ func (h *Handlers) UnfollowVodSeries(ctx context.Context, req UnfollowVodSeriesR
 	if !ok {
 		return UnfollowVodSeries401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	notFollowed := UnfollowVodSeries404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "not followed"))}
+	notFollowed := UnfollowVodSeries404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("not followed")))}
 	uid := s.User.ID
 	if p := req.Params.UserId; p != nil && *p != uid {
 		if !s.User.IsAdmin {

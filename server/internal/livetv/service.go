@@ -16,13 +16,14 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
 // GuideDays is how far ahead the guide is kept.
 const GuideDays = 2
 
-var ErrNotFound = errors.New("channel not found")
+var ErrNotFound = errors.New(i18n.K("channel not found"))
 
 // Service keeps channels and the guide, and runs live streams.
 type Service struct {
@@ -153,7 +154,7 @@ func (s *Service) refreshSource(ctx context.Context, src settings.LiveTVSource) 
 		return 0, 0, fmt.Errorf("playlist: %w", err)
 	}
 	if len(pl.Entries) == 0 {
-		return 0, 0, errors.New("the playlist has no channels")
+		return 0, 0, errors.New(i18n.K("the playlist has no channels"))
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

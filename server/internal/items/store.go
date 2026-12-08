@@ -11,9 +11,11 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"marquee/internal/i18n"
 )
 
-var ErrNotFound = errors.New("item not found")
+var ErrNotFound = errors.New(i18n.K("item not found"))
 
 type Summary struct {
 	ID, LibraryID                 int64

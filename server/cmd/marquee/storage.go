@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"marquee/internal/config"
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/notify"
 	"marquee/internal/storage"
@@ -17,8 +18,8 @@ type diskFolder struct {
 }
 
 func diskFolders(ctx context.Context, cfg *config.Config, libs *library.Store) []diskFolder {
-	out := []diskFolder{{name: "Config", path: cfg.ConfigDir}, {name: "Transcode", path: cfg.TranscodeDir},
-		{name: "Recordings", path: cfg.RecordingsDir}}
+	out := []diskFolder{{name: i18n.K("Config"), path: cfg.ConfigDir}, {name: i18n.K("Transcode"), path: cfg.TranscodeDir},
+		{name: i18n.K("Recordings"), path: cfg.RecordingsDir}}
 	if list, err := libs.List(ctx); err == nil {
 		for _, l := range list {
 			for _, p := range l.Paths {
@@ -46,7 +47,11 @@ func alertVolumes(ctx context.Context, cfg *config.Config, libs *library.Store) 
 func storageFolders(ctx context.Context, cfg *config.Config, libs *library.Store) []storage.Folder {
 	var out []storage.Folder
 	for _, f := range diskFolders(ctx, cfg, libs) {
-		out = append(out, storage.Folder{Name: f.name, Path: f.path})
+		name := f.name
+		if !f.library { // a library's own name stays as it is
+			name = i18n.T(ctx, name)
+		}
+		out = append(out, storage.Folder{Name: name, Path: f.path})
 	}
 	return out
 }

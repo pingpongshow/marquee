@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strconv"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scanner/naming"
 	"marquee/internal/vod"
 )
@@ -25,7 +25,8 @@ type LibraryCopy struct {
 // Match is how a film or episode on demand compares with the library.
 type Match struct {
 	Verdict string // none, better, same, worse
-	Reason  string
+	Reason  string // in the language of the context it was made with
+	why     text   // Reason, to show in another language
 	VOD     Quality
 	// VODKnown: the copy on demand's quality is known. Pending: it's being checked (the
 	// verdict is "same" until then).
@@ -36,19 +37,20 @@ type Match struct {
 // Savable reports whether the title can be saved (not in the library, or as an upgrade).
 func (m Match) Savable() bool { return m.Verdict == VerdictNone || m.Verdict == VerdictBetter }
 
-func match(lib *LibraryCopy, q Quality, known, pending bool, note string) Match {
-	if lib == nil {
-		return Match{Verdict: VerdictNone, Reason: "Not in the library", VOD: q, VODKnown: known, Pending: pending && !known}
-	}
+func match(ctx context.Context, lib *LibraryCopy, q Quality, known, pending bool, note text) Match {
 	m := Match{VOD: q, VODKnown: known, Pending: pending, Library: lib}
-	if !known {
-		m.Verdict, m.Reason = VerdictSame, note
-		if m.Reason == "" {
-			m.Reason = "The quality of the VOD copy isn't known"
+	switch {
+	case lib == nil:
+		m.Verdict, m.why, m.Pending = VerdictNone, text{i18n.K("Not in the library"), nil}, pending && !known
+	case !known:
+		m.Verdict, m.why = VerdictSame, note
+		if m.why.key == "" {
+			m.why = text{i18n.K("The quality of the VOD copy isn't known"), nil}
 		}
-		return m
+	default:
+		m.Verdict, m.why = compareText(q, lib.Quality)
 	}
-	m.Verdict, m.Reason = Compare(q, lib.Quality)
+	m.Reason = m.why.in(ctx)
 	return m
 }
 
@@ -340,10 +342,10 @@ func (s *Service) movieMatch(ctx context.Context, movieID int64, r movieRow, syn
 		if sp != nil && sp.Error == "" {
 			q = toQuality(*sp)
 		}
-		return match(nil, q, q.Known(), false, ""), nil
+		return match(ctx, nil, q, q.Known(), false, text{}), nil
 	}
 	q, known, pending, note := s.vodQuality(ctx, qualityKey{false, movieID}, sp, sync)
-	return match(lib, q, known, pending, note), nil
+	return match(ctx, lib, q, known, pending, note), nil
 }
 
 // MovieMatch is how a film compares with the library's copy, for its page. Its quality,
@@ -408,11 +410,11 @@ func (s *Service) episodeMatches(ctx context.Context, seriesID int64, eps []epis
 			if sp != nil && sp.Error == "" {
 				q = toQuality(*sp)
 			}
-			out[e.id] = match(nil, q, q.Known(), false, "")
+			out[e.id] = match(ctx, nil, q, q.Known(), false, text{})
 			continue
 		}
 		q, known, pending, note := s.vodQuality(ctx, qualityKey{true, e.id}, sp, sync)
-		out[e.id] = match(lib, q, known, pending, note)
+		out[e.id] = match(ctx, lib, q, known, pending, note)
 	}
 	return out, nil
 }
@@ -461,10 +463,17 @@ type InLibraryError struct {
 	Match Match
 }
 
-func (e *InLibraryError) Error() string {
+func (e *InLibraryError) Error() string { return e.Text(context.Background()) }
+
+// Text is the error's message in the context's language.
+func (e *InLibraryError) Text(ctx context.Context) string {
 	if e.Match.Verdict == VerdictBetter {
-		return fmt.Sprintf("Already in the library (%s); this copy is better (%s): save it as an upgrade to replace the library's",
-			e.Match.Library.Quality.Summary(), e.Match.VOD.Summary())
+		return i18n.T(ctx, "Already in the library ({library}); this copy is better ({this}): save it as an upgrade to replace the library's",
+			"library", e.Match.Library.Quality.SummaryIn(ctx), "this", e.Match.VOD.SummaryIn(ctx))
 	}
-	return "Already in the library: " + e.Match.Reason
+	reason := e.Match.Reason
+	if e.Match.why.key != "" {
+		reason = e.Match.why.in(ctx)
+	}
+	return i18n.T(ctx, "Already in the library: {reason}", "reason", reason)
 }

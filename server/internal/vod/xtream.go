@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/livetv"
 	"marquee/internal/settings"
 )
@@ -88,16 +89,19 @@ func (x *xtream) call(ctx context.Context, action string, q url.Values, out any)
 	// Dispatcharr answers 404 for a username it doesn't have (an exact, case-sensitive
 	// match) and 401 for a wrong password or a user with no XC password.
 	case resp.StatusCode == http.StatusNotFound:
-		return errors.New("the server doesn't know that username (check the address too; Dispatcharr usernames are case-sensitive)")
+		return errors.New(i18n.K("the server doesn't know that username (check the address too; Dispatcharr usernames are case-sensitive)"))
 	case resp.StatusCode == http.StatusUnauthorized:
-		return errors.New("wrong password, or the user has no XC password set in Dispatcharr")
+		return errors.New(i18n.K("wrong password, or the user has no XC password set in Dispatcharr"))
 	case resp.StatusCode == http.StatusForbidden:
-		return errors.New("the server refused the username or password")
+		return errors.New(i18n.K("the server refused the username or password"))
 	case resp.StatusCode >= 300:
-		return fmt.Errorf("the server answered %s", resp.Status)
+		return &textError{i18n.K("the server answered {status}"), []any{"status", resp.Status}}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 512<<20)).Decode(out); err != nil {
-		return fmt.Errorf("the server's answer to %s wasn't understood: %v", or(action, "sign-in"), x.redactErr(err))
+		if action == "" {
+			return &textError{i18n.K("the server's answer to sign-in wasn't understood: {error}"), []any{"error", x.redactErr(err).Error()}}
+		}
+		return &textError{i18n.K("the server's answer to {action} wasn't understood: {error}"), []any{"action", action, "error", x.redactErr(err).Error()}}
 	}
 	return nil
 }
@@ -233,7 +237,7 @@ func (x *xtream) account(ctx context.Context) (string, time.Time, error) {
 		return "", time.Time{}, err
 	}
 	if a.UserInfo.Auth.Int() != 1 {
-		return "", time.Time{}, errors.New("the server refused the username or password")
+		return "", time.Time{}, errors.New(i18n.K("the server refused the username or password"))
 	}
 	var exp time.Time
 	if n := a.UserInfo.Exp.Int(); n > 0 {
@@ -365,7 +369,7 @@ func (s *Service) refreshXtream(ctx context.Context, src settings.VODSource) (in
 		films = append(films, f)
 	}
 	if len(films) == 0 {
-		return 0, errors.New("the server lists no movies")
+		return 0, errors.New(i18n.K("the server lists no movies"))
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

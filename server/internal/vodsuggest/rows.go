@@ -3,6 +3,8 @@ package vodsuggest
 import (
 	"context"
 	"sort"
+
+	"marquee/internal/i18n"
 )
 
 // The recommendations page: many rows of films or series on demand, each with its own
@@ -49,7 +51,7 @@ func (s *Service) Rows(ctx context.Context, u User, kind string, perRow int) ([]
 			if !ok(c.t) || contains(keys, k) {
 				continue
 			}
-			sg := e.suggestion(c)
+			sg := e.suggestion(ctx, c)
 			if reason != "" {
 				sg.Reason = reason
 			}
@@ -66,7 +68,7 @@ func (s *Service) Rows(ctx context.Context, u User, kind string, perRow int) ([]
 	}
 
 	if !e.prof.empty() {
-		add("top", "Top picks for you", e.list, "")
+		add("top", i18n.T(ctx, "Top picks for you"), e.list, "")
 	}
 
 	// Because you watched …: the liked titles' own TMDB recommendations, in TMDB's order.
@@ -90,7 +92,7 @@ func (s *Service) Rows(ctx context.Context, u User, kind string, perRow int) ([]
 			}
 		}
 		before := len(rows)
-		add("because:"+itoa(int64(n)), reasonText(seedWhy(sd), sd.name, ""), cands, "")
+		add("because:"+itoa(int64(n)), reasonText(ctx, seedWhy(sd), sd.name, ""), cands, "")
 		if len(rows) > before {
 			n++
 		}
@@ -104,7 +106,7 @@ func (s *Service) Rows(ctx context.Context, u User, kind string, perRow int) ([]
 				cands = append(cands, c)
 			}
 		}
-		add("genre:"+g, "More "+titleCase(g), cands, "")
+		add("genre:"+g, i18n.T(ctx, "More {genre}", "genre", titleCase(g)), cands, "")
 	}
 
 	// Critically acclaimed: TMDB's best rated with plenty of votes, ordered by taste when
@@ -121,9 +123,9 @@ func (s *Service) Rows(ctx context.Context, u User, kind string, perRow int) ([]
 		}
 	}
 	sortScored(acclaimed)
-	add("acclaimed", "Critically acclaimed", acclaimed, "Critically acclaimed")
+	add("acclaimed", i18n.T(ctx, "Critically acclaimed"), acclaimed, i18n.T(ctx, "Critically acclaimed"))
 
-	add("popular", "Popular on VOD", popular(e.cat, x), "Popular on VOD")
+	add("popular", i18n.T(ctx, "Popular on VOD"), popular(e.cat, x), i18n.T(ctx, "Popular on VOD"))
 	return rows, nil
 }
 

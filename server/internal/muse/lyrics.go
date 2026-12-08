@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"marquee/internal/ai"
+	"marquee/internal/i18n"
 	"marquee/internal/lyrics"
 )
 
@@ -122,15 +123,15 @@ type lyricDoc struct {
 // Run indexes new and changed lyrics (and everything after a model change).
 func (l *LyricThemes) Run(ctx context.Context) (string, error) {
 	if l.Enabled == nil || !l.Enabled() {
-		return "Lyric themes are off", nil
+		return i18n.K("Lyric themes are off"), nil
 	}
 	if !l.AI.Ready() {
-		return "The AI service isn't available; lyric themes wait for it", nil
+		return i18n.K("The AI service isn't available; lyric themes wait for it"), nil
 	}
 	l.mu.Lock()
 	if l.running {
 		l.mu.Unlock()
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	l.running = true
 	l.mu.Unlock()

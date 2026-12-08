@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 )
 
 // quickConnectAttempts limits how fast one user can try codes (they're short).
@@ -35,7 +36,7 @@ func allowQuickConnectAttempt(userID int64) bool {
 
 func (h *Handlers) StartQuickConnect(ctx context.Context, req StartQuickConnectRequestObject) (StartQuickConnectResponseObject, error) {
 	if !validDevice(req.Body.Device) {
-		return StartQuickConnect400JSONResponse{BadRequestJSONResponse(apiErr("invalid_device", "device clientId and name are required"))}, nil
+		return StartQuickConnect400JSONResponse{BadRequestJSONResponse(apiErr("invalid_device", i18n.K("device clientId and name are required")))}, nil
 	}
 	r, err := h.QuickConnect.Start(toDevice(req.Body.Device), requestInfo(ctx).ClientIP)
 	if errors.Is(err, auth.ErrQuickConnectBusy) {
@@ -72,7 +73,7 @@ func (h *Handlers) AuthorizeQuickConnect(ctx context.Context, req AuthorizeQuick
 		return AuthorizeQuickConnect401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
 	if !allowQuickConnectAttempt(s.User.ID) {
-		return AuthorizeQuickConnect429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", "too many attempts; wait a minute"))}, nil
+		return AuthorizeQuickConnect429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", i18n.K("too many attempts; wait a minute")))}, nil
 	}
 	d, err := h.QuickConnect.Approve(req.Body.Code, s.User.ID)
 	if errors.Is(err, auth.ErrQuickConnectUnknown) {

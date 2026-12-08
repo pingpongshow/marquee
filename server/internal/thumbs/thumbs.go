@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"marquee/internal/encode"
+	"marquee/internal/i18n"
 )
 
 // Width is how wide generated thumbnails are.
@@ -97,7 +98,7 @@ func (s *Service) Pending(ctx context.Context) ([]Candidate, error) {
 // It stops when ctx ends (the maintenance window closes) and continues from there next time.
 func (s *Service) Run(ctx context.Context) (string, error) {
 	if !s.running.CompareAndSwap(false, true) {
-		return "Already running", nil
+		return i18n.K("Already running"), nil
 	}
 	defer s.running.Store(false)
 	todo, err := s.Pending(ctx)
@@ -151,7 +152,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		s.total.Add(int64(len(todo)))
 	}
 	if made == 0 && failed == 0 && ctx.Err() == nil {
-		return "Nothing to do", s.cleanup(ctx)
+		return i18n.K("Nothing to do"), s.cleanup(ctx)
 	}
 	msg := fmt.Sprintf("Made %d thumbnails", made)
 	if failed > 0 {

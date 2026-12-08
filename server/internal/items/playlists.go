@@ -7,13 +7,15 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
-var ErrPlaylistKind = errors.New("none of these items fit (a collection takes films, shows, seasons, episodes and videos from its own library; a playlist takes tracks)")
+var ErrPlaylistKind = errors.New(i18n.K("none of these items fit (a collection takes films, shows, seasons, episodes and videos from its own library; a playlist takes tracks)"))
 
 // ErrCollectionLibrary is returned when a collection (a video playlist, USER-23) is made
 // without a video library that allows them.
-var ErrCollectionLibrary = errors.New("a collection belongs to a video library that allows collections")
+var ErrCollectionLibrary = errors.New(i18n.K("a collection belongs to a video library that allows collections"))
 
 type Playlist struct {
 	ID         int64

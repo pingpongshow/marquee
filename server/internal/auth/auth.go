@@ -14,13 +14,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrInvalidCredentials = errors.New("invalid username or password")
-	ErrUsernameTaken      = errors.New("username already exists")
-	ErrUserNotFound       = errors.New("user not found")
-	ErrEmailTaken         = errors.New("another account uses this email address")
+	ErrInvalidCredentials = errors.New(i18n.K("invalid username or password"))
+	ErrUsernameTaken      = errors.New(i18n.K("username already exists"))
+	ErrUserNotFound       = errors.New(i18n.K("user not found"))
+	ErrEmailTaken         = errors.New(i18n.K("another account uses this email address"))
 )
 
 type User struct {

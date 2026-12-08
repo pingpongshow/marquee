@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // More Home rows (USER-12): a holiday row in the run-up to Halloween, Thanksgiving and
@@ -13,15 +15,15 @@ import (
 
 // Holiday is a holiday Home has a row for, and how its films and shows are recognised.
 type Holiday struct {
-	ID, Title string
+	ID, Title string   // Title is English: show it with i18n.T
 	Keywords  []string // TMDB keyword tags (lower case)
 	Words     []string // title words (lower case)
 }
 
 var (
-	halloween_   = Holiday{ID: "halloween", Title: "Halloween Favourites", Keywords: []string{"halloween", "trick or treating", "jack-o'-lantern", "haunted house", "witch", "ghost", "vampire", "werewolf", "zombie", "monster", "slasher", "trick or treat"}, Words: []string{"halloween", "haunted", "ghost", "witch", "vampire", "zombie", "monster"}}
-	thanksgiving = Holiday{ID: "thanksgiving", Title: "Thanksgiving Together", Keywords: []string{"thanksgiving", "family dinner", "family reunion", "pilgrim", "turkey", "family holiday", "dysfunctional family"}, Words: []string{"thanksgiving", "turkey"}}
-	christmas    = Holiday{ID: "christmas", Title: "Christmas Classics", Keywords: []string{"christmas", "christmas party", "christmas eve", "christmas tree", "santa claus", "xmas", "holiday", "elf", "reindeer", "snowman", "christmas carol", "christmas spirit"}, Words: []string{"christmas", "xmas", "santa", "holiday", "noel", "grinch", "elf", "scrooge", "carol"}}
+	halloween_   = Holiday{ID: "halloween", Title: i18n.K("Halloween Favourites"), Keywords: []string{"halloween", "trick or treating", "jack-o'-lantern", "haunted house", "witch", "ghost", "vampire", "werewolf", "zombie", "monster", "slasher", "trick or treat"}, Words: []string{"halloween", "haunted", "ghost", "witch", "vampire", "zombie", "monster"}}
+	thanksgiving = Holiday{ID: "thanksgiving", Title: i18n.K("Thanksgiving Together"), Keywords: []string{"thanksgiving", "family dinner", "family reunion", "pilgrim", "turkey", "family holiday", "dysfunctional family"}, Words: []string{"thanksgiving", "turkey"}}
+	christmas    = Holiday{ID: "christmas", Title: i18n.K("Christmas Classics"), Keywords: []string{"christmas", "christmas party", "christmas eve", "christmas tree", "santa claus", "xmas", "holiday", "elf", "reindeer", "snowman", "christmas carol", "christmas spirit"}, Words: []string{"christmas", "xmas", "santa", "holiday", "noel", "grinch", "elf", "scrooge", "carol"}}
 )
 
 // Holidays are the holidays Home has a row for.

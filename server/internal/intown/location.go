@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"marquee/internal/i18n"
 )
 
 // Defaults for someone's distance: 50 miles, or about the same in km.
@@ -28,27 +30,27 @@ func Clean(l Location) (Location, error) {
 	l.PostalCode = strings.ToUpper(strings.Join(strings.Fields(l.PostalCode), " "))
 	l.City = strings.Join(strings.Fields(l.City), " ")
 	if !validCountry.MatchString(l.CountryCode) {
-		return l, errors.New("choose a country")
+		return l, errors.New(i18n.K("choose a country"))
 	}
 	if l.PostalCode == "" && l.City == "" {
-		return l, errors.New("enter a postcode or a city")
+		return l, errors.New(i18n.K("enter a postcode or a city"))
 	}
 	if l.PostalCode != "" && l.City != "" {
-		return l, errors.New("enter a postcode or a city, not both")
+		return l, errors.New(i18n.K("enter a postcode or a city, not both"))
 	}
 	if l.PostalCode != "" && !validPostal.MatchString(l.PostalCode) {
-		return l, errors.New("that doesn't look like a postcode")
+		return l, errors.New(i18n.K("that doesn't look like a postcode"))
 	}
 	l.PostalCode = coarsePostal(l.CountryCode, l.PostalCode)
 	if len([]rune(l.City)) > 80 || strings.IndexFunc(l.City, unicode.IsControl) >= 0 {
-		return l, errors.New("that doesn't look like a city")
+		return l, errors.New(i18n.K("that doesn't look like a city"))
 	}
 	switch l.Unit {
 	case "":
 		l.Unit = DefaultUnit(l.CountryCode)
 	case "miles", "km":
 	default:
-		return l, errors.New("the distance must be in miles or km")
+		return l, errors.New(i18n.K("the distance must be in miles or km"))
 	}
 	if l.Distance == 0 {
 		l.Distance = defaultMiles
@@ -57,7 +59,7 @@ func Clean(l Location) (Location, error) {
 		}
 	}
 	if l.Distance < 1 || l.Distance > maxDistance {
-		return l, errors.New("the distance must be between 1 and 500")
+		return l, errors.New(i18n.K("the distance must be between 1 and 500"))
 	}
 	return l, nil
 }

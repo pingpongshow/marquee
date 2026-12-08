@@ -1,10 +1,12 @@
 package vodsuggest
 
 import (
+	"context"
 	"math"
 	"sort"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 )
 
@@ -248,21 +250,21 @@ func (p *profile) favouriteGenre(t *title) string {
 	return out
 }
 
-func reasonText(w why, seedName, genre string) string {
+func reasonText(ctx context.Context, w why, seedName, genre string) string {
 	switch w {
 	case whyFavorite:
-		return "Because you love " + seedName
+		return i18n.T(ctx, "Because you love {title}", "title", seedName)
 	case whyLoved:
-		return "Because you loved " + seedName
+		return i18n.T(ctx, "Because you loved {title}", "title", seedName)
 	case whyWatched:
-		return "Because you watched " + seedName
+		return i18n.T(ctx, "Because you watched {title}", "title", seedName)
 	case whySimilar:
-		return "Similar to " + seedName
+		return i18n.T(ctx, "Similar to {title}", "title", seedName)
 	case whyPopular:
-		return "Popular on VOD"
+		return i18n.T(ctx, "Popular on VOD")
 	case whyGenre:
 		if genre != "" {
-			return "Because you like " + titleCase(genre)
+			return i18n.T(ctx, "Because you like {genre}", "genre", titleCase(genre))
 		}
 	}
 	return ""

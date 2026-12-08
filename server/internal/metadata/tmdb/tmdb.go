@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 const (
@@ -23,7 +25,7 @@ const (
 var (
 	ErrNoKey      = errors.New("TMDB API key not configured")
 	ErrNotFound   = errors.New("not found on TMDB")
-	ErrInvalidKey = errors.New("TMDB rejected the API key")
+	ErrInvalidKey = errors.New(i18n.K("TMDB rejected the API key"))
 )
 
 type Client struct {

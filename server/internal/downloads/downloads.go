@@ -15,13 +15,14 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/playback"
 )
 
 // Keep is how long finished conversions stay on the server.
 const Keep = 7 * 24 * time.Hour
 
-var ErrNotFound = errors.New("download not found")
+var ErrNotFound = errors.New(i18n.K("download not found"))
 
 type Job struct {
 	ID         string
@@ -71,7 +72,7 @@ func (s *Service) init() {
 func (s *Service) Create(ctx context.Context, userID, deviceID, itemID, fileID int64, quality string) (Job, error) {
 	s.init()
 	if _, ok := playback.OfflineQualities[quality]; !ok {
-		return Job{}, errors.New("quality must be high, medium or low")
+		return Job{}, errors.New(i18n.K("quality must be high, medium or low"))
 	}
 	var id string
 	err := s.DB.QueryRowContext(ctx, `SELECT id FROM download_jobs WHERE user_id = ? AND item_id = ? AND quality = ?

@@ -6,7 +6,10 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
+	"marquee/internal/i18n"
 	"marquee/internal/optimize"
 	"marquee/internal/settings"
 )
@@ -87,7 +90,7 @@ func (h *Handlers) ListLargeFiles(ctx context.Context, req ListLargeFilesRequest
 	}
 	preset, ok := cfg.Preset(presetID)
 	if !ok {
-		return ListLargeFiles400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "no such preset"))}, nil
+		return ListLargeFiles400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("no such preset")))}, nil
 	}
 	var codecs []string
 	if p.Codecs != nil {
@@ -129,7 +132,7 @@ func (h *Handlers) QueueOptimizeJobs(ctx context.Context, req QueueOptimizeJobsR
 	}
 	b := req.Body
 	if b == nil {
-		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "a preset and files or a filter are needed"))}, nil
+		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("a preset and files or a filter are needed")))}, nil
 	}
 	svc := h.optimizer()
 	var ids []int64
@@ -148,15 +151,15 @@ func (h *Handlers) QueueOptimizeJobs(ctx context.Context, req QueueOptimizeJobsR
 			return nil, internal(ctx, "queueOptimizeJobs", err)
 		}
 	default:
-		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "choose files or a filter"))}, nil
+		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("choose files or a filter")))}, nil
 	}
 	queued, skipped, err := svc.Enqueue(ctx, ids, b.PresetId)
 	var ve *settings.ValidationError
 	switch {
 	case errors.Is(err, optimize.ErrNoPreset):
-		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "no such preset"))}, nil
+		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("no such preset")))}, nil
 	case errors.As(err, &ve):
-		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return QueueOptimizeJobs400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	case err != nil:
 		return nil, internal(ctx, "queueOptimizeJobs", err)
 	}
@@ -184,15 +187,15 @@ func (h *Handlers) ListOptimizeJobs(ctx context.Context, req ListOptimizeJobsReq
 		return nil, internal(ctx, "listOptimizeJobs", err)
 	}
 	out := OptimizeJobPage{Items: make([]OptimizeJob, len(page.Jobs)), Total: page.Total, SavedBytes: page.SavedBytes, Optimized: page.Optimized,
-		Paused: nz(svc.HoldReason())}
+		Paused: nz(i18n.T(ctx, svc.HoldReason()))}
 	if n, bytes, err := svc.KeptOriginals(ctx); err == nil {
 		out.KeptOriginals, out.KeptOriginalsBytes = ptr(n), ptr(bytes)
 	}
 	for i, j := range page.Jobs {
 		out.Items[i] = OptimizeJob{Id: j.ID, FileId: nz(j.FileID), ItemId: nz(j.ItemID), Title: j.Title, Path: j.Path, PresetId: j.PresetID,
-			PresetName: j.PresetName, State: OptimizeJobState(j.State), Progress: float32(j.Progress), Fps: nz(float32(j.FPS)), Speed: nz(float32(j.Speed)),
-			EtaSeconds: nz(j.ETASeconds), Encoder: nz(j.Encoder), BeforeSize: j.BeforeSize, AfterSize: j.AfterSize, Error: nz(j.Error),
-			Paused: nz(j.Paused), CanRestore: j.CanRestore, OriginalDeleted: ptr(j.OriginalDeleted), CreatedAt: j.CreatedAt, StartedAt: j.StartedAt, FinishedAt: j.FinishedAt}
+			PresetName: i18n.T(ctx, j.PresetName), State: OptimizeJobState(j.State), Progress: float32(j.Progress), Fps: nz(float32(j.FPS)), Speed: nz(float32(j.Speed)),
+			EtaSeconds: nz(j.ETASeconds), Encoder: nz(j.Encoder), BeforeSize: j.BeforeSize, AfterSize: j.AfterSize, Error: nz(i18n.T(ctx, j.Error)),
+			Paused: nz(i18n.T(ctx, j.Paused)), CanRestore: j.CanRestore, OriginalDeleted: ptr(j.OriginalDeleted), CreatedAt: j.CreatedAt, StartedAt: j.StartedAt, FinishedAt: j.FinishedAt}
 	}
 	return ListOptimizeJobs200JSONResponse(out), nil
 }
@@ -228,14 +231,16 @@ func (h *Handlers) OptimizeJobAction(ctx context.Context, req OptimizeJobActionR
 	case "restore":
 		err = svc.Restore(ctx, req.JobId)
 	default:
-		return OptimizeJobAction404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no such action"))}, nil
+		return OptimizeJobAction404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no such action")))}, nil
 	}
 	switch {
 	case errors.Is(err, optimize.ErrNotFound):
 		return OptimizeJobAction404JSONResponse{NotFoundJSONResponse(apiErr("not_found", err.Error()))}, nil
 	case errors.Is(err, optimize.ErrBadState):
-		return OptimizeJobAction409JSONResponse{ConflictJSONResponse(apiErr("bad_state", "the job can't be "+map[string]string{
-			"cancel": "cancelled", "retry": "retried", "restore": "restored"}[req.Action]+" now"))}, nil
+		return OptimizeJobAction409JSONResponse{ConflictJSONResponse(apiErr("bad_state", map[string]string{
+			"cancel":  i18n.K("the job can't be cancelled now"),
+			"retry":   i18n.K("the job can't be retried now"),
+			"restore": i18n.K("the job can't be restored now")}[req.Action]))}, nil
 	case errors.Is(err, optimize.ErrCantRestore):
 		return OptimizeJobAction409JSONResponse{ConflictJSONResponse(apiErr("cant_restore", err.Error()))}, nil
 	case errors.Is(err, optimize.ErrBusy):
@@ -249,8 +254,12 @@ func (h *Handlers) OptimizeJobAction(ctx context.Context, req OptimizeJobActionR
 	return OptimizeJobAction204Response{}, nil
 }
 
-func toAPIOptimizePreset(p settings.OptimizePreset) OptimizePreset {
-	out := OptimizePreset{Id: p.ID, Name: p.Name, BuiltIn: ptr(p.BuiltIn), MaxHeight: OptimizePresetMaxHeight(p.MaxHeight), Codec: OptimizePresetCodec(p.Codec),
+func toAPIOptimizePreset(ctx context.Context, p settings.OptimizePreset) OptimizePreset {
+	name := p.Name
+	if p.BuiltIn {
+		name = i18n.T(ctx, name) // the built-in presets' names are fixed English; people's own are their own
+	}
+	out := OptimizePreset{Id: p.ID, Name: name, BuiltIn: ptr(p.BuiltIn), MaxHeight: OptimizePresetMaxHeight(p.MaxHeight), Codec: OptimizePresetCodec(p.Codec),
 		Quality: OptimizePresetQuality(p.Quality), VideoKbps: nz(p.VideoKbps), Audio: OptimizePresetAudio(p.Audio),
 		Hdr: OptimizePresetHdr(p.HDR)}
 	if p.MaxGBPerHour > 0 {
@@ -272,15 +281,15 @@ func fromAPIOptimizePreset(p OptimizePreset) settings.OptimizePreset {
 	return out
 }
 
-func (h *Handlers) optimizeConfig(o settings.Optimize) OptimizeConfig {
+func (h *Handlers) optimizeConfig(ctx context.Context, o settings.Optimize) OptimizeConfig {
 	out := OptimizeConfig{Settings: OptimizeSettings{Presets: []OptimizePreset{}, DefaultPreset: o.DefaultPreset, Concurrency: o.Concurrency,
 		MinSavingsPercent: o.MinSavingsPercent, PauseWhileWatching: o.PauseWhileWatching, WindowOnly: o.WindowOnly, Paused: o.Paused, KeepOriginals: ptr(o.KeepOriginals)},
 		Presets: []OptimizePreset{}, Av1Available: h.optimizer().AV1Available()}
 	for _, p := range o.Presets {
-		out.Settings.Presets = append(out.Settings.Presets, toAPIOptimizePreset(p))
+		out.Settings.Presets = append(out.Settings.Presets, toAPIOptimizePreset(ctx, p))
 	}
 	for _, p := range o.AllPresets() {
-		out.Presets = append(out.Presets, toAPIOptimizePreset(p))
+		out.Presets = append(out.Presets, toAPIOptimizePreset(ctx, p))
 	}
 	return out
 }
@@ -292,7 +301,7 @@ func (h *Handlers) GetOptimizeSettings(ctx context.Context, _ GetOptimizeSetting
 	case 403:
 		return GetOptimizeSettings403JSONResponse{ForbiddenJSONResponse(errForbidden)}, nil
 	}
-	return GetOptimizeSettings200JSONResponse(h.optimizeConfig(h.Settings.Get().Optimize)), nil
+	return GetOptimizeSettings200JSONResponse(h.optimizeConfig(ctx, h.Settings.Get().Optimize)), nil
 }
 
 func (h *Handlers) UpdateOptimizeSettings(ctx context.Context, req UpdateOptimizeSettingsRequestObject) (UpdateOptimizeSettingsResponseObject, error) {
@@ -304,7 +313,7 @@ func (h *Handlers) UpdateOptimizeSettings(ctx context.Context, req UpdateOptimiz
 	}
 	b := req.Body
 	if b == nil {
-		return UpdateOptimizeSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "settings are needed"))}, nil
+		return UpdateOptimizeSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("settings are needed")))}, nil
 	}
 	av1 := h.optimizer().AV1Available()
 	next, err := h.Settings.Update(ctx, func(s *settings.Settings) error {
@@ -318,7 +327,7 @@ func (h *Handlers) UpdateOptimizeSettings(ctx context.Context, req UpdateOptimiz
 			}
 			cp := fromAPIOptimizePreset(p)
 			if cp.Codec == "av1" && !av1 && !presetHasCodec(s.Optimize.Presets, cp.ID, "av1") {
-				return &settings.ValidationError{Msg: "this server has no AV1 encoder"}
+				return &settings.ValidationError{Msg: i18n.K("this server has no AV1 encoder")}
 			}
 			o.Presets = append(o.Presets, cp)
 		}
@@ -327,7 +336,7 @@ func (h *Handlers) UpdateOptimizeSettings(ctx context.Context, req UpdateOptimiz
 	})
 	var ve *settings.ValidationError
 	if errors.As(err, &ve) {
-		return UpdateOptimizeSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Msg))}, nil
+		return UpdateOptimizeSettings400JSONResponse{BadRequestJSONResponse(apiErr("invalid", ve.Text(ctx)))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "updateOptimizeSettings", err)
@@ -335,7 +344,7 @@ func (h *Handlers) UpdateOptimizeSettings(ctx context.Context, req UpdateOptimiz
 	if !next.Optimize.KeepOriginals {
 		h.optimizer().PurgeOriginals(ctx, "keepOriginals was turned off")
 	}
-	return UpdateOptimizeSettings200JSONResponse(h.optimizeConfig(next.Optimize)), nil
+	return UpdateOptimizeSettings200JSONResponse(h.optimizeConfig(ctx, next.Optimize)), nil
 }
 
 // DeleteKeptOriginals deletes the originals of optimized files kept in the media trash.
@@ -370,12 +379,14 @@ func (h *Handlers) optimizeActivity(ctx context.Context) []ActivityTask {
 	}
 	var out []ActivityTask
 	for _, a := range h.Optimize.Active(ctx) {
-		title := "Optimizing " + a.Title
+		title := i18n.T(ctx, "Optimizing {title}", "title", a.Title)
 		switch {
 		case a.Paused != "":
-			title += " (" + strings.ToLower(a.Paused[:1]) + a.Paused[1:] + ")"
+			reason := i18n.T(ctx, a.Paused)
+			r, n := utf8.DecodeRuneInString(reason)
+			title = i18n.T(ctx, "Optimizing {title} ({reason})", "title", a.Title, "reason", string(unicode.ToLower(r))+reason[n:])
 		case a.State == optimize.StateVerifying:
-			title = "Checking the optimized " + a.Title
+			title = i18n.T(ctx, "Checking the optimized {title}", "title", a.Title)
 		}
 		out = append(out, ActivityTask{Id: "optimize:" + strconv.FormatInt(a.ID, 10), Kind: ActivityTaskKindOptimize, State: ActivityTaskStateRunning, Title: title,
 			Progress: &ScanProgress{Phase: Probing, Done: int(a.Fraction * 1000), Total: 1000}})

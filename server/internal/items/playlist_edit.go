@@ -5,13 +5,15 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 // ---------- Editing and combining playlists (MUSIC-29) ----------
 
 // ErrPlaylistMix is returned when combining a playlist with a collection, or collections of
 // different libraries.
-var ErrPlaylistMix = errors.New("playlists combine with playlists, and collections with collections of the same library")
+var ErrPlaylistMix = errors.New(i18n.K("playlists combine with playlists, and collections with collections of the same library"))
 
 // SetPlaylistOrder puts uid's playlist's entries in the order given and removes the ones left
 // out, in one go: the playlist editor's sort, shuffle, drag and bulk remove. Entries the

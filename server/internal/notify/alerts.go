@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 	"marquee/internal/webhooks"
 )
@@ -25,8 +27,13 @@ const Keep = 30 * 24 * time.Hour
 type Alert struct {
 	Type    string // settings.Alert*
 	Subject string // what it is about: a task id, a volume, a service; used to de-duplicate
+	// Title and Message are English text, shown in each administrator's language (USER-24):
+	// mark them with i18n.K and put names and numbers in {placeholders}, filled from Args.
 	Title   string
 	Message string
+	// Args are name/value pairs for the {placeholders} in Title and Message (strings and
+	// whole numbers).
+	Args []any
 	// Resolved: the problem has gone away (a volume has room again, a service is back).
 	Resolved bool
 }
@@ -88,31 +95,38 @@ func (a *Alerts) Raise(ctx context.Context, al Alert) bool {
 	a.mu.Unlock()
 
 	ctx = context.WithoutCancel(ctx)
-	if _, err := a.DB.ExecContext(ctx, `INSERT INTO notifications (type, subject, title, message, created_at) VALUES (?, ?, ?, ?, ?)`,
-		al.Type, al.Subject, al.Title, al.Message, now.UTC().Format("2006-01-02T15:04:05.000Z")); err != nil {
+	if _, err := a.DB.ExecContext(ctx, `INSERT INTO notifications (type, subject, title, message, args, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		al.Type, al.Subject, al.Title, al.Message, encodeArgs(al.Args), now.UTC().Format("2006-01-02T15:04:05.000Z")); err != nil {
 		slog.Warn("store notification", "err", err)
 	}
-	slog.Info("alert", "type", al.Type, "subject", al.Subject, "title", al.Title)
+	// Logs and webhooks (read by programs) get the English text.
+	en := i18n.For("en")
+	title, message := i18n.T(en, al.Title, al.Args...), i18n.T(en, al.Message, al.Args...)
+	slog.Info("alert", "type", al.Type, "subject", al.Subject, "title", title)
 	a.Webhooks.Publish(webhooks.Event{Event: webhooks.AlertRaised, Alert: &webhooks.Alert{
-		Type: al.Type, Subject: al.Subject, Title: al.Title, Message: al.Message, Resolved: al.Resolved}})
+		Type: al.Type, Subject: al.Subject, Title: title, Message: message, Resolved: al.Resolved}})
 	if a.Mail.Configured() && cfg.Notifications.AlertOn(al.Type) {
 		deliver := func() {
-			to, err := a.Recipients(ctx)
-			if err != nil || len(to) == 0 {
+			byLang, err := a.recipients(ctx)
+			if err != nil {
 				return
 			}
 			server := cfg.General.ServerName
-			text := al.Message
-			if text != "" {
-				text += "\n\n"
-			}
-			text += "— " + server + "\n\nYou get this because you're an administrator of " + server +
-				". Choose which alerts are mailed in Settings → Notifications."
-			msg := Message{To: to, Subject: "[" + server + "] " + al.Title, Text: text,
-				HTML: htmlMail(al.Title, []string{al.Message}, "", "", "You get this because you're an administrator of "+server+
-					". Choose which alerts are mailed in Settings → Notifications.")}
-			if err := a.Mail.Send(ctx, msg); err != nil {
-				slog.Warn("alert mail", "err", err)
+			// One mail per language, in the language the administrators chose.
+			for _, r := range byLang {
+				lctx := i18n.For(r.lang)
+				title, message := i18n.T(lctx, al.Title, al.Args...), i18n.T(lctx, al.Message, al.Args...)
+				footer := i18n.T(lctx, "You get this because you're an administrator of {server}. Choose which alerts are mailed in Settings → Notifications.", "server", server)
+				text := message
+				if text != "" {
+					text += "\n\n"
+				}
+				text += "— " + server + "\n\n" + footer
+				msg := Message{To: r.to, Subject: "[" + server + "] " + title, Text: text,
+					HTML: htmlMail(title, []string{message}, "", "", footer)}
+				if err := a.Mail.Send(ctx, msg); err != nil {
+					slog.Warn("alert mail", "err", err)
+				}
 			}
 		}
 		if a.Sync {
@@ -127,35 +141,105 @@ func (a *Alerts) Raise(ctx context.Context, al Alert) bool {
 // Recipients are the email addresses alert mail goes to: administrators with an email
 // address, all of them or those chosen in the settings.
 func (a *Alerts) Recipients(ctx context.Context) ([]string, error) {
+	byLang, err := a.recipients(ctx)
+	var out []string
+	for _, r := range byLang {
+		out = append(out, r.to...)
+	}
+	return out, err
+}
+
+// langRecipients are the recipients who read one language.
+type langRecipients struct {
+	lang string
+	to   []string
+}
+
+// recipients are Recipients by their language (their app language; English when not set),
+// in the order of the first administrator of each.
+func (a *Alerts) recipients(ctx context.Context) ([]langRecipients, error) {
 	n := a.Settings.Get().Notifications
-	rows, err := a.DB.QueryContext(ctx, `SELECT id, email FROM users WHERE is_admin = 1 AND email IS NOT NULL AND email != '' ORDER BY id`)
+	rows, err := a.DB.QueryContext(ctx, `SELECT id, email, COALESCE(json_extract(preferences, '$.language'), '') FROM users
+		WHERE is_admin = 1 AND email IS NOT NULL AND email != '' ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []string
+	var out []langRecipients
 	for rows.Next() {
 		var id int64
-		var email string
-		if err := rows.Scan(&id, &email); err != nil {
+		var email, lang string
+		if err := rows.Scan(&id, &email, &lang); err != nil {
 			return nil, err
 		}
-		if n.RecipientsAllAdmins || slices.Contains(n.Recipients, id) {
-			out = append(out, email)
+		if !n.RecipientsAllAdmins && !slices.Contains(n.Recipients, id) {
+			continue
 		}
+		lang = i18n.Lang(i18n.For(lang))
+		i := slices.IndexFunc(out, func(r langRecipients) bool { return r.lang == lang })
+		if i < 0 {
+			out = append(out, langRecipients{lang: lang})
+			i = len(out) - 1
+		}
+		out[i].to = append(out[i].to, email)
 	}
 	return out, rows.Err()
 }
 
+// encodeArgs stores an alert's Args as a JSON object ("" for none).
+func encodeArgs(kv []any) string {
+	if len(kv) < 2 {
+		return ""
+	}
+	m := map[string]any{}
+	for i := 0; i+1 < len(kv); i += 2 {
+		if k, ok := kv[i].(string); ok {
+			m[k] = kv[i+1]
+		}
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// decodeArgs reads stored Args back as name/value pairs; whole numbers come back as numbers
+// so they're written the language's way.
+func decodeArgs(s string) []any {
+	if s == "" {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(s))
+	dec.UseNumber()
+	var m map[string]any
+	if dec.Decode(&m) != nil {
+		return nil
+	}
+	kv := make([]any, 0, 2*len(m))
+	for k, v := range m {
+		if n, ok := v.(json.Number); ok {
+			if i, err := n.Int64(); err == nil {
+				v = i
+			} else {
+				v = n.String()
+			}
+		}
+		kv = append(kv, k, v)
+	}
+	return kv
+}
+
 // ---------- the in-app list ----------
 
-// List returns the newest notifications (at most limit) and how many are unread.
+// List returns the newest notifications (at most limit), in the language of ctx, and how
+// many are unread.
 func (a *Alerts) List(ctx context.Context, limit int) ([]Notification, int, error) {
 	var unread int
 	if err := a.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM notifications WHERE read_at IS NULL`).Scan(&unread); err != nil {
 		return nil, 0, err
 	}
-	rows, err := a.DB.QueryContext(ctx, `SELECT id, type, subject, title, message, created_at, read_at IS NOT NULL
+	rows, err := a.DB.QueryContext(ctx, `SELECT id, type, subject, title, message, args, created_at, read_at IS NOT NULL
 		FROM notifications ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, 0, err
@@ -164,10 +248,12 @@ func (a *Alerts) List(ctx context.Context, limit int) ([]Notification, int, erro
 	out := []Notification{}
 	for rows.Next() {
 		var n Notification
-		var created string
-		if err := rows.Scan(&n.ID, &n.Type, &n.Subject, &n.Title, &n.Message, &created, &n.Read); err != nil {
+		var created, args string
+		if err := rows.Scan(&n.ID, &n.Type, &n.Subject, &n.Title, &n.Message, &args, &created, &n.Read); err != nil {
 			return nil, 0, err
 		}
+		kv := decodeArgs(args)
+		n.Title, n.Message = i18n.T(ctx, n.Title, kv...), i18n.T(ctx, n.Message, kv...)
 		n.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 		out = append(out, n)
 	}
@@ -175,7 +261,7 @@ func (a *Alerts) List(ctx context.Context, limit int) ([]Notification, int, erro
 }
 
 // ErrNotFound: no such notification.
-var ErrNotFound = errors.New("notification not found")
+var ErrNotFound = errors.New(i18n.K("notification not found"))
 
 // MarkRead marks one notification read (id > 0) or all of them (id == 0).
 func (a *Alerts) MarkRead(ctx context.Context, id int64) error {
@@ -303,12 +389,14 @@ func (w *Watcher) checkDisks(ctx context.Context, vols []Volume, threshold float
 		switch {
 		case low && !w.diskLow[dev]:
 			w.Alerts.Raise(ctx, Alert{Type: settings.AlertDiskLow, Subject: subject,
-				Title:   "Disk space low: " + v.Name,
-				Message: fmt.Sprintf("%s has %.1f%% free space left (the alert is set at %.0f%%).", v.Path, pct, threshold)})
+				Title:   i18n.K("Disk space low: {name}"),
+				Message: i18n.K("{path} has {free}% free space left (the alert is set at {threshold}%)."),
+				Args:    []any{"name", v.Name, "path", v.Path, "free", fmt.Sprintf("%.1f", pct), "threshold", fmt.Sprintf("%.0f", threshold)}})
 		case !low && w.diskLow[dev]:
 			w.Alerts.Raise(ctx, Alert{Type: settings.AlertDiskLow, Subject: subject, Resolved: true,
-				Title:   "Disk space OK again: " + v.Name,
-				Message: fmt.Sprintf("%s has %.1f%% free space.", v.Path, pct)})
+				Title:   i18n.K("Disk space OK again: {name}"),
+				Message: i18n.K("{path} has {free}% free space."),
+				Args:    []any{"name", v.Name, "path", v.Path, "free", fmt.Sprintf("%.1f", pct)}})
 		}
 		w.diskLow[dev] = low
 	}
@@ -334,14 +422,16 @@ func (w *Watcher) checkProbes(ctx context.Context) {
 			w.failures[p.Name]++
 			if w.failures[p.Name] == probeFailures {
 				w.Alerts.Raise(ctx, Alert{Type: settings.AlertIntegrationDown, Subject: p.Name,
-					Title:   p.Name + " isn't answering",
-					Message: fmt.Sprintf("Marquee couldn't reach %s: %s", p.Name, shorten(err.Error(), 300))})
+					Title:   i18n.K("{service} isn't answering"),
+					Message: i18n.K("Marquee couldn't reach {service}: {error}"),
+					Args:    []any{"service", p.Name, "error", shorten(err.Error(), 300)}})
 			}
 			continue
 		}
 		if w.failures[p.Name] >= probeFailures {
 			w.Alerts.Raise(ctx, Alert{Type: settings.AlertIntegrationDown, Subject: p.Name, Resolved: true,
-				Title: p.Name + " is answering again", Message: "Marquee can reach " + p.Name + " again."})
+				Title: i18n.K("{service} is answering again"), Message: i18n.K("Marquee can reach {service} again."),
+				Args: []any{"service", p.Name}})
 		}
 		delete(w.failures, p.Name)
 	}

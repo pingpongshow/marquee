@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"marquee/internal/encode"
+	"marquee/internal/i18n"
 	"marquee/internal/mediatrash"
 	"marquee/internal/settings"
 	"marquee/internal/tasks"
@@ -41,11 +42,11 @@ const (
 const PartSuffix = ".optimizing.part"
 
 var (
-	ErrNotFound    = errors.New("no such job")
-	ErrBadState    = errors.New("the job can't do that now")
-	ErrCantRestore = errors.New("the original isn't in the media trash any more")
-	ErrBusy        = errors.New("the file is being watched; try again when it isn't")
-	ErrNoPreset    = errors.New("no such preset")
+	ErrNotFound    = errors.New(i18n.K("no such job"))
+	ErrBadState    = errors.New(i18n.K("the job can't do that now"))
+	ErrCantRestore = errors.New(i18n.K("the original isn't in the media trash any more"))
+	ErrBusy        = errors.New(i18n.K("the file is being watched; try again when it isn't"))
+	ErrNoPreset    = errors.New(i18n.K("no such preset"))
 )
 
 // Service runs the optimizer queue.
@@ -300,43 +301,44 @@ func (s *Service) Run(ctx context.Context) {
 const TaskID = "optimize-files"
 
 // HoldDisabled is the hold reason while the task is turned off in Scheduled Tasks.
-const HoldDisabled = "Turned off in Scheduled Tasks"
+var HoldDisabled = i18n.K("Turned off in Scheduled Tasks")
 
 // Wake makes the worker look at the queue now (the task's Run now).
 func (s *Service) Wake() { s.kick() }
 
-// QueueState describes the queue for Scheduled Tasks: why it's held, else what's queued.
+// QueueState describes the queue for Scheduled Tasks, in ctx's language: why it's held,
+// else what's queued.
 func (s *Service) QueueState(ctx context.Context) string {
 	var queued, running int
 	s.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(state = 'queued'), 0), COALESCE(SUM(state IN ('running', 'verifying')), 0) FROM optimize_jobs`).Scan(&queued, &running)
 	if r := s.hold(s.cfg()); r != "" {
 		if queued+running > 0 {
-			return fmt.Sprintf("%s · %d queued", r, queued+running)
+			return i18n.TN(ctx, "{reason} · {count} queued", "{reason} · {count} queued", queued+running, "reason", i18n.T(ctx, r))
 		}
-		return r
+		return i18n.T(ctx, r)
 	}
 	switch {
 	case running > 0 && queued > 0:
-		return fmt.Sprintf("Converting · %d more queued", queued)
+		return i18n.TN(ctx, "Converting · {count} more queued", "Converting · {count} more queued", queued)
 	case running > 0:
-		return "Converting"
+		return i18n.T(ctx, "Converting")
 	case queued > 0:
-		return fmt.Sprintf("%d queued", queued)
+		return i18n.TN(ctx, "{count} queued", "{count} queued", queued)
 	}
-	return "Nothing queued"
+	return i18n.T(ctx, "Nothing queued")
 }
 
-// hold says why jobs shouldn't run now ("" = they may).
+// hold says why jobs shouldn't run now ("" = they may), in English (show it with i18n.T).
 func (s *Service) hold(c settings.Optimize) string {
 	now := s.now()
 	if s.Settings != nil && slices.Contains(s.Settings().Tasks.Disabled, TaskID) {
 		return HoldDisabled
 	}
 	if c.Paused {
-		return "Paused"
+		return i18n.K("Paused")
 	}
 	if c.WindowOnly && s.Settings != nil && !tasks.InWindow(now, s.Settings().Tasks) {
-		return "Waiting for the maintenance window"
+		return i18n.K("Waiting for the maintenance window")
 	}
 	if c.PauseWhileWatching && s.Watching != nil {
 		grace := s.Grace
@@ -349,7 +351,7 @@ func (s *Service) hold(c settings.Optimize) string {
 			s.lastWatching = now
 		}
 		if !s.lastWatching.IsZero() && now.Sub(s.lastWatching) < grace {
-			return "Paused while someone is watching"
+			return i18n.K("Paused while someone is watching")
 		}
 	}
 	return ""
@@ -479,7 +481,7 @@ type Active struct {
 	Title    string
 	State    string
 	Fraction float64
-	Paused   string // why it's paused, "" = it isn't
+	Paused   string // why it's paused, in the context's language; "" = it isn't
 }
 
 // Active lists the running jobs.
@@ -506,12 +508,13 @@ func (s *Service) Active(ctx context.Context) []Active {
 	for _, sn := range snaps {
 		var title string
 		s.DB.QueryRowContext(ctx, `SELECT title FROM optimize_jobs WHERE id = ?`, sn.id).Scan(&title)
-		out = append(out, Active{ID: sn.id, Title: title, State: sn.state, Fraction: sn.fraction, Paused: sn.paused})
+		out = append(out, Active{ID: sn.id, Title: title, State: sn.state, Fraction: sn.fraction, Paused: i18n.T(ctx, sn.paused)})
 	}
 	return out
 }
 
-// HoldReason says why the queue isn't running now ("" = it is, or may).
+// HoldReason says why the queue isn't running now ("" = it is, or may), in English: show it
+// with i18n.T.
 func (s *Service) HoldReason() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

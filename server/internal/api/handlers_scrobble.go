@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/scrobble"
 )
 
@@ -29,14 +30,14 @@ func (h *Handlers) ConnectListenBrainz(ctx context.Context, req ConnectListenBra
 	}
 	token := strings.TrimSpace(req.Body.Token)
 	if token == "" {
-		return ConnectListenBrainz400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "a token is required"))}, nil
+		return ConnectListenBrainz400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("a token is required")))}, nil
 	}
 	st, err := h.Scrobble.Connect(ctx, s.User.ID, token)
 	if errors.Is(err, scrobble.ErrBadToken) {
 		return ConnectListenBrainz400JSONResponse{BadRequestJSONResponse(apiErr("invalid_token", err.Error()))}, nil
 	}
 	if err != nil {
-		return ConnectListenBrainz502JSONResponse{BadGatewayJSONResponse(apiErr("unreachable", "Couldn't reach ListenBrainz: "+err.Error()))}, nil
+		return ConnectListenBrainz502JSONResponse{BadGatewayJSONResponse(apiErr("unreachable", i18n.T(ctx, "Couldn't reach ListenBrainz: {error}", "error", err.Error())))}, nil
 	}
 	return ConnectListenBrainz200JSONResponse(toAPIScrobble(st)), nil
 }
@@ -87,9 +88,9 @@ func (h *Handlers) ConnectLastFm(ctx context.Context, req ConnectLastFmRequestOb
 	case errors.Is(err, scrobble.ErrLastFMOff), errors.Is(err, scrobble.ErrLastFMKey):
 		return ConnectLastFm503JSONResponse{ServiceUnavailableJSONResponse(apiErr("not_configured", err.Error()))}, nil
 	case errors.Is(err, scrobble.ErrBadToken):
-		return ConnectLastFm400JSONResponse{BadRequestJSONResponse(apiErr("invalid_token", "Last.fm didn't accept the approval; try connecting again"))}, nil
+		return ConnectLastFm400JSONResponse{BadRequestJSONResponse(apiErr("invalid_token", i18n.K("Last.fm didn't accept the approval; try connecting again")))}, nil
 	case err != nil:
-		return ConnectLastFm502JSONResponse{BadGatewayJSONResponse(apiErr("unreachable", "Couldn't reach Last.fm: "+err.Error()))}, nil
+		return ConnectLastFm502JSONResponse{BadGatewayJSONResponse(apiErr("unreachable", i18n.T(ctx, "Couldn't reach Last.fm: {error}", "error", err.Error())))}, nil
 	}
 	out := toAPIScrobble(st)
 	out.Available = ptr(true)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -16,6 +15,8 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+
+	"marquee/internal/i18n"
 )
 
 const (
@@ -28,8 +29,9 @@ const (
 )
 
 var (
-	ErrInvalid  = errors.New("use a PNG, JPEG or WebP image")
-	ErrTooLarge = fmt.Errorf("image is larger than %d MB", MaxBytes>>20)
+	ErrInvalid  = errors.New(i18n.K("use a PNG, JPEG or WebP image"))
+	ErrTooLarge = errors.New(i18n.K("image is larger than 20 MB")) // MaxBytes
+
 )
 
 // Store keeps the page background in the config dir. Whatever arrives is decoded by its

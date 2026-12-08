@@ -11,6 +11,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"marquee/internal/ai"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/muse"
 )
@@ -92,7 +93,7 @@ func (h *Handlers) RecapPlaylist(ctx context.Context, req RecapPlaylistRequestOb
 	}
 	p, err := h.Items.SaveRecapPlaylist(ctx, acc, year, ids)
 	if errors.Is(err, items.ErrNotFound) {
-		return RecapPlaylist404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no music played that year"))}, nil
+		return RecapPlaylist404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no music played that year")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "recapPlaylist", err)
@@ -128,7 +129,7 @@ func (h *Handlers) MuseVideo(ctx context.Context, req MuseVideoRequestObject) (M
 	b := req.Body
 	prompt := strings.TrimSpace(b.Prompt)
 	if len(prompt) < 2 || len(prompt) > 300 {
-		return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "describe what you'd like to watch (2–300 characters)"))}, nil
+		return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("describe what you'd like to watch (2–300 characters)")))}, nil
 	}
 	limit := 40
 	set(&limit, b.Limit)
@@ -136,7 +137,7 @@ func (h *Handlers) MuseVideo(ctx context.Context, req MuseVideoRequestObject) (M
 	var lib int64
 	set(&lib, b.LibraryId)
 	if lib > 0 && !h.canSeeLibrary(ctx, lib) {
-		return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "library not found"))}, nil
+		return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("library not found")))}, nil
 	}
 	ctx = ai.WithBudget(ctx, museAIBudget) // see museAIBudget
 	genres, err := h.Items.VideoGenres(ctx)
@@ -158,7 +159,7 @@ func (h *Handlers) MuseVideo(ctx context.Context, req MuseVideoRequestObject) (M
 		var allowed []string
 		for _, t := range *b.Types {
 			if t != "movie" && t != "show" {
-				return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "types are movie and show"))}, nil
+				return MuseVideo400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("types are movie and show")))}, nil
 			}
 			if len(q.Types) == 0 || slices.Contains(q.Types, string(t)) {
 				allowed = append(allowed, string(t))
@@ -184,7 +185,7 @@ func (h *Handlers) MuseVideo(ctx context.Context, req MuseVideoRequestObject) (M
 		switch {
 		case errors.Is(err, items.ErrEmbedderUnavailable) && idx.Len() == 0:
 			return MuseVideo503JSONResponse{ServiceUnavailableJSONResponse(apiErr("unavailable",
-				"Muse needs the analysis service, which isn't running"))}, nil
+				i18n.K("Muse needs the analysis service, which isn't running")))}, nil
 		case err != nil:
 			slog.WarnContext(ctx, "muse for movies: ranking by rating", "err", err)
 		case model != idx.Model():
@@ -249,7 +250,7 @@ func (h *Handlers) MuseVideo(ctx context.Context, req MuseVideoRequestObject) (M
 	if title == "" {
 		title = prompt
 	}
-	out := MuseVideo200JSONResponse{Items: summaries(res.Items), Understood: q.Understood(), Analysed: ptr(float32(res.Analysed)), Title: ptr(title)}
+	out := MuseVideo200JSONResponse{Items: summaries(res.Items), Understood: q.UnderstoodIn(ctx), Analysed: ptr(float32(res.Analysed)), Title: ptr(title)}
 	if len(reasons) > 0 {
 		out.Reasons = &reasons
 	}

@@ -1,6 +1,9 @@
 package playback
 
-import "marquee/internal/settings"
+import (
+	"marquee/internal/i18n"
+	"marquee/internal/settings"
+)
 
 // QualityInputs feed the automatic quality choice (requirements §3a).
 type QualityInputs struct {
@@ -21,7 +24,8 @@ type QualityInputs struct {
 // Headroom keeps the stream below the measured connection speed so it doesn't stall.
 const Headroom = 0.7
 
-// MaxKbps returns the session's bitrate ceiling (0 = no limit) and a short explanation.
+// MaxKbps returns the session's bitrate ceiling (0 = no limit) and a short explanation (an
+// i18n key: show it with i18n.T).
 func MaxKbps(in QualityInputs, ra settings.RemoteAccess) (int, string) {
 	limit, why := 0, ""
 	apply := func(v int, reason string) {
@@ -29,23 +33,23 @@ func MaxKbps(in QualityInputs, ra settings.RemoteAccess) (int, string) {
 			limit, why = v, reason
 		}
 	}
-	apply(in.RequestedKbps, "quality setting")
-	apply(in.UserPrefKbps, "your quality preference")
+	apply(in.RequestedKbps, i18n.K("quality setting"))
+	apply(in.UserPrefKbps, i18n.K("your quality preference"))
 	if !in.Remote {
 		return limit, why
 	}
-	apply(in.UserCapKbps, "your remote limit")
+	apply(in.UserCapKbps, i18n.K("your remote limit"))
 	if in.MeasuredKbps > 0 {
-		apply(int(float64(in.MeasuredKbps)*Headroom), "connection speed")
+		apply(int(float64(in.MeasuredKbps)*Headroom), i18n.K("connection speed"))
 	}
-	apply(ra.PerStreamRemoteLimitKbps, "server per-stream limit")
+	apply(ra.PerStreamRemoteLimitKbps, i18n.K("server per-stream limit"))
 	if ra.TotalRemoteLimitKbps > 0 {
-		apply(max(ra.TotalRemoteLimitKbps-in.OtherRemoteKbps, ra.MinStreamKbps), "server remote limit")
+		apply(max(ra.TotalRemoteLimitKbps-in.OtherRemoteKbps, ra.MinStreamKbps), i18n.K("server remote limit"))
 	}
 	if ra.UploadSpeedKbps > 0 {
 		// Fair share of the upload among this and the other remote streams.
 		share := int(float64(ra.UploadSpeedKbps)*0.9) / (in.OtherRemoteCount + 1)
-		apply(max(share, ra.MinStreamKbps), "shared upload bandwidth")
+		apply(max(share, ra.MinStreamKbps), i18n.K("shared upload bandwidth"))
 	}
 	return limit, why
 }

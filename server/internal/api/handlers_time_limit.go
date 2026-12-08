@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/timelimit"
 	"marquee/internal/vod"
 )
@@ -62,9 +63,21 @@ func (h *Handlers) timeLimitRefusal(ctx context.Context, u auth.User) *Error {
 		return nil
 	}
 	if st := h.timeStatus(ctx, u); !st.AllowedNow {
-		return ptr(apiErr(errCodeTimeLimit, st.Reason))
+		return ptr(apiErr(errCodeTimeLimit, st.ReasonIn(ctx)))
 	}
 	return nil
+}
+
+// stoppedReason is why a time limit ended one of u's streams, in the context's language: the
+// reason kept when it was ended is in English.
+func (h *Handlers) stoppedReason(ctx context.Context, u auth.User, kept string) string {
+	if !userLimits(u).Active() {
+		return kept
+	}
+	if st := h.timeStatus(ctx, u); !st.AllowedNow {
+		return st.ReasonIn(ctx)
+	}
+	return kept
 }
 
 // countsAsVideo reports whether an item's playback counts towards (and is held by) time
@@ -86,10 +99,10 @@ func (h *Handlers) itemCountsAsVideo(ctx context.Context, itemID int64) bool {
 	return countsAsVideo(typ, extra)
 }
 
-func toAPITimeLimit(st timelimit.Status) TimeLimitStatus {
+func toAPITimeLimit(ctx context.Context, st timelimit.Status) TimeLimitStatus {
 	return TimeLimitStatus{Limited: st.Limited, AllowedNow: st.AllowedNow, MinutesLeft: st.MinutesLeft,
 		LimitMinutes: st.LimitMinutes, UsedMinutes: st.UsedMinutes, AllowedFrom: nz(st.From), AllowedUntil: nz(st.Until),
-		Reason: nz(st.Reason), ResetsAt: st.ResetsAt}
+		Reason: nz(st.ReasonIn(ctx)), ResetsAt: st.ResetsAt}
 }
 
 // MyTimeLimit is the caller's time limit today.
@@ -98,7 +111,7 @@ func (h *Handlers) MyTimeLimit(ctx context.Context, _ MyTimeLimitRequestObject) 
 	if !ok {
 		return MyTimeLimit401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
 	}
-	return MyTimeLimit200JSONResponse(toAPITimeLimit(h.timeStatus(ctx, s.User))), nil
+	return MyTimeLimit200JSONResponse(toAPITimeLimit(ctx, h.timeStatus(ctx, s.User))), nil
 }
 
 // timeLimitsFromAPI reads and checks the time limit fields of UserRestrictions.
@@ -212,7 +225,7 @@ func (h *Handlers) watching(ctx context.Context, admins map[int64]bool) []watchS
 					Activity: timelimit.Activity{Key: liveKey(id, uid), UserID: uid, PositionMS: -1, Playing: time.Since(last) <= playingWindow},
 					stop: func(reason string) {
 						if all == 1 {
-							h.LiveTV.Sessions.StopWithReason(id, "Stopped: "+reason)
+							h.LiveTV.Sessions.StopWithReason(id, h.liveStopReason(ctx, uid, reason))
 						} else {
 							h.LiveTV.Sessions.Release(id, uid, false) // others keep watching
 						}
@@ -257,6 +270,17 @@ func (h *Handlers) sweepTimeLimits(ctx context.Context, t *timelimit.Tracker, st
 	}
 }
 
+// liveStopReason is what a Live TV viewer whose time limit ended the channel is told, in their
+// language after "Stopped: ", which stays English: the apps recognise it (and show it in theirs).
+func (h *Handlers) liveStopReason(ctx context.Context, uid int64, reason string) string {
+	u, err := h.Auth.GetUser(ctx, uid)
+	if err != nil {
+		return "Stopped: " + reason
+	}
+	lang := i18n.For(u.Preferences.Language)
+	return "Stopped: " + h.stoppedReason(lang, u, reason)
+}
+
 // adminIDs are the administrators (never limited, so their streams aren't counted).
 func (h *Handlers) adminIDs(ctx context.Context) map[int64]bool {
 	out := map[int64]bool{}
@@ -294,17 +318,17 @@ func (h *Handlers) RunTimeLimits(ctx context.Context) {
 // running when it should end now): the stream is stopped and the reason returned.
 func (h *Handlers) timeLimitOnReport(ctx context.Context, u auth.User, key string, video bool, stop func()) *Error {
 	if reason := h.timeLimits().StoppedReason(key); reason != "" {
-		return ptr(apiErr(errCodeTimeLimit, reason))
+		return ptr(apiErr(errCodeTimeLimit, h.stoppedReason(ctx, u, reason)))
 	}
-	if !video {
+	if !video || !userLimits(u).Active() {
 		return nil
 	}
-	if e := h.timeLimitRefusal(ctx, u); e != nil {
-		h.timeLimits().MarkStopped(ctx, key, e.Message)
+	if st := h.timeStatus(ctx, u); !st.AllowedNow {
+		h.timeLimits().MarkStopped(ctx, key, st.Reason) // kept in English
 		if stop != nil {
 			stop()
 		}
-		return e
+		return ptr(apiErr(errCodeTimeLimit, st.ReasonIn(ctx)))
 	}
 	return nil
 }

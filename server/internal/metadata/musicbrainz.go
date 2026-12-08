@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"marquee/internal/i18n"
 	"marquee/internal/metadata/musicbrainz"
 	"marquee/internal/scanner/naming"
 )
@@ -79,7 +80,7 @@ func setMBProgress(done, total int) {
 // EnrichMusic looks up artists and albums not yet checked, until done or ctx ends.
 func (s *Service) EnrichMusic(ctx context.Context) (string, error) {
 	if s.Settings != nil && !s.Settings.Get().Music.ArtistDetails {
-		return "Artist and album details are turned off", nil
+		return i18n.K("Artist and album details are turned off"), nil
 	}
 	s.mu.Lock()
 	if s.mb == nil {
@@ -126,7 +127,7 @@ func (s *Service) EnrichMusic(ctx context.Context) (string, error) {
 	}
 	rows.Close()
 	if len(list) == 0 {
-		return "Every artist and album has been looked up", nil
+		return i18n.K("Every artist and album has been looked up"), nil
 	}
 	defer setMBProgress(0, 0)
 	found, checked := 0, 0

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/metadata/tmdb"
 	"marquee/internal/scanner/naming"
@@ -81,7 +82,7 @@ func setCollection(ctx context.Context, tx *sql.Tx, itemID int64, c *tmdb.Collec
 func (s *Service) SyncCollections(ctx context.Context) (string, error) {
 	c, err := s.tmdb("")
 	if err != nil {
-		return "TMDB isn't set up", nil
+		return i18n.K("TMDB isn't set up"), nil
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT i.id, x.value FROM items i
 		JOIN external_ids x ON x.item_id = i.id AND x.provider = 'tmdb'

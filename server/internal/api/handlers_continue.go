@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/vod"
 )
 
@@ -144,11 +145,11 @@ func (h *Handlers) RemoveVodFromContinueWatching(ctx context.Context, req Remove
 			err = h.VOD.HideEpisodeFromContinue(ctx, s.User.ID, req.VodId)
 		}
 	default:
-		return RemoveVodFromContinueWatching404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "kind is movie or episode"))}, nil
+		return RemoveVodFromContinueWatching404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("kind is movie or episode")))}, nil
 	}
 	switch {
 	case errors.Is(err, vod.ErrNotFound):
-		return RemoveVodFromContinueWatching404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "not found"))}, nil
+		return RemoveVodFromContinueWatching404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("not found")))}, nil
 	case err != nil:
 		return nil, internal(ctx, "removeVodFromContinueWatching", err)
 	}

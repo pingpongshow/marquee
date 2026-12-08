@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/items"
+	"marquee/internal/settings"
 )
 
 // access returns the caller's item visibility rules for listings: libraries, Home, search,
@@ -98,14 +100,14 @@ func fromAPIRestrictions(r *UserRestrictions) (auth.Restrictions, error) {
 	if r.MaxContentRating != nil && *r.MaxContentRating != "" {
 		v := string(*r.MaxContentRating)
 		if items.RatingLevel(v) == 0 {
-			return out, errors.New("unknown content rating " + v)
+			return out, invalidInput(i18n.K("unknown content rating {rating}"), "rating", v)
 		}
 		out.MaxContentRating = &v
 	}
 	out.AllowRemote = r.AllowRemote
 	if r.RemoteQualityKbps != nil {
 		if *r.RemoteQualityKbps < 0 {
-			return out, errors.New("remote quality cannot be negative")
+			return out, errors.New(i18n.K("remote quality cannot be negative"))
 		}
 		out.RemoteQualityKbps = *r.RemoteQualityKbps
 	}
@@ -126,7 +128,7 @@ func fromAPIRestrictions(r *UserRestrictions) (auth.Restrictions, error) {
 	}
 	if q := r.DvrQuotaGb; q != nil {
 		if *q < 0 || *q > 1_000_000 {
-			return out, errors.New("the DVR quota must be 0 (unlimited) to 1,000,000 GB")
+			return out, errors.New(i18n.K("the DVR quota must be 0 (unlimited) to 1,000,000 GB"))
 		}
 		out.DVRQuotaGB = ptr(*q)
 	}
@@ -145,7 +147,7 @@ func fromAPIRestrictions(r *UserRestrictions) (auth.Restrictions, error) {
 }
 
 func toAPIPrefs(p auth.Preferences) UserPreferences {
-	out := UserPreferences{AudioLanguage: nz(p.AudioLanguage), SubtitleLanguage: nz(p.SubtitleLanguage),
+	out := UserPreferences{Language: nz(p.Language), AudioLanguage: nz(p.AudioLanguage), SubtitleLanguage: nz(p.SubtitleLanguage),
 		LocalQualityKbps: ptr(p.LocalQualityKbps), RemoteQualityKbps: ptr(p.RemoteQualityKbps),
 		CinemaTrailers: ptr(p.CinemaTrailers == nil || *p.CinemaTrailers), RatingPrompt: ptr(p.RatingPrompt == nil || *p.RatingPrompt),
 		NightMode: ptr(p.NightMode)}
@@ -169,6 +171,12 @@ func toAPIPrefs(p auth.Preferences) UserPreferences {
 
 func fromAPIPrefs(p UserPreferences) (auth.Preferences, error) {
 	out := auth.Preferences{}
+	if l := nzs(p.Language); l != "" {
+		if _, ok := auth.Languages[l]; !ok {
+			return out, invalidInput(i18n.K("language \"{code}\" isn't one the apps come in"), "code", l)
+		}
+		out.Language = l
+	}
 	set(&out.AudioLanguage, p.AudioLanguage)
 	set(&out.SubtitleLanguage, p.SubtitleLanguage)
 	set(&out.LocalQualityKbps, p.LocalQualityKbps)
@@ -198,25 +206,25 @@ func fromAPISubtitleStyle(p SubtitleStyle) (*auth.SubtitleStyle, error) {
 	var st auth.SubtitleStyle
 	if p.Size != nil && *p.Size != "" {
 		if !p.Size.Valid() {
-			return nil, errors.New("unknown subtitle size " + string(*p.Size))
+			return nil, invalidInput(i18n.K("unknown subtitle size {size}"), "size", string(*p.Size))
 		}
 		st.Size = string(*p.Size)
 	}
 	if p.Color != nil && *p.Color != "" {
 		if !validHexColor(*p.Color) {
-			return nil, errors.New("subtitle colour must look like #RRGGBB")
+			return nil, errors.New(i18n.K("subtitle colour must look like #RRGGBB"))
 		}
 		st.Color = strings.ToUpper(*p.Color)
 	}
 	if p.Background != nil && *p.Background != "" {
 		if !p.Background.Valid() {
-			return nil, errors.New("unknown subtitle background " + string(*p.Background))
+			return nil, invalidInput(i18n.K("unknown subtitle background {background}"), "background", string(*p.Background))
 		}
 		st.Background = string(*p.Background)
 	}
 	if p.Position != nil && *p.Position != "" {
 		if !p.Position.Valid() {
-			return nil, errors.New("unknown subtitle position " + string(*p.Position))
+			return nil, invalidInput(i18n.K("unknown subtitle position {position}"), "position", string(*p.Position))
 		}
 		st.Position = string(*p.Position)
 	}
@@ -265,16 +273,16 @@ func (h *Handlers) UpdateMe(ctx context.Context, req UpdateMeRequestObject) (Upd
 	if b.DisplayName != nil {
 		name := strings.TrimSpace(*b.DisplayName)
 		if name == "" || len(name) > 64 {
-			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "display name must be 1–64 characters"))}, nil
+			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("display name must be 1–64 characters")))}, nil
 		}
 		upd.DisplayName = &name
 	}
 	if b.NewPassword != nil {
 		if s.User.IsManaged {
-			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "managed profiles can't set a password"))}, nil
+			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("managed profiles can't set a password")))}, nil
 		}
 		if len(*b.NewPassword) < 8 {
-			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "password must be at least 8 characters"))}, nil
+			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("password must be at least 8 characters")))}, nil
 		}
 		cur := ""
 		if b.CurrentPassword != nil {
@@ -285,35 +293,41 @@ func (h *Handlers) UpdateMe(ctx context.Context, req UpdateMeRequestObject) (Upd
 			if ok, err := h.Auth.CheckPassword(ctx, s.User.ID, cur); err != nil {
 				return nil, internal(ctx, "updateMe", err)
 			} else if !ok {
-				return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("wrong_password", "current password is incorrect"))}, nil
+				return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("wrong_password", i18n.K("current password is incorrect")))}, nil
 			}
 		}
 		upd.Password = b.NewPassword
 	}
 	if b.Pin != nil {
 		if *b.Pin != "" && !validPIN(*b.Pin) {
-			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "PIN must be 4 digits"))}, nil
+			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("PIN must be 4 digits")))}, nil
 		}
 		if s.User.IsManaged && !s.User.IsAdmin {
 			// A child shouldn't be able to remove or change the PIN their parent set.
-			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "ask an administrator to change this PIN"))}, nil
+			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("ask an administrator to change this PIN")))}, nil
 		}
 		upd.PIN = b.Pin
 	}
 	if b.Preferences != nil {
 		p, err := fromAPIPrefs(*b.Preferences)
 		if err != nil {
-			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", err.Error()))}, nil
+			return UpdateMe400JSONResponse{BadRequestJSONResponse(apiErr("invalid", errText(ctx, err)))}, nil
 		}
 		// A location has a route of its own (MUSIC-27), so apps sending the preferences they
 		// know about don't wipe it.
 		p.Location = s.User.Preferences.Location
+		// So do apps that don't know about the app language (USER-24); choosing one makes it
+		// the audio and subtitle language as well.
+		if b.Preferences.Language == nil {
+			p.Language = s.User.Preferences.Language
+		}
+		p.FollowLanguage(s.User.Preferences)
 		upd.Preferences = &p
 	}
 	if b.Email != nil {
 		if s.User.IsManaged && !s.User.IsAdmin {
 			// Reset links go to this address, so a child mustn't be able to point it at themselves.
-			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "ask an administrator to change this email address"))}, nil
+			return UpdateMe403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("ask an administrator to change this email address")))}, nil
 		}
 		e, err := auth.NormalizeEmail(*b.Email)
 		if err != nil {
@@ -351,7 +365,24 @@ func (h *Handlers) ListUsers(ctx context.Context, _ ListUsersRequestObject) (Lis
 	return out, nil
 }
 
-const errAdminKid = "an administrator can't be a kid's profile"
+var errAdminKid = i18n.K("an administrator can't be a kid's profile")
+
+// invalidInput is an error about a request's values whose message is shown to the person:
+// text is English, marked with i18n.K, with {placeholders} filled from kv. errText shows it in
+// the person's language.
+func invalidInput(text string, kv ...any) error {
+	return &settings.ValidationError{Msg: i18n.T(i18n.For("en"), text, kv...), Key: text, Args: kv}
+}
+
+// errText is an error's message in the context's language: an invalidInput's (or a settings
+// ValidationError's) text, else the error's own text if that's a fixed message.
+func errText(ctx context.Context, err error) string {
+	var ve *settings.ValidationError
+	if errors.As(err, &ve) {
+		return ve.Text(ctx)
+	}
+	return i18n.T(ctx, err.Error())
+}
 
 func (h *Handlers) CreateUser(ctx context.Context, req CreateUserRequestObject) (CreateUserResponseObject, error) {
 	switch authed, admin := adminCheck(ctx); {
@@ -366,7 +397,7 @@ func (h *Handlers) CreateUser(ctx context.Context, req CreateUserRequestObject) 
 	}
 	n := auth.NewUser{Username: strings.TrimSpace(b.Username)}
 	if n.Username == "" || len(n.Username) > 64 {
-		return bad("username must be 1–64 characters")
+		return bad(i18n.K("username must be 1–64 characters"))
 	}
 	set(&n.DisplayName, b.DisplayName)
 	n.DisplayName = strings.TrimSpace(n.DisplayName)
@@ -375,10 +406,10 @@ func (h *Handlers) CreateUser(ctx context.Context, req CreateUserRequestObject) 
 	set(&n.IsAdmin, b.IsAdmin)
 	set(&n.IsManaged, b.IsManaged)
 	if n.Password != "" && len(n.Password) < 8 {
-		return bad("password must be at least 8 characters")
+		return bad(i18n.K("password must be at least 8 characters"))
 	}
 	if n.PIN != "" && !validPIN(n.PIN) {
-		return bad("PIN must be 4 digits")
+		return bad(i18n.K("PIN must be 4 digits"))
 	}
 	if b.Email != nil {
 		e, err := auth.NormalizeEmail(*b.Email)
@@ -389,7 +420,7 @@ func (h *Handlers) CreateUser(ctx context.Context, req CreateUserRequestObject) 
 	}
 	r, err := fromAPIRestrictions(b.Restrictions)
 	if err != nil {
-		return bad(err.Error())
+		return bad(errText(ctx, err))
 	}
 	if n.IsAdmin && r.IsKid {
 		return bad(errAdminKid)
@@ -422,10 +453,10 @@ func (h *Handlers) UpdateUser(ctx context.Context, req UpdateUserRequestObject) 
 	}
 	upd := auth.UserUpdate{DisplayName: b.DisplayName, Password: b.Password, PIN: b.Pin, IsAdmin: b.IsAdmin}
 	if b.Password != nil && len(*b.Password) < 8 {
-		return bad("password must be at least 8 characters")
+		return bad(i18n.K("password must be at least 8 characters"))
 	}
 	if b.Pin != nil && *b.Pin != "" && !validPIN(*b.Pin) {
-		return bad("PIN must be 4 digits")
+		return bad(i18n.K("PIN must be 4 digits"))
 	}
 	if b.Email != nil {
 		e, err := auth.NormalizeEmail(*b.Email)
@@ -437,7 +468,7 @@ func (h *Handlers) UpdateUser(ctx context.Context, req UpdateUserRequestObject) 
 	if b.Restrictions != nil {
 		r, err := fromAPIRestrictions(b.Restrictions)
 		if err != nil {
-			return bad(err.Error())
+			return bad(errText(ctx, err))
 		}
 		// A friend stays a friend, a kid a kid, and a profile that signs in without a code
 		// stays one, unless the editor says otherwise (older apps don't send them).
@@ -480,7 +511,7 @@ func (h *Handlers) UpdateUser(ctx context.Context, req UpdateUserRequestObject) 
 	case errors.Is(err, auth.ErrEmailTaken):
 		return UpdateUser409JSONResponse{ConflictJSONResponse(apiErr("email_taken", err.Error()))}, nil
 	case errors.Is(err, auth.ErrNoAuthMeans):
-		return bad("set a password to make this user an administrator")
+		return bad(i18n.K("set a password to make this user an administrator"))
 	case err != nil && strings.Contains(err.Error(), "managed profiles"):
 		return bad(err.Error())
 	case err != nil:
@@ -570,7 +601,7 @@ func (h *Handlers) SwitchProfile(ctx context.Context, req SwitchProfileRequestOb
 		var rl *auth.RateLimitedError
 		switch {
 		case errors.As(err, &rl):
-			return SwitchProfile429JSONResponse{TooManyRequestsJSONResponse(apiErr("rate_limited", rl.Error()))}, nil
+			return SwitchProfile429JSONResponse{TooManyRequestsJSONResponse(rateLimitedErr(ctx, rl))}, nil
 		case errors.Is(err, auth.ErrWrongPIN):
 			return SwitchProfile401JSONResponse{UnauthorizedJSONResponse(apiErr("wrong_pin", err.Error()))}, nil
 		case err != nil:
@@ -578,7 +609,7 @@ func (h *Handlers) SwitchProfile(ctx context.Context, req SwitchProfileRequestOb
 		}
 	}
 	if !validDevice(b.Device) {
-		return SwitchProfile401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", "device clientId and name are required"))}, nil
+		return SwitchProfile401JSONResponse{UnauthorizedJSONResponse(apiErr("invalid_device", i18n.K("device clientId and name are required")))}, nil
 	}
 	token, err := h.Auth.IssueToken(ctx, h.DB, target.ID, toDevice(b.Device), ip)
 	if err != nil {
@@ -629,7 +660,7 @@ func (h *Handlers) RevokeDevice(ctx context.Context, req RevokeDeviceRequestObje
 	}
 	owner, err := h.Auth.DeviceOwner(ctx, req.DeviceId)
 	if errors.Is(err, auth.ErrUserNotFound) {
-		return RevokeDevice404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "device not found"))}, nil
+		return RevokeDevice404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("device not found")))}, nil
 	}
 	if err != nil {
 		return nil, internal(ctx, "revoke", err)

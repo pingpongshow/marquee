@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"marquee/internal/i18n"
 )
 
 var (
-	ErrOutsideRoots = errors.New("path is outside the allowed browse roots")
-	ErrNoSuchDir    = errors.New("directory not found")
+	ErrOutsideRoots = errors.New(i18n.K("path is outside the allowed browse roots"))
+	ErrNoSuchDir    = errors.New(i18n.K("directory not found"))
 )
 
 type DirEntry struct{ Name, Path string }

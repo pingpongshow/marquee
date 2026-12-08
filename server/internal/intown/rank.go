@@ -2,10 +2,12 @@ package intown
 
 import (
 	"cmp"
+	"context"
 	"math"
 	"slices"
 	"strings"
 
+	"marquee/internal/i18n"
 	"marquee/internal/items"
 )
 
@@ -73,21 +75,22 @@ func likingScore(l items.ArtistLiking) float64 {
 	return v
 }
 
-// likedReason says why an artist counts as liked, in a few words.
+// likedReason says why an artist counts as liked, in a few words (English; shown with
+// i18n.T).
 func likedReason(l items.ArtistLiking) (kind, text string) {
 	switch {
 	case l.Favorite:
-		return ReasonFavourite, "One of your favourites"
+		return ReasonFavourite, i18n.K("One of your favourites")
 	case l.Rating >= highRating:
-		return ReasonRated, "You rated them highly"
+		return ReasonRated, i18n.K("You rated them highly")
 	case l.FavoriteParts > 0:
-		return ReasonFavourite, "You've favourited their music"
+		return ReasonFavourite, i18n.K("You've favourited their music")
 	case l.HighRated > 0:
-		return ReasonRated, "You rated their music highly"
+		return ReasonRated, i18n.K("You rated their music highly")
 	case l.Plays >= loudPlays:
-		return ReasonPlayed, "You play them a lot"
+		return ReasonPlayed, i18n.K("You play them a lot")
 	case l.Plays >= likedPlays:
-		return ReasonPlayed, "You've played them"
+		return ReasonPlayed, i18n.K("You've played them")
 	}
 	return "", ""
 }
@@ -286,11 +289,14 @@ func similarIndex(t Taste) map[int64]similarHit {
 // bestFor picks the act on the bill that says most for the show, and the reason.
 func bestFor(c nearCandidate, t Taste, similarTo map[int64]similarHit) ranked {
 	r := ranked{ShowView: c.View, tier: tierNearby}
-	r.Reason, r.ReasonKind = "Near you", ReasonNearby
-	pick := func(tier int, score float64, ref actRef, kind, text string) {
+	r.Reason, r.ReasonKind = i18n.K("Near you"), ReasonNearby
+	// text is English with {placeholders} filled from kv; Reason has it filled in English,
+	// and ReasonText gives it in someone's language.
+	pick := func(tier int, score float64, ref actRef, kind, text string, kv ...any) {
 		if tier < r.tier || (tier == r.tier && score > r.score) {
 			r.tier, r.score = tier, score
-			r.ReasonKind, r.Reason = kind, text
+			r.ReasonKind, r.Reason = kind, i18n.T(context.Background(), text, kv...)
+			r.reasonKey, r.reasonArgs = text, kv
 			r.Act, r.ItemID = ref.Act.Name, ref.ItemID
 		}
 	}
@@ -310,19 +316,20 @@ func bestFor(c nearCandidate, t Taste, similarTo map[int64]similarHit) ranked {
 			}
 		}
 		if hit, ok := similarTo[ref.ItemID]; ok {
-			pick(tierSimilar, hit.score, ref, ReasonSimilar, "Like "+t.Names[hit.liked])
+			pick(tierSimilar, hit.score, ref, ReasonSimilar, i18n.K("Like {artist}"), "artist", t.Names[hit.liked])
 			continue
 		}
 		if liked, ok := t.SoundsLike[ref.ItemID]; ok && t.Names[liked] != "" {
-			pick(tierSoundsLike, likingScore(t.Liking[liked]), ref, ReasonSoundsLike, "Sounds like "+t.Names[liked])
+			pick(tierSoundsLike, likingScore(t.Liking[liked]), ref, ReasonSoundsLike, i18n.K("Sounds like {artist}"), "artist", t.Names[liked])
 			continue
 		}
-		pick(tierLibrary, 0, ref, ReasonLibrary, "In your library")
+		pick(tierLibrary, 0, ref, ReasonLibrary, i18n.K("In your library"))
 	}
 	if r.tier > tierGenre {
 		if g, rank := genreMatch(c.View.Show, t.Genres); g != "" {
 			r.tier, r.score = tierGenre, float64(len(t.Genres)-rank)
-			r.ReasonKind, r.Reason = ReasonGenre, "You listen to a lot of "+g
+			r.ReasonKind, r.reasonKey, r.reasonArgs = ReasonGenre, i18n.K("You listen to a lot of {genre}"), []any{"genre", g}
+			r.Reason = i18n.T(context.Background(), r.reasonKey, r.reasonArgs...)
 		}
 	}
 	r.Support = false

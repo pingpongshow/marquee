@@ -10,14 +10,15 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/settings"
 )
 
 var (
-	ErrUnknownTask = errors.New("no such task")
-	ErrTaskRunning = errors.New("the task is already running")
+	ErrUnknownTask = errors.New(i18n.K("no such task"))
+	ErrTaskRunning = errors.New(i18n.K("the task is already running"))
 	// ErrTaskDisabled: the task is turned off, so it isn't started automatically.
-	ErrTaskDisabled = errors.New("the task is turned off")
+	ErrTaskDisabled = errors.New(i18n.K("the task is turned off"))
 )
 
 // Task is a maintenance job (ADM-2). Window tasks run once a day inside the maintenance
@@ -35,9 +36,9 @@ type Task struct {
 	Run       func(ctx context.Context) (string, error)
 	// Progress, when set, reports a running task's progress for the activity indicator.
 	Progress func() (done, total int)
-	// Status, when set, is shown in place of the schedule: for a task with no schedule of
-	// its own that works continuously (the optimizer's queue).
-	Status func() string
+	// Status, when set, is shown in place of the schedule, in ctx's language: for a task
+	// with no schedule of its own that works continuously (the optimizer's queue).
+	Status func(ctx context.Context) string
 }
 
 // interval is how often an interval task runs (0 = not on a timer).
@@ -48,22 +49,26 @@ func (t Task) interval() time.Duration {
 	return t.Every
 }
 
-func (t Task) Schedule() string {
+// Schedule is when the task runs, in English.
+func (t Task) Schedule() string { return t.schedule(context.Background()) }
+
+// schedule is when the task runs, in ctx's language.
+func (t Task) schedule(ctx context.Context) string {
 	if t.Status != nil {
-		return t.Status()
+		return t.Status(ctx)
 	}
 	every := t.interval()
 	switch {
 	case t.Window:
-		return "Daily in the maintenance window"
+		return i18n.T(ctx, "Daily in the maintenance window")
 	case every >= 24*time.Hour:
-		return fmt.Sprintf("Every %d days", int(every/(24*time.Hour)))
+		return i18n.TN(ctx, "Every {count} day", "Every {count} days", int(every/(24*time.Hour)))
 	case every >= time.Hour && every%time.Hour == 0:
-		return fmt.Sprintf("Every %d hours", int(every/time.Hour))
+		return i18n.TN(ctx, "Every {count} hour", "Every {count} hours", int(every/time.Hour))
 	case every > 0:
-		return fmt.Sprintf("Every %d minutes", int(every/time.Minute))
+		return i18n.TN(ctx, "Every {count} minute", "Every {count} minutes", int(every/time.Minute))
 	default:
-		return "Manual"
+		return i18n.T(ctx, "Manual")
 	}
 }
 
@@ -77,7 +82,12 @@ type TaskInfo struct {
 	Running bool
 	Enabled bool
 	Last    *LastRun
+	// schedule is the task's schedule in the language of List's context.
+	schedule string
 }
+
+// Schedule is when the task runs, in the language List was asked in.
+func (t TaskInfo) Schedule() string { return t.schedule }
 
 // Scheduler runs maintenance tasks on their schedules and records each run in task_runs.
 type Scheduler struct {
@@ -123,7 +133,7 @@ func (s *Scheduler) List(ctx context.Context) ([]TaskInfo, error) {
 	s.mu.Unlock()
 	out := make([]TaskInfo, len(tasks))
 	for i, t := range tasks {
-		out[i] = TaskInfo{Task: t, Running: s.isRunning(t.ID), Enabled: s.Enabled(t.ID)}
+		out[i] = TaskInfo{Task: t, Running: s.isRunning(t.ID), Enabled: s.Enabled(t.ID), schedule: t.schedule(ctx)}
 		var status string
 		var msg, started, finished sql.NullString
 		err := s.DB.QueryRowContext(ctx, `SELECT status, message, started_at, finished_at FROM task_runs WHERE task = ? ORDER BY id DESC LIMIT 1`, t.ID).
@@ -281,7 +291,7 @@ func (s *Scheduler) execute(ctx context.Context, t Task) {
 		status, msg, runID)
 }
 
-const interrupted = "interrupted by server restart"
+var interrupted = i18n.K("interrupted by server restart")
 
 // lastStart is when the task last started (zero if never).
 func (s *Scheduler) lastStart(ctx context.Context, id string) time.Time {

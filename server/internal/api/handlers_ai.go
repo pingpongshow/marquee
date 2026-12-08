@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"marquee/internal/ai"
+	"marquee/internal/i18n"
 	"marquee/internal/muse"
 )
 
@@ -95,7 +96,7 @@ func (h *Handlers) TestAi(ctx context.Context, req TestAiRequestObject) (TestAiR
 			missing = append(missing, cfg.EmbedModel)
 		}
 		if len(missing) > 0 {
-			st.Error = "not installed in Ollama: " + strings.Join(missing, ", ") + " (run ollama pull)"
+			st.Error = i18n.T(ctx, "not installed in Ollama: {models} (run ollama pull)", "models", strings.Join(missing, ", "))
 		}
 	}
 	return TestAi200JSONResponse(toAPIAIStatus(cfg.Enabled, st)), nil
@@ -126,7 +127,7 @@ func (h *Handlers) RecommendationReasons(ctx context.Context, req Recommendation
 	}
 	ids := req.Body.ItemIds
 	if len(ids) > 5 {
-		return RecommendationReasons400JSONResponse{BadRequestJSONResponse(apiErr("invalid", "at most 5 items"))}, nil
+		return RecommendationReasons400JSONResponse{BadRequestJSONResponse(apiErr("invalid", i18n.K("at most 5 items")))}, nil
 	}
 	out := RecommendationReasons200JSONResponse{}
 	cfg := h.Settings.Get().AI

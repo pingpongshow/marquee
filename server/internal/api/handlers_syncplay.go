@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/syncplay"
 )
 
@@ -47,7 +48,7 @@ func (h *Handlers) CreateWatchGroup(ctx context.Context, req CreateWatchGroupReq
 	}
 	d, err := h.Items.Get(ctx, itemAccess(ctx), req.Body.ItemId, false)
 	if err != nil {
-		return CreateWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "item not found"))}, nil
+		return CreateWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("item not found")))}, nil
 	}
 	title := d.Title
 	if d.GrandparentTitle != "" {
@@ -68,7 +69,7 @@ func (h *Handlers) GetWatchGroup(ctx context.Context, req GetWatchGroupRequestOb
 	}
 	// Like joining: only for people who may see what the group is watching.
 	if item, err := h.SyncPlay.ItemOf(req.GroupId); err != nil || h.Items.Visible(ctx, itemAccess(ctx), item) != nil {
-		return GetWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this group has ended"))}, nil
+		return GetWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this group has ended")))}, nil
 	}
 	since, wait := int64(-1), time.Duration(0)
 	if req.Params.Since != nil {
@@ -76,7 +77,7 @@ func (h *Handlers) GetWatchGroup(ctx context.Context, req GetWatchGroupRequestOb
 	}
 	g, err := h.SyncPlay.Wait(ctx, req.GroupId, s.User.ID, since, wait)
 	if errors.Is(err, syncplay.ErrNotFound) {
-		return GetWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this group has ended"))}, nil
+		return GetWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this group has ended")))}, nil
 	} else if err != nil {
 		return nil, internal(ctx, "watchGroup", err)
 	}
@@ -90,14 +91,14 @@ func (h *Handlers) JoinWatchGroup(ctx context.Context, req JoinWatchGroupRequest
 	}
 	item, err := h.SyncPlay.ItemOf(req.GroupId)
 	if err != nil {
-		return JoinWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this group has ended"))}, nil
+		return JoinWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this group has ended")))}, nil
 	}
 	if _, err := h.Items.Get(ctx, itemAccess(ctx), item, false); err != nil {
-		return JoinWatchGroup403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", "You can't watch this title."))}, nil
+		return JoinWatchGroup403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", i18n.K("You can't watch this title.")))}, nil
 	}
 	g, err := h.SyncPlay.Join(req.GroupId, s.User.ID, s.User.DisplayName, avatarURL(s.User))
 	if err != nil {
-		return JoinWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this group has ended"))}, nil
+		return JoinWatchGroup404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this group has ended")))}, nil
 	}
 	return JoinWatchGroup200JSONResponse(toAPIGroup(g)), nil
 }
@@ -119,7 +120,7 @@ func (h *Handlers) WatchGroupCommand(ctx context.Context, req WatchGroupCommandR
 	g, err := h.SyncPlay.Command(req.GroupId, s.User.ID, string(req.Body.Action), req.Body.PositionMs)
 	switch {
 	case errors.Is(err, syncplay.ErrNotFound):
-		return WatchGroupCommand404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "this group has ended"))}, nil
+		return WatchGroupCommand404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("this group has ended")))}, nil
 	case errors.Is(err, syncplay.ErrNotMember):
 		return WatchGroupCommand403JSONResponse{ForbiddenJSONResponse(apiErr("forbidden", err.Error()))}, nil
 	case err != nil:

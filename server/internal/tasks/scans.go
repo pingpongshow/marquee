@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/i18n"
 	"marquee/internal/library"
 	"marquee/internal/scanner"
 	"marquee/internal/settings"
@@ -266,7 +267,7 @@ func (s *Scans) finish(libID int64, result string, err error) {
 	if err != nil {
 		st.LastError = err.Error()
 		if errors.Is(err, context.Canceled) {
-			st.LastError = "cancelled"
+			st.LastError = i18n.K("cancelled")
 		}
 	}
 	delete(s.cancel, libID)

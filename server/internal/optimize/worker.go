@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"marquee/internal/encode"
+	"marquee/internal/i18n"
 	"marquee/internal/playback"
 	"marquee/internal/settings"
 )
@@ -315,7 +316,7 @@ func (s *Service) process(ctx context.Context, j *job) {
 	// Never swap a file someone's watching: wait until they stop (cancelling still works).
 	for s.Playing != nil && s.Playing(r.fileID) {
 		s.mu.Lock()
-		j.note = "Waiting until nobody is watching it"
+		j.note = i18n.K("Waiting until nobody is watching it")
 		s.mu.Unlock()
 		retry := s.BusyRetry
 		if retry == 0 {
@@ -498,20 +499,20 @@ func (s *Service) Restore(ctx context.Context, id int64) error {
 		return ErrBusy
 	}
 	if s.Trash == nil {
-		return errors.New("the media trash isn't available")
+		return errors.New(i18n.K("the media trash isn't available"))
 	}
 	if path != final {
 		if _, err := os.Stat(path); err == nil {
-			return fmt.Errorf("there's a file at %s already", path)
+			return errors.New(i18n.T(ctx, "there's a file at {path} already", "path", path))
 		}
 	}
 	_, undo, err := s.Trash.Stash(ctx, fileID.Int64, "original restored")
 	if err != nil {
-		return fmt.Errorf("couldn't move the optimized file to the media trash: %w", err)
+		return errors.New(i18n.T(ctx, "couldn't move the optimized file to the media trash: {error}", "error", err.Error()))
 	}
 	if err := os.Rename(original, path); err != nil {
 		undo()
-		return fmt.Errorf("couldn't put the original back: %w", err)
+		return errors.New(i18n.T(ctx, "couldn't put the original back: {error}", "error", err.Error()))
 	}
 	wctx := context.WithoutCancel(ctx)
 	s.DB.ExecContext(wctx, `UPDATE media_files SET path = ?, size = -1, mtime = 0 WHERE id = ?`, path, fileID.Int64)
@@ -601,7 +602,7 @@ func (s *Service) Jobs(ctx context.Context, history bool, offset, limit int) (Jo
 			jb.CanRestore = err == nil
 		}
 		if l, ok := s.liveFor(jb.ID); ok {
-			jb.Progress, jb.FPS, jb.Speed, jb.Encoder, jb.Paused = l.prog.Fraction, l.prog.FPS, l.prog.Speed, l.encoder, l.paused
+			jb.Progress, jb.FPS, jb.Speed, jb.Encoder, jb.Paused = l.prog.Fraction, l.prog.FPS, l.prog.Speed, l.encoder, i18n.T(ctx, l.paused)
 			if l.state != "" {
 				jb.State = l.state
 			}
@@ -609,11 +610,40 @@ func (s *Service) Jobs(ctx context.Context, history bool, offset, limit int) (Jo
 				jb.ETASeconds = int64((1 - l.prog.Fraction) * float64(jb.durationMS) / 1000 / l.prog.Speed)
 			}
 		} else if jb.State == StateQueued {
-			jb.Paused = s.HoldReason()
+			jb.Paused = i18n.T(ctx, s.HoldReason())
 		}
+		jb.Error = encode.Reword(ctx, jb.Error, jobTexts)
 		out.Jobs = append(out.Jobs, jb)
 	}
 	return out, rows.Err()
+}
+
+// jobTexts are the English reasons kept in optimize_jobs.error (why a job failed or was
+// skipped, and the errors inside them), for Jobs to show in each person's language.
+var jobTexts = []string{
+	i18n.K("The file isn't in the library any more"),
+	i18n.K("The file isn't on disk (missing or on an offline drive)"),
+	i18n.K("The file can't be read: {error}"),
+	i18n.K("There's already a file named {path}"),
+	i18n.K("Couldn't re-encode it (the original is unchanged): {error}"),
+	i18n.K("The re-encoded file didn't check out, so the original was kept: {error}"),
+	i18n.K("Only {percent}% smaller ({before} → {after}), under the {minimum}% that's worth it; the original was kept"),
+	i18n.K("It came out bigger ({before} → {after}); the original was kept"),
+	i18n.K("Couldn't put the new file in place (the original is unchanged): {error}"),
+	i18n.K("Dolby Vision profile 5 has no HDR10 picture to keep, so it can't be re-encoded faithfully"),
+	i18n.K("the job's preset can't be read: {error}"),
+	i18n.K("ffprobe couldn't read it: {error}"),
+	i18n.K("ffprobe's answer wasn't understood: {error}"),
+	i18n.K("it has no video"),
+	i18n.K("its length is unknown"),
+	i18n.K("this server has no {codec} encoder"),
+	i18n.K("it is {length} long; the original is {original}"),
+	i18n.K("it has {audio} audio and {subtitles} subtitle streams; expected {expectedAudio} and {expectedSubtitles}"),
+	i18n.K("it is {width}×{height}; expected at most {maxWidth}×{maxHeight}"),
+	i18n.K("{time} in doesn't decode: {error}"),
+	i18n.K("the media trash isn't available"),
+	i18n.K("couldn't move the original to the media trash: {error}"),
+	i18n.K("Marquee couldn't move the file to the trash: {error}"),
 }
 
 func parseTime(s string) time.Time {

@@ -5,9 +5,12 @@
 package timelimit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
+
+	"marquee/internal/i18n"
 )
 
 // Limits are one person's time limits. Daily nil or 0 = no daily limit; Weekend nil = the
@@ -49,11 +52,11 @@ func ParseClock(s string) (int, error) {
 func (l Limits) Validate() error {
 	for _, v := range []*int{l.Daily, l.Weekend} {
 		if v != nil && (*v < 0 || *v > 1440) {
-			return errors.New("a time limit must be 0 to 1440 minutes")
+			return errors.New(i18n.K("a time limit must be 0 to 1440 minutes"))
 		}
 	}
 	if (l.From == "") != (l.Until == "") {
-		return errors.New("viewing hours need both a start and an end")
+		return errors.New(i18n.K("viewing hours need both a start and an end"))
 	}
 	if l.From != "" {
 		if _, err := ParseClock(l.From); err != nil {
@@ -63,7 +66,7 @@ func (l Limits) Validate() error {
 			return err
 		}
 		if l.From == l.Until {
-			return errors.New("viewing hours must start and end at different times")
+			return errors.New(i18n.K("viewing hours must start and end at different times"))
 		}
 	}
 	return nil
@@ -79,6 +82,20 @@ type Status struct {
 	// Reason says why video can't play now; ResetsAt is when it may again.
 	Reason   string
 	ResetsAt *time.Time
+	usedUp   bool // the daily allowance is used up (else it's outside the viewing hours)
+}
+
+// ReasonIn is Reason in the context's language.
+func (s Status) ReasonIn(ctx context.Context) string {
+	switch {
+	case s.AllowedNow || s.ResetsAt == nil:
+		return ""
+	case !s.usedUp:
+		return i18n.T(ctx, "Viewing hours are {from}–{until}", "from", s.From, "until", s.Until)
+	case s.ResetsAt.Equal(midnight(*s.ResetsAt)):
+		return i18n.T(ctx, "Time's up for today — back at midnight")
+	}
+	return i18n.T(ctx, "Time's up for today — back at {time}", "time", s.ResetsAt.Format("15:04"))
 }
 
 func minuteOfDay(t time.Time) int { return t.Hour()*60 + t.Minute() }
@@ -175,19 +192,7 @@ func Evaluate(l Limits, usedMS int64, now time.Time) Status {
 		back = nextMidnight(now)
 	}
 	back = l.windowStartFrom(back)
-	st.ResetsAt = &back
-	if usedUp {
-		st.Reason = "Time's up for today — back " + when(back)
-	} else {
-		st.Reason = fmt.Sprintf("Viewing hours are %s–%s", l.From, l.Until)
-	}
+	st.ResetsAt, st.usedUp = &back, usedUp
+	st.Reason = st.ReasonIn(context.Background())
 	return st
-}
-
-// when says when video may play again: "at 07:00", or "at midnight".
-func when(back time.Time) string {
-	if back.Equal(midnight(back)) {
-		return "at midnight"
-	}
-	return "at " + back.Format("15:04")
 }

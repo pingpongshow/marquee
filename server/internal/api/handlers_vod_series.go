@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"marquee/internal/auth"
+	"marquee/internal/i18n"
 	"marquee/internal/netclass"
 	"marquee/internal/playback"
 	"marquee/internal/vod"
@@ -17,8 +18,8 @@ import (
 
 // TV series on demand from Xtream Codes sources (LIVE-6), alongside the films.
 
-var errVodSeriesNotFound = apiErr("not_found", "series not found")
-var errVodEpisodeNotFound = apiErr("not_found", "episode not found")
+var errVodSeriesNotFound = apiErr("not_found", i18n.K("series not found"))
+var errVodEpisodeNotFound = apiErr("not_found", i18n.K("episode not found"))
 
 func vodSeriesImageURL(id int64, kind string) string {
 	return "/api/v1/livetv/vod/series/" + strconv.FormatInt(id, 10) + "/image?kind=" + kind
@@ -231,7 +232,7 @@ func (h *Handlers) GetVodSeries(ctx context.Context, req GetVodSeriesRequestObje
 		}
 		if states, err := h.VODSaves.EpisodeStates(ctx, m.ID); err == nil {
 			for i := range out.Episodes {
-				out.Episodes[i].Save = toAPIVodSaveState(states[out.Episodes[i].Id])
+				out.Episodes[i].Save = toAPIVodSaveState(ctx, states[out.Episodes[i].Id])
 			}
 		}
 		// How each episode compares with the library's copy, with each season's and the
@@ -246,7 +247,7 @@ func (h *Handlers) GetVodSeries(ctx context.Context, req GetVodSeriesRequestObje
 					if !ok {
 						continue
 					}
-					e.Library = toAPIVodLibraryMatch(lm)
+					e.Library = toAPIVodLibraryMatch(ctx, lm)
 					show.Add(lm)
 					if seasons[e.Season] == nil {
 						seasons[e.Season] = &vodsave.Rollup{}
@@ -286,7 +287,7 @@ func (h *Handlers) GetVodSeries(ctx context.Context, req GetVodSeriesRequestObje
 		}
 	}
 	if episodesErr != nil && len(eps) == 0 {
-		out.EpisodesError = ptr(episodesErr.Error())
+		out.EpisodesError = ptr(vod.Message(ctx, episodesErr))
 	}
 	if on, err := h.VOD.Watchlisted(ctx, s.User.ID, true, m.ID); err == nil {
 		out.Watchlisted = ptr(on)
@@ -298,7 +299,7 @@ func (h *Handlers) GetVodSeries(ctx context.Context, req GetVodSeriesRequestObje
 }
 
 func (h *Handlers) VodSeriesImage(ctx context.Context, req VodSeriesImageRequestObject) (VodSeriesImageResponseObject, error) {
-	notFound := VodSeriesImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no image"))}
+	notFound := VodSeriesImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no image")))}
 	if h.VOD == nil {
 		return notFound, nil
 	}
@@ -320,7 +321,7 @@ func (h *Handlers) VodSeriesImage(ctx context.Context, req VodSeriesImageRequest
 }
 
 func (h *Handlers) VodEpisodeImage(ctx context.Context, req VodEpisodeImageRequestObject) (VodEpisodeImageResponseObject, error) {
-	notFound := VodEpisodeImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "no image"))}
+	notFound := VodEpisodeImage404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("no image")))}
 	if h.VOD == nil {
 		return notFound, nil
 	}
@@ -458,7 +459,7 @@ func (h *Handlers) PlayVodEpisode(ctx context.Context, req PlayVodEpisodeRequest
 		return PlayVodEpisode403JSONResponse{ForbiddenJSONResponse(errVodNotAllowed)}, nil
 	}
 	if requestInfo(ctx).Class == netclass.Remote && !(s.User.IsAdmin || s.User.Restrictions.RemoteAllowed()) {
-		return PlayVodEpisode403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", "Movies on demand are only available at home for this profile."))}, nil
+		return PlayVodEpisode403JSONResponse{ForbiddenJSONResponse(apiErr("remote_not_allowed", i18n.K("Movies on demand are only available at home for this profile.")))}, nil
 	}
 	if tl := h.timeLimitRefusal(ctx, s.User); tl != nil {
 		return PlayVodEpisode403JSONResponse{ForbiddenJSONResponse(*tl)}, nil
@@ -472,7 +473,7 @@ func (h *Handlers) PlayVodEpisode(ctx context.Context, req PlayVodEpisodeRequest
 	}
 	link, ua, ok := h.VOD.EpisodePlayLink(*e)
 	if !ok {
-		return PlayVodEpisode404JSONResponse{NotFoundJSONResponse(apiErr("not_found", "the episode's source is gone"))}, nil
+		return PlayVodEpisode404JSONResponse{NotFoundJSONResponse(apiErr("not_found", i18n.K("the episode's source is gone")))}, nil
 	}
 	var opts vodPlayOptions
 	start := e.PositionMS
