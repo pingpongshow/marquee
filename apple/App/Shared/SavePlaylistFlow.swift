@@ -16,7 +16,7 @@ extension MusicPlayer {
         var seen = Set<Int64>()
         let ids = queue.entries.map(\.item.id).filter { seen.insert($0).inserted }.prefix(500)
         guard !ids.isEmpty else { return nil }
-        let title = source?.title ?? "Queue – \(Date().formatted(date: .abbreviated, time: .omitted))"
+        let title = source?.title ?? t("Queue – {date}", ["date": Date().formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(appLocale()))])
         return SavePlaylistRequest(title: title, itemIDs: Array(ids))
     }
 }
@@ -41,21 +41,21 @@ private struct SavePlaylistFlow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: request?.id) { title = request?.title ?? "" }
-            .alert("Save as Playlist", isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } })) {
-                TextField("Title", text: $title)
+            .alert(t("Save as Playlist"), isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } })) {
+                TextField(t("Title"), text: $title)
                     .accessibilityIdentifier("playlistTitle")
-                Button("Save") { save() }
-                Button("Cancel", role: .cancel) { request = nil }
+                Button(t("Save")) { save() }
+                Button(t("Cancel"), role: .cancel) { request = nil }
             } message: {
                 let n = request?.itemIDs.count ?? 0
-                Text("\(n) track\(n == 1 ? "" : "s") in this order.")
+                Text(tn("{count} track in this order.", "{count} tracks in this order.", n))
             }
-            .alert(saved.map { "Saved “\($0.title)”" } ?? "", isPresented: Binding(get: { saved != nil }, set: { if !$0 { saved = nil } })) {
-                Button("Open") { if let s = saved { open = OpenedPlaylist(id: s.id) } }
-                Button("Done", role: .cancel) {}
+            .alert(saved.map { t("Saved “{title}”", ["title": $0.title]) } ?? "", isPresented: Binding(get: { saved != nil }, set: { if !$0 { saved = nil } })) {
+                Button(t("Open")) { if let s = saved { open = OpenedPlaylist(id: s.id) } }
+                Button(t("Done"), role: .cancel) {}
             }
-            .alert("Couldn't save the playlist", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) {}
+            .alert(t("Couldn't save the playlist"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button(t("OK"), role: .cancel) {}
             } message: {
                 Text(error ?? "")
             }
@@ -63,7 +63,7 @@ private struct SavePlaylistFlow: ViewModifier {
                 NavigationStack {
                     PlaylistView(id: p.id)
                         .marqueeDestinations()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { open = nil } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { open = nil } } }
                 }
                 // Audio playlists only; a presenter so the playlist page has one.
                 .environment(VideoPresenter())

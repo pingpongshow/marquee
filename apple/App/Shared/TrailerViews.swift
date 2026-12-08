@@ -27,10 +27,10 @@ struct TrailerButton: View {
             #if !os(tvOS)
             .fullScreenCover(item: $youtube) { YouTubeTrailerPlayer(trailer: $0) }
             #else
-            .alert("Trailer", isPresented: $unavailable) {
-                Button("OK", role: .cancel) {}
+            .alert(t("Trailer"), isPresented: $unavailable) {
+                Button(t("OK"), role: .cancel) {}
             } message: {
-                Text("Watch the trailer on YouTube: \(title)")
+                Text(t("Watch the trailer on YouTube: {title}", ["title": title]))
             }
             #endif
     }
@@ -38,9 +38,9 @@ struct TrailerButton: View {
     /// On the TV a YouTube trailer leaves Marquee for the YouTube app, so the button says so.
     private var label: String {
         #if os(tvOS)
-        trailer.source == .youtube ? "Trailer (YouTube)" : "Trailer"
+        trailer.source == .youtube ? t("Trailer (YouTube)") : t("Trailer")
         #else
-        "Trailer"
+        t("Trailer")
         #endif
     }
 
@@ -111,7 +111,7 @@ struct YouTubeTrailerPlayer: View {
                     .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close trailer")
+            .accessibilityLabel(t("Close trailer"))
             .accessibilityIdentifier("closeTrailer")
             .padding()
         }
@@ -129,13 +129,13 @@ struct YouTubeTrailerPlayer: View {
             Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.secondary)
             Text(trailer.name).font(.headline).multilineTextAlignment(.center)
             Text([100, 101, 150, 152, 153].contains(code)
-                 ? "This trailer can't be played in Marquee: its owner only allows it on YouTube."
-                 : "This trailer couldn't be played (YouTube error \(code)).")
+                 ? t("This trailer can't be played in Marquee: its owner only allows it on YouTube.")
+                 : t("This trailer couldn't be played (YouTube error {code}).", ["code": String(code)]))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button {
                 Task { _ = await YouTubeTrailer.openApp(trailer.key) }
             } label: {
-                Label("Watch on YouTube", systemImage: "play.rectangle")
+                Label(t("Watch on YouTube"), systemImage: "play.rectangle")
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("watchOnYouTube")

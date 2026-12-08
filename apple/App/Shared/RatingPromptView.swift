@@ -152,7 +152,7 @@ struct RatingPromptCard: View {
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
     }
 
-    private var heading: String { prompt.item._type == .episode ? "Rate this episode" : "Rate this movie" }
+    private var heading: String { prompt.item._type == .episode ? t("Rate this episode") : t("Rate this movie") }
     private var artShape: PosterShape { prompt.item._type == .episode ? .wide : .poster }
 
     private var artWidth: CGFloat {
@@ -161,7 +161,7 @@ struct RatingPromptCard: View {
     }
 
     @ViewBuilder private var thanksLabel: some View {
-        Label("Thanks!", systemImage: "checkmark.circle.fill")
+        Label(t("Thanks!"), systemImage: "checkmark.circle.fill")
             .font(isTV ? .title3.weight(.semibold) : .headline)
             .foregroundStyle(Color.marqueeGold)
             .accessibilityIdentifier("ratingPromptThanks")
@@ -179,7 +179,7 @@ struct RatingPromptCard: View {
                 .buttonStyle(.plain)
                 .hoverEffectDisabled() // the system's white panel sits oddly on a star
                 .focused($focus, equals: .star(star))
-                .accessibilityLabel("Rate \(star) star\(star == 1 ? "" : "s")")
+                .accessibilityLabel(tn("Rate {count} star", "Rate {count} stars", star))
                 .accessibilityIdentifier("ratingPromptStar\(star)")
                 #else
                 // The left half of a star gives a half star.
@@ -196,7 +196,7 @@ struct RatingPromptCard: View {
                     }
                     .accessibilityElement()
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Rate \(star) star\(star == 1 ? "" : "s")")
+                    .accessibilityLabel(tn("Rate {count} star", "Rate {count} stars", star))
                     .accessibilityIdentifier("ratingPromptStar\(star)")
                     .accessibilityAction { choose(Double(star * 2)) }
                 #endif
@@ -218,15 +218,15 @@ struct RatingPromptCard: View {
     @ViewBuilder private var buttons: some View {
         HStack(spacing: isTV ? 20 : 10) {
             #if !os(tvOS)
-            Button("Add a comment") { interact(); commenting = true }
+            Button(t("Add a comment")) { interact(); commenting = true }
                 .accessibilityIdentifier("ratingPromptComment")
             #endif
-            Button("Not now") { onDone() }
+            Button(t("Not now")) { onDone() }
                 #if os(tvOS)
                 .focused($focus, equals: .notNow)
                 #endif
                 .accessibilityIdentifier("ratingPromptNotNow")
-            Button("Don't ask again") { neverAgain() }
+            Button(t("Don't ask again")) { neverAgain() }
                 #if os(tvOS)
                 .focused($focus, equals: .never)
                 #endif
@@ -264,7 +264,7 @@ struct RatingPromptCard: View {
         interact()
         Task {
             do { try await app.setRatingPrompt(false) } catch {
-                ActionError.shared.message = "Couldn't save: \(error.localizedDescription)"
+                ActionError.shared.message = t("Couldn't save: {error}", ["error": error.localizedDescription])
             }
         }
         onDone()
@@ -337,7 +337,7 @@ extension RatingPromptCard {
 
     /// What the stars under the focus would save, or how to rate before anything is focused.
     private var starHint: String {
-        guard let s = hovered else { return "Press Select to rate, or Back to skip" }
+        guard let s = hovered else { return t("Press Select to rate, or Back to skip") }
         return RowRating.label(Double(s * 2))
     }
 }

@@ -10,7 +10,7 @@ typealias WatchAction = Operations.WatchGroupCommand.Input.Body.JsonPayload.Acti
 public extension AppSession {
     /// Groups others are watching together (SYNC-1).
     func watchGroups() async throws -> [WatchGroup] {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         return try await client.listWatchGroups().ok.body.json
     }
 }
@@ -50,7 +50,7 @@ public final class WatchTogether {
 
     private var client: Client {
         get throws {
-            guard let c = app.client else { throw MarqueeError("Not connected") }
+            guard let c = app.client else { throw MarqueeError(t("Not connected")) }
             return c
         }
     }
@@ -59,7 +59,7 @@ public final class WatchTogether {
     /// client waits, so an idle group would time out again and again and be left.
     private var longPollClient: Client {
         get throws {
-            guard let c = app.longPollClient else { throw MarqueeError("Not connected") }
+            guard let c = app.longPollClient else { throw MarqueeError(t("Not connected")) }
             return c
         }
     }
@@ -85,7 +85,7 @@ public final class WatchTogether {
             guard left == leaves else { return abandon(g) }
             begin(g)
         } catch {
-            self.error = "Couldn't join: \(error.localizedDescription)"
+            self.error = t("Couldn't join: {error}", ["error": error.localizedDescription])
         }
     }
 
@@ -122,7 +122,7 @@ public final class WatchTogether {
                         failures = 0
                         if !Task.isCancelled, self.group != nil { self.apply(next) }
                     case .notFound:
-                        self.ended("The group has ended.")
+                        self.ended(t("The group has ended."))
                         return
                     default:
                         throw MarqueeError("Unexpected response")
@@ -132,7 +132,7 @@ public final class WatchTogether {
                     failures += 1
                     if failures >= 6 {
                         self.leave() // giving up: tell the server, in case it can still hear us
-                        self.error = "Lost touch with the group."
+                        self.error = t("Lost touch with the group.")
                         return
                     }
                     try? await Task.sleep(for: .seconds(min(16, 1 << (failures - 1))))

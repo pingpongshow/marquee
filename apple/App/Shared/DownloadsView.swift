@@ -20,7 +20,7 @@ struct DownloadsView: View {
         let tracks = all.filter { $0.state == .done && $0.item._type == .track }
         List {
             if app.isOffline {
-                Label("You're offline. Downloads play without the server; what you watch syncs when you're back.", systemImage: "wifi.slash")
+                Label(t("You're offline. Downloads play without the server; what you watch syncs when you're back."), systemImage: "wifi.slash")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             SmartDownloadsSection()
@@ -29,43 +29,43 @@ struct DownloadsView: View {
                     ForEach(failed) { row($0) }
                 } header: {
                     HStack {
-                        Text("Couldn't download")
+                        Text(t("Couldn't download"))
                         Spacer()
                         if failed.count > 1 {
-                            Button("Try All Again") { Task { await downloads.retryFailed() } }
+                            Button(t("Try All Again")) { Task { await downloads.retryFailed() } }
                                 .accessibilityIdentifier("downloads.retryAll")
                         }
                     }
                 }
             }
             if !busy.isEmpty {
-                Section("In progress") { ForEach(busy) { row($0) } }
+                Section(t("In progress")) { ForEach(busy) { row($0) } }
             }
             if !videos.isEmpty {
-                Section("Movies and TV") { ForEach(videos) { row($0) } }
+                Section(t("Movies and TV")) { ForEach(videos) { row($0) } }
             }
             if !tracks.isEmpty {
                 Section {
                     ForEach(tracks) { row($0) }
                 } header: {
                     HStack {
-                        Text("Music")
+                        Text(t("Music"))
                         Spacer()
-                        Button("Play all") { music.play(tracks.map(\.item), source: "Downloads") }
-                        Button("Shuffle") { music.play(tracks.map(\.item), shuffle: true, source: "Downloads") }
+                        Button(t("Play all")) { music.play(tracks.map(\.item), source: t("Downloads")) }
+                        Button(t("Shuffle")) { music.play(tracks.map(\.item), shuffle: true, source: t("Downloads")) }
                     }
                 }
             }
             if all.isEmpty {
-                ContentUnavailableView("No downloads", systemImage: "arrow.down.circle",
-                                       description: Text("Download movies, episodes and music from their pages to watch and listen offline."))
+                ContentUnavailableView(t("No downloads"), systemImage: "arrow.down.circle",
+                                       description: Text(t("Download movies, episodes and music from their pages to watch and listen offline.")))
                     .frame(maxWidth: .infinity)
             } else {
-                Text("\(ByteCountFormatter.string(fromByteCount: downloads.totalBytes, countStyle: .file)) on this device")
+                Text(t("{size} on this device", ["size": downloads.totalBytes.formatted(.byteCount(style: .file).locale(appLocale()))]))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Downloads")
+        .navigationTitle(t("Downloads"))
     }
 
     private func row(_ e: Downloads.Entry) -> some View {
@@ -77,7 +77,7 @@ struct DownloadsView: View {
                         Text(e.item.title).font(.body.weight(.medium)).lineLimit(1)
                         HStack(spacing: 4) {
                             if e.smart != nil {
-                                Image(systemName: "sparkles").accessibilityLabel("Smart download")
+                                Image(systemName: "sparkles").accessibilityLabel(t("Smart download"))
                             }
                             Text(subtitle(e))
                         }
@@ -91,18 +91,18 @@ struct DownloadsView: View {
             if e.item._type == .track, e.state == .done { TrackRadioButton(track: e.item) }
             if case .failed = e.state {
                 Button { ActionError.run { try await downloads.retry(e.id) } } label: {
-                    Label("Try Again", systemImage: "arrow.clockwise").labelStyle(.iconOnly).frame(minWidth: 36, minHeight: 36)
+                    Label(t("Try Again"), systemImage: "arrow.clockwise").labelStyle(.iconOnly).frame(minWidth: 36, minHeight: 36)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Try Again")
+                .accessibilityLabel(t("Try Again"))
                 .accessibilityIdentifier("download.retry.\(e.id)")
             }
         }
         .swipeActions {
-            Button("Delete", role: .destructive) { downloads.remove(e.id) }
+            Button(t("Delete"), role: .destructive) { downloads.remove(e.id) }
         }
         .contextMenu {
-            Button("Delete Download", systemImage: "trash", role: .destructive) { downloads.remove(e.id) }
+            Button(t("Delete Download"), systemImage: "trash", role: .destructive) { downloads.remove(e.id) }
         }
     }
 
@@ -134,12 +134,12 @@ struct DownloadsView: View {
     @ViewBuilder private func status(_ e: Downloads.Entry) -> some View {
         switch e.state {
         case let .preparing(p):
-            ProgressView(value: p) { Text("Preparing on the server… \(Int(p * 100))%").font(.caption2) }
+            ProgressView(value: p) { Text(t("Preparing on the server… {percent}%", ["percent": Int(p * 100)])).font(.caption2) }
         case let .downloading(p):
-            ProgressView(value: p) { Text("Downloading… \(Int(p * 100))%").font(.caption2) }
+            ProgressView(value: p) { Text(t("Downloading… {percent}%", ["percent": Int(p * 100)])).font(.caption2) }
         case .done:
             let quality = e.quality == .original ? nil : e.quality.label(e.item._type == .track ? .song : .video)
-            Text([ByteCountFormatter.string(fromByteCount: e.size, countStyle: .file), quality].compactMap { $0 }.joined(separator: " · "))
+            Text([e.size.formatted(.byteCount(style: .file).locale(appLocale())), quality].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption2).foregroundStyle(.tertiary)
         case let .failed(msg):
             Text(msg).font(.caption2).foregroundStyle(.red).lineLimit(2)
@@ -174,8 +174,8 @@ struct DownloadButton: View {
                 many
             }
         }
-        .alert("Couldn't download", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
+        .alert(t("Couldn't download"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(t("OK")) {}
         } message: { Text(error ?? "") }
     }
 
@@ -184,29 +184,29 @@ struct DownloadButton: View {
             Menu {
                 if e.smart != nil {
                     // A smart download becomes the person's own: never removed automatically.
-                    Button("Keep Download", systemImage: "pin") { downloads.markSmart(item.id, kind: nil, owner: nil) }
+                    Button(t("Keep Download"), systemImage: "pin") { downloads.markSmart(item.id, kind: nil, owner: nil) }
                 }
                 if case let .failed(message) = e.state {
                     Text(message)
-                    Button("Try Again", systemImage: "arrow.clockwise") { retry() }
+                    Button(t("Try Again"), systemImage: "arrow.clockwise") { retry() }
                 }
-                Button("Delete Download", systemImage: "trash", role: .destructive) { downloads.remove(item.id) }
+                Button(t("Delete Download"), systemImage: "trash", role: .destructive) { downloads.remove(item.id) }
             } label: {
                 switch e.state {
-                case .done: Label("Downloaded", systemImage: "arrow.down.circle.fill")
-                case let .preparing(p), let .downloading(p): Label("\(Int(p * 100))%", systemImage: "arrow.down.circle.dotted")
-                case .failed: Label("Failed", systemImage: "exclamationmark.circle")
+                case .done: Label(t("Downloaded"), systemImage: "arrow.down.circle.fill")
+                case let .preparing(p), let .downloading(p): Label(t("{percent}%", ["percent": Int(p * 100)]), systemImage: "arrow.down.circle.dotted")
+                case .failed: Label(t("Failed"), systemImage: "exclamationmark.circle")
                 }
             }
             .buttonStyle(.bordered)
         } else {
-            Button { start() } label: { Label("Download", systemImage: "arrow.down.circle") }.buttonStyle(.bordered)
+            Button { start() } label: { Label(t("Download"), systemImage: "arrow.down.circle") }.buttonStyle(.bordered)
         }
     }
 
     /// Seasons, shows, albums and artists download everything inside.
     private var many: some View {
-        let title = item._type == .season ? "Download Season" : item._type == .show ? "Download All" : "Download"
+        let title = item._type == .season ? t("Download Season") : item._type == .show ? t("Download All") : t("Download")
         return Button { startAll() } label: { Label(title, systemImage: "arrow.down.circle") }.buttonStyle(.bordered)
     }
 
@@ -224,7 +224,7 @@ struct DownloadButton: View {
 
     private func startAll() {
         Task {
-            guard let items = try? await app.leaves(item.id) else { error = "Couldn't list what's inside."; return }
+            guard let items = try? await app.leaves(item.id) else { error = t("Couldn't list what's inside."); return }
             await downloads.download(children: items)
         }
     }
@@ -249,7 +249,7 @@ struct DownloadQualityView: View {
                                 HStack(spacing: 8) {
                                     Text(q.label(kind)).foregroundStyle(.primary)
                                     if q == recommended {
-                                        Text("Recommended").font(.caption2.weight(.semibold))
+                                        Text(t("Recommended")).font(.caption2.weight(.semibold))
                                             .padding(.horizontal, 6).padding(.vertical, 2)
                                             .background(Color.marqueeGold.opacity(0.25), in: Capsule())
                                             .foregroundStyle(Color.marqueeGold)
@@ -267,10 +267,10 @@ struct DownloadQualityView: View {
                     .accessibilityIdentifier("downloadQuality.\(name).\(q.rawValue)")
                 }
             } footer: {
-                Text("New \(name) downloads use this. Anything but Original is converted on the server first. What's already downloaded stays as it is.")
+                Text(kind == .song ? t("New song downloads use this. Anything but Original is converted on the server first. What's already downloaded stays as it is.") : t("New video downloads use this. Anything but Original is converted on the server first. What's already downloaded stays as it is."))
             }
         }
-        .navigationTitle(kind == .song ? "Song Quality" : "Video Quality")
+        .navigationTitle(kind == .song ? t("Song Quality") : t("Video Quality"))
     }
 }
 #endif

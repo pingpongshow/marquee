@@ -20,12 +20,12 @@ struct TimeLimitScreen: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("timeLimit.reason")
-                Text("Ask a grown-up if you need more time.")
+                Text(t("Ask a grown-up if you need more time."))
                     .font(isTV ? .title3 : .body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button(action: close) {
-                    Text("Close").frame(minWidth: isTV ? 300 : 160)
+                    Text(t("Close")).frame(minWidth: isTV ? 300 : 160)
                 }
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 8)

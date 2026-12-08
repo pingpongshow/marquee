@@ -22,27 +22,29 @@ public final class Downloads {
 
         public func label(_ kind: Kind) -> String {
             switch (self, kind) {
-            case (.original, _): "Original"
-            case (.high, .song): "High (256 kbps)"
-            case (.medium, .song): "Medium (160 kbps)"
-            case (.low, .song): "Low (96 kbps)"
-            case (.high, .video): "High (1080p)"
-            case (.medium, .video): "Medium (720p)"
-            case (.low, .video): "Low (480p)"
+            case (.original, _): t("Original")
+            case (.high, .song): t("High (256 kbps)")
+            case (.medium, .song): t("Medium (160 kbps)")
+            case (.low, .song): t("Low (96 kbps)")
+            case (.high, .video): t("High (1080p)")
+            case (.medium, .video): t("Medium (720p)")
+            case (.low, .video): t("Low (480p)")
             }
         }
 
         /// About how much room it takes: per four-minute song, or per hour of video. An
         /// original is as big as its file, so that's only a rough idea.
         public func sizeGuide(_ kind: Kind) -> String {
-            let about = self == .original ? "Varies, often" : "About"
+            let original = self == .original
             switch kind {
             case .song:
                 let bytes = SmartSelection.estimatedBytes(durationMs: 240_000, quality: self, isTrack: true)
-                return "\(about) \(String(format: "%.0f", Double(bytes) / 1_000_000)) MB a song"
+                let size = Int((Double(bytes) / 1_000_000).rounded())
+                return original ? t("Varies, often {size} MB a song", ["size": size]) : t("About {size} MB a song", ["size": size])
             case .video:
                 let bytes = SmartSelection.estimatedBytes(durationMs: 3_600_000, quality: self)
-                return "\(about) \(String(format: "%.1f", Double(bytes) / 1_000_000_000)) GB an hour"
+                let size = (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))
+                return original ? t("Varies, often {size} GB an hour", ["size": size]) : t("About {size} GB an hour", ["size": size])
             }
         }
 
@@ -374,7 +376,7 @@ public final class Downloads {
         OfflineLibrary(items: entries.values.filter { $0.state == .done }.map(\.item),
                        // One kept since before 1.7.0 has no saved details until it next syncs online.
                        playlists: syncedPlaylists.map { id, items in
-                           playlistInfo[id] ?? SyncedPlaylist(id: id, title: "Playlist", isAudio: items.contains { entries[$0]?.item._type == .track }, items: Array(items))
+                           playlistInfo[id] ?? SyncedPlaylist(id: id, title: t("Playlist"), isAudio: items.contains { entries[$0]?.item._type == .track }, items: Array(items))
                        })
     }
 
@@ -387,7 +389,7 @@ public final class Downloads {
     }
 
     private func start(_ item: Item, replacing old: Entry?) async throws {
-        guard let app, let client = app.client else { throw MarqueeError("Not connected") }
+        guard let app, let client = app.client else { throw MarqueeError(t("Not connected")) }
         let q = quality(item._type == .track ? .song : .video)
         let info = try await client.createDownload(body: .json(.init(itemId: item.id, quality: .init(rawValue: q.rawValue)!))).ok.body.json
         var entry = Entry(item: item, quality: q, state: .preparing(0), file: nil, poster: old?.poster, size: info.size ?? 0,
@@ -583,7 +585,7 @@ public final class Downloads {
                 guard list.count < Self.jobListLimit else { continue }
                 // The server no longer has the conversion (removed, or expired): asking again
                 // would poll for ever.
-                entries[e.id]?.state = .failed("The server no longer has this download. Try again, or remove it.")
+                entries[e.id]?.state = .failed(t("The server no longer has this download. Try again, or remove it."))
                 entries[e.id]?.jobID = nil
                 changed = true
                 continue
@@ -597,7 +599,7 @@ public final class Downloads {
                 if let u = info.url { fetch(itemID: e.id, path: u) }
                 changed = true
             case .failed:
-                entries[e.id]?.state = .failed(info.error ?? "Conversion failed")
+                entries[e.id]?.state = .failed(info.error ?? t("Conversion failed"))
                 changed = true
             default:
                 // Unchanged for most of an album while it waits: no redraw for those.
@@ -756,7 +758,7 @@ private final class SessionBridge: NSObject, URLSessionDownloadDelegate, @unchec
         guard let id = downloadTask.taskDescription.flatMap(Int64.init) else { return }
         if let http = downloadTask.response as? HTTPURLResponse, http.statusCode >= 300 {
             let code = http.statusCode
-            Task { @MainActor in self.owner?.failed(itemID: id, message: "Server error \(code)") }
+            Task { @MainActor in self.owner?.failed(itemID: id, message: t("Server error {code}", ["code": code])) }
             return
         }
         // The temporary file is deleted when this returns: move it somewhere safe first.

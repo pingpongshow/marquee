@@ -18,7 +18,7 @@ public typealias RecordingOwner = Components.Parameters.RecordingOwner
 public extension AppSession {
     private var liveAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -72,15 +72,15 @@ public extension AppSession {
         switch try await liveAPI.playLiveChannel(path: .init(channelId: channel), body: .json(.init(profile: AppleDeviceProfile.current()))) {
         case let .ok(ok):
             let s = try ok.body.json
-            guard let url = absolute(s.url) else { throw MarqueeError("Not connected") }
+            guard let url = absolute(s.url) else { throw MarqueeError(t("Not connected")) }
             return (s.id, url)
-        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? "The channel isn't available right now")
+        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? t("The channel isn't available right now"))
         case let .forbidden(e):
             if let reached = TimeLimitReached.from(try? e.body.json) { throw reached }
-            throw MarqueeError((try? e.body.json.message) ?? "Live TV isn't available here")
+            throw MarqueeError((try? e.body.json.message) ?? t("Live TV isn't available here"))
         // no_tuner: every connection to the channel's source is in use.
-        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? "No connection is free for this channel right now")
-        default: throw MarqueeError("Couldn't tune the channel")
+        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? t("No connection is free for this channel right now"))
+        default: throw MarqueeError(t("Couldn't tune the channel"))
         }
     }
 
@@ -117,10 +117,10 @@ public extension AppSession {
     func stopRecording(_ id: Int64, keep: Bool) async throws {
         switch try await liveAPI.stopRecording(path: .init(recordingId: id), body: .json(.init(keep: keep))) {
         case .noContent: return
-        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? "Only whoever scheduled this recording, or an admin, can stop it")
-        case .conflict: throw MarqueeError("That recording has already finished")
-        case .notFound: throw MarqueeError("That recording no longer exists")
-        default: throw MarqueeError("Couldn't stop the recording")
+        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? t("Only whoever scheduled this recording, or an admin, can stop it"))
+        case .conflict: throw MarqueeError(t("That recording has already finished"))
+        case .notFound: throw MarqueeError(t("That recording no longer exists"))
+        default: throw MarqueeError(t("Couldn't stop the recording"))
         }
     }
 
@@ -128,12 +128,12 @@ public extension AppSession {
     func record(_ p: LiveProgramme, on channel: Int64, series: Bool = false) async throws {
         switch try await liveAPI.scheduleRecording(body: .json(.init(channelId: channel, start: p.start, series: series ? true : nil, anyChannel: series ? true : nil))) {
         case .created: return
-        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? "Recording isn't available")
-        case let .notFound(e): throw MarqueeError((try? e.body.json.message) ?? "That programme isn't in the guide")
+        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? t("Recording isn't available"))
+        case let .notFound(e): throw MarqueeError((try? e.body.json.message) ?? t("That programme isn't in the guide"))
         // quota_exceeded: the server says how much space is used and what to do.
-        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? "You're out of recording space. Delete some recordings to record more.")
-        case .forbidden: throw MarqueeError("You can't record. An admin can allow it in Settings → Users.")
-        default: throw MarqueeError("Couldn't schedule the recording")
+        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? t("You're out of recording space. Delete some recordings to record more."))
+        case .forbidden: throw MarqueeError(t("You can't record. An admin can allow it in Settings → Users."))
+        default: throw MarqueeError(t("Couldn't schedule the recording"))
         }
     }
 
@@ -141,16 +141,16 @@ public extension AppSession {
     func cancelRecording(_ id: Int64, deleteFile: Bool = false) async throws {
         switch try await liveAPI.cancelRecording(path: .init(recordingId: id), query: .init(deleteFile: deleteFile ? true : nil)) {
         case .noContent: return
-        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? "Not allowed")
-        default: throw MarqueeError("Couldn't change the recording")
+        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? t("Not allowed"))
+        default: throw MarqueeError(t("Couldn't change the recording"))
         }
     }
 
     func stopSeries(_ id: Int64) async throws {
         switch try await liveAPI.deleteRecordingRule(path: .init(ruleId: id)) {
         case .noContent: return
-        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? "Only whoever set up this series, or an admin, can stop it")
-        default: throw MarqueeError("Couldn't stop the series")
+        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? t("Only whoever set up this series, or an admin, can stop it"))
+        default: throw MarqueeError(t("Couldn't stop the series"))
         }
     }
 
@@ -167,12 +167,12 @@ public extension LiveTvStatus {
 
 public extension DvrUsage {
     private static func gb(_ b: Int64) -> String {
-        String(format: b >= 10_000_000_000 ? "%.0f" : "%.1f", Double(b) / 1e9)
+        (Double(b) / 1e9).formatted(.number.precision(.fractionLength(b >= 10_000_000_000 ? 0 : 1)).locale(appLocale()))
     }
 
     /// "12.4 of 50 GB used", or "12.4 GB used" with no quota.
     var label: String {
-        quotaBytes > 0 ? "\(Self.gb(usedBytes)) of \(Self.gb(quotaBytes)) GB used" : "\(Self.gb(usedBytes)) GB used"
+        quotaBytes > 0 ? t("{used} of {quota} GB used", ["used": Self.gb(usedBytes), "quota": Self.gb(quotaBytes)]) : t("{used} GB used", ["used": Self.gb(usedBytes)])
     }
 
     /// Share of the quota used, 0...1 (0 with no quota).
@@ -182,8 +182,8 @@ public extension DvrUsage {
     var overQuotaMessage: String? {
         guard overQuota else { return nil }
         return quotaAction == .deleteOldest
-            ? "You're over your recording space; your oldest watched recordings will be removed to make room."
-            : "You're over your recording space; new recordings won't start until you delete some."
+            ? t("You're over your recording space; your oldest watched recordings will be removed to make room.")
+            : t("You're over your recording space; new recordings won't start until you delete some.")
     }
 }
 
@@ -191,7 +191,7 @@ public extension LiveChannel {
     /// False while every connection the channel needs is in use (absent = available).
     var isAvailable: Bool { available != false }
     /// Why the channel can't be watched right now.
-    var unavailableText: String { unavailableReason ?? "This channel isn't available right now." }
+    var unavailableText: String { unavailableReason ?? t("This channel isn't available right now.") }
 }
 
 public extension Recording {
@@ -199,10 +199,11 @@ public extension Recording {
     func progressLabel(now: Date = .now) -> String {
         func fmt(_ s: TimeInterval) -> String {
             let m = max(0, Int((s / 60).rounded()))
-            return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
+            return m >= 60 ? t("{hours} h {minutes} min", ["hours": m / 60, "minutes": m % 60]) : t("{minutes} min", ["minutes": m])
         }
         let left = end.timeIntervalSince(now)
-        return "\(fmt(now.timeIntervalSince(start))) in · \(left > 0 ? "\(fmt(left)) left" : "finishing")"
+        let elapsed = fmt(now.timeIntervalSince(start))
+        return left > 0 ? t("{elapsed} in · {left} left", ["elapsed": elapsed, "left": fmt(left)]) : t("{elapsed} in · finishing", ["elapsed": elapsed])
     }
 }
 

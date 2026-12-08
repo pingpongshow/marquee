@@ -17560,6 +17560,13 @@ public struct Client: APIProtocol {
                     in: &request,
                     style: .form,
                     explode: true,
+                    name: "skipped",
+                    value: input.query.skipped
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
                     name: "presetId",
                     value: input.query.presetId
                 )
@@ -28255,6 +28262,13 @@ public struct Client: APIProtocol {
                     explode: true,
                     name: "destination",
                     value: input.query.destination
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "language",
+                    value: input.query.language
                 )
                 converter.setAcceptHeader(
                     in: &request.headerFields,

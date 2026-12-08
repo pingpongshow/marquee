@@ -17,7 +17,7 @@ struct HomeEditView: View {
 
     var body: some View {
         content
-            .navigationTitle("Edit Home")
+            .navigationTitle(t("Edit Home"))
             .task { await load() }
     }
 
@@ -32,10 +32,10 @@ struct HomeEditView: View {
                         save()
                     }
             } footer: {
-                Text("Drag rows to change their order. Pinned collections and playlists appear on Home like any other row.")
+                Text(t("Drag rows to change their order. Pinned collections and playlists appear on Home like any other row."))
             }
             Section {
-                Button("Reset to Default", role: .destructive) { reset() }.disabled(!loaded)
+                Button(t("Reset to Default"), role: .destructive) { reset() }.disabled(!loaded)
             }
         }
         #if os(iOS)
@@ -52,14 +52,14 @@ struct HomeEditView: View {
                         rowView(row)
                         Button { move(i, by: -1) } label: { Image(systemName: "chevron.up") }
                             .disabled(i == 0)
-                            .accessibilityLabel("Move \(row.title ?? row.id) up")
+                            .accessibilityLabel(t("Move {title} up", ["title": row.title ?? row.id]))
                         Button { move(i, by: 1) } label: { Image(systemName: "chevron.down") }
                             .disabled(i == rows.count - 1)
-                            .accessibilityLabel("Move \(row.title ?? row.id) down")
+                            .accessibilityLabel(t("Move {title} down", ["title": row.title ?? row.id]))
                     }
                     .focusSection()
                 }
-                Button("Reset to Default") { reset() }
+                Button(t("Reset to Default")) { reset() }
                     .disabled(!loaded)
                     .padding(.top, 20)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,21 +83,21 @@ struct HomeEditView: View {
         return HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(hidden ? .secondary : .primary)
-                if row.pinned == true { Label("Pinned", systemImage: "pin.fill").font(.caption).foregroundStyle(Color.marqueeGold) }
+                if row.pinned == true { Label(t("Pinned"), systemImage: "pin.fill").font(.caption).foregroundStyle(Color.marqueeGold) }
             }
             Spacer()
             Button { toggle(row.id) } label: {
-                Label(hidden ? "Show" : "Hide", systemImage: hidden ? "eye.slash" : "eye")
+                Label(hidden ? t("Show") : t("Hide"), systemImage: hidden ? "eye.slash" : "eye")
                     .labelStyle(.iconOnly)
                     .foregroundStyle(hidden ? Color.secondary : Color.marqueeGold)
             }
-            .accessibilityLabel(hidden ? "Show \(title)" : "Hide \(title)")
+            .accessibilityLabel(hidden ? t("Show {title}", ["title": title]) : t("Hide {title}", ["title": title]))
             #if os(tvOS)
             .focused($focusedRow, equals: row.id)
             #endif
             if row.pinned == true {
-                Button(role: .destructive) { unpin(row.id) } label: { Label("Unpin", systemImage: "pin.slash").labelStyle(.iconOnly) }
-                    .accessibilityLabel("Unpin \(title)")
+                Button(role: .destructive) { unpin(row.id) } label: { Label(t("Unpin"), systemImage: "pin.slash").labelStyle(.iconOnly) }
+                    .accessibilityLabel(t("Unpin {title}", ["title": title]))
             }
         }
         #if !os(tvOS)
@@ -183,7 +183,7 @@ struct PinToHomeButton: View {
                 } catch { pinned = on; throw error }
             }
         } label: {
-            Label(pinned == true ? "Unpin from Home" : "Pin to Home", systemImage: pinned == true ? "pin.slash" : "pin")
+            Label(pinned == true ? t("Unpin from Home") : t("Pin to Home"), systemImage: pinned == true ? "pin.slash" : "pin")
         }
         .buttonStyle(.bordered)
         .disabled(pinned == nil)

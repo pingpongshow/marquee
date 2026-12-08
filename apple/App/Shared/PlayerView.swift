@@ -226,7 +226,7 @@ struct PlayerView: View {
                 ErrorBanner(message: message).padding().frame(maxWidth: 600)
             }
             #if os(iOS)
-            if let castError { ErrorBanner(message: "Couldn't cast: \(castError)").padding().frame(maxWidth: 600) }
+            if let castError { ErrorBanner(message: t("Couldn't cast: {error}", ["error": castError])).padding().frame(maxWidth: 600) }
             #endif
             Spacer()
             HStack {
@@ -234,7 +234,7 @@ struct PlayerView: View {
                 #if !os(tvOS)
                 if let m = p.activeMarker {
                     Button { p.skipMarker() } label: {
-                        Text(m.kind == .intro ? "Skip Intro" : "Skip Credits").font(.headline).padding(.horizontal, 18).padding(.vertical, 10)
+                        Text(m.kind == .intro ? t("Skip Intro") : t("Skip Credits")).font(.headline).padding(.horizontal, 18).padding(.vertical, 10)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     .padding(.trailing, 24).padding(.bottom, 90)
@@ -250,7 +250,7 @@ struct PlayerView: View {
         HStack {
             if !PlayerChrome.systemClose {
                 Button { close() } label: { PlayerBubble(systemImage: "xmark") }
-                    .accessibilityLabel("Close player")
+                    .accessibilityLabel(t("Close player"))
             }
             Spacer()
             if trailerIndex == nil {
@@ -272,18 +272,18 @@ struct PlayerView: View {
     #if !os(tvOS)
     /// Thumbs up and down on the film, or the episode's show (USER-21): liked steers suggestions;
     /// a thumbs down means it isn't suggested any more (it stays in the library).
-    private func thumbButtons(_ t: ThumbTarget) -> some View {
-        let up = t.isLiked, down = t.isDisliked
+    private func thumbButtons(_ target: ThumbTarget) -> some View {
+        let up = target.isLiked, down = target.isDisliked
         return HStack(spacing: 8) {
-            Button { t.toggleLike(app: app) } label: {
+            Button { target.toggleLike(app: app) } label: {
                 PlayerBubble(systemImage: up ? "hand.thumbsup.fill" : "hand.thumbsup")
             }
-            .accessibilityLabel(up ? "Take back thumbs up on \(t.title)" : "Thumbs up \(t.title)")
+            .accessibilityLabel(up ? t("Take back thumbs up on {title}", ["title": target.title]) : t("Thumbs up {title}", ["title": target.title]))
             .accessibilityIdentifier("player.like")
-            Button { t.toggleDislike(app: app, music: music) } label: {
+            Button { target.toggleDislike(app: app, music: music) } label: {
                 PlayerBubble(systemImage: down ? "hand.thumbsdown.fill" : "hand.thumbsdown")
             }
-            .accessibilityLabel(down ? "Take back thumbs down on \(t.title)" : "Thumbs down \(t.title)")
+            .accessibilityLabel(down ? t("Take back thumbs down on {title}", ["title": target.title]) : t("Thumbs down {title}", ["title": target.title]))
             .accessibilityIdentifier("player.dislike")
         }
     }
@@ -331,22 +331,22 @@ struct PlayerView: View {
 
     #if !os(tvOS)
     /// Watch together: start a group, or see who's in it and leave.
-    @ViewBuilder private func togetherButton(_ t: WatchTogether) -> some View {
-        if let g = t.group {
+    @ViewBuilder private func togetherButton(_ together: WatchTogether) -> some View {
+        if let g = together.group {
             Menu {
-                Section("Watching together") {
-                    ForEach(g.members, id: \.userId) { m in Label(m.name + (m.buffering ? " (loading)" : ""), systemImage: "person") }
+                Section(t("Watching together")) {
+                    ForEach(g.members, id: \.userId) { m in Label(m.buffering ? t("{name} (loading)", ["name": m.name]) : m.name, systemImage: "person") }
                 }
-                if let by = g.lastBy, let what = g.lastAction { Text("\(by): \(what)") }
-                Button("Leave the Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { t.leave() }
+                if let by = g.lastBy, let what = g.lastAction { Text(t("{name}: {action}", ["name": by, "action": what])) }
+                Button(t("Leave the Group"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { together.leave() }
             } label: {
                 Label("\(g.members.count)", systemImage: "person.2.fill").font(.headline).padding(.horizontal, 12)
                     .frame(height: 44).foregroundStyle(Color.marqueeGold).background(.ultraThinMaterial, in: Capsule())
             }
-            .accessibilityLabel("Watching together")
+            .accessibilityLabel(t("Watching together"))
         } else {
-            Button { Task { await t.start() } } label: { PlayerBubble(systemImage: "person.2") }
-            .accessibilityLabel("Watch together")
+            Button { Task { await together.start() } } label: { PlayerBubble(systemImage: "person.2") }
+            .accessibilityLabel(t("Watch together"))
         }
     }
     #endif
@@ -418,16 +418,16 @@ struct PlayerView: View {
     }
 
     /// What's showing, with Skip and Skip All.
-    private func trailerBar(_ t: Item) -> some View {
+    private func trailerBar(_ trailer: Item) -> some View {
         HStack(spacing: 12) {
-            Text("Trailer · \(t.parentTitle ?? t.title)").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+            Text(t("Trailer · {title}", ["title": trailer.parentTitle ?? trailer.title])).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.ultraThinMaterial, in: Capsule())
                 .accessibilityIdentifier("trailerTitle")
             Spacer()
             #if !os(tvOS)
-            Button("Skip") { nextTrailer() }.buttonStyle(.bordered)
-            Button("Skip All") { skipTrailers() }.buttonStyle(.borderedProminent)
+            Button(t("Skip")) { nextTrailer() }.buttonStyle(.bordered)
+            Button(t("Skip All")) { skipTrailers() }.buttonStyle(.borderedProminent)
             #endif
         }
         .padding(.horizontal)
@@ -441,18 +441,18 @@ struct PlayerView: View {
     /// together.
     private func optionsMenu(_ p: VideoPlayback) -> some View {
         Menu {
-            Picker("Speed", selection: Binding(get: { p.speed }, set: { p.speed = $0 })) {
+            Picker(t("Speed"), selection: Binding(get: { p.speed }, set: { p.speed = $0 })) {
                 ForEach(VideoPlayback.speeds, id: \.self) { Text(speedLabel($0)).tag($0) }
             }
             .pickerStyle(.menu)
             if p.offlineTitle == nil {
-                Button("Subtitle Timing (\(offsetLabel(p.subtitleOffsetMs)))", systemImage: "captions.bubble") { timing = .subtitle }
-                Button("Audio Timing (\(offsetLabel(p.audioOffsetMs)))", systemImage: "waveform") { timing = .audio }
+                Button(t("Subtitle Timing ({offset})", ["offset": offsetLabel(p.subtitleOffsetMs)]), systemImage: "captions.bubble") { timing = .subtitle }
+                Button(t("Audio Timing ({offset})", ["offset": offsetLabel(p.audioOffsetMs)]), systemImage: "waveform") { timing = .audio }
                 Section {
                     // Restarts the stream at the same position, like an audio track change.
                     Toggle(isOn: Binding(get: { p.nightMode }, set: { on in Task { await p.setNightMode(on) } })) {
-                        Label("Night Mode", systemImage: "moon")
-                        Text("Quieter loud scenes, clearer dialogue")
+                        Label(t("Night Mode"), systemImage: "moon")
+                        Text(t("Quieter loud scenes, clearer dialogue"))
                     }
                     .accessibilityIdentifier("nightMode")
                 }
@@ -460,7 +460,7 @@ struct PlayerView: View {
         } label: {
             PlayerBubble(systemImage: "gearshape")
         }
-        .accessibilityLabel("Playback settings")
+        .accessibilityLabel(t("Playback settings"))
     }
     #endif
 
@@ -841,15 +841,15 @@ struct PlayerController: UIViewControllerRepresentable {
         // Siri Remote: "Skip Intro" and "Next Episode" appear as contextual actions.
         var actions: [UIAction] = []
         if let trailer {
-            actions = [UIAction(title: "Skip Trailer") { _ in trailer.skip() },
-                       UIAction(title: "Skip All Trailers") { _ in trailer.skipAll() }]
+            actions = [UIAction(title: t("Skip Trailer")) { _ in trailer.skip() },
+                       UIAction(title: t("Skip All Trailers")) { _ in trailer.skipAll() }]
         } else if let m = playback.activeMarker {
-            actions.append(UIAction(title: m.kind == .intro ? "Skip Intro" : "Skip Credits") { _ in playback.skipMarker() })
+            actions.append(UIAction(title: m.kind == .intro ? t("Skip Intro") : t("Skip Credits")) { _ in playback.skipMarker() })
         }
         // nearEnd flips once in the last minute; reading the position here rebuilt the menus
         // every second and closed any that were open.
         if trailer == nil, playback.nextUp != nil, playback.nearEnd {
-            actions.append(UIAction(title: "Next Episode", image: UIImage(systemName: "forward.end.fill")) { _ in onNext() })
+            actions.append(UIAction(title: t("Next Episode"), image: UIImage(systemName: "forward.end.fill")) { _ in onNext() })
         }
         if vc.contextualActions.map(\.title) != actions.map(\.title) { vc.contextualActions = actions }
         // The transport bar menus are replaced only when what they show changes.
@@ -902,22 +902,22 @@ struct PlayerController: UIViewControllerRepresentable {
         let up = thumbs.target.isLiked, down = thumbs.target.isDisliked
         let like = thumbs.like, dislike = thumbs.dislike
         return [
-            UIAction(title: up ? "Liked" : "Thumbs Up", subtitle: thumbs.target.title,
+            UIAction(title: up ? t("Liked") : t("Thumbs Up"), subtitle: thumbs.target.title,
                      image: UIImage(systemName: up ? "hand.thumbsup.fill" : "hand.thumbsup"), state: up ? .on : .off) { _ in like() },
-            UIAction(title: "Thumbs Down", subtitle: thumbs.target.title,
+            UIAction(title: t("Thumbs Down"), subtitle: thumbs.target.title,
                      image: UIImage(systemName: down ? "hand.thumbsdown.fill" : "hand.thumbsdown"), state: down ? .on : .off) { _ in dislike() },
         ]
     }
 
     /// Watch together from the Siri Remote's transport bar.
     private func togetherMenu() -> [UIMenuElement] {
-        guard let t = together else { return [] }
-        if let g = t.group {
+        guard let together else { return [] }
+        if let g = together.group {
             let people = g.members.map { UIAction(title: $0.name, attributes: .disabled) { _ in } }
-            return [UIMenu(title: "Watching Together (\(g.members.count))", image: UIImage(systemName: "person.2.fill"),
-                           children: people + [UIAction(title: "Leave the Group", attributes: .destructive) { _ in t.leave() }])]
+            return [UIMenu(title: t("Watching Together ({count})", ["count": g.members.count]), image: UIImage(systemName: "person.2.fill"),
+                           children: people + [UIAction(title: t("Leave the Group"), attributes: .destructive) { _ in together.leave() }])]
         }
-        return [UIAction(title: "Watch Together", image: UIImage(systemName: "person.2")) { _ in Task { await t.start() } }]
+        return [UIAction(title: t("Watch Together"), image: UIImage(systemName: "person.2")) { _ in Task { await together.start() } }]
     }
 
     /// Playback speed (PLAY-19); not while watching together.
@@ -926,22 +926,23 @@ struct PlayerController: UIViewControllerRepresentable {
         let actions = VideoPlayback.speeds.map { v in
             UIAction(title: speedLabel(v), state: playback.speed == v ? .on : .off) { _ in playback.speed = v }
         }
-        return [UIMenu(title: "Speed", image: UIImage(systemName: "gauge.with.dots.needle.67percent"), children: actions)]
+        return [UIMenu(title: t("Speed"), image: UIImage(systemName: "gauge.with.dots.needle.67percent"), children: actions)]
     }
 
     /// Subtitle and audio timing in 100 ms steps (PLAY-17); not while watching together.
     private func timingMenus() -> [UIMenuElement] {
         guard together?.group == nil, playback.offlineTitle == nil else { return [] }
         func menu(_ title: String, _ icon: String, _ value: Int, _ set: @escaping (Int) -> Void) -> UIMenu {
-            UIMenu(title: "\(title) (\(offsetLabel(value)))", image: UIImage(systemName: icon), children: [
-                UIAction(title: "100 ms Earlier", image: UIImage(systemName: "minus")) { _ in set(value - 100) },
-                UIAction(title: "100 ms Later", image: UIImage(systemName: "plus")) { _ in set(value + 100) },
-                UIAction(title: "Reset", attributes: value == 0 ? .disabled : []) { _ in set(0) },
+            UIMenu(title: title, image: UIImage(systemName: icon), children: [
+                UIAction(title: t("100 ms Earlier"), image: UIImage(systemName: "minus")) { _ in set(value - 100) },
+                UIAction(title: t("100 ms Later"), image: UIImage(systemName: "plus")) { _ in set(value + 100) },
+                UIAction(title: t("Reset"), attributes: value == 0 ? .disabled : []) { _ in set(0) },
             ])
         }
         // Icons apart from the player's own Subtitles and Audio buttons beside them.
-        return [menu("Subtitle Timing", "timer", playback.subtitleOffsetMs) { playback.setOffsets(subtitle: $0) },
-                menu("Audio Timing", "metronome", playback.audioOffsetMs) { playback.setOffsets(audio: $0) }]
+        let subtitle = playback.subtitleOffsetMs, audio = playback.audioOffsetMs
+        return [menu(t("Subtitle Timing ({offset})", ["offset": offsetLabel(subtitle)]), "timer", subtitle) { playback.setOffsets(subtitle: $0) },
+                menu(t("Audio Timing ({offset})", ["offset": offsetLabel(audio)]), "metronome", audio) { playback.setOffsets(audio: $0) }]
     }
 
     /// Audio tracks and night mode (switching either restarts the stream at the same position).
@@ -956,10 +957,10 @@ struct PlayerController: UIViewControllerRepresentable {
                      state: s.id == current ? .on : .off) { _ in Task { await playback.change(audio: s.id) } }
         })] : []
         let on = playback.nightMode
-        let night = UIAction(title: "Night Mode", subtitle: "Quieter loud scenes, clearer dialogue", image: UIImage(systemName: "moon"),
+        let night = UIAction(title: t("Night Mode"), subtitle: t("Quieter loud scenes, clearer dialogue"), image: UIImage(systemName: "moon"),
                              state: on ? .on : .off) { _ in Task { await playback.setNightMode(!on) } }
         night.accessibilityIdentifier = "nightMode"
-        return [UIMenu(title: "Audio", image: UIImage(systemName: "speaker.wave.2"),
+        return [UIMenu(title: t("Audio"), image: UIImage(systemName: "speaker.wave.2"),
                        children: tracks + [UIMenu(options: .displayInline, children: [night])])]
     }
     #endif
@@ -979,7 +980,7 @@ enum TimingKind: String, Identifiable {
 }
 
 func speedLabel(_ v: Float) -> String {
-    v == 1 ? "Normal (1×)" : "\(v.formatted(.number.precision(.fractionLength(0...2))))×"
+    v == 1 ? t("Normal (1×)") : "\(v.formatted(.number.precision(.fractionLength(0...2)).locale(appLocale())))×"
 }
 
 /// "+100 ms", "−250 ms", "0 ms".
@@ -1001,23 +1002,25 @@ struct TimingSheet: View {
             VStack(spacing: 18) {
                 Text(offsetLabel(value)).font(.system(size: 40, weight: .bold).monospacedDigit())
                     .accessibilityIdentifier("timingValue")
-                Text(value == 0 ? "As in the file" : value > 0 ? "\(kind == .subtitle ? "Subtitles" : "Sound") later" : "\(kind == .subtitle ? "Subtitles" : "Sound") earlier")
+                Text(value == 0 ? t("As in the file")
+                     : value > 0 ? (kind == .subtitle ? t("Subtitles later") : t("Sound later"))
+                     : (kind == .subtitle ? t("Subtitles earlier") : t("Sound earlier")))
                     .font(.subheadline).foregroundStyle(.secondary)
                 HStack(spacing: 28) {
                     Button { set(value - 100) } label: { Image(systemName: "minus").font(.title2.bold()).frame(width: 64, height: 44) }
-                        .accessibilityLabel("100 ms earlier")
-                    Button("Reset") { set(0) }.disabled(value == 0)
+                        .accessibilityLabel(t("100 ms earlier"))
+                    Button(t("Reset")) { set(0) }.disabled(value == 0)
                     Button { set(value + 100) } label: { Image(systemName: "plus").font(.title2.bold()).frame(width: 64, height: 44) }
-                        .accessibilityLabel("100 ms later")
+                        .accessibilityLabel(t("100 ms later"))
                 }
                 .buttonStyle(.bordered)
-                Text("The video picks up where you are with the new timing, and Marquee remembers it for this file.")
+                Text(t("The video picks up where you are with the new timing, and Marquee remembers it for this file."))
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding()
-            .navigationTitle(kind == .subtitle ? "Subtitle Timing" : "Audio Timing")
+            .navigationTitle(kind == .subtitle ? t("Subtitle Timing") : t("Audio Timing"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
         }
     }
 
@@ -1042,13 +1045,13 @@ struct CastingPanel: View {
             VStack(spacing: 14) {
                 HStack {
                     Button(action: close) { Image(systemName: "xmark").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle()) }
-                        .accessibilityLabel("Close player")
+                        .accessibilityLabel(t("Close player"))
                     Spacer()
                     CastButton(tint: .white).frame(width: 44, height: 44)
                 }
                 Spacer()
                 Image(systemName: "tv.and.mediabox").font(.system(size: 44)).foregroundStyle(Color.marqueeGold)
-                Text("Playing on \(cast.device ?? "Chromecast")").foregroundStyle(.secondary)
+                Text(t("Playing on {device}", ["device": cast.device ?? "Chromecast"])).foregroundStyle(.secondary)
                 Text(title).font(.title2.bold()).multilineTextAlignment(.center).lineLimit(2)
                 if cast.duration > 0 {
                     Slider(value: Binding(get: { drag ?? cast.position }, set: { drag = $0 }), in: 0...cast.duration) { editing in
@@ -1062,10 +1065,10 @@ struct CastingPanel: View {
                     .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 44) {
-                    Button { cast.seekTo(max(0, cast.position - 10)) } label: { Image(systemName: "gobackward.10") }.accessibilityLabel("Back 10 seconds")
+                    Button { cast.seekTo(max(0, cast.position - 10)) } label: { Image(systemName: "gobackward.10") }.accessibilityLabel(t("Back 10 seconds"))
                     Button { cast.toggle() } label: { Image(systemName: cast.playing ? "pause.fill" : "play.fill").font(.system(size: 44)) }
-                        .accessibilityLabel(cast.playing ? "Pause" : "Play")
-                    Button { cast.seekTo(cast.position + 30) } label: { Image(systemName: "goforward.30") }.accessibilityLabel("Forward 30 seconds")
+                        .accessibilityLabel(cast.playing ? t("Pause") : t("Play"))
+                    Button { cast.seekTo(cast.position + 30) } label: { Image(systemName: "goforward.30") }.accessibilityLabel(t("Forward 30 seconds"))
                 }
                 .font(.title)
                 .foregroundStyle(.white)

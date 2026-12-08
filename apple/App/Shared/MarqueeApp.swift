@@ -108,6 +108,12 @@ struct RootView: View {
             case .signedIn: MainView(generation: userGeneration)
             }
         }
+        // The app is built afresh in the person's language (USER-24).
+        .id(I18n.shared.language)
+        .environment(\.locale, appLocale())
+        .onChange(of: app.me.map { "\($0.id)|\($0.preferences.language ?? "")" }, initial: true) {
+            if let me = app.me { I18n.shared.use(me.preferences.language) }
+        }
         // What one person did this session (watched marks, ratings, favourites, Not interested,
         // the search) isn't shown to the next.
         .onChange(of: app.me.map { "\(app.server?.id ?? "-")|\($0.id)" }) { _, new in
@@ -148,7 +154,7 @@ struct ConnectingView: View {
     var body: some View {
         VStack(spacing: 16) {
             ProgressView()
-            Text("Connecting to \(app.server?.name ?? "your server")…").foregroundStyle(.secondary)
+            Text(app.server.map { t("Connecting to {name}…", ["name": $0.name]) } ?? t("Connecting to your server…")).foregroundStyle(.secondary)
         }
     }
 }

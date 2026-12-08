@@ -56,10 +56,10 @@ struct PlaylistFolderMenuItems: View {
                 if f.id == playlist.folderId { Label(f.name, systemImage: "checkmark") } else { Text(f.name) }
             }
         }
-        Button("New Folder…", systemImage: "folder.badge.plus", action: newFolder)
+        Button(t("New Folder…"), systemImage: "folder.badge.plus", action: newFolder)
         if playlist.folderId != nil {
             Divider()
-            Button("Remove from Folder", systemImage: "folder.badge.minus") { folders.move(playlist, to: nil, app: app) }
+            Button(t("Remove from Folder"), systemImage: "folder.badge.minus") { folders.move(playlist, to: nil, app: app) }
         }
     }
 }
@@ -73,7 +73,7 @@ struct PlaylistFolderButton: View {
         Menu {
             PlaylistFolderMenuItems(playlist: playlist) { naming = true }
         } label: {
-            Label(PlaylistFolders.shared.folder(playlist.folderId)?.name ?? "Folder", systemImage: playlist.folderId == nil ? "folder" : "folder.fill")
+            Label(PlaylistFolders.shared.folder(playlist.folderId)?.name ?? t("Folder"), systemImage: playlist.folderId == nil ? "folder" : "folder.fill")
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("playlist.folder")
@@ -103,13 +103,13 @@ private struct FolderNamePrompt: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(folder == nil ? "New Folder" : "Rename Folder", isPresented: $isPresented) {
-                TextField("Name", text: $name)
+            .alert(folder == nil ? t("New Folder") : t("Rename Folder"), isPresented: $isPresented) {
+                TextField(t("Name"), text: $name)
                     .accessibilityIdentifier("folder.name")
-                Button(folder == nil ? "Create" : "Rename") { save() }
-                Button("Cancel", role: .cancel) {}
+                Button(folder == nil ? t("Create") : t("Rename")) { save() }
+                Button(t("Cancel"), role: .cancel) {}
             } message: {
-                if let playlist, folder == nil { Text("“\(playlist.title)” goes in it.") }
+                if let playlist, folder == nil { Text(t("“{title}” goes in it.", ["title": playlist.title])) }
             }
             .onChange(of: isPresented) { if isPresented { name = folder?.name ?? "" } }
     }
@@ -168,7 +168,7 @@ struct PlaylistFolderCard: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(folder.name).font(.subheadline.weight(.medium)).lineLimit(1)
-            Text(count == 1 ? "1 playlist" : "\(count) playlists").font(.caption).foregroundStyle(.secondary)
+            Text(tn("{count} playlist", "{count} playlists", count)).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

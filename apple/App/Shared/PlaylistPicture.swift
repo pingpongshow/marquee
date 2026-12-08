@@ -27,22 +27,22 @@ private struct PlaylistPictureFlow: ViewModifier {
     func body(content: Content) -> some View {
         #if os(tvOS)
         content
-            .alert("Change Picture", isPresented: $isPresented) {
-                TextField("Image link", text: $link)
+            .alert(t("Change Picture"), isPresented: $isPresented) {
+                TextField(t("Image link"), text: $link)
                     .accessibilityIdentifier("picture.link")
-                Button("Use Link") {
+                Button(t("Use Link")) {
                     let url = link.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard let playlist, !url.isEmpty else { return }
                     ActionError.run { done(try await app.setPlaylistImageLink(playlist.id, url: url)) }
                 }
                 if let playlist, playlist.imageVersion != nil {
-                    Button("Remove Picture", role: .destructive) {
+                    Button(t("Remove Picture"), role: .destructive) {
                         ActionError.run { done(try await app.removePlaylistImage(playlist.id)) }
                     }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(t("Cancel"), role: .cancel) {}
             } message: {
-                Text("The address of an image on the web. The server keeps its own copy.")
+                Text(t("The address of an image on the web. The server keeps its own copy."))
             }
             .onChange(of: isPresented) { if isPresented { link = "" } }
         #else
@@ -91,13 +91,13 @@ private struct PlaylistPictureSheet: View {
                 }
                 Section {
                     #if os(iOS)
-                    PhotosPicker(selection: $photo, matching: .images) { Label("Choose Photo…", systemImage: "photo.on.rectangle") }
+                    PhotosPicker(selection: $photo, matching: .images) { Label(t("Choose Photo…"), systemImage: "photo.on.rectangle") }
                         .accessibilityIdentifier("picture.photo")
                     #endif
-                    Button { importing = true } label: { Label("Choose File…", systemImage: "folder") }
+                    Button { importing = true } label: { Label(t("Choose File…"), systemImage: "folder") }
                         .accessibilityIdentifier("picture.file")
                 } header: {
-                    Text("Upload image")
+                    Text(t("Upload image"))
                 }
                 Section {
                     TextField("https://…", text: $link)
@@ -105,28 +105,28 @@ private struct PlaylistPictureSheet: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .accessibilityIdentifier("picture.link")
-                    Button("Use Link") {
+                    Button(t("Use Link")) {
                         let url = trimmedLink
                         run { try await app.setPlaylistImageLink(playlist.id, url: url) }
                     }
                     .disabled(trimmedLink.isEmpty)
                     .accessibilityIdentifier("picture.useLink")
                 } header: {
-                    Text("Image link")
+                    Text(t("Image link"))
                 } footer: {
-                    Text("The server downloads the image and keeps its own copy.")
+                    Text(t("The server downloads the image and keeps its own copy."))
                 }
                 if playlist.imageVersion != nil {
                     Section {
-                        Button("Remove Picture", role: .destructive) { run { try await app.removePlaylistImage(playlist.id) } }
+                        Button(t("Remove Picture"), role: .destructive) { run { try await app.removePlaylistImage(playlist.id) } }
                             .accessibilityIdentifier("picture.remove")
                     }
                 }
             }
             .disabled(working)
-            .navigationTitle("Change Picture")
+            .navigationTitle(t("Change Picture"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image]) { result in
                 switch result {
                 case let .success(url): run { try await app.uploadPlaylistImage(playlist.id, data: try Self.read(url)) }
@@ -138,7 +138,7 @@ private struct PlaylistPictureSheet: View {
                 guard let picked = photo else { return }
                 photo = nil
                 run {
-                    guard let data = try await picked.loadTransferable(type: Data.self) else { throw MarqueeError("Couldn't read that photo.") }
+                    guard let data = try await picked.loadTransferable(type: Data.self) else { throw MarqueeError(t("Couldn't read that photo.")) }
                     return try await app.uploadPlaylistImage(playlist.id, data: try Self.uploadable(data))
                 }
             }
@@ -173,7 +173,7 @@ private struct PlaylistPictureSheet: View {
     /// The server takes JPEG, PNG and WebP up to 20 MB: those go as they are, anything else (a
     /// photo in HEIC, or a larger file) as a JPEG no more than 3000 pixels across.
     private static func uploadable(_ data: Data) throws -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw MarqueeError("That file isn't an image.") }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw MarqueeError(t("That file isn't an image.")) }
         let type = (CGImageSourceGetType(source) as String?).flatMap { UTType($0) }
         if let type, [.jpeg, .png, .webP].contains(type), data.count <= 20 << 20 { return data }
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -181,10 +181,10 @@ private struct PlaylistPictureSheet: View {
         let out = NSMutableData()
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else {
-            throw MarqueeError("That image can't be read.")
+            throw MarqueeError(t("That image can't be read."))
         }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw MarqueeError("That image can't be read.") }
+        guard CGImageDestinationFinalize(dest) else { throw MarqueeError(t("That image can't be read.")) }
         return out as Data
     }
 }

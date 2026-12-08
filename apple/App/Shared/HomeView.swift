@@ -31,7 +31,7 @@ struct HomeView: View {
                 if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorBanner(message: error)
-                        Button("Try Again") { Task { await load() } }.buttonStyle(.bordered)
+                        Button(t("Try Again")) { Task { await load() } }.buttonStyle(.bordered)
                     }
                     .padding(.horizontal, sidePadding)
                 }
@@ -41,20 +41,20 @@ struct HomeView: View {
                             Image(systemName: "person.2.fill").foregroundStyle(Color.marqueeGold)
                             VStack(alignment: .leading) {
                                 Text(g.title).font(.headline).lineLimit(1)
-                                Text("\(g.members.map(\.name).formatted()) \(g.members.count == 1 ? "is" : "are") watching together").font(.caption).foregroundStyle(.secondary)
+                                Text(tn("{names} is watching together", "{names} are watching together", g.members.count, ["names": g.members.map(\.name).formatted(.list(type: .and).locale(appLocale()))])).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("Join").font(.headline).foregroundStyle(Color.marqueeGold)
+                            Text(t("Join")).font(.headline).foregroundStyle(Color.marqueeGold)
                         }
                         .padding()
                         .background(Color.marqueeGold.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, sidePadding)
-                    .accessibilityLabel("Join \(g.title)")
+                    .accessibilityLabel(t("Join {title}", ["title": g.title]))
                 }
                 if loaded && hubs.isEmpty && error == nil {
-                    ContentUnavailableView("Nothing here yet", systemImage: "film.stack", description: Text("Libraries are still being scanned, or none have been added."))
+                    ContentUnavailableView(t("Nothing here yet"), systemImage: "film.stack", description: Text(t("Libraries are still being scanned, or none have been added.")))
                 }
                 ForEach(hubs, id: \.id) { hub in
                     let wide = hub.id == "continue-watching"
@@ -103,7 +103,7 @@ struct HomeView: View {
                 #if os(tvOS)
                 if loaded {
                     HStack(spacing: 30) {
-                        Button { editing = true } label: { Label("Edit Home", systemImage: "slider.horizontal.3") }
+                        Button { editing = true } label: { Label(t("Edit Home"), systemImage: "slider.horizontal.3") }
                         if app.museOn {
                             NavigationLink(value: Route.museVideo(library: nil)) { Label("Muse", systemImage: "sparkles") }
                         }
@@ -114,7 +114,7 @@ struct HomeView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle("Home")
+        .navigationTitle(t("Home"))
         #if !os(tvOS)
         .toolbar {
             // Muse for movies and shows (USER-15).
@@ -125,7 +125,7 @@ struct HomeView: View {
             }
             #if !os(macOS)
             ToolbarItem(placement: .topBarTrailing) {
-                Button { editing = true } label: { Label("Edit Home", systemImage: "slider.horizontal.3") }
+                Button { editing = true } label: { Label(t("Edit Home"), systemImage: "slider.horizontal.3") }
             }
             #endif
         }
@@ -134,7 +134,7 @@ struct HomeView: View {
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             NavigationStack {
                 HomeEditView()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = false } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { editing = false } } }
             }
         }
         #else
@@ -397,7 +397,7 @@ struct RemoveFromContinueMenu: ViewModifier {
 struct RemoveFromContinueButton: View {
     let action: () -> Void
     var body: some View {
-        Button(role: .destructive, action: action) { Label("Remove from Continue Watching", systemImage: "eye.slash") }
+        Button(role: .destructive, action: action) { Label(t("Remove from Continue Watching"), systemImage: "eye.slash") }
             .accessibilityIdentifier("removeFromContinue")
     }
 }

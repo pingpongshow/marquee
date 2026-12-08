@@ -23,29 +23,29 @@ struct SubtitleAppearanceView: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section {
-                Picker("Size", selection: binding(\.sizeValue) { $0.size = $1 }) {
+                Picker(t("Size"), selection: binding(\.sizeValue) { $0.size = $1 }) {
                     ForEach(SubtitleStyle.SizePayload.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 #if os(tvOS)
                 .focused($sizeFocused)
                 #endif
-                Picker("Colour", selection: binding(\.colorValue) { $0.color = $1 }) {
+                Picker(t("Colour"), selection: binding(\.colorValue) { $0.color = $1 }) {
                     ForEach(colorChoices, id: \.hex) { c in Text(c.name).tag(c.hex) }
                 }
-                Picker("Background", selection: binding(\.backgroundValue) { $0.background = $1 }) {
+                Picker(t("Background"), selection: binding(\.backgroundValue) { $0.background = $1 }) {
                     ForEach(SubtitleStyle.BackgroundPayload.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                Picker("Position", selection: binding(\.positionValue) { $0.position = $1 }) {
+                Picker(t("Position"), selection: binding(\.positionValue) { $0.position = $1 }) {
                     ForEach(SubtitleStyle.PositionPayload.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
             } footer: {
-                Text("Applies to text subtitles on every Marquee app. Styled subtitles (ASS) keep their own look. Raised lifts subtitles above the player's controls where the player allows it.")
+                Text(t("Applies to text subtitles on every Marquee app. Styled subtitles (ASS) keep their own look. Raised lifts subtitles above the player's controls where the player allows it."))
             }
             Section {
-                Button("Reset to Default") { update(SubtitleStyle()) }
+                Button(t("Reset to Default")) { update(SubtitleStyle()) }
             }
         }
-        .navigationTitle("Subtitle Appearance")
+        .navigationTitle(t("Subtitle Appearance"))
         .disabled(!loaded)
         .task {
             await app.refreshMe()
@@ -61,7 +61,7 @@ struct SubtitleAppearanceView: View {
     /// The four colours, plus the saved one when it's a custom colour from the web.
     private var colorChoices: [(hex: String, name: String)] {
         let base = SubtitleStyle.colors
-        return base.contains { $0.hex == style.colorValue } ? base : base + [(style.colorValue, "Custom (\(style.colorValue))")]
+        return base.contains { $0.hex == style.colorValue } ? base : base + [(style.colorValue, t("Custom ({color})", ["color": style.colorValue]))]
     }
 
     private func binding<V>(_ get: KeyPath<SubtitleStyle, V>, _ set: @escaping (inout SubtitleStyle, V) -> Void) -> Binding<V> {
@@ -111,7 +111,7 @@ struct SubtitlePreview: View {
     private var line: some View {
         let c = style.rgb
         let color = Color(red: c.red, green: c.green, blue: c.blue)
-        let text = Text("The quick brown fox jumps over the lazy dog.")
+        let text = Text(t("The quick brown fox jumps over the lazy dog."))
             .font(.system(size: baseSize * style.relativeSize / 100, weight: .medium))
             .foregroundStyle(color)
             .multilineTextAlignment(.center)

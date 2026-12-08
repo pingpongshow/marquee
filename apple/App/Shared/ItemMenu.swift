@@ -31,7 +31,7 @@ extension MusicPlayer {
         let req = RadioRequest(seed: .item, itemId: itemID, limit: 50)
         ActionError.run {
             let st = try await app.radio(req)
-            guard !st.items.isEmpty else { throw MarqueeError("Couldn't find anything to play for this station.") }
+            guard !st.items.isEmpty else { throw MarqueeError(t("Couldn't find anything to play for this station.")) }
             self.playStation(st, radio: req)
         }
     }
@@ -60,7 +60,7 @@ struct TrackRadioButton: View {
             .buttonStyle(.plain)
             #endif
             .fixedSize()
-            .accessibilityLabel("Track Radio")
+            .accessibilityLabel(t("Track Radio"))
             .accessibilityIdentifier("trackRadio.\(trackID)")
         }
     }
@@ -93,45 +93,45 @@ struct ItemMenuItems: View {
     var body: some View {
         if item.isMusic {
             if [.track, .album, .artist].contains(item._type) {
-                Button { music.startRadio(item, app: app) } label: { Label("Start Radio", systemImage: "dot.radiowaves.left.and.right") }
+                Button { music.startRadio(item, app: app) } label: { Label(t("Start Radio"), systemImage: "dot.radiowaves.left.and.right") }
             }
             if item._type == .track {
-                Button { JourneyPicker.shared.from = item } label: { Label("Sound Journey…", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                Button { JourneyPicker.shared.from = item } label: { Label(t("Sound Journey…"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
             }
-            Button { ActionError.run { music.playNext(try await leaves()) } } label: { Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-            Button { ActionError.run { music.addToQueue(try await leaves()) } } label: { Label("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+            Button { ActionError.run { music.playNext(try await leaves()) } } label: { Label(t("Play Next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+            Button { ActionError.run { music.addToQueue(try await leaves()) } } label: { Label(t("Add to Queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
             if item._type != .track {
-                Button { ActionError.run { music.play(try await leaves(), shuffle: true, source: item.title) } } label: { Label("Shuffle", systemImage: "shuffle") }
+                Button { ActionError.run { music.play(try await leaves(), shuffle: true, source: item.title) } } label: { Label(t("Shuffle"), systemImage: "shuffle") }
             }
         }
         if item._type == .episode, let show = item.grandparentId {
             // Continue Watching, On Deck and episode tiles: the show's page.
-            RouteMenuItem(route: .item(show)) { Label("Go to Show", systemImage: "tv") }
+            RouteMenuItem(route: .item(show)) { Label(t("Go to Show"), systemImage: "tv") }
         }
         if item.isMusic {
-            Button { PlaylistPicker.shared.item = item } label: { Label("Add to Playlist…", systemImage: "text.badge.plus") }
+            Button { PlaylistPicker.shared.item = item } label: { Label(t("Add to Playlist…"), systemImage: "text.badge.plus") }
         } else if CollectionLibraries.shared.takes(item) {
             // One of the person's own collections in the item's library (USER-23).
-            Button { PlaylistPicker.shared.item = item } label: { Label("Add to My Collection…", systemImage: "rectangle.stack.badge.plus") }
+            Button { PlaylistPicker.shared.item = item } label: { Label(t("Add to My Collection…"), systemImage: "rectangle.stack.badge.plus") }
         }
         if item._type == .track, let album = item.parentId {
-            RouteMenuItem(route: .item(album)) { Label("Go to Album", systemImage: "square.stack") }
+            RouteMenuItem(route: .item(album)) { Label(t("Go to Album"), systemImage: "square.stack") }
         }
         if item._type == .track || item._type == .album, let artist = item._type == .track ? item.grandparentId : item.parentId {
-            RouteMenuItem(route: .item(artist)) { Label("Go to Artist", systemImage: "music.mic") }
+            RouteMenuItem(route: .item(artist)) { Label(t("Go to Artist"), systemImage: "music.mic") }
         }
         if showsLibraryState, FavoriteStore.canFavorite(item) {
             // The heart (USER-12): this session's change counts (the tile's data may be older).
             let fav = FavoriteStore.shared.isFavorite(item)
             Button { FavoriteStore.shared.set(item, !fav, app: app) } label: {
-                Label(fav ? "Remove from favourites" : "Add to favourites", systemImage: fav ? "heart.slash" : "heart")
+                Label(fav ? t("Remove from favourites") : t("Add to favourites"), systemImage: fav ? "heart.slash" : "heart")
             }
         }
         ThumbsDownMenuItem(item: item)
         if showsLibraryState, [.movie, .show, .episode, .video].contains(item._type) {
             let listed = WatchlistStore.shared.isListed(item)
             Button { WatchlistStore.shared.set(item, !listed, app: app) } label: {
-                Label(listed ? "Remove from Watchlist" : "Add to Watchlist", systemImage: listed ? "bookmark.slash" : "bookmark")
+                Label(listed ? t("Remove from Watchlist") : t("Add to Watchlist"), systemImage: listed ? "bookmark.slash" : "bookmark")
             }
         }
         if item.isPlayableVideo || item._type == .show || item._type == .season {
@@ -142,12 +142,12 @@ struct ItemMenuItems: View {
             let pageButtonWatches: Bool? = showsLibraryState ? nil : !store.watched(item)
             if !store.fullyWatched(item), pageButtonWatches != true {
                 Button { store.mark(item, watched: true, app: app) } label: {
-                    Label("Mark Watched", systemImage: "checkmark.circle")
+                    Label(t("Mark Watched"), systemImage: "checkmark.circle")
                 }
             }
             if store.hasWatchState(item), pageButtonWatches != false {
                 Button { store.mark(item, watched: false, app: app) } label: {
-                    Label("Mark Unwatched", systemImage: "circle")
+                    Label(t("Mark Unwatched"), systemImage: "circle")
                 }
             }
         }
@@ -180,19 +180,19 @@ struct AddToPlaylistSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let done { Label("Added to \(done)", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                if let done { Label(t("Added to {title}", ["title": done]), systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                 if let error { ErrorBanner(message: error) }
-                Section(collection ? "New collection" : "New playlist") {
+                Section(collection ? t("New collection") : t("New playlist")) {
                     HStack {
-                        TextField("Name", text: $newTitle)
-                        Button("Create") {
+                        TextField(t("Name"), text: $newTitle)
+                        Button(t("Create")) {
                             let title = newTitle.trimmingCharacters(in: .whitespaces)
                             run { try await app.createPlaylist(title: title, kind: kind, libraryId: libraryID, items: [item.id]).title }
                         }
                         .disabled(working || newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
-                Section(collection ? "My collections" : "Playlists") {
+                Section(collection ? t("My collections") : t("Playlists")) {
                     ForEach(playlists, id: \.id) { p in
                         Button {
                             run {
@@ -206,8 +206,8 @@ struct AddToPlaylistSheet: View {
                     }
                 }
             }
-            .navigationTitle(collection ? "Add to My Collection" : "Add to Playlist")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .navigationTitle(collection ? t("Add to My Collection") : t("Add to Playlist"))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             // Ones shared with this person can't be changed by them.
             .task { playlists = ((try? await app.playlists(kind: kind, libraryId: libraryID)) ?? []).filter { $0.readOnly != true } }
         }

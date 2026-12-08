@@ -9,7 +9,7 @@ public typealias ContinueEntry = Components.Schemas.ContinueEntry
 public extension AppSession {
     private var continueAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -54,8 +54,8 @@ public extension AppSession {
     private func removeVod(_ path: Operations.RemoveVodFromContinueWatching.Input.Path) async throws {
         switch try await continueAPI.removeVodFromContinueWatching(path: path) {
         case .noContent: return
-        case .notFound: throw MarqueeError("This isn't in Continue Watching any more.")
-        default: throw MarqueeError("Couldn't remove it from Continue Watching.")
+        case .notFound: throw MarqueeError(t("This isn't in Continue Watching any more."))
+        default: throw MarqueeError(t("Couldn't remove it from Continue Watching."))
         }
     }
 #endif

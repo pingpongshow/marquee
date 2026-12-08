@@ -38,10 +38,10 @@ public final class MusicPlayer {
         case auto, track, album, off
         public var label: String {
             switch self {
-            case .auto: "Automatic"
-            case .track: "Track"
-            case .album: "Album"
-            case .off: "Off"
+            case .auto: t("Automatic")
+            case .track: t("Track")
+            case .album: t("Album")
+            case .off: t("Off")
             }
         }
     }
@@ -51,18 +51,18 @@ public final class MusicPlayer {
         case wander, superfan, deepCuts = "deep_cuts", sameEra = "same_era"
         public var label: String {
             switch self {
-            case .wander: "Wander"
-            case .superfan: "Superfan"
-            case .deepCuts: "Deep Cuts"
-            case .sameEra: "Same Era"
+            case .wander: t("Wander")
+            case .superfan: t("Superfan")
+            case .deepCuts: t("Deep Cuts")
+            case .sameEra: t("Same Era")
             }
         }
         public var help: String {
             switch self {
-            case .wander: "Similar sound, other artists"
-            case .superfan: "More from the same artists"
-            case .deepCuts: "The artist's tracks you play least"
-            case .sameEra: "Similar sound from the same years"
+            case .wander: t("Similar sound, other artists")
+            case .superfan: t("More from the same artists")
+            case .deepCuts: t("The artist's tracks you play least")
+            case .sameEra: t("Similar sound from the same years")
             }
         }
     }
@@ -674,7 +674,7 @@ public final class MusicPlayer {
             }
             return
         }
-        showError("Couldn't play \(entry.item.title).")
+        showError(t("Couldn't play {title}.", ["title": entry.item.title]))
         if queue.skipIndex >= 0 {
             skipForward() // not the listener's skip: the radio isn't steered by it
         } else {
@@ -767,7 +767,7 @@ public final class MusicPlayer {
     /// A track wouldn't start (no session, or not downloaded while offline): say so and move
     /// on to the next track that can play, or stop.
     private func startFailed(_ entry: PlayQueue.Entry, autoplay: Bool) {
-        showError("Couldn't play \(entry.item.title).")
+        showError(t("Couldn't play {title}.", ["title": entry.item.title]))
         startFailures += 1
         if startFailures < min(queue.entries.count, 10), let i = nextPlayable() {
             queue.setIndex(i)
@@ -1321,12 +1321,12 @@ public final class MusicPlayer {
 
     /// Why the equaliser can't be heard right now, if it can't.
     public var equalizerNote: String? {
-        if remote is any RemoteQueuePlayback { return "The equaliser doesn't apply on Sonos: the speaker plays the music itself." }
-        if remote != nil { return "The equaliser doesn't apply while casting: the speaker plays the music itself." }
+        if remote is any RemoteQueuePlayback { return t("The equaliser doesn't apply on Sonos: the speaker plays the music itself.") }
+        if remote != nil { return t("The equaliser doesn't apply while casting: the speaker plays the music itself.") }
         if let item = player.currentItem, sessions[ObjectIdentifier(item)]?.hls == true {
-            return "This track streams in a format the equaliser can't adjust."
+            return t("This track streams in a format the equaliser can't adjust.")
         }
-        if airPlaying { return "The equaliser may not apply while playing over AirPlay." }
+        if airPlaying { return t("The equaliser may not apply while playing over AirPlay.") }
         return nil
     }
 

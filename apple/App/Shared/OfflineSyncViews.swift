@@ -10,18 +10,18 @@ struct PendingSyncSection: View {
         let n = sync.pendingCount
         if n > 0 {
             Section {
-                LabeledContent("Changes waiting to sync", value: "\(n)")
+                LabeledContent(t("Changes waiting to sync"), value: n.formatted(.number.locale(appLocale())))
                     .accessibilityIdentifier("pendingChanges")
                 if let last = sync.lastSync {
-                    LabeledContent("Last synced") { Text(last, format: .relative(presentation: .named)) }
+                    LabeledContent(t("Last synced")) { Text(last, format: .relative(presentation: .named)) }
                 }
-                Button(sync.isSyncing ? "Syncing…" : "Sync Now") { Task { await sync.flush() } }
+                Button(sync.isSyncing ? t("Syncing…") : t("Sync Now")) { Task { await sync.flush() } }
                     .disabled(sync.isSyncing)
                     .accessibilityIdentifier("syncNow")
             } header: {
-                Text("Offline changes")
+                Text(t("Offline changes"))
             } footer: {
-                Text("Ratings, watched, watchlist, comments and offline plays made while the server couldn't be reached. They're sent when it can be.")
+                Text(t("Ratings, watched, watchlist, comments and offline plays made while the server couldn't be reached. They're sent when it can be."))
             }
         }
     }

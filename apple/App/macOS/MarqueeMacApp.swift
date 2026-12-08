@@ -130,24 +130,24 @@ struct MarqueeCommands: Commands {
         SidebarCommands()
         CommandGroup(replacing: .newItem) {}
         CommandGroup(replacing: .saveItem) {
-            Button("Close") { windows.closeFrontWindow() }
+            Button(t("Close")) { windows.closeFrontWindow() }
                 .keyboardShortcut("w")
         }
         CommandGroup(replacing: .appSettings) { MacSettingsMenuItems() }
         CommandGroup(after: .sidebar) { MacMiniMenuItems() }
-        CommandMenu("Controls") { MacControlsMenuItems() }
-        CommandMenu("Go") {
-            Button("Back") { MacNavigation.shared.goBack() }
+        CommandMenu(t("Controls")) { MacControlsMenuItems() }
+        CommandMenu(t("Go")) {
+            Button(t("Back")) { MacNavigation.shared.goBack() }
                 .keyboardShortcut("[")
             Divider()
-            Button("Home") { go(MacNavigation.home) }
+            Button(t("Home")) { go(MacNavigation.home) }
                 .keyboardShortcut("1")
-            Button("Playlists") { go(MacNavigation.playlists) }
+            Button(t("Playlists")) { go(MacNavigation.playlists) }
                 .keyboardShortcut("2")
                 .disabled(!MacNavigation.shared.hasMusic)
-            Button("Downloads") { go(MacNavigation.downloads) }
+            Button(t("Downloads")) { go(MacNavigation.downloads) }
                 .keyboardShortcut("3")
-            Button("Search") {
+            Button(t("Search")) {
                 windows.showMain()
                 MacNavigation.shared.focusSearch()
             }
@@ -165,15 +165,15 @@ private struct MacSettingsMenuItems: View {
     @State private var playback = MacPlayback.shared
 
     var body: some View {
-        Button("Settings…") {
+        Button(t("Settings…")) {
             MacWindows.shared.showMain()
             MacNavigation.shared.select(MacNavigation.settings)
         }
         .keyboardShortcut(",")
         if playback.app.me?.isAdmin == true, !playback.app.isOffline {
-            Button("Administration…") { MacWindows.openAdministration() }
+            Button(t("Administration…")) { MacWindows.openAdministration() }
         }
-        Button("Check for Updates…") { Task { await MacUpdates.shared.checkFromMenu() } }
+        Button(t("Check for Updates…")) { Task { await MacUpdates.shared.checkFromMenu() } }
     }
 }
 
@@ -182,9 +182,9 @@ private struct MacMiniMenuItems: View {
 
     var body: some View {
         Divider()
-        Button(windows.isMini ? "Switch to Full Window" : "Switch to Mini Player") { windows.toggleMini() }
+        Button(windows.isMini ? t("Switch to Full Window") : t("Switch to Mini Player")) { windows.toggleMini() }
             .keyboardShortcut("m", modifiers: [.command, .shift])
-        Toggle("Keep Mini Player on Top", isOn: $windows.miniOnTop)
+        Toggle(t("Keep Mini Player on Top"), isOn: $windows.miniOnTop)
         Divider()
     }
 }
@@ -195,21 +195,21 @@ private struct MacControlsMenuItems: View {
 
     var body: some View {
         // Space itself is caught in MacWindows: a menu shortcut with no modifier doesn't fire.
-        Button(playback.isPlayingAnything ? "Pause" : "Play") { playback.togglePlayPause() }
+        Button(playback.isPlayingAnything ? t("Pause") : t("Play")) { playback.togglePlayPause() }
             .keyboardShortcut(.space, modifiers: [])
-        Button("Next") { playback.next() }
+        Button(t("Next")) { playback.next() }
             .keyboardShortcut(.rightArrow, modifiers: .command)
             .disabled(music.current == nil)
-        Button("Previous") { playback.previous() }
+        Button(t("Previous")) { playback.previous() }
             .keyboardShortcut(.leftArrow, modifiers: .command)
             .disabled(music.current == nil)
         Divider()
-        Toggle("Shuffle", isOn: Binding(get: { music.queue.shuffled }, set: { _ in music.toggleShuffle() }))
+        Toggle(t("Shuffle"), isOn: Binding(get: { music.queue.shuffled }, set: { _ in music.toggleShuffle() }))
             .disabled(music.current == nil)
-        Button("Repeat: \(repeatLabel)") { music.cycleRepeat() }
+        Button(repeatLabel) { music.cycleRepeat() }
             .disabled(music.current == nil)
         Divider()
-        Button("Now Playing") {
+        Button(t("Now Playing")) {
             MacWindows.shared.showMain()
             MacNavigation.shared.showNowPlaying = true
         }
@@ -219,9 +219,9 @@ private struct MacControlsMenuItems: View {
 
     private var repeatLabel: String {
         switch music.queue.repeatMode {
-        case .off: "Off"
-        case .all: "All"
-        case .one: "One"
+        case .off: t("Repeat: Off")
+        case .all: t("Repeat: All")
+        case .one: t("Repeat: One")
         }
     }
 }
@@ -231,22 +231,22 @@ struct MarqueeMenuBarContent: View {
     @Environment(MusicPlayer.self) private var music
 
     var body: some View {
-        if let t = music.current?.item {
-            Text(t.title)
-            Text(t.artistCredit ?? t.grandparentTitle ?? "")
-            if let room = MacPlayback.shared.sonos.activeRoomName { Text("Playing on \(room)") }
+        if let track = music.current?.item {
+            Text(track.title)
+            Text(track.artistCredit ?? track.grandparentTitle ?? "")
+            if let room = MacPlayback.shared.sonos.activeRoomName { Text(t("Playing on {room}", ["room": room])) }
         } else {
-            Text("Nothing playing")
+            Text(t("Nothing playing"))
         }
         Divider()
-        Button(music.playing ? "Pause" : "Play") { music.toggle() }
+        Button(music.playing ? t("Pause") : t("Play")) { music.toggle() }
             .disabled(music.current == nil)
-        Button("Next") { music.next() }
+        Button(t("Next")) { music.next() }
             .disabled(music.current == nil)
         Divider()
-        Button("Open Marquee") { MacWindows.shared.switchToFull() }
-        Button("Switch to Mini Player") { MacWindows.shared.switchToMini() }
+        Button(t("Open Marquee")) { MacWindows.shared.switchToFull() }
+        Button(t("Switch to Mini Player")) { MacWindows.shared.switchToMini() }
         Divider()
-        Button("Quit Marquee") { NSApp.terminate(nil) }
+        Button(t("Quit Marquee")) { NSApp.terminate(nil) }
     }
 }

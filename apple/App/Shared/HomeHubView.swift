@@ -23,14 +23,14 @@ struct HomeHubView: View {
                 if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorBanner(message: error)
-                        Button("Try Again") { Task { await load() } }.buttonStyle(.bordered)
+                        Button(t("Try Again")) { Task { await load() } }.buttonStyle(.bordered)
                     }
                 }
                 if let hub {
                     let entries = Self.entries(hub)
                     if entries.isEmpty {
-                        ContentUnavailableView("Nothing here", systemImage: "film.stack",
-                                               description: Text("This row has nothing in it right now."))
+                        ContentUnavailableView(t("Nothing here"), systemImage: "film.stack",
+                                               description: Text(t("This row has nothing in it right now.")))
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.4), spacing: gap, alignment: .top)],
                                   alignment: .leading, spacing: gap) {

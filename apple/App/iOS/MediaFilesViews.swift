@@ -20,7 +20,7 @@ struct FilePathLabel: View {
         .help(path)
         .contextMenu {
             Text(path)
-            Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = path }
+            Button(t("Copy Path"), systemImage: "doc.on.doc") { UIPasteboard.general.string = path }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("file-\(path)")
@@ -39,7 +39,7 @@ extension String {
 /// Describes a media file for the duplicate comparison.
 enum FileFacts {
     static func gigabytes(_ bytes: Int64) -> String {
-        String(format: "%.2f GB", Double(bytes) / 1_000_000_000)
+        "\((Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(2)).locale(appLocale()))) GB"
     }
 
     static func resolution(_ f: MediaFile) -> String {
@@ -50,7 +50,7 @@ enum FileFacts {
 
     static func hdr(_ f: MediaFile) -> String {
         switch f.hdrFormat {
-        case .dolbyVision: f.dvProfile.map { "Dolby Vision (profile \($0))" } ?? "Dolby Vision"
+        case .dolbyVision: f.dvProfile.map { t("Dolby Vision (profile {profile})", ["profile": "\($0)"]) } ?? "Dolby Vision"
         case .hdr10: "HDR10"
         case .hdr10plus: "HDR10+"
         case .hlg: "HLG"
@@ -60,7 +60,7 @@ enum FileFacts {
 
     static func bitrate(_ f: MediaFile) -> String {
         guard let k = f.bitrateKbps, k > 0 else { return "—" }
-        return String(format: "%.1f Mbps", Double(k) / 1000)
+        return "\((Double(k) / 1000).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))) Mbps"
     }
 
     static func firstAudio(_ f: MediaFile) -> MediaStream? { f.streams.first { $0.kind == .audio } }
@@ -90,7 +90,7 @@ enum FileFacts {
     static func duration(_ ms: Int64?) -> String {
         guard let ms, ms > 0 else { return "—" }
         let m = Int(ms / 60000)
-        return m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m"
+        return m >= 60 ? t("{hours}h {minutes}m", ["hours": m / 60, "minutes": m % 60]) : t("{minutes}m", ["minutes": m])
     }
 }
 
@@ -133,7 +133,7 @@ struct DuplicateCompareView: View {
                 if let error { ErrorBanner(message: error) }
                 if let notice { Label(notice, systemImage: "trash").font(.callout).foregroundStyle(.secondary) }
                 if allowDeletion == false {
-                    Text("Turn on 'Allow deleting media files' in Settings → Library Settings to delete from here.")
+                    Text(t("Turn on 'Allow deleting media files' in Settings → Library Settings to delete from here."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
@@ -143,41 +143,41 @@ struct DuplicateCompareView: View {
             }
             .padding()
         }
-        .navigationTitle("Compare Files")
+        .navigationTitle(t("Compare Files"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if files.isEmpty { files = issue.files ?? [] }
             allowDeletion = (try? await app.mediaDeletionAllowed()) ?? false
         }
         .refreshable { allowDeletion = (try? await app.mediaDeletionAllowed()) ?? false }
-        .alert(confirming.map { "Delete “\($0.file.path?.fileBaseName ?? $0.itemTitle)”?" } ?? "",
+        .alert(confirming.map { t("Delete “{title}”?", ["title": $0.file.path?.fileBaseName ?? $0.itemTitle]) } ?? "",
                isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                presenting: confirming) { f in
-            Button("Delete", role: .destructive) { delete(f) }
-            Button("Cancel", role: .cancel) {}
+            Button(t("Delete"), role: .destructive) { delete(f) }
+            Button(t("Cancel"), role: .cancel) {}
         } message: { f in
-            Text("“\(f.file.path ?? f.itemTitle)” moves to the library's .marquee-trash folder, where it's kept for 30 days before it's removed for good.")
+            Text(t("“{path}” moves to the library's .marquee-trash folder, where it's kept for 30 days before it's removed for good.", ["path": f.file.path ?? f.itemTitle]))
         }
     }
 
     private var rows: [FactRow] {
         let fs = files.map(\.file)
         var out: [FactRow] = []
-        if Set(files.map(\.itemTitle)).count > 1 { out.append(FactRow("Title", files.map(\.itemTitle))) }
+        if Set(files.map(\.itemTitle)).count > 1 { out.append(FactRow(t("Title"), files.map(\.itemTitle))) }
         if files.contains(where: { $0.versionLabel?.isEmpty == false }) {
-            out.append(FactRow("Edition", files.map { $0.versionLabel ?? "—" }))
+            out.append(FactRow(t("Edition"), files.map { $0.versionLabel ?? "—" }))
         }
         out += [
-            FactRow("Size", fs.map { FileFacts.gigabytes($0.size) }),
-            FactRow("Resolution", fs.map(FileFacts.resolution), scores: fs.map { Double(($0.width ?? 0) * ($0.height ?? 0)) }),
-            FactRow("Video", fs.map { $0.videoCodec?.uppercased() ?? "—" }),
+            FactRow(t("Size"), fs.map { FileFacts.gigabytes($0.size) }),
+            FactRow(t("Resolution"), fs.map(FileFacts.resolution), scores: fs.map { Double(($0.width ?? 0) * ($0.height ?? 0)) }),
+            FactRow(t("Video"), fs.map { $0.videoCodec?.uppercased() ?? "—" }),
             FactRow("HDR", fs.map(FileFacts.hdr), scores: fs.map { $0.hdrFormat == nil ? 0 : 1 }),
-            FactRow("Bitrate", fs.map(FileFacts.bitrate), scores: fs.map { Double($0.bitrateKbps ?? 0) }),
-            FactRow("Audio", fs.map(FileFacts.audio), scores: fs.map { Double(FileFacts.firstAudio($0)?.channels ?? 0) }),
-            FactRow("Subtitles", fs.map { "\(FileFacts.subtitleCount($0))" }, scores: fs.map { Double(FileFacts.subtitleCount($0)) }),
-            FactRow("Duration", fs.map { FileFacts.duration($0.durationMs) }),
-            FactRow("Container", fs.map { $0.container?.uppercased() ?? "—" }),
-            FactRow("Added", files.map { $0.addedAt.formatted(date: .abbreviated, time: .omitted) }),
+            FactRow(t("Bitrate"), fs.map(FileFacts.bitrate), scores: fs.map { Double($0.bitrateKbps ?? 0) }),
+            FactRow(t("Audio"), fs.map(FileFacts.audio), scores: fs.map { Double(FileFacts.firstAudio($0)?.channels ?? 0) }),
+            FactRow(t("Subtitles"), fs.map { "\(FileFacts.subtitleCount($0))" }, scores: fs.map { Double(FileFacts.subtitleCount($0)) }),
+            FactRow(t("Duration"), fs.map { FileFacts.duration($0.durationMs) }),
+            FactRow(t("Container"), fs.map { $0.container?.uppercased() ?? "—" }),
+            FactRow(t("Added"), files.map { $0.addedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(appLocale())) }),
         ]
         return out
     }
@@ -201,7 +201,7 @@ struct DuplicateCompareView: View {
                             .foregroundStyle(better ? Color.green : .primary)
                             .lineLimit(2)
                             .frame(width: column, alignment: .leading)
-                            .accessibilityLabel("\(row.id): \(v)\(better ? ", better" : "")")
+                            .accessibilityLabel(better ? t("{label}: {value}, better", ["label": row.id, "value": v]) : t("{label}: {value}", ["label": row.id, "value": v]))
                     }
                 }
             }
@@ -210,11 +210,11 @@ struct DuplicateCompareView: View {
                 GridRow {
                     Color.clear.frame(width: 1, height: 1)
                     ForEach(files, id: \.file.id) { f in
-                        Button("Delete…", systemImage: "trash", role: .destructive) { confirming = f }
+                        Button(t("Delete…"), systemImage: "trash", role: .destructive) { confirming = f }
                             .buttonStyle(.bordered)
                             .disabled(deleting || files.count <= 1)
                             .accessibilityIdentifier("delete-\(f.file.path ?? "\(f.file.id)")")
-                            .accessibilityHint(files.count <= 1 ? "The last copy can't be deleted from here." : "")
+                            .accessibilityHint(files.count <= 1 ? t("The last copy can't be deleted from here.") : "")
                     }
                 }
             }
@@ -229,7 +229,7 @@ struct DuplicateCompareView: View {
             do {
                 try await app.deleteMediaFile(f.file.id)
                 files.removeAll { $0.file.id == f.file.id }
-                notice = "Moved “\(f.file.path?.fileBaseName ?? f.itemTitle)” to the trash."
+                notice = t("Moved “{name}” to the trash.", ["name": f.file.path?.fileBaseName ?? f.itemTitle])
                 error = nil
                 await onDeleted()
             } catch {
@@ -252,14 +252,14 @@ struct LibrarySettingsView: View {
         Form {
             if let error { ErrorBanner(message: error) }
             Section {
-                Toggle("Allow deleting media files", isOn: Binding(get: { allow }, set: { save($0) }))
+                Toggle(t("Allow deleting media files"), isOn: Binding(get: { allow }, set: { save($0) }))
                     .disabled(!loaded)
                     .accessibilityIdentifier("allowMediaDeletion")
             } footer: {
-                Text("Lets admins delete media files from Library Health. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good after 30 days.")
+                Text(t("Lets admins delete media files from Library Health. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good after 30 days."))
             }
         }
-        .navigationTitle("Library Settings")
+        .navigationTitle(t("Library Settings"))
         .task {
             do { allow = try await app.mediaDeletionAllowed(); loaded = true } catch { self.error = error.localizedDescription }
         }

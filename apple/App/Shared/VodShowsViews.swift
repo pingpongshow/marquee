@@ -65,12 +65,12 @@ struct VodSeriesTile: View {
 extension VodSeries {
     /// The next episode ("S1 · E3 · resume"), else "2004 · 3 seasons".
     var tileLine: String {
-        if let n = next { return n.label + ((n.positionMs ?? 0) > 0 ? " · resume" : "") }
+        if let n = next { return (n.positionMs ?? 0) > 0 ? t("{episode} · resume", ["episode": n.label]) : n.label }
         return metaLine
     }
 
     var metaLine: String {
-        [year.map(String.init), seasonCount > 0 ? "\(seasonCount) \(seasonCount == 1 ? "season" : "seasons")" : nil]
+        [year.map(String.init), seasonCount > 0 ? tn("{count} season", "{count} seasons", Int(seasonCount)) : nil]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -113,15 +113,15 @@ struct VodSeriesView: View {
                 page(s)
             } else if let error {
                 ContentUnavailableView {
-                    Label("Couldn't load the show", systemImage: "exclamationmark.triangle")
+                    Label(t("Couldn't load the show"), systemImage: "exclamationmark.triangle")
                 } description: { Text(error) } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    Button(t("Try Again")) { Task { await load() } }
                 }
             } else {
                 // The first open fetches the episodes from the source.
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("Loading the episodes…").font(.callout).foregroundStyle(.secondary)
+                    Text(t("Loading the episodes…")).font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
@@ -164,7 +164,7 @@ struct VodSeriesView: View {
                     header(s)
                     if let o = s.info.overview, !o.isEmpty { Text(o).font(.body).frame(maxWidth: 900, alignment: .leading) }
                     if let e = s.info.episodesError, s.info.episodes.isEmpty {
-                        ErrorBanner(message: "Couldn't get the episodes: \(e)")
+                        ErrorBanner(message: t("Couldn't get the episodes: {error}", ["error": e]))
                     }
                     if let cur {
                         seasonBar(s, current: cur)
@@ -202,19 +202,19 @@ struct VodSeriesView: View {
             Text(s.title).font(isTV ? .title2.bold() : .title.bold()).fixedSize(horizontal: false, vertical: true)
             if s.base.inLibrary == true { VodInLibraryBadge() }
             let meta = [s.base.year.map(String.init), s.base.contentRating,
-                        s.base.seasonCount > 0 ? "\(s.base.seasonCount) \(s.base.seasonCount == 1 ? "season" : "seasons")" : nil]
+                        s.base.seasonCount > 0 ? tn("{count} season", "{count} seasons", Int(s.base.seasonCount)) : nil]
                 .compactMap { $0 }.filter { !$0.isEmpty }
             if !meta.isEmpty { Text(meta.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
             if !s.info.genres.isEmpty { Text(s.info.genres.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) }
             if let r = s.base.rating {
                 HStack(spacing: 6) {
-                    Text(s.info.matched ? "TMDB" : "Rating").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(String(format: "%.1f", r)).font(.callout.weight(.semibold))
+                    Text(s.info.matched ? "TMDB" : t("Rating")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(r.formatted(.number.precision(.fractionLength(1)).locale(appLocale()))).font(.callout.weight(.semibold))
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Rating \(String(format: "%.1f", r))")
+                .accessibilityLabel(t("Rating {rating}", ["rating": r.formatted(.number.precision(.fractionLength(1)).locale(appLocale()))]))
             }
             VodRatingStars(id: s.id, series: true, rating: s.info.userRating)
             actions(s).padding(.top, 6)
@@ -250,20 +250,20 @@ struct VodSeriesView: View {
         return HeaderActions {
             // The library's copy comes first.
             if let item = s.info.libraryItemId {
-                NavigationLink(value: Route.item(item)) { Label("Open in Library", systemImage: "books.vertical") }
+                NavigationLink(value: Route.item(item)) { Label(t("Open in Library"), systemImage: "books.vertical") }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("vod.show.openLibrary")
             }
             if let next {
                 Button { play(next, startMs: nil) } label: {
-                    Label(resumeMs > 0 ? "Resume \(next.label) from \(formatTime(seconds: Double(resumeMs) / 1000))"
-                                       : "\(s.base.watchedCount > 0 ? "Play" : "Start") \(next.label)", systemImage: "play.fill")
+                    Label(resumeMs > 0 ? t("Resume {episode} from {time}", ["episode": next.label, "time": formatTime(seconds: Double(resumeMs) / 1000)])
+                                       : s.base.watchedCount > 0 ? t("Play {episode}", ["episode": next.label]) : t("Start {episode}", ["episode": next.label]), systemImage: "play.fill")
                 }
                 .modifier(PrimaryUnless(secondary: s.info.libraryItemId != nil))
                 .accessibilityIdentifier("vod.show.play")
                 if resumeMs > 0 {
                     Button { play(next, startMs: 0) } label: {
-                        Label("Play from Start", systemImage: "arrow.counterclockwise")
+                        Label(t("Play from Start"), systemImage: "arrow.counterclockwise")
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("vod.show.fromStart")
@@ -272,14 +272,14 @@ struct VodSeriesView: View {
         } secondary: {
             let onList = watchlisted ?? s.info.watchlisted ?? false
             Button { toggleWatchlist(s, now: !onList) } label: {
-                Label(onList ? "On Watchlist" : "Watchlist", systemImage: onList ? "bookmark.fill" : "bookmark")
+                Label(onList ? t("On Watchlist") : t("Watchlist"), systemImage: onList ? "bookmark.fill" : "bookmark")
             }
             .buttonStyle(.bordered)
-            .accessibilityLabel(onList ? "On Watchlist" : "Watchlist")
+            .accessibilityLabel(onList ? t("On Watchlist") : t("Watchlist"))
             .accessibilityIdentifier("vod.show.watchlist")
             if s.base.episodeCount > 0 {
                 Button { setWatched(key: 0, now: !watched) { try await app.setVodSeriesWatched(s.id, !watched) } } label: {
-                    Label(watched ? "Watched" : "Mark watched", systemImage: watched ? "checkmark.circle.fill" : "checkmark.circle")
+                    Label(watched ? t("Watched") : t("Mark watched"), systemImage: watched ? "checkmark.circle.fill" : "checkmark.circle")
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("vod.show.watched")
@@ -296,7 +296,7 @@ struct VodSeriesView: View {
         let markSeason = Button {
             setWatched(key: -Int64(cur.season) - 1, now: !done) { try await app.setVodSeriesWatched(s.id, season: cur.season, !done) }
         } label: {
-            Label(done ? "Season watched" : "Mark season watched", systemImage: done ? "checkmark.circle.fill" : "checkmark.circle")
+            Label(done ? t("Season watched") : t("Mark season watched"), systemImage: done ? "checkmark.circle.fill" : "checkmark.circle")
         }
         .accessibilityIdentifier("vod.season.watched")
         return Group {
@@ -321,12 +321,12 @@ struct VodSeriesView: View {
                 }
                 .scrollClipDisabled()
                 .focusSection()
-                Text("\(cur.episodeCount) \(cur.episodeCount == 1 ? "episode" : "episodes")").font(.callout).foregroundStyle(.secondary)
+                Text(tn("{count} episode", "{count} episodes", Int(cur.episodeCount))).font(.callout).foregroundStyle(.secondary)
             }
             #else
             HStack(spacing: 12) {
                 Menu {
-                    Picker("Season", selection: Binding(get: { cur.season }, set: { pick($0) })) {
+                    Picker(t("Season"), selection: Binding(get: { cur.season }, set: { pick($0) })) {
                         ForEach(s.info.seasons, id: \.season) { z in Text(z.name).tag(z.season) }
                     }
                 } label: {
@@ -336,7 +336,7 @@ struct VodSeriesView: View {
                     }
                 }
                 .accessibilityIdentifier("vod.season")
-                Text("\(cur.episodeCount) \(cur.episodeCount == 1 ? "episode" : "episodes")").font(.footnote).foregroundStyle(.secondary)
+                Text(tn("{count} episode", "{count} episodes", Int(cur.episodeCount))).font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 markSeason.buttonStyle(.bordered).font(.footnote)
             }
@@ -349,7 +349,7 @@ struct VodSeriesView: View {
         let still = VodArt(title: e.title, path: e.stillUrl, watched: false, progress: e.progress,
                            width: isTV ? 320 : 150, aspect: 9.0 / 16.0)
         let meta = [e.airDate, (e.runtimeMs ?? 0) >= 60_000 ? formatDuration(ms: e.runtimeMs) : nil,
-                    e.libraryItemId != nil ? "Plays from your library" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                    e.libraryItemId != nil ? t("Plays from your library") : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         let text = VStack(alignment: .leading, spacing: 4) {
             Text("\(e.episode). \(e.title)").font(isTV ? .headline : .subheadline.weight(.semibold)).lineLimit(2)
             if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
@@ -361,8 +361,8 @@ struct VodSeriesView: View {
                 .font(isTV ? .title3 : .title3)
                 .foregroundStyle(watched ? Color.marqueeGold : .secondary)
         }
-        .accessibilityLabel(watched ? "Mark unwatched" : "Mark watched")
-        .accessibilityValue(watched ? "Watched" : "Not watched")
+        .accessibilityLabel(watched ? t("Mark unwatched") : t("Mark watched"))
+        .accessibilityValue(watched ? t("Watched") : t("Not watched"))
         .accessibilityIdentifier("vod.episode.watched")
         #if os(tvOS)
         return HStack(alignment: .center, spacing: 30) {
@@ -386,9 +386,9 @@ struct VodSeriesView: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("vod.episode")
             .contextMenu {
-                Button("Play", systemImage: "play.fill") { play(e, startMs: nil) }
+                Button(t("Play"), systemImage: "play.fill") { play(e, startMs: nil) }
                 if (e.positionMs ?? 0) > 0 {
-                    Button("Play from Start", systemImage: "arrow.counterclockwise") { play(e, startMs: 0) }
+                    Button(t("Play from Start"), systemImage: "arrow.counterclockwise") { play(e, startMs: 0) }
                 }
                 episodeMarks(e, watched: watched)
             }
@@ -402,10 +402,10 @@ struct VodSeriesView: View {
     @ViewBuilder private func episodeMarks(_ e: VodEpisode, watched: Bool) -> some View {
         let started = pending[e.id] == nil && (e.positionMs ?? 0) > 0
         if !watched || started {
-            Button("Mark Watched", systemImage: "checkmark.circle") { setWatched(key: e.id, now: true) { try await app.setVodEpisodeWatched(e.id, true) } }
+            Button(t("Mark Watched"), systemImage: "checkmark.circle") { setWatched(key: e.id, now: true) { try await app.setVodEpisodeWatched(e.id, true) } }
         }
         if watched || started {
-            Button("Mark Unwatched", systemImage: "circle") { setWatched(key: e.id, now: false) { try await app.setVodEpisodeWatched(e.id, false) } }
+            Button(t("Mark Unwatched"), systemImage: "circle") { setWatched(key: e.id, now: false) { try await app.setVodEpisodeWatched(e.id, false) } }
         }
     }
 

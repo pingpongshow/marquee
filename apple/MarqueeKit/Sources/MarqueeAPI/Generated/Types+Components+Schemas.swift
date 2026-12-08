@@ -645,10 +645,16 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/UserPreferences`.
         public struct UserPreferences: Codable, Hashable, Sendable {
-            /// ISO 639-2, e.g. eng, jpn
+            /// The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru or uk; empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UserPreferences/language`.
+            public var language: Swift.String?
+            /// ISO 639-2, e.g. eng, jpn. Empty = the language's.
             ///
             /// - Remark: Generated from `#/components/schemas/UserPreferences/audioLanguage`.
             public var audioLanguage: Swift.String?
+            /// ISO 639-2. Empty = the language's.
+            ///
             /// - Remark: Generated from `#/components/schemas/UserPreferences/subtitleLanguage`.
             public var subtitleLanguage: Swift.String?
             /// - Remark: Generated from `#/components/schemas/UserPreferences/subtitleMode`.
@@ -685,8 +691,9 @@ extension Components {
             /// Creates a new `UserPreferences`.
             ///
             /// - Parameters:
-            ///   - audioLanguage: ISO 639-2, e.g. eng, jpn
-            ///   - subtitleLanguage:
+            ///   - language: The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru or uk; empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
+            ///   - audioLanguage: ISO 639-2, e.g. eng, jpn. Empty = the language's.
+            ///   - subtitleLanguage: ISO 639-2. Empty = the language's.
             ///   - subtitleMode:
             ///   - localQualityKbps: 0 = original
             ///   - remoteQualityKbps: 0 = automatic
@@ -695,6 +702,7 @@ extension Components {
             ///   - subtitleStyle:
             ///   - nightMode: Night mode (dialogue boost) on by default for this person's video playback; each player can switch it per session. Default false.
             public init(
+                language: Swift.String? = nil,
                 audioLanguage: Swift.String? = nil,
                 subtitleLanguage: Swift.String? = nil,
                 subtitleMode: Components.Schemas.UserPreferences.SubtitleModePayload? = nil,
@@ -705,6 +713,7 @@ extension Components {
                 subtitleStyle: Components.Schemas.SubtitleStyle? = nil,
                 nightMode: Swift.Bool? = nil
             ) {
+                self.language = language
                 self.audioLanguage = audioLanguage
                 self.subtitleLanguage = subtitleLanguage
                 self.subtitleMode = subtitleMode
@@ -716,6 +725,7 @@ extension Components {
                 self.nightMode = nightMode
             }
             public enum CodingKeys: String, CodingKey {
+                case language
                 case audioLanguage
                 case subtitleLanguage
                 case subtitleMode
@@ -5446,6 +5456,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/VodLibraryMatch/pending`.
             public var pending: Swift.Bool?
+            /// Films: an audio language (ISO 639-2) this copy has and none of the library's files do: the asking admin's audioLanguage, else English (LIVE-6). The library plays this copy in its place for people with that language; saveVodMovie with language saves it beside the library's as another version. Absent when the library's copy has it, or this copy's audio languages aren't known yet (they're read when it's played or saved).
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodLibraryMatch/addsLanguage`.
+            public var addsLanguage: Swift.String?
             /// Creates a new `VodLibraryMatch`.
             ///
             /// - Parameters:
@@ -5455,13 +5469,15 @@ extension Components {
             ///   - libraryQuality:
             ///   - libraryItemId: The library's film or episode.
             ///   - pending: This copy's quality is being checked (the verdict is same until then); fetch again in a few seconds.
+            ///   - addsLanguage: Films: an audio language (ISO 639-2) this copy has and none of the library's files do: the asking admin's audioLanguage, else English (LIVE-6). The library plays this copy in its place for people with that language; saveVodMovie with language saves it beside the library's as another version. Absent when the library's copy has it, or this copy's audio languages aren't known yet (they're read when it's played or saved).
             public init(
                 verdict: Components.Schemas.VodLibraryMatch.VerdictPayload,
                 reason: Swift.String,
                 quality: Components.Schemas.VodQuality? = nil,
                 libraryQuality: Components.Schemas.VodQuality? = nil,
                 libraryItemId: Swift.Int64? = nil,
-                pending: Swift.Bool? = nil
+                pending: Swift.Bool? = nil,
+                addsLanguage: Swift.String? = nil
             ) {
                 self.verdict = verdict
                 self.reason = reason
@@ -5469,6 +5485,7 @@ extension Components {
                 self.libraryQuality = libraryQuality
                 self.libraryItemId = libraryItemId
                 self.pending = pending
+                self.addsLanguage = addsLanguage
             }
             public enum CodingKeys: String, CodingKey {
                 case verdict
@@ -5477,6 +5494,7 @@ extension Components {
                 case libraryQuality
                 case libraryItemId
                 case pending
+                case addsLanguage
             }
         }
         /// A season's or show's episodes by VodLibraryMatch verdict (admins only): Save missing saves none, Upgrade saves better.
@@ -9676,6 +9694,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PlaybackSession/audioOffsetMs`.
             public var audioOffsetMs: Swift.Int?
+            /// Set when the film's copy on demand plays in place of the library's (LIVE-6): none of the library's files has audio in the person's language (audioLanguage, else English) and this copy does. Progress, history and watch state still count for itemId. fileId, audioStreamId and markers are absent; asking for a file or an audio track plays the library's copy. Only for films, with no audio track remembered for the film, when the person may watch films on demand.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlaybackSession/vodMovieId`.
+            public var vodMovieId: Swift.Int64?
+            /// With vodMovieId: the language of the audio track playing (ISO 639-2).
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlaybackSession/vodAudioLanguage`.
+            public var vodAudioLanguage: Swift.String?
             /// Creates a new `PlaybackSession`.
             ///
             /// - Parameters:
@@ -9703,6 +9729,8 @@ extension Components {
             ///   - peak: Music: peak sample level (1.0 = full scale), to avoid clipping when boosting.
             ///   - subtitleOffsetMs: Subtitle offset applied (PLAY-17). subtitleUrl also takes ?offsetMs= to try another without restarting.
             ///   - audioOffsetMs: Audio offset applied (PLAY-17).
+            ///   - vodMovieId: Set when the film's copy on demand plays in place of the library's (LIVE-6): none of the library's files has audio in the person's language (audioLanguage, else English) and this copy does. Progress, history and watch state still count for itemId. fileId, audioStreamId and markers are absent; asking for a file or an audio track plays the library's copy. Only for films, with no audio track remembered for the film, when the person may watch films on demand.
+            ///   - vodAudioLanguage: With vodMovieId: the language of the audio track playing (ISO 639-2).
             public init(
                 nightMode: Swift.Bool? = nil,
                 id: Swift.String,
@@ -9727,7 +9755,9 @@ extension Components {
                 albumGainDb: Swift.Double? = nil,
                 peak: Swift.Double? = nil,
                 subtitleOffsetMs: Swift.Int? = nil,
-                audioOffsetMs: Swift.Int? = nil
+                audioOffsetMs: Swift.Int? = nil,
+                vodMovieId: Swift.Int64? = nil,
+                vodAudioLanguage: Swift.String? = nil
             ) {
                 self.nightMode = nightMode
                 self.id = id
@@ -9753,6 +9783,8 @@ extension Components {
                 self.peak = peak
                 self.subtitleOffsetMs = subtitleOffsetMs
                 self.audioOffsetMs = audioOffsetMs
+                self.vodMovieId = vodMovieId
+                self.vodAudioLanguage = vodAudioLanguage
             }
             public enum CodingKeys: String, CodingKey {
                 case nightMode
@@ -9779,6 +9811,8 @@ extension Components {
                 case peak
                 case subtitleOffsetMs
                 case audioOffsetMs
+                case vodMovieId
+                case vodAudioLanguage
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlaybackProgress`.
@@ -16949,6 +16983,17 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/OptimizeFilter/optimized`.
             public var optimized: Components.Schemas.OptimizeFilter.OptimizedPayload?
+            /// Only files the optimizer last skipped (yes), or none of them (no).
+            ///
+            /// - Remark: Generated from `#/components/schemas/OptimizeFilter/skipped`.
+            @frozen public enum SkippedPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case no = "no"
+            }
+            /// Only files the optimizer last skipped (yes), or none of them (no).
+            ///
+            /// - Remark: Generated from `#/components/schemas/OptimizeFilter/skipped`.
+            public var skipped: Components.Schemas.OptimizeFilter.SkippedPayload?
             /// Creates a new `OptimizeFilter`.
             ///
             /// - Parameters:
@@ -16961,6 +17006,7 @@ extension Components {
             ///   - codecs:
             ///   - hdr:
             ///   - optimized: Only files already optimized (yes) or still to do (no: not optimized, not queued).
+            ///   - skipped: Only files the optimizer last skipped (yes), or none of them (no).
             public init(
                 libraryId: Swift.Int64? = nil,
                 _type: Components.Schemas.OptimizeFilter._TypePayload? = nil,
@@ -16970,7 +17016,8 @@ extension Components {
                 resolution: Components.Schemas.OptimizeFilter.ResolutionPayload? = nil,
                 codecs: [Swift.String]? = nil,
                 hdr: Components.Schemas.OptimizeFilter.HdrPayload? = nil,
-                optimized: Components.Schemas.OptimizeFilter.OptimizedPayload? = nil
+                optimized: Components.Schemas.OptimizeFilter.OptimizedPayload? = nil,
+                skipped: Components.Schemas.OptimizeFilter.SkippedPayload? = nil
             ) {
                 self.libraryId = libraryId
                 self._type = _type
@@ -16981,6 +17028,7 @@ extension Components {
                 self.codecs = codecs
                 self.hdr = hdr
                 self.optimized = optimized
+                self.skipped = skipped
             }
             public enum CodingKeys: String, CodingKey {
                 case libraryId
@@ -16992,6 +17040,7 @@ extension Components {
                 case codecs
                 case hdr
                 case optimized
+                case skipped
             }
         }
         /// - Remark: Generated from `#/components/schemas/OptimizeQueueRequest`.

@@ -38,8 +38,8 @@ final class VideoMuse {
         Task {
             do {
                 let ids = r.items.map(\.id)
-                let p = try await app.createPlaylist(title: "Muse: \(asked)", kind: .video, libraryId: library, items: ids)
-                saved = "Saved “\(p.title)”"
+                let p = try await app.createPlaylist(title: t("Muse: {prompt}", ["prompt": asked]), kind: .video, libraryId: library, items: ids)
+                saved = t("Saved “{title}”", ["title": p.title])
             } catch {
                 self.error = error.localizedDescription
             }
@@ -65,7 +65,7 @@ struct VideoMuseView: View {
                 VideoMuseChips(muse: muse, libraryID: libraryID)
                 #if !MARQUEE_APP_STORE
                 if canVod {
-                    Toggle(isOn: $includeVod) { Label("Include VOD", systemImage: "play.tv") }
+                    Toggle(isOn: $includeVod) { Label(t("Include VOD"), systemImage: "play.tv") }
                         #if !os(tvOS)
                         .toggleStyle(.switch)
                         .tint(Color.marqueeGold)
@@ -93,7 +93,7 @@ struct VideoMuseView: View {
     private var promptField: some View {
         @Bindable var muse = muse
         return HStack {
-            TextField("Describe what you want to watch", text: $muse.prompt)
+            TextField(t("Describe what you want to watch"), text: $muse.prompt)
                 .onSubmit { muse.run(app, library: libraryID) }
                 #if !os(tvOS)
                 .textFieldStyle(.roundedBorder)
@@ -101,7 +101,7 @@ struct VideoMuseView: View {
                 #endif
                 .accessibilityIdentifier("musePrompt")
             Button { muse.run(app, library: libraryID) } label: {
-                if muse.busy { ProgressView() } else { Label("Ask Muse", systemImage: "sparkles") }
+                if muse.busy { ProgressView() } else { Label(t("Ask Muse"), systemImage: "sparkles") }
             }
             .buttonStyle(.borderedProminent)
             .disabled(muse.busy || muse.prompt.trimmingCharacters(in: .whitespaces).count < 2)
@@ -120,8 +120,8 @@ struct VideoMuseChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: isTV ? 24 : 8) {
                 ForEach(videoMuseSuggestions, id: \.self) { s in
-                    Button(s) {
-                        muse.prompt = s
+                    Button(t(s)) {
+                        muse.prompt = t(s)
                         muse.run(app, library: libraryID)
                     }
                     .buttonStyle(.bordered)
@@ -154,7 +154,7 @@ struct VideoMuseResults: View {
                     Label(r.understood, systemImage: "sparkles").font(.callout.weight(.semibold)).foregroundStyle(Color.marqueeGold)
                         .accessibilityIdentifier("museUnderstood")
                     if let a = r.analysed, a < 1 {
-                        Text("Muse is still learning your library (\(Int((a * 100).rounded()))%)").font(.caption).foregroundStyle(.secondary)
+                        Text(t("Muse is still learning your library ({percent}%)", ["percent": Int((a * 100).rounded())])).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.horizontal, sidePadding)
@@ -164,11 +164,11 @@ struct VideoMuseResults: View {
                 let onVod: [Never] = []
                 #endif
                 if r.items.isEmpty {
-                    ContentUnavailableView("Nothing matched", systemImage: "sparkles",
-                                           description: Text(onVod.isEmpty ? "Try describing it another way." : "Nothing in your libraries matches that."))
+                    ContentUnavailableView(t("Nothing matched"), systemImage: "sparkles",
+                                           description: Text(onVod.isEmpty ? t("Try describing it another way.") : t("Nothing in your libraries matches that.")))
                 } else {
                     HStack {
-                        Text("\(r.items.count) \(r.items.count == 1 ? "match" : "matches")").font(.headline)
+                        Text(tn("{count} match", "{count} matches", r.items.count)).font(.headline)
                         Spacer()
                         if let s = muse.saved {
                             Label(s, systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green).lineLimit(1)
@@ -176,7 +176,7 @@ struct VideoMuseResults: View {
                                 .accessibilityIdentifier("museSaved")
                         } else if let libraryID, CollectionLibraries.shared.ids.contains(libraryID) {
                             // Muse across every library has no one library to keep a collection in.
-                            Button { muse.save(app, library: libraryID) } label: { Label("Save as Collection", systemImage: "rectangle.stack.badge.plus") }
+                            Button { muse.save(app, library: libraryID) } label: { Label(t("Save as Collection"), systemImage: "rectangle.stack.badge.plus") }
                                 .buttonStyle(.bordered)
                         }
                     }
@@ -189,7 +189,7 @@ struct VideoMuseResults: View {
                 #if !MARQUEE_APP_STORE
                 if !onVod.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("On VOD").font(.headline).padding(.horizontal, sidePadding)
+                        Text(t("On VOD")).font(.headline).padding(.horizontal, sidePadding)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width * 1.4), spacing: gap, alignment: .top)], spacing: gap) {
                             ForEach(onVod, id: \.key) { VodSuggestionTile(suggestion: $0, width: width) }
                         }

@@ -45,17 +45,17 @@ struct MainView: View {
                 // Like Plex: who's signed in, above Home; it lists the household's profiles to
                 // switch to, with Account Settings and Sign Out.
                 Tab(value: "profile") {
-                    stack { profilesPage.navigationTitle(app.me?.displayName ?? "Profile") }
+                    stack { profilesPage.navigationTitle(app.me?.displayName ?? t("Profile")) }
                 } label: {
                     Label {
-                        Text(app.me?.displayName ?? "Profile")
+                        Text(app.me?.displayName ?? t("Profile"))
                     } icon: {
                         if let icon = profileIcon.image { Image(uiImage: icon) } else { Image(systemName: "person.crop.circle") }
                     }
                 }
                 .accessibilityIdentifier("profileTab")
             }
-            Tab("Home", systemImage: "house", value: "home") {
+            Tab(t("Home"), systemImage: "house", value: "home") {
                 stack {
                     HomeView()
                         #if !os(tvOS)
@@ -70,15 +70,15 @@ struct MainView: View {
             if compact {
                 // iPhone: one Libraries tab so the tab bar doesn't overflow into "More". Live TV
                 // is listed there with the libraries.
-                Tab("Libraries", systemImage: "square.stack", value: "libraries") {
+                Tab(t("Libraries"), systemImage: "square.stack", value: "libraries") {
                     stack { LibrariesList(libraries: libraries, liveTV: hasLiveTV, vodMovies: hasVodMovies, vodShows: hasVodShows, error: librariesError, icon: icon, reload: { await loadAll() }) }
                 }
             } else {
                 // iPad and Apple TV sidebar: Live TV is one of the libraries, after
                 // the video ones.
-                TabSection("Libraries") {
+                TabSection(t("Libraries")) {
                     // Search first of what you browse.
-                    Tab("Search", systemImage: "magnifyingglass", value: "search") {
+                    Tab(t("Search"), systemImage: "magnifyingglass", value: "search") {
                         stack(rootTitle: true) { SearchView() }
                     }
                     ForEach(LibraryEntry.list(libraries, liveTV: hasLiveTV, vodMovies: hasVodMovies, vodShows: hasVodShows)) { entry in
@@ -87,17 +87,17 @@ struct MainView: View {
                             Tab(lib.name, systemImage: icon(lib._type), value: "library-\(lib.id)") { stack { LibraryView(libraryID: lib.id) } }
                         #if !MARQUEE_APP_STORE
                         case .liveTV:
-                            Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: "livetv") { stack { LiveTVView() } }
+                            Tab(t("Live TV"), systemImage: "antenna.radiowaves.left.and.right", value: "livetv") { stack { LiveTVView() } }
                         case .vodMovies:
-                            Tab("VOD Movies", systemImage: "film.stack", value: "vodMovies") { stack { VodPage() } }
+                            Tab(t("VOD Movies"), systemImage: "film.stack", value: "vodMovies") { stack { VodPage() } }
                         case .vodShows:
-                            Tab("VOD Shows", systemImage: "play.tv", value: "vodShows") { stack { VodPage(shows: true) } }
+                            Tab(t("VOD Shows"), systemImage: "play.tv", value: "vodShows") { stack { VodPage(shows: true) } }
                         #endif
                         }
                     }
                     if libraries.isEmpty, librariesError != nil {
                         // The server wasn't reachable: a way back instead of an empty section.
-                        Tab("Libraries", systemImage: "exclamationmark.triangle", value: "librariesError") {
+                        Tab(t("Libraries"), systemImage: "exclamationmark.triangle", value: "librariesError") {
                             stack { LibrariesList(libraries: [], liveTV: false, error: librariesError, icon: icon, reload: { await loadAll() }) }
                         }
                     }
@@ -177,8 +177,8 @@ struct MainView: View {
         .task(id: "\(app.baseURL?.absoluteString ?? "")|\(app.state)|\(app.me?.id ?? 0)|\(app.isOffline)") { await loadAll() }
         .sheet(item: $playlistPicker.item) { item in AddToPlaylistSheet(item: item) }
         .sheet(item: $journey.from) { item in JourneySheet(from: item) }
-        .alert("Something went wrong", isPresented: Binding(get: { actionError.message != nil }, set: { if !$0 { actionError.message = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(t("Something went wrong"), isPresented: Binding(get: { actionError.message != nil }, set: { if !$0 { actionError.message = nil } })) {
+            Button(t("OK"), role: .cancel) {}
         } message: {
             Text(actionError.message ?? "")
         }
@@ -191,7 +191,7 @@ struct MainView: View {
             NavigationStack {
                 ItemDetailView(id: link.id)
                     .marqueeDestinations()
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { linkedItem = nil } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { linkedItem = nil } } }
             }
             .ratingPromptOverlay()
             // tvOS covers are see-through by default: Home showed behind the page.
@@ -221,9 +221,9 @@ struct MainView: View {
                     showProfiles = false
                     selection = "settings"
                 }, showsSignOut: true, onSwitched: { showProfiles = false })
-                .navigationTitle(app.me?.displayName ?? "Profiles")
+                .navigationTitle(app.me?.displayName ?? t("Profiles"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showProfiles = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Done")) { showProfiles = false } } }
             }
         }
         .sheet(isPresented: $showNowPlaying) { NowPlayingView() }
@@ -242,21 +242,21 @@ struct MainView: View {
     private var otherTabs: some TabContent<String> {
         #if !MARQUEE_APP_STORE
         if !compact && canDiscover {
-            Tab("Discover", systemImage: "safari", value: "discover") { stack { DiscoverView() } }
+            Tab(t("Discover"), systemImage: "safari", value: "discover") { stack { DiscoverView() } }
         }
         #endif
         #if !os(tvOS)
         if !compact {
             // iPhone lists Downloads under Libraries (a sixth tab would spill into "More").
-            Tab("Downloads", systemImage: "arrow.down.circle", value: "downloads") { stack { DownloadsView() } }
+            Tab(t("Downloads"), systemImage: "arrow.down.circle", value: "downloads") { stack { DownloadsView() } }
         }
         #endif
         #if os(tvOS)
         if music.current != nil {
-            Tab("Now Playing", systemImage: "waveform", value: "nowPlaying") { NowPlayingView() }
+            Tab(t("Now Playing"), systemImage: "waveform", value: "nowPlaying") { NowPlayingView() }
         }
         #endif
-        Tab("Settings", systemImage: "gearshape", value: "settings") { stack { SettingsView() } }
+        Tab(t("Settings"), systemImage: "gearshape", value: "settings") { stack { SettingsView() } }
         // iPhone's own place for it; on iPad and Apple TV it's at the top of Libraries.
         if compact {
             Tab(value: "search", role: .search) {
@@ -420,7 +420,7 @@ struct LibrariesList: View {
             if let error, libraries.isEmpty {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    Button("Try Again") { Task { await reload() } }
+                    Button(t("Try Again")) { Task { await reload() } }
                         .accessibilityIdentifier("librariesRetry")
                 }
             }
@@ -442,8 +442,8 @@ struct LibrariesList: View {
                     NavigationLink(value: Route.liveTV) {
                         Label {
                             VStack(alignment: .leading) {
-                                Text("Live TV")
-                                Text("Guide, channels and recordings").font(.caption).foregroundStyle(.secondary)
+                                Text(t("Live TV"))
+                                Text(t("Guide, channels and recordings")).font(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: "antenna.radiowaves.left.and.right").foregroundStyle(Color.marqueeGold)
@@ -454,8 +454,8 @@ struct LibrariesList: View {
                     NavigationLink(value: Route.liveTVMovies) {
                         Label {
                             VStack(alignment: .leading) {
-                                Text("VOD Movies")
-                                Text("Movies on demand").font(.caption).foregroundStyle(.secondary)
+                                Text(t("VOD Movies"))
+                                Text(t("Movies on demand")).font(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: "film.stack").foregroundStyle(Color.marqueeGold)
@@ -466,8 +466,8 @@ struct LibrariesList: View {
                     NavigationLink(value: Route.vodShows) {
                         Label {
                             VStack(alignment: .leading) {
-                                Text("VOD Shows")
-                                Text("Shows on demand").font(.caption).foregroundStyle(.secondary)
+                                Text(t("VOD Shows"))
+                                Text(t("Shows on demand")).font(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: "play.tv").foregroundStyle(Color.marqueeGold)
@@ -481,20 +481,20 @@ struct LibrariesList: View {
             Section {
                 // Value links only: mixing them with view links in one stack re-pushes screens.
                 NavigationLink(value: Route.downloads) {
-                    Label("Downloads", systemImage: "arrow.down.circle").foregroundStyle(.primary)
+                    Label(t("Downloads"), systemImage: "arrow.down.circle").foregroundStyle(.primary)
                 }
                 #if !MARQUEE_APP_STORE
                 // iPhone: Discover lives here (a sixth tab would spill into "More").
                 if canDiscover {
                     NavigationLink(value: Route.discover) {
-                        Label("Discover", systemImage: "safari").foregroundStyle(.primary)
+                        Label(t("Discover"), systemImage: "safari").foregroundStyle(.primary)
                     }
                 }
                 #endif
             }
             #endif
         }
-        .navigationTitle("Libraries")
+        .navigationTitle(t("Libraries"))
         .refreshable {
             await reload()
             await loadDiscover()
@@ -511,15 +511,14 @@ struct LibrariesList: View {
 
 /// An item opened from a link (the Apple TV Top Shelf).
 /// A library's size in what it holds: "303 movies", "1 show", "10 artists".
-func libraryCount(_ t: Schemas.LibraryType, _ n: Int) -> String {
-    let (one, many) = switch t {
-    case .movies: ("movie", "movies")
-    case .shows, .anime: ("show", "shows")
-    case .music: ("artist", "artists")
-    case .videos: ("video", "videos")
-    case .photos: ("photo", "photos")
+func libraryCount(_ type: Schemas.LibraryType, _ n: Int) -> String {
+    switch type {
+    case .movies: tn("{count} movie", "{count} movies", n)
+    case .shows, .anime: tn("{count} show", "{count} shows", n)
+    case .music: tn("{count} artist", "{count} artists", n)
+    case .videos: tn("{count} video", "{count} videos", n)
+    case .photos: tn("{count} photo", "{count} photos", n)
     }
-    return "\(n) \(n == 1 ? one : many)"
 }
 
 struct LinkedItem: Identifiable {

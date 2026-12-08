@@ -34,7 +34,7 @@ final class FavoriteStore {
                 // Only what this change set goes back: a newer one made meanwhile stays.
                 if overrides[id] == on { overrides[id] = old }
                 if on, DislikeStore.shared.override(id) == false { DislikeStore.shared.note(id, oldDislike) }
-                ActionError.shared.message = "Couldn't save the favourite: \(error.localizedDescription)"
+                ActionError.shared.message = t("Couldn't save the favourite: {error}", ["error": error.localizedDescription])
             }
         }
     }
@@ -116,7 +116,7 @@ final class DislikeStore {
                     if likes.override(id) == false { likes.note(id, oldLike) }
                 }
                 if clearsRating, ratings.rating(id, nil) == nil { ratings.set(id, oldRating) }
-                ActionError.shared.message = "Couldn't save the thumbs down: \(error.localizedDescription)"
+                ActionError.shared.message = t("Couldn't save the thumbs down: {error}", ["error": error.localizedDescription])
             }
         }
     }
@@ -163,7 +163,7 @@ final class LikeStore {
                 // Only what this change set goes back: a newer one made meanwhile stays.
                 if overrides[id] == on { overrides[id] = old }
                 if on, dislikes.override(id) == false { dislikes.note(id, oldDislike) }
-                ActionError.shared.message = "Couldn't save the thumbs up: \(error.localizedDescription)"
+                ActionError.shared.message = t("Couldn't save the thumbs up: {error}", ["error": error.localizedDescription])
             }
         }
     }
@@ -233,8 +233,8 @@ struct RowLike: View {
             .buttonStyle(.plain)
             #endif
             .fixedSize()
-            .accessibilityLabel(on ? "Take back thumbs up on \(item.title)" : "Thumbs up \(item.title)")
-            .accessibilityValue(on ? "On" : "Off")
+            .accessibilityLabel(on ? t("Take back thumbs up on {title}", ["title": item.title]) : t("Thumbs up {title}", ["title": item.title]))
+            .accessibilityValue(on ? t("On") : t("Off"))
             .accessibilityIdentifier(identifier ?? "rowLike.\(item.id)")
         }
     }
@@ -251,7 +251,7 @@ struct ThumbsDownMenuItem: View {
         if DislikeStore.canDislike(item) {
             let on = DislikeStore.shared.isDisliked(item)
             Button { DislikeStore.shared.set(item, !on, app: app, music: music) } label: {
-                Label(on ? "Take Back Thumbs Down" : "Thumbs Down", systemImage: on ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                Label(on ? t("Take Back Thumbs Down") : t("Thumbs Down"), systemImage: on ? "hand.thumbsdown.fill" : "hand.thumbsdown")
             }
             .accessibilityIdentifier("thumbsDownMenu.\(item.id)")
         }
@@ -282,8 +282,8 @@ struct RowDislike: View {
             .buttonStyle(.plain)
             #endif
             .fixedSize()
-            .accessibilityLabel(on ? "Take back thumbs down on \(item.title)" : "Thumbs down \(item.title)")
-            .accessibilityValue(on ? "On" : "Off")
+            .accessibilityLabel(on ? t("Take back thumbs down on {title}", ["title": item.title]) : t("Thumbs down {title}", ["title": item.title]))
+            .accessibilityValue(on ? t("On") : t("Off"))
             .accessibilityIdentifier(identifier ?? "rowDislike.\(item.id)")
         }
     }
@@ -331,11 +331,11 @@ struct FavoriteButton: View {
     var body: some View {
         let on = FavoriteStore.shared.isFavorite(item)
         Button { FavoriteStore.shared.toggle(item, app: app) } label: {
-            Label("Favourite", systemImage: on ? "heart.fill" : "heart")
+            Label(t("Favourite"), systemImage: on ? "heart.fill" : "heart")
         }
         .buttonStyle(.bordered)
-        .accessibilityLabel(on ? "Remove from favourites" : "Add to favourites")
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityLabel(on ? t("Remove from favourites") : t("Add to favourites"))
+        .accessibilityValue(on ? t("On") : t("Off"))
         .accessibilityIdentifier("favoriteToggle")
     }
 }
@@ -363,8 +363,8 @@ struct RowFavorite: View {
         .buttonStyle(.plain)
         #endif
         .fixedSize()
-        .accessibilityLabel(on ? "Remove \(item.title) from favourites" : "Add \(item.title) to favourites")
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityLabel(on ? t("Remove {title} from favourites", ["title": item.title]) : t("Add {title} to favourites", ["title": item.title]))
+        .accessibilityValue(on ? t("On") : t("Off"))
         .accessibilityIdentifier(identifier ?? "rowFavorite.\(item.id)")
     }
 }

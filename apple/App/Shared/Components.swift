@@ -250,7 +250,7 @@ final class RatingStore {
             } catch {
                 set(id, old)
                 DislikeStore.shared.note(id, oldDislike)
-                ActionError.shared.message = "Couldn't save the rating: \(error.localizedDescription)"
+                ActionError.shared.message = t("Couldn't save the rating: {error}", ["error": error.localizedDescription])
             }
         }
     }
@@ -373,9 +373,9 @@ struct RowRating: View {
                 ThumbsDownMenuItem(item: item)
                 Divider()
             }
-            Picker("Rating", selection: Binding(get: { current ?? 0 }, set: { choose($0, current) })) {
+            Picker(t("Rating"), selection: Binding(get: { current ?? 0 }, set: { choose($0, current) })) {
                 ForEach((1...10).reversed(), id: \.self) { v in Text(Self.label(Double(v))).tag(Double(v)) }
-                Text("No rating").tag(0.0)
+                Text(t("No rating")).tag(0.0)
             }
         } label: {
             if compact {
@@ -414,8 +414,8 @@ struct RowRating: View {
         .buttonStyle(.plain)
         #endif
         .fixedSize()
-        .accessibilityLabel("Rating")
-        .accessibilityValue(disliked ? "Thumbs down" : current.map { Self.label($0) } ?? "Not rated")
+        .accessibilityLabel(t("Rating"))
+        .accessibilityValue(disliked ? t("Thumbs down") : current.map { Self.label($0) } ?? t("Not rated"))
         .accessibilityIdentifier("rowRating.\(item.id)")
     }
 
@@ -428,8 +428,9 @@ struct RowRating: View {
     /// "4½ stars", "1 star", "½ star".
     static func label(_ r: Double) -> String {
         let full = Int(r) / 2, half = Int(r) % 2 == 1
-        let n = full == 0 ? "½" : half ? "\(full)½" : "\(full)"
-        return "\(n) star\(full == 1 && !half ? "" : "s")"
+        guard half else { return tn("{count} star", "{count} stars", full) }
+        let n = full == 0 ? "½" : "\(full.formatted(.number.locale(appLocale())))½"
+        return t("{stars} stars", ["stars": n])
     }
 }
 
@@ -439,9 +440,9 @@ struct CommunityBadge: View {
 
     var body: some View {
         if let r = rating, r.count > 0 {
-            Text("★ \((r.average / 2).formatted(.number.precision(.fractionLength(1)))) (\(r.count))")
+            Text(verbatim: "★ \((r.average / 2).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))) (\(r.count.formatted(.number.locale(appLocale()))))")
                 .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                .accessibilityLabel("Community rating \((r.average / 2).formatted(.number.precision(.fractionLength(1)))) stars from \(r.count) \(r.count == 1 ? "rating" : "ratings")")
+                .accessibilityLabel(tn("Community rating {rating} stars from {count} rating", "Community rating {rating} stars from {count} ratings", r.count, ["rating": (r.average / 2).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))]))
                 .accessibilityIdentifier("communityBadge")
         }
     }
@@ -485,12 +486,12 @@ struct RatingBadge: View {
     var body: some View {
         if DislikeStore.shared.isDisliked(itemID, disliked) {
             DislikeGlyph()
-                .accessibilityLabel("Thumbs down")
+                .accessibilityLabel(t("Thumbs down"))
                 .accessibilityIdentifier("dislikeBadge")
         } else if let r = RatingStore.shared.rating(itemID, rating), r > 0 {
             RatingGlyphs(rating: r)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Rated \(RowRating.label(r))")
+                .accessibilityLabel(t("Rated {rating}", ["rating": RowRating.label(r)]))
                 .accessibilityIdentifier("ratingBadge")
         }
     }
@@ -552,7 +553,7 @@ struct PosterCard: View {
         if let onRemoveFromContinue { RemoveFromContinueButton(action: onRemoveFromContinue) }
         if suggestion && (item._type == .movie || item._type == .show) { NotInterestedButton(item: item) }
         if let onRemoveFromCollection {
-            Button(role: .destructive, action: onRemoveFromCollection) { Label("Remove from Collection", systemImage: "minus.circle") }
+            Button(role: .destructive, action: onRemoveFromCollection) { Label(t("Remove from Collection"), systemImage: "minus.circle") }
                 .accessibilityIdentifier("removeFromCollection")
         }
         ItemMenuItems(item: item)
@@ -667,7 +668,7 @@ struct PinPad: View {
                     if disabled { ProgressView().controlSize(.small).offset(x: isTV ? 50 : 34) }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(digits.count) of 4 digits entered")
+                .accessibilityLabel(t("{count} of 4 digits entered", ["count": digits.count]))
                 Text(error ?? " ")
                     .font(isTV ? .callout : .footnote)
                     .foregroundStyle(.red)
@@ -707,12 +708,12 @@ struct PinPad: View {
         .buttonBorderShape(.circle)
         .focused($focusedKey, equals: k)
         .disabled(disabled)
-        .accessibilityLabel(k == "⌫" ? "Delete" : k)
+        .accessibilityLabel(k == "⌫" ? t("Delete") : k)
         #else
         Button { press(k) } label: { label.frame(width: keySize, height: keySize) }
             .buttonStyle(PinKeyStyle(isDelete: k == "⌫"))
             .disabled(disabled || (k == "⌫" && digits.isEmpty))
-            .accessibilityLabel(k == "⌫" ? "Delete" : k)
+            .accessibilityLabel(k == "⌫" ? t("Delete") : k)
             .accessibilityIdentifier("pin.\(k == "⌫" ? "delete" : k)")
         #endif
     }
@@ -806,13 +807,13 @@ struct ShelfRow<Content: View>: View {
                     Spacer()
                     NavigationLink(value: seeAll) {
                         HStack(spacing: 3) {
-                            Text("See all")
+                            Text(t("See all"))
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                         }
                     }
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.marqueeGold)
-                    .accessibilityLabel("See all \(title)")
+                    .accessibilityLabel(t("See all {title}", ["title": title]))
                     .accessibilityIdentifier("shelf.seeAll")
                 }
                 .buttonStyle(.plain)
@@ -872,7 +873,7 @@ struct SeeAllTile: View {
         NavigationLink(value: route) {
             VStack(spacing: 10) {
                 Image(systemName: "square.grid.2x2").font(.title2)
-                Text("See all").font(.headline)
+                Text(t("See all")).font(.headline)
             }
             .frame(width: size.width, height: size.height)
             .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -882,7 +883,7 @@ struct SeeAllTile: View {
         #else
         .buttonStyle(.plain)
         #endif
-        .accessibilityLabel("See all \(title)")
+        .accessibilityLabel(t("See all {title}", ["title": title]))
         .accessibilityIdentifier("shelf.seeAll")
     }
 }
@@ -1080,7 +1081,7 @@ struct NotInterestedButton: View {
                 HomeChanges.shared.version += 1
             }
         } label: {
-            Label("Not Interested", systemImage: "hand.thumbsdown")
+            Label(t("Not Interested"), systemImage: "hand.thumbsdown")
         }
     }
 }

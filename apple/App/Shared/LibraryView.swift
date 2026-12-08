@@ -31,7 +31,7 @@ struct LibraryView: View {
             ProgressView().padding(.top, 80).task {
                 do {
                     library = try await app.libraries().first { $0.id == libraryID }
-                    if library == nil { error = "This library is gone." }
+                    if library == nil { error = t("This library is gone.") }
                 } catch {
                     self.error = error.localizedDescription
                 }
@@ -80,15 +80,15 @@ struct LibraryGrid: View {
     /// What Collections' other choice is called: what the library holds.
     private var titlesName: String {
         switch library._type {
-        case .movies: "Movies"
-        case .shows, .anime: "Shows"
-        default: "Videos"
+        case .movies: t("Movies")
+        case .shows, .anime: t("Shows")
+        default: t("Videos")
         }
     }
     private var title: String {
         switch type {
-        case .artist: "Artists"
-        case .album: "Albums"
+        case .artist: t("Artists")
+        case .album: t("Albums")
         default: library.name
         }
     }
@@ -147,11 +147,11 @@ struct LibraryGrid: View {
             // Under the person's own collections there's New collection, never "Nothing here".
             if !loading, error == nil, items.isEmpty, generation > 0, !(showCollections && personal) {
                 let favs = favoritesOnly && !showCollections
-                ContentUnavailableView(favs ? "No favourites here yet" : ratedOnly ? "Nothing rated 4★ or more" : unwatchedOnly ? "Nothing left to watch" : "Nothing here yet",
+                ContentUnavailableView(favs ? t("No favourites here yet") : ratedOnly ? t("Nothing rated 4★ or more") : unwatchedOnly ? t("Nothing left to watch") : t("Nothing here yet"),
                                        systemImage: favs ? "heart" : ratedOnly ? "star" : "square.grid.2x2",
                                        description: Text(favs && !ratedOnly && !unwatchedOnly && genre == nil && decade == nil
-                                                         ? "Use the heart on an item's page to add it."
-                                                         : favs || ratedOnly || unwatchedOnly ? "Try turning the filter off." : "This library is empty, or still being scanned."))
+                                                         ? t("Use the heart on an item's page to add it.")
+                                                         : favs || ratedOnly || unwatchedOnly ? t("Try turning the filter off.") : t("This library is empty, or still being scanned.")))
             }
         }
     }
@@ -167,31 +167,31 @@ struct LibraryGrid: View {
         Menu {
             // Also where the library has no collections of its own, for the person's.
             if library._type == .movies || personal {
-                Picker("Show", selection: $showCollections) {
+                Picker(t("Show"), selection: $showCollections) {
                     Text(titlesName).tag(false)
-                    Text("Collections").tag(true)
+                    Text(t("Collections")).tag(true)
                 }
             }
-            Picker("Sort", selection: $sort) {
-                Text("Title").tag(ItemSort.title)
-                Text("Recently added").tag(ItemSort._hyphen_added)
-                Text("Release date").tag(ItemSort._hyphen_released)
-                Text("Rating").tag(ItemSort._hyphen_rating)
+            Picker(t("Sort"), selection: $sort) {
+                Text(t("Title")).tag(ItemSort.title)
+                Text(t("Recently added")).tag(ItemSort._hyphen_added)
+                Text(t("Release date")).tag(ItemSort._hyphen_released)
+                Text(t("Rating")).tag(ItemSort._hyphen_rating)
                 if !showCollections {
-                    Text("My rating").tag(ItemSort._hyphen_myRating)
-                    Text("Date favourited").tag(ItemSort._hyphen_favorited)
+                    Text(t("My rating")).tag(ItemSort._hyphen_myRating)
+                    Text(t("Date favourited")).tag(ItemSort._hyphen_favorited)
                 }
-                Text(isMusic ? "Recently played" : "Last watched").tag(ItemSort._hyphen_viewed)
-                Text("Random").tag(ItemSort.random)
+                Text(isMusic ? t("Recently played") : t("Last watched")).tag(ItemSort._hyphen_viewed)
+                Text(t("Random")).tag(ItemSort.random)
             }
-            Toggle(isMusic ? "Unplayed only" : "Unwatched only", isOn: $unwatchedOnly)
+            Toggle(isMusic ? t("Unplayed only") : t("Unwatched only"), isOn: $unwatchedOnly)
             if !showCollections {
-                Toggle("Favourites", isOn: $favoritesOnly)
-                Toggle("Rated 4★+", isOn: $ratedOnly)
+                Toggle(t("Favourites"), isOn: $favoritesOnly)
+                Toggle(t("Rated 4★+"), isOn: $ratedOnly)
                 FacetPickers(facets: facets, genre: $genre, decade: $decade)
             }
         } label: {
-            Label("Sort and filter", systemImage: "line.3.horizontal.decrease.circle")
+            Label(t("Sort and filter"), systemImage: "line.3.horizontal.decrease.circle")
         }
         .accessibilityIdentifier("sortMenu")
     }

@@ -49,13 +49,13 @@ struct MyCollections: View {
         VStack(alignment: .leading, spacing: gap) {
             if !invites.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    heading("Shared with you")
+                    heading(t("Shared with you"))
                     ForEach(invites, id: \.id) { p in
                         PlaylistInviteRow(playlist: p, accept: { accept(p) }, decline: { decline(p) })
                     }
                 }
             }
-            if headed { heading("My Collections").accessibilityIdentifier("collections.mine") }
+            if headed { heading(t("My Collections")).accessibilityIdentifier("collections.mine") }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width * 1.4), spacing: gap, alignment: .top)], spacing: gap) {
                 newTile
                 ForEach(collections, id: \.id) { PlaylistCard(playlist: $0, size: width) }
@@ -64,17 +64,17 @@ struct MyCollections: View {
             #if os(tvOS)
             .focusSection()
             #endif
-            if headed { heading("Library collections").accessibilityIdentifier("collections.library") }
+            if headed { heading(t("Library collections")).accessibilityIdentifier("collections.library") }
         }
         .padding(.horizontal, sidePadding)
         .padding(.top)
-        .alert("New Collection", isPresented: $naming) {
-            TextField("Name", text: $name)
+        .alert(t("New Collection"), isPresented: $naming) {
+            TextField(t("Name"), text: $name)
                 .accessibilityIdentifier("collection.name")
-            Button("Create") { create() }
-            Button("Cancel", role: .cancel) {}
+            Button(t("Create")) { create() }
+            Button(t("Cancel"), role: .cancel) {}
         } message: {
-            Text("A collection of titles from \(library.name).")
+            Text(t("A collection of titles from {library}.", ["library": library.name]))
         }
         .task { await load() }
         .onChange(of: PlaylistChanges.shared.version) { Task { await load() } }
@@ -101,9 +101,9 @@ struct MyCollections: View {
             #else
             .buttonStyle(.plain)
             #endif
-            .accessibilityLabel("New collection")
+            .accessibilityLabel(t("New collection"))
             .accessibilityIdentifier("collections.new")
-            Text("New collection").font(.subheadline.weight(.medium)).lineLimit(1)
+            Text(t("New collection")).font(.subheadline.weight(.medium)).lineLimit(1)
         }
         .frame(width: width, alignment: .leading)
     }

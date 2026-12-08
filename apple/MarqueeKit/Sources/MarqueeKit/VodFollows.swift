@@ -18,7 +18,7 @@ public struct VodFollowingOff: LocalizedError, Sendable {
 public extension AppSession {
     private var followAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -27,8 +27,8 @@ public extension AppSession {
     func vodFollows() async throws -> [VodFollow] {
         switch try await followAPI.listVodFollows() {
         case let .ok(ok): return try ok.body.json
-        case .forbidden: throw MarqueeError("Shows on demand aren't available on this profile")
-        default: throw MarqueeError("Couldn't load the shows you follow")
+        case .forbidden: throw MarqueeError(t("Shows on demand aren't available on this profile"))
+        default: throw MarqueeError(t("Couldn't load the shows you follow"))
         }
     }
 
@@ -40,10 +40,10 @@ public extension AppSession {
         switch try await followAPI.followVodSeries(path: .init(seriesId: id), body: .json(body)) {
         case let .ok(ok): return try ok.body.json
         case let .conflict(e):
-            throw VodFollowingOff(message: (try? e.body.json.message) ?? "Following shows isn't turned on on this server.")
-        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? "You can't follow shows. An admin can allow recording in Settings → Users.")
-        case .notFound: throw MarqueeError("That show isn't available any more")
-        default: throw MarqueeError("Couldn't follow the show")
+            throw VodFollowingOff(message: (try? e.body.json.message) ?? t("Following shows isn't turned on on this server."))
+        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? t("You can't follow shows. An admin can allow recording in Settings → Users."))
+        case .notFound: throw MarqueeError(t("That show isn't available any more"))
+        default: throw MarqueeError(t("Couldn't follow the show"))
         }
     }
 
@@ -51,7 +51,7 @@ public extension AppSession {
     func unfollowVodSeries(_ id: Int64) async throws {
         switch try await followAPI.unfollowVodSeries(path: .init(seriesId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't stop following the show")
+        default: throw MarqueeError(t("Couldn't stop following the show"))
         }
     }
 
@@ -70,14 +70,14 @@ public extension VodFollow {
 
     /// "3 episodes · 4.2 GB of 10 GB"
     var summary: String {
-        var parts = ["\(episodesSaved) \(episodesSaved == 1 ? "episode" : "episodes")"]
-        let used = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .decimal)
+        var parts = [tn("{count} episode", "{count} episodes", Int(episodesSaved))]
+        let used = Int64(usedBytes).formatted(.byteCount(style: .decimal).locale(appLocale()))
         if let max = maxGb, max > 0 {
-            parts.append("\(used) of \(max.formatted(.number.precision(.fractionLength(0...1)))) GB")
+            parts.append(t("{used} of {quota} GB", ["used": used, "quota": max.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale()))]))
         } else {
             parts.append(used)
         }
-        if let q = episodesQueued, q > 0 { parts.append("\(q) queued") }
+        if let q = episodesQueued, q > 0 { parts.append(tn("{count} queued", "{count} queued", Int(q))) }
         return parts.joined(separator: " · ")
     }
 
@@ -85,10 +85,10 @@ public extension VodFollow {
     var statusLabel: String {
         if let t = statusText, !t.isEmpty { return t }
         switch status {
-        case "following": return "Following"
-        case "full": return "Paused: its size limit is reached"
-        case "quota": return "Paused: your recording space is full"
-        case "paused": return "Paused"
+        case "following": return t("Following")
+        case "full": return t("Paused: its size limit is reached")
+        case "quota": return t("Paused: your recording space is full")
+        case "paused": return t("Paused")
         default: return status.capitalized
         }
     }

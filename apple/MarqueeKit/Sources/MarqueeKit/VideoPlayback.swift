@@ -198,7 +198,7 @@ public final class VideoPlayback {
             session = s
             subtitleOffsetMs = s.subtitleOffsetMs ?? chosenOffsets?.subtitle ?? 0
             audioOffsetMs = s.audioOffsetMs ?? chosenOffsets?.audio ?? 0
-            guard let url = app.absolute(s.url) else { throw MarqueeError("Bad stream address") }
+            guard let url = app.absolute(s.url) else { throw MarqueeError(t("Bad stream address")) }
             let playerItem = AVPlayerItem(url: url)
             playerItem.preferredForwardBufferDuration = app.isRemote ? 30 : 10
             playerItem.textStyleRules = app.subtitleStyle.textStyleRules // PLAY-20
@@ -216,7 +216,7 @@ public final class VideoPlayback {
         } catch {
             // Overtaken or called off (a newer timing step cancelled this one): not a failure.
             guard generation == startGeneration, !Task.isCancelled, (error as? URLError)?.code != .cancelled else { return }
-            errorMessage = (error as? MarqueeError)?.message ?? "Couldn't start playback: \(error.localizedDescription)"
+            errorMessage = (error as? MarqueeError)?.message ?? t("Couldn't start playback: {error}", ["error": error.localizedDescription])
         }
     }
 
@@ -580,7 +580,7 @@ public final class VideoPlayback {
         let id = ObjectIdentifier(playerItem)
         itemStatus = playerItem.observe(\.status) { [weak self] it, _ in
             guard it.status == .failed else { return }
-            let message = it.error?.localizedDescription ?? "unknown error"
+            let message = it.error?.localizedDescription ?? t("unknown error")
             let detail = Self.failureDetail(it)
             Task { @MainActor in await self?.failed(message, detail: detail, item: id) }
         }
@@ -622,7 +622,7 @@ public final class VideoPlayback {
             _ = try? await client.reportPlayback(path: .init(sessionId: s.id), body: .json(.init(positionMs: pos, state: .error, error: report)))
         }
         guard fallback < 2, let id = session?.itemId else {
-            errorMessage = "This video can't be played on this device (\(message))."
+            errorMessage = t("This video can't be played on this device ({error}).", ["error": message])
             return
         }
         fallback += 1

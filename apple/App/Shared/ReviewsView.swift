@@ -14,15 +14,15 @@ struct ItemRatingsHeader: View {
         let layout = isTV ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 40)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
         layout {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your rating").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                RatingStars(itemID: item.id, rating: item.userRating, labelPrefix: "Rate ")
+                Text(t("Your rating")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                RatingStars(itemID: item.id, rating: item.userRating, rateLabels: true)
                     .id(item.id)
                     .font(isTV ? .title3 : .body)
                     .accessibilityIdentifier("itemRating")
             }
             Button { showing = true } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Community").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(t("Community")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         CommunitySummary(rating: item.communityRating)
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
@@ -53,15 +53,15 @@ struct CommunitySummary: View {
             if let r = rating, r.count > 0 {
                 HStack(spacing: 8) {
                     RatingGlyphs(rating: r.average).font(.system(size: isTV ? 22 : 13, weight: .semibold))
-                    Text("\((r.average / 2).formatted(.number.precision(.fractionLength(1)))) · \(r.count) \(r.count == 1 ? "rating" : "ratings")")
+                    Text(tn("{rating} · {count} rating", "{rating} · {count} ratings", r.count, ["rating": (r.average / 2).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))]))
                         .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 }
             } else {
-                Text("Not rated yet").font(.subheadline).foregroundStyle(.secondary)
+                Text(t("Not rated yet")).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rating.map { $0.count > 0 ? "Community rating \(($0.average / 2).formatted(.number.precision(.fractionLength(1)))) stars, \($0.count) \($0.count == 1 ? "rating" : "ratings")" : "Not rated yet" } ?? "Not rated yet")
+        .accessibilityLabel(rating.map { $0.count > 0 ? tn("Community rating {rating} stars, {count} rating", "Community rating {rating} stars, {count} ratings", $0.count, ["rating": ($0.average / 2).formatted(.number.precision(.fractionLength(1)).locale(appLocale()))]) : t("Not rated yet") } ?? t("Not rated yet"))
         .accessibilityIdentifier("communitySummary")
     }
 }
@@ -95,21 +95,21 @@ struct ReviewsSheet: View {
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                 }
-                Section("You") {
-                    RatingStars(itemID: itemID, rating: mine?.rating ?? yourRating, labelPrefix: "Rate ")
+                Section(t("You")) {
+                    RatingStars(itemID: itemID, rating: mine?.rating ?? yourRating, rateLabels: true)
                         .id("\(itemID)-\(mine?.rating ?? -1)")
                         .accessibilityIdentifier("reviewRating")
                     #if !os(tvOS)
-                    TextField("Add a comment", text: $draft, axis: .vertical)
+                    TextField(t("Add a comment"), text: $draft, axis: .vertical)
                         .lineLimit(2...8)
                         .accessibilityIdentifier("commentField")
                     HStack {
-                        Button(!myComment.isEmpty ? "Save" : "Post") { save(draft) }
+                        Button(!myComment.isEmpty ? t("Save") : t("Post")) { save(draft) }
                             .buttonStyle(.borderedProminent)
                             .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft == myComment || draft.count > 2000)
                             .accessibilityIdentifier("postComment")
                         if !myComment.isEmpty {
-                            Button("Delete", role: .destructive) { save("") }
+                            Button(t("Delete"), role: .destructive) { save("") }
                                 .buttonStyle(.bordered)
                                 .disabled(busy)
                                 .accessibilityIdentifier("deleteComment")
@@ -119,29 +119,29 @@ struct ReviewsSheet: View {
                     }
                     #endif
                 }
-                Section("Ratings & Comments") {
+                Section(t("Ratings & Comments")) {
                     if reviews == nil, error == nil {
                         ProgressView()
                     } else if others.isEmpty {
-                        Text("No one else has rated this yet.").foregroundStyle(.secondary)
+                        Text(t("No one else has rated this yet.")).foregroundStyle(.secondary)
                             .accessibilityIdentifier("noOtherReviews")
                     }
                     ForEach(reviews?.reviews ?? [], id: \.userId) { r in row(r) }
                 }
             }
-            .navigationTitle("Ratings & Comments")
+            .navigationTitle(t("Ratings & Comments"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
             .task { await load(resetDraft: true) }
             // A star changed here: the average and your row follow once it's saved.
             .onChange(of: RatingStore.shared.saves[itemID]) { Task { await load(resetDraft: false) } }
             // Changes made offline reached the server (USER-18).
             .onChange(of: OfflineSync.shared.generation) { Task { await load(resetDraft: true) } }
-            .confirmationDialog("Delete \(confirmDelete?.userName ?? "")'s comment?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+            .confirmationDialog(t("Delete {name}'s comment?", ["name": confirmDelete?.userName ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                                 presenting: confirmDelete) { r in
-                Button("Delete", role: .destructive) { adminDelete(r) }
+                Button(t("Delete"), role: .destructive) { adminDelete(r) }
             }
         }
         .accessibilityIdentifier("reviewsSheet")
@@ -154,7 +154,7 @@ struct ReviewsSheet: View {
                 HStack(spacing: 6) {
                     Text(r.userName).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if r.mine {
-                        Text("You").font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 1)
+                        Text(t("You")).font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Color.marqueeGold.opacity(0.25), in: Capsule()).foregroundStyle(Color.marqueeGold)
                     }
                     Spacer(minLength: 4)
@@ -170,12 +170,12 @@ struct ReviewsSheet: View {
         #if !os(tvOS)
         .swipeActions {
             if isAdmin, !r.mine {
-                Button("Delete", role: .destructive) { confirmDelete = r }
+                Button(t("Delete"), role: .destructive) { confirmDelete = r }
             }
         }
         .contextMenu {
             if isAdmin, !r.mine {
-                Button("Delete Comment", systemImage: "trash", role: .destructive) { confirmDelete = r }
+                Button(t("Delete Comment"), systemImage: "trash", role: .destructive) { confirmDelete = r }
             }
         }
         #endif

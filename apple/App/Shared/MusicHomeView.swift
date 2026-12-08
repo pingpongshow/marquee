@@ -36,9 +36,9 @@ struct MusicHomeView: View {
                         quickActions { withAnimation { proxy.scrollTo("musicLibraryList", anchor: .top) } }
                         // In Town (MUSIC-27): at the end of the row, on the right.
                         if app.inTownOn {
-                            NavigationLink(value: Route.inTown(artist: nil)) { roundLabel("In Town", "ticket") }
+                            NavigationLink(value: Route.inTown(artist: nil)) { roundLabel(t("In Town"), "ticket") }
                                 .buttonStyle(roundStyle)
-                                .accessibilityLabel("In Town")
+                                .accessibilityLabel(t("In Town"))
                                 .accessibilityIdentifier("musicInTown")
                                 .padding(.trailing, sidePadding)
                         }
@@ -48,35 +48,35 @@ struct MusicHomeView: View {
                     #endif
                     if let error { ErrorBanner(message: error).padding(.horizontal, sidePadding) }
                     if !recentlyPlayed.isEmpty {
-                        ShelfRow(title: "Recently Played", destination: .musicBrowse(library: libraryID, .recentlyPlayed)) {
+                        ShelfRow(title: t("Recently Played"), destination: .musicBrowse(library: libraryID, .recentlyPlayed)) {
                             ForEach(recentlyPlayed, id: \.id) { PosterCard(item: $0) }
                         }
                     }
                     if !mixes.isEmpty {
-                        ShelfRow(title: "Mixes for You", destination: soundprint ? .musicMuse(library: libraryID) : nil) {
+                        ShelfRow(title: t("Mixes for You"), destination: soundprint ? .musicMuse(library: libraryID) : nil) {
                             ForEach(mixes, id: \.title) { m in MixCard(station: m) { music.playStation(m) } }
                         }
                     }
                     RecapCard() // MUSIC-22
                     if !recentlyAdded.isEmpty {
-                        ShelfRow(title: "Recently Added", destination: .musicBrowse(library: libraryID, .recentAlbums)) {
+                        ShelfRow(title: t("Recently Added"), destination: .musicBrowse(library: libraryID, .recentAlbums)) {
                             ForEach(recentlyAdded, id: \.id) { PosterCard(item: $0) }
                         }
                     }
                     if !playlists.isEmpty {
-                        ShelfRow(title: "Your Playlists", destination: .playlists) {
+                        ShelfRow(title: t("Your Playlists"), destination: .playlists) {
                             ForEach(playlists, id: \.id) { PlaylistCard(playlist: $0, size: PosterCard.defaultWidth) }
                         }
                     }
                     if !favorites.isEmpty {
-                        ShelfRow(title: "Favourites", destination: .musicBrowse(library: libraryID, .favorites)) {
+                        ShelfRow(title: t("Favourites"), destination: .musicBrowse(library: libraryID, .favorites)) {
                             ForEach(favorites, id: \.id) { PosterCard(item: $0) }
                         }
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("favoritesShelf")
                     }
                     if !topArtists.isEmpty {
-                        ShelfRow(title: "Top Artists", destination: .musicBrowse(library: libraryID, .artists)) {
+                        ShelfRow(title: t("Top Artists"), destination: .musicBrowse(library: libraryID, .artists)) {
                             ForEach(topArtists, id: \.id) { a in
                                 PosterCard(item: a).accessibilityIdentifier("topArtist.\(a.id)")
                             }
@@ -100,22 +100,22 @@ struct MusicHomeView: View {
     /// Plexamp's Library tab: one row per full page, with its count.
     private var libraryList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Library").font(.title3.bold()).padding(.horizontal, sidePadding)
+            Text(t("Library")).font(.title3.bold()).padding(.horizontal, sidePadding)
             VStack(spacing: 0) {
-                row("Artists", "music.mic", .musicBrowse(library: libraryID, .artists), count: counts[.artists], id: "artists")
-                row("Albums", "square.stack", .musicBrowse(library: libraryID, .albums), count: counts[.albums], id: "albums")
-                row("Songs", "music.note", .musicBrowse(library: libraryID, .songs), count: counts[.songs], id: "songs")
-                row("Playlists", "music.note.list", .playlists, count: playlists.count, id: "playlists")
-                row("Favourites", "heart", .musicBrowse(library: libraryID, .favorites), count: counts[.favorites], id: "favorites")
-                row("Genres", "guitars", .musicBrowse(library: libraryID, .genres), id: "genres")
+                row(t("Artists"), "music.mic", .musicBrowse(library: libraryID, .artists), count: counts[.artists], id: "artists")
+                row(t("Albums"), "square.stack", .musicBrowse(library: libraryID, .albums), count: counts[.albums], id: "albums")
+                row(t("Songs"), "music.note", .musicBrowse(library: libraryID, .songs), count: counts[.songs], id: "songs")
+                row(t("Playlists"), "music.note.list", .playlists, count: playlists.count, id: "playlists")
+                row(t("Favourites"), "heart", .musicBrowse(library: libraryID, .favorites), count: counts[.favorites], id: "favorites")
+                row(t("Genres"), "guitars", .musicBrowse(library: libraryID, .genres), id: "genres")
                 if soundprint {
-                    row("Moods & Styles", "theatermasks", .musicBrowse(library: libraryID, .moodsAndStyles), id: "moods")
+                    row(t("Moods & Styles"), "theatermasks", .musicBrowse(library: libraryID, .moodsAndStyles), id: "moods")
                 }
                 if !decades.isEmpty {
-                    row("Decades", "calendar", .musicBrowse(library: libraryID, .decades), id: "decades")
+                    row(t("Decades"), "calendar", .musicBrowse(library: libraryID, .decades), id: "decades")
                 }
                 if soundprint {
-                    row(app.museOn ? "Muse & Stations" : "Stations", "wand.and.stars", .musicMuse(library: libraryID), id: "muse", last: true)
+                    row(app.museOn ? t("Muse & Stations") : t("Stations"), "wand.and.stars", .musicMuse(library: libraryID), id: "muse", last: true)
                 }
             }
             #if !os(tvOS)
@@ -137,7 +137,7 @@ struct MusicHomeView: View {
                 Text(title).foregroundStyle(.primary).lineLimit(1)
                 Spacer(minLength: 8)
                 if let count {
-                    Text(count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                    Text(count.formatted(.number.locale(appLocale()))).foregroundStyle(.secondary).monospacedDigit()
                         .accessibilityIdentifier("musicLibrary.\(id).count")
                 }
                 Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
@@ -168,20 +168,20 @@ struct MusicHomeView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: actionSpacing) {
                 if soundprint {
-                    action("Library Radio", "dot.radiowaves.left.and.right") {
+                    action(t("Library Radio"), "dot.radiowaves.left.and.right") {
                         let r = RadioRequest(seed: .library, libraryId: libraryID, limit: 50)
                         music.playStation(try await app.radio(r), radio: r)
                     }
                 }
-                action("Shuffle All", "shuffle") {
+                action(t("Shuffle All"), "shuffle") {
                     let tracks = try await app.items(library: libraryID, sort: .random, limit: 200, type: .track).items
-                    guard !tracks.isEmpty else { throw MarqueeError("There's no music here yet.") }
-                    music.play(tracks, source: "Shuffle All")
+                    guard !tracks.isEmpty else { throw MarqueeError(t("There's no music here yet.")) }
+                    music.play(tracks, source: t("Shuffle All"))
                 }
                 // Playlists are music's own (there's no Playlists tab): one tap from the top.
-                NavigationLink(value: Route.playlists) { roundLabel("Playlists", "music.note.list") }
+                NavigationLink(value: Route.playlists) { roundLabel(t("Playlists"), "music.note.list") }
                     .buttonStyle(roundStyle)
-                    .accessibilityLabel("Playlists")
+                    .accessibilityLabel(t("Playlists"))
                     .accessibilityIdentifier("musicPlaylists")
                 if soundprint, app.museOn {
                     NavigationLink(value: Route.musicMuse(library: libraryID)) { roundLabel("Muse", "wand.and.stars") }
@@ -191,9 +191,9 @@ struct MusicHomeView: View {
                 }
                 #if !os(tvOS)
                 // The Library list is far down on a phone: a shortcut to it.
-                Button(action: showLibrary) { roundLabel("Library", "books.vertical") }
+                Button(action: showLibrary) { roundLabel(t("Library"), "books.vertical") }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Library")
+                    .accessibilityLabel(t("Library"))
                     .accessibilityIdentifier("musicShowLibrary")
                 #endif
             }
@@ -344,27 +344,27 @@ struct MusicSongsView: View {
 
     private var emptyTitle: String {
         let facet = genre != nil || decade != nil
-        if favoritesOnly, !ratedOnly, !facet { return "No favourite songs yet" }
-        if ratedOnly, !favoritesOnly, !facet { return "No songs rated 4★ or more" }
-        return favoritesOnly || ratedOnly || facet ? "No songs match" : "No songs"
+        if favoritesOnly, !ratedOnly, !facet { return t("No favourite songs yet") }
+        if ratedOnly, !favoritesOnly, !facet { return t("No songs rated 4★ or more") }
+        return favoritesOnly || ratedOnly || facet ? t("No songs match") : t("No songs")
     }
 
     private var sortMenu: some View {
         Menu {
-            Picker("Sort", selection: $sort) {
-                Text("Title").tag(ItemSort.title)
-                Text("Recently added").tag(ItemSort._hyphen_added)
-                Text("Rating").tag(ItemSort._hyphen_rating)
-                Text("My rating").tag(ItemSort._hyphen_myRating)
-                Text("Date favourited").tag(ItemSort._hyphen_favorited)
-                Text("Recently played").tag(ItemSort._hyphen_viewed)
-                Text("Random").tag(ItemSort.random)
+            Picker(t("Sort"), selection: $sort) {
+                Text(t("Title")).tag(ItemSort.title)
+                Text(t("Recently added")).tag(ItemSort._hyphen_added)
+                Text(t("Rating")).tag(ItemSort._hyphen_rating)
+                Text(t("My rating")).tag(ItemSort._hyphen_myRating)
+                Text(t("Date favourited")).tag(ItemSort._hyphen_favorited)
+                Text(t("Recently played")).tag(ItemSort._hyphen_viewed)
+                Text(t("Random")).tag(ItemSort.random)
             }
-            Toggle("Favourites", isOn: $favoritesOnly)
-            Toggle("Rated 4★+", isOn: $ratedOnly)
+            Toggle(t("Favourites"), isOn: $favoritesOnly)
+            Toggle(t("Rated 4★+"), isOn: $ratedOnly)
             FacetPickers(facets: facets, genre: $genre, decade: $decade)
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            Label(t("Sort"), systemImage: "arrow.up.arrow.down")
         }
         .accessibilityIdentifier("sortMenu")
     }
@@ -376,34 +376,34 @@ struct MusicSongsView: View {
     var body: some View {
         List {
             if let error { ErrorBanner(message: error) }
-            ForEach(Array(tracks.enumerated()), id: \.element.id) { i, t in
+            ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
                 HStack(spacing: 4) {
-                    Button { music.play(tracks, start: i, source: "Songs") } label: {
+                    Button { music.play(tracks, start: i, source: t("Songs")) } label: {
                         HStack(spacing: 12) {
-                            ArtworkView(item: t, shape: .square, width: 60).frame(width: 44)
+                            ArtworkView(item: track, shape: .square, width: 60).frame(width: 44)
                             VStack(alignment: .leading) {
-                                Text(t.title).lineLimit(1)
+                                Text(track.title).lineLimit(1)
                                 // At iPhone width the time goes in here, leaving the title room beside the row's buttons.
-                                Text([narrow ? time(t) : nil, t.artistCredit ?? t.grandparentTitle, t.parentTitle].compactMap { $0 }.joined(separator: " · "))
+                                Text([narrow ? time(track) : nil, track.artistCredit ?? track.grandparentTitle, track.parentTitle].compactMap { $0 }.joined(separator: " · "))
                                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
                             if !narrow {
-                                Text(time(t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(time(track)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                     .lineLimit(1).fixedSize().layoutPriority(1)
                             }
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { ItemMenuItems(item: t) }
-                    .accessibilityIdentifier("songRow.\(t.id)")
-                    TrackRadioButton(track: t)
-                    RowFavorite(item: t)
-                    RowRating(item: t, gap: isTV ? 8 : 4)
+                    .contextMenu { ItemMenuItems(item: track) }
+                    .accessibilityIdentifier("songRow.\(track.id)")
+                    TrackRadioButton(track: track)
+                    RowFavorite(item: track)
+                    RowRating(item: track, gap: isTV ? 8 : 4)
                 }
                 .macRowHover()
-                .macKeyboardRow(id: t.id) { music.play(tracks, start: i, source: "Songs") }
+                .macKeyboardRow(id: track.id) { music.play(tracks, start: i, source: t("Songs")) }
                 .onAppear { if i >= tracks.count - 40 { Task { await loadMore() } } }
             }
             if loading { ProgressView() }
@@ -413,7 +413,7 @@ struct MusicSongsView: View {
         }
         .listStyle(.plain)
         .macFocusList(tracks.map(\.id))
-        .navigationTitle("Songs")
+        .navigationTitle(t("Songs"))
         #if os(tvOS)
         // The TV hides the navigation bar as the list scrolls: the sort menu stays pinned at
         // the top right (Right from the list reaches it).
@@ -495,19 +495,19 @@ struct MusicGenresView: View {
                 #endif
             }
             if loaded && genres.isEmpty {
-                ContentUnavailableView("No genres", systemImage: "guitars", description: Text("Your albums' tags don't name any genres."))
+                ContentUnavailableView(t("No genres"), systemImage: "guitars", description: Text(t("Your albums' tags don't name any genres.")))
             }
         }
-        .navigationTitle("Genres")
+        .navigationTitle(t("Genres"))
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Picker("Sort", selection: $bySize) {
-                        Text("Name").tag(false)
-                        Text("Most albums").tag(true)
+                    Picker(t("Sort"), selection: $bySize) {
+                        Text(t("Name")).tag(false)
+                        Text(t("Most albums")).tag(true)
                     }
                 } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                    Label(t("Sort"), systemImage: "arrow.up.arrow.down")
                 }
             }
         }
@@ -532,7 +532,7 @@ struct MoodsAndStylesPage: View {
         ScrollView {
             MoodsAndStyles(libraryID: libraryID, styles: styles).padding(.vertical)
         }
-        .navigationTitle("Moods & Styles")
+        .navigationTitle(t("Moods & Styles"))
         .task {
             let f = try? await app.filters(library: libraryID, type: .album)
             styles = (f?.genres.sorted { $0.count > $1.count }.map(\.value) ?? []).prefix(30).map { $0 }
@@ -557,7 +557,7 @@ struct MusicDecadesView: View {
                 if let year = Int(d.value) {
                     NavigationLink(value: Route.musicBrowse(library: libraryID, .decade(year))) {
                         HStack {
-                            Text("\(d.value)s")
+                            Text(t("{decade}s", ["decade": d.value]))
                             Spacer()
                             Text("\(d.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
@@ -568,7 +568,7 @@ struct MusicDecadesView: View {
                 }
             }
         }
-        .navigationTitle("Decades")
+        .navigationTitle(t("Decades"))
         .task {
             decades = ((try? await app.filters(library: libraryID, type: .album))?.decades ?? []).sorted { $0.value > $1.value }
             #if os(tvOS)
@@ -600,7 +600,7 @@ struct MusicDecadeView: View {
                                 music.playStation(try await app.radio(r), radio: r)
                             } catch { self.error = error.localizedDescription }
                         }
-                    } label: { Label("Play \(String(decade))s Radio", systemImage: "radio") }
+                    } label: { Label(t("Play {name} Radio", ["name": t("{decade}s", ["decade": String(decade)])]), systemImage: "radio") }
                         .buttonStyle(.borderedProminent)
                         .padding(.horizontal, sidePadding)
                 }
@@ -612,7 +612,7 @@ struct MusicDecadeView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle("\(String(decade))s")
+        .navigationTitle(t("{decade}s", ["decade": String(decade)]))
         .task {
             radio = (try? await app.musicStatus())?.enabled == true
             albums = (try? await app.items(library: libraryID, sort: .year, limit: 300, type: .album, decade: decade))?.items ?? []
@@ -634,6 +634,20 @@ struct MusicFavoritesView: View {
         case tracks = "Tracks", albums = "Albums", artists = "Artists"
         var id: String { rawValue }
         var type: Schemas.ItemType { self == .tracks ? .track : self == .albums ? .album : .artist }
+        var label: String {
+            switch self {
+            case .tracks: t("Tracks")
+            case .albums: t("Albums")
+            case .artists: t("Artists")
+            }
+        }
+        var noFavorites: String {
+            switch self {
+            case .tracks: t("No favourite tracks yet")
+            case .albums: t("No favourite albums yet")
+            case .artists: t("No favourite artists yet")
+            }
+        }
     }
 
     @Environment(AppSession.self) private var app
@@ -652,16 +666,16 @@ struct MusicFavoritesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Picker("Show", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
+                Picker(t("Show"), selection: $kind) {
+                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .macLabelsHidden()
                 .accessibilityIdentifier("favoritesKind")
                 .padding(.horizontal, sidePadding)
-                Picker("Which", selection: $rated) {
-                    Text("Favourites").tag(false)
-                    Text("Rated 4★+").tag(true)
+                Picker(t("Which"), selection: $rated) {
+                    Text(t("Favourites")).tag(false)
+                    Text(t("Rated 4★+")).tag(true)
                 }
                 .pickerStyle(.segmented)
                 .macLabelsHidden()
@@ -670,16 +684,16 @@ struct MusicFavoritesView: View {
                 if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorBanner(message: error)
-                        Button("Try Again") { Task { await load(force: true) } }.buttonStyle(.bordered)
+                        Button(t("Try Again")) { Task { await load(force: true) } }.buttonStyle(.bordered)
                     }
                     .padding(.horizontal, sidePadding)
                 }
                 if let list = current {
                     if list.isEmpty {
-                        ContentUnavailableView(rated ? "Nothing rated 4★ or more yet" : "No favourite \(kind.rawValue.lowercased()) yet",
+                        ContentUnavailableView(rated ? t("Nothing rated 4★ or more yet") : kind.noFavorites,
                                                systemImage: rated ? "star" : "heart",
-                                               description: Text(rated ? "Rate something 4 stars or more and it shows up here."
-                                                                 : "Use the heart on a song, album or artist and it shows up here."))
+                                               description: Text(rated ? t("Rate something 4 stars or more and it shows up here.")
+                                                                 : t("Use the heart on a song, album or artist and it shows up here.")))
                     } else if kind == .tracks {
                         tracks(list)
                     } else {
@@ -699,7 +713,7 @@ struct MusicFavoritesView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle("Favourites")
+        .navigationTitle(t("Favourites"))
         .task(id: key) { await load() }
         .refreshable { await load(force: true) }
     }
@@ -708,45 +722,45 @@ struct MusicFavoritesView: View {
         // Lazy: up to 500 favourites, each with artwork; only the rows on screen are built.
         LazyVStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Button { music.play(list, source: "Favourites") } label: { Label("Play", systemImage: "play.fill") }
+                Button { music.play(list, source: t("Favourites")) } label: { Label(t("Play"), systemImage: "play.fill") }
                     .buttonStyle(.borderedProminent)
-                Button { music.play(list, shuffle: true, source: "Favourites") } label: { Label("Shuffle", systemImage: "shuffle") }
+                Button { music.play(list, shuffle: true, source: t("Favourites")) } label: { Label(t("Shuffle"), systemImage: "shuffle") }
                     .buttonStyle(.bordered)
             }
             .padding(.horizontal, sidePadding)
             .padding(.bottom, 10)
-            ForEach(Array(list.enumerated()), id: \.element.id) { i, t in
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, track in
                 HStack(spacing: 4) {
-                    Button { music.play(list, start: i, source: "Favourites") } label: {
+                    Button { music.play(list, start: i, source: t("Favourites")) } label: {
                         HStack(spacing: 12) {
-                            ArtworkView(item: t, shape: .square, width: 60).frame(width: isTV ? 80 : 44)
+                            ArtworkView(item: track, shape: .square, width: 60).frame(width: isTV ? 80 : 44)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(t.title).lineLimit(1).foregroundStyle(music.current?.item.id == t.id ? Color.marqueeGold : .primary)
+                                Text(track.title).lineLimit(1).foregroundStyle(music.current?.item.id == track.id ? Color.marqueeGold : .primary)
                                 // At iPhone width everyone's average goes under the title, leaving it room
                                 // beside the row's buttons.
                                 HStack(spacing: 6) {
-                                    Text([t.artistCredit ?? t.grandparentTitle, t.parentTitle].compactMap { $0 }.joined(separator: " · "))
+                                    Text([track.artistCredit ?? track.grandparentTitle, track.parentTitle].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                    if sizeClass == .compact { CommunityBadge(rating: t.communityRating) }
+                                    if sizeClass == .compact { CommunityBadge(rating: track.communityRating) }
                                 }
                             }
                             Spacer()
-                            if sizeClass != .compact { CommunityBadge(rating: t.communityRating) }
+                            if sizeClass != .compact { CommunityBadge(rating: track.communityRating) }
                         }
                         .padding(.leading, sidePadding)
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { ItemMenuItems(item: t) }
-                    .accessibilityIdentifier("favoriteTrack.\(t.id)")
-                    TrackRadioButton(track: t)
-                    RowFavorite(item: t)
-                    RowRating(item: t, gap: isTV ? 8 : 4)
+                    .contextMenu { ItemMenuItems(item: track) }
+                    .accessibilityIdentifier("favoriteTrack.\(track.id)")
+                    TrackRadioButton(track: track)
+                    RowFavorite(item: track)
+                    RowRating(item: track, gap: isTV ? 8 : 4)
                 }
                 .padding(.trailing, sidePadding - 6)
                 .macRowHover()
-                .macKeyboardRow(id: t.id) { music.play(list, start: i, source: "Favourites") }
+                .macKeyboardRow(id: track.id) { music.play(list, start: i, source: t("Favourites")) }
             }
         }
     }
@@ -781,8 +795,8 @@ struct FacetPickers: View {
 
     var body: some View {
         if let g = facets?.genres, !g.isEmpty {
-            Picker("Genre", selection: $genre) {
-                Text("Any genre").tag(String?.none)
+            Picker(t("Genre"), selection: $genre) {
+                Text(t("Any genre")).tag(String?.none)
                 ForEach(g.sorted { $0.value.localizedCaseInsensitiveCompare($1.value) == .orderedAscending }, id: \.value) {
                     Text("\($0.value) (\($0.count))").tag(String?.some($0.value))
                 }
@@ -790,10 +804,10 @@ struct FacetPickers: View {
             .pickerStyle(.menu)
         }
         if let d = facets?.decades, !d.isEmpty {
-            Picker("Decade", selection: $decade) {
-                Text("Any decade").tag(Int?.none)
+            Picker(t("Decade"), selection: $decade) {
+                Text(t("Any decade")).tag(Int?.none)
                 ForEach(d.sorted { $0.value > $1.value }, id: \.value) { f in
-                    if let y = Int(f.value) { Text("\(f.value)s (\(f.count))").tag(Int?.some(y)) }
+                    if let y = Int(f.value) { Text(t("{decade}s ({count})", ["decade": f.value, "count": f.count])).tag(Int?.some(y)) }
                 }
             }
             .pickerStyle(.menu)

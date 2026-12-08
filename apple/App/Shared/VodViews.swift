@@ -19,7 +19,7 @@ struct VodPage: View {
     var body: some View {
         VodBrowseView(shows: shows)
             // (No title on the TV: MainView hides it there, as the sidebar names the page.)
-            .navigationTitle(shows ? "VOD Shows" : "VOD Movies")
+            .navigationTitle(shows ? t("VOD Shows") : t("VOD Movies"))
     }
 }
 
@@ -58,13 +58,12 @@ struct VodBrowseView: View {
     private var sort: VodSort { VodSort(rawValue: sortRaw) ?? .title }
     private var filters: VodFilters { VodFilters(stored: filtersRaw) }
     private var isAdmin: Bool { app.me?.isAdmin == true }
-    private var noun: (one: String, many: String) { shows ? ("show", "shows") : ("movie", "movies") }
     private var count: Int { shows ? series.count : movies.count }
     /// The sources with something on this page (the source filter shows when there are two or more).
     private var sources: [VodStatus.SourcesPayloadPayload] {
         (status?.sources ?? []).filter { shows ? $0.series > 0 : $0.movies > 0 }
     }
-    private static let sorts: [(VodSort, String)] = [(.title, "Title"), (.added, "Recently Added"), (.year, "Release Year"), (.rating, "Rating")]
+    private static let sorts: [(VodSort, String)] = [(.title, tk("Title")), (.added, tk("Recently Added")), (.year, tk("Release Year")), (.rating, tk("Rating"))]
 
     var body: some View {
         #if os(tvOS)
@@ -106,10 +105,10 @@ struct VodBrowseView: View {
             if shows { VodFollowingLink().padding(.horizontal, sidePadding) }
             if filters.isActive { activeFilters.padding(.horizontal, sidePadding) }
             if category.isEmpty, query.isEmpty, !filters.isActive {
-                VodSuggestionRow(title: "Recommended for you", list: suggestions, identifier: "vod.recommended",
+                VodSuggestionRow(title: t("Recommended for you"), list: suggestions, identifier: "vod.recommended",
                                  seeAll: .vodRecommended(series: shows))
                 if shows, !resumeShows.isEmpty {
-                    ShelfRow(title: "Continue Watching") {
+                    ShelfRow(title: t("Continue Watching")) {
                         ForEach(resumeShows, id: \.id) { s in
                             VodSeriesTile(series: s, width: tileWidth, onRemove: s.next.map { e in { removeShow(s, episodeId: e.id) } },
                                           onMark: s.next.map { e in { try await markShow(episodeId: e.id, $0) } })
@@ -117,7 +116,7 @@ struct VodBrowseView: View {
                     }
                     .accessibilityIdentifier("vod.continue")
                 } else if !shows, !resume.isEmpty {
-                    ShelfRow(title: "Continue Watching") {
+                    ShelfRow(title: t("Continue Watching")) {
                         ForEach(resume, id: \.id) { m in
                             VodTile(movie: m, width: tileWidth, onRemove: { removeMovie(m) },
                                     onMark: { try await markMovie(m, $0) })
@@ -128,14 +127,15 @@ struct VodBrowseView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 if (!category.isEmpty || !query.isEmpty || filters.isActive), let total {
-                    Text("\(total) \(total == 1 ? noun.one : noun.many)").font(.callout).foregroundStyle(.secondary)
+                    Text(shows ? tn("{count} show", "{count} shows", total) : tn("{count} movie", "{count} movies", total)).font(.callout).foregroundStyle(.secondary)
                         .accessibilityIdentifier("vod.total")
                 }
                 if let error { ErrorBanner(message: error) }
                 if count == 0 {
                     if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if error == nil && total != nil {
-                        Text(!query.isEmpty ? "No \(noun.many) match “\(query)”." : filters.isActive ? "Nothing matches these filters." : "No \(noun.many) here yet.")
+                        Text(!query.isEmpty ? (shows ? t("No shows match “{query}”.", ["query": query]) : t("No movies match “{query}”.", ["query": query]))
+                             : filters.isActive ? t("Nothing matches these filters.") : shows ? t("No shows here yet.") : t("No movies here yet."))
                             .foregroundStyle(.secondary)
                     }
                 } else {
@@ -164,15 +164,15 @@ struct VodBrowseView: View {
     private var controls: some View {
         HStack(spacing: 12) {
             Menu {
-                Picker("Category", selection: $category) {
-                    Text(shows ? "All Shows" : "All Movies").tag("")
+                Picker(t("Category"), selection: $category) {
+                    Text(shows ? t("All Shows") : t("All Movies")).tag("")
                     ForEach(categories, id: \.name) { c in Text("\(c.name) (\(c.count))").tag(c.name) }
                 }
             } label: {
-                Label(category.isEmpty ? (shows ? "All Shows" : "All Movies") : category, systemImage: "square.grid.2x2").lineLimit(1)
+                Label(category.isEmpty ? (shows ? t("All Shows") : t("All Movies")) : category, systemImage: "square.grid.2x2").lineLimit(1)
             }
             .accessibilityIdentifier("vod.category")
-            TextField(shows ? "Search shows" : "Search movies", text: $text)
+            TextField(shows ? t("Search shows") : t("Search movies"), text: $text)
                 #if !os(tvOS)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
@@ -185,17 +185,17 @@ struct VodBrowseView: View {
                 .accessibilityIdentifier("vod.search")
             Spacer(minLength: 0)
             Menu {
-                Picker("Sort", selection: $sortRaw) {
-                    ForEach(Self.sorts, id: \.0) { s, name in Text(name).tag(s.rawValue) }
+                Picker(t("Sort"), selection: $sortRaw) {
+                    ForEach(Self.sorts, id: \.0) { s, name in Text(t(name)).tag(s.rawValue) }
                 }
             } label: {
-                Label(Self.sorts.first { $0.0 == sort }?.1 ?? "Sort", systemImage: "arrow.up.arrow.down")
+                Label(t(Self.sorts.first { $0.0 == sort }?.1 ?? tk("Sort")), systemImage: "arrow.up.arrow.down")
                     #if !os(tvOS)
                     .labelStyle(.iconOnly)
                     #endif
             }
-            .accessibilityLabel("Sort")
-            .accessibilityValue(Self.sorts.first { $0.0 == sort }?.1 ?? "")
+            .accessibilityLabel(t("Sort"))
+            .accessibilityValue(Self.sorts.first { $0.0 == sort }.map { t($0.1) } ?? "")
             .accessibilityIdentifier("vod.sort")
         }
     }
@@ -215,51 +215,51 @@ struct VodBrowseView: View {
     /// Watched state, genre, decade, minimum rating, in the library and source, like the library's filter menu.
     private var filterMenu: some View {
         Menu {
-            Picker("Watched", selection: binding(\.watched)) {
-                Text("Watched or not").tag(VodFilters.Watched?.none)
+            Picker(t("Watched"), selection: binding(\.watched)) {
+                Text(t("Watched or not")).tag(VodFilters.Watched?.none)
                 ForEach(VodFilters.Watched.allCases, id: \.self) { w in
                     Text(VodFilters.label(w, shows: shows)).tag(VodFilters.Watched?.some(w))
                 }
             }
             .pickerStyle(.menu)
             if !genres.isEmpty {
-                Picker("Genre", selection: binding(\.genre)) {
-                    Text("Any genre").tag(String?.none)
+                Picker(t("Genre"), selection: binding(\.genre)) {
+                    Text(t("Any genre")).tag(String?.none)
                     ForEach(genres, id: \.name) { g in Text("\(g.name) (\(g.count))").tag(String?.some(g.name)) }
                 }
                 .pickerStyle(.menu)
             }
-            Picker("Decade", selection: binding(\.decade)) {
-                Text("Any decade").tag(Int?.none)
-                ForEach(VodFilters.decades, id: \.self) { d in Text("\(String(d))s").tag(Int?.some(d)) }
+            Picker(t("Decade"), selection: binding(\.decade)) {
+                Text(t("Any decade")).tag(Int?.none)
+                ForEach(VodFilters.decades, id: \.self) { d in Text(t("{decade}s", ["decade": String(d)])).tag(Int?.some(d)) }
             }
             .pickerStyle(.menu)
-            Picker("Rating", selection: binding(\.minRating)) {
-                Text("Any rating").tag(Int?.none)
-                ForEach(VodFilters.ratings, id: \.self) { r in Text("Rated \(r)+").tag(Int?.some(r)) }
+            Picker(t("Rating"), selection: binding(\.minRating)) {
+                Text(t("Any rating")).tag(Int?.none)
+                ForEach(VodFilters.ratings, id: \.self) { r in Text(t("Rated {rating}+", ["rating": r])).tag(Int?.some(r)) }
             }
             .pickerStyle(.menu)
-            Picker("In my library", selection: binding(\.inLibrary)) {
-                Text("In my library: Any").tag(Bool?.none)
-                Text("In my library: Yes").tag(Bool?.some(true))
-                Text("In my library: No").tag(Bool?.some(false))
+            Picker(t("In my library"), selection: binding(\.inLibrary)) {
+                Text(t("In my library: Any")).tag(Bool?.none)
+                Text(t("In my library: Yes")).tag(Bool?.some(true))
+                Text(t("In my library: No")).tag(Bool?.some(false))
             }
             .pickerStyle(.menu)
             if sources.count > 1 {
-                Picker("Source", selection: binding(\.sourceId)) {
-                    Text("All sources").tag(String?.none)
+                Picker(t("Source"), selection: binding(\.sourceId)) {
+                    Text(t("All sources")).tag(String?.none)
                     ForEach(sources, id: \.id) { s in Text(s.name).tag(String?.some(s.id)) }
                 }
                 .pickerStyle(.menu)
             }
             if filters.isActive {
-                Button("Clear Filters", systemImage: "xmark.circle", role: .destructive) { filtersRaw = "" }
+                Button(t("Clear Filters"), systemImage: "xmark.circle", role: .destructive) { filtersRaw = "" }
             }
         } label: {
-            Label("Filter", systemImage: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            Label(t("Filter"), systemImage: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
-        .accessibilityLabel("Filter")
-        .accessibilityValue(filters.isActive ? "On" : "Off")
+        .accessibilityLabel(t("Filter"))
+        .accessibilityValue(filters.isActive ? t("On") : t("Off"))
         .accessibilityIdentifier("vod.filter")
     }
 
@@ -269,10 +269,10 @@ struct VodBrowseView: View {
         var chips: [(String, () -> Void)] = []
         if let w = f.watched { chips.append((VodFilters.label(w, shows: shows), { binding(\.watched).wrappedValue = nil })) }
         if let g = f.genre { chips.append((g, { binding(\.genre).wrappedValue = nil })) }
-        if let d = f.decade { chips.append(("\(String(d))s", { binding(\.decade).wrappedValue = nil })) }
-        if let r = f.minRating { chips.append(("Rated \(r)+", { binding(\.minRating).wrappedValue = nil })) }
+        if let d = f.decade { chips.append((t("{decade}s", ["decade": String(d)]), { binding(\.decade).wrappedValue = nil })) }
+        if let r = f.minRating { chips.append((t("Rated {rating}+", ["rating": r]), { binding(\.minRating).wrappedValue = nil })) }
         if let l = f.inLibrary { chips.append((VodFilters.inLibraryLabel(l), { binding(\.inLibrary).wrappedValue = nil })) }
-        if let s = f.sourceId { chips.append((sources.first { $0.id == s }?.name ?? "Source", { binding(\.sourceId).wrappedValue = nil })) }
+        if let s = f.sourceId { chips.append((sources.first { $0.id == s }?.name ?? t("Source"), { binding(\.sourceId).wrappedValue = nil })) }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
@@ -288,10 +288,10 @@ struct VodBrowseView: View {
                     .buttonBorderShape(.capsule)
                     .tint(Color.marqueeGold)
                     #endif
-                    .accessibilityLabel("Remove filter \(chip.0)")
+                    .accessibilityLabel(t("Remove filter {name}", ["name": chip.0]))
                     .accessibilityIdentifier("vod.filterChip")
                 }
-                Button("Clear All") { filtersRaw = "" }
+                Button(t("Clear All")) { filtersRaw = "" }
                     #if !os(tvOS)
                     .buttonStyle(.borderless)
                     .font(.footnote)
@@ -312,10 +312,13 @@ struct VodBrowseView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 let n = shows ? s.series : s.movies
-                Text("\(n) \(n == 1 ? noun.one : noun.many) from \(sources.count) \(sources.count == 1 ? "source" : "sources")\(s.matching ? " · matching details…" : "")")
+                let from = tn("{count} source", "{count} sources", sources.count)
+                let loaded = shows ? tn("{count} show from {sources}", "{count} shows from {sources}", Int(n), ["sources": from])
+                    : tn("{count} movie from {sources}", "{count} movies from {sources}", Int(n), ["sources": from])
+                Text(s.matching ? t("{status} · matching details…", ["status": loaded]) : loaded)
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
-                Button(refreshing ? "Refreshing…" : "Refresh Now") {
+                Button(refreshing ? t("Refreshing…") : t("Refresh Now")) {
                     refreshing = true
                     Task {
                         do { status = try await app.refreshVod() } catch { self.error = error.localizedDescription }
@@ -565,7 +568,7 @@ struct VodArt: View {
         .overlay(alignment: .topTrailing) {
             if watched {
                 Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.black, Color.marqueeGold).padding(6)
-                    .accessibilityLabel("Watched")
+                    .accessibilityLabel(t("Watched"))
             }
         }
         .overlay(alignment: .bottom) {
@@ -641,9 +644,9 @@ struct VodMovieView: View {
                 page(m)
             } else if let error {
                 ContentUnavailableView {
-                    Label("Couldn't load the movie", systemImage: "exclamationmark.triangle")
+                    Label(t("Couldn't load the movie"), systemImage: "exclamationmark.triangle")
                 } description: { Text(error) } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    Button(t("Try Again")) { Task { await load() } }
                 }
             } else {
                 ProgressView()
@@ -679,7 +682,7 @@ struct VodMovieView: View {
                     header(m, isWatched: isWatched, resumeMs: resumeMs)
                     if let o = m.info.overview, !o.isEmpty { Text(o).font(.body).frame(maxWidth: 900, alignment: .leading) }
                     if !m.info.matched {
-                        Text("Details from the source (not matched to TMDB).").font(.footnote).foregroundStyle(.secondary)
+                        Text(t("Details from the source (not matched to TMDB).")).font(.footnote).foregroundStyle(.secondary)
                     }
                     credits(m)
                 }
@@ -717,12 +720,12 @@ struct VodMovieView: View {
             if let r = m.base.rating {
                 HStack(spacing: 6) {
                     Text("TMDB").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(String(format: "%.1f", r)).font(.callout.weight(.semibold))
+                    Text(r.formatted(.number.precision(.fractionLength(1)).locale(appLocale()))).font(.callout.weight(.semibold))
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("TMDB score \(String(format: "%.1f", r))")
+                .accessibilityLabel(t("TMDB score {rating}", ["rating": r.formatted(.number.precision(.fractionLength(1)).locale(appLocale()))]))
             }
             VodRatingStars(id: m.id, series: false, rating: m.info.userRating)
             if let t = m.info.tagline, !t.isEmpty { Text(t).font(.callout.italic()).foregroundStyle(.secondary) }
@@ -746,24 +749,24 @@ struct VodMovieView: View {
         return HeaderActions {
             // The library's copy comes first; the stream on demand stays a tap away.
             if let item = m.info.libraryItemId {
-                Button { video.play(item, vodFallback: true) } label: { Label("Play from Library", systemImage: "play.fill") }
+                Button { video.play(item, vodFallback: true) } label: { Label(t("Play from Library"), systemImage: "play.fill") }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("vod.playLibrary")
                 Button { playing = VodPlayTarget(movie: m, startMs: nil) } label: {
-                    Label(resume ? "Resume on VOD from \(formatTime(seconds: Double(resumeMs) / 1000))" : "Play on VOD", systemImage: "play")
+                    Label(resume ? t("Resume on VOD from {time}", ["time": formatTime(seconds: Double(resumeMs) / 1000)]) : t("Play on VOD"), systemImage: "play")
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("vod.play")
             } else {
                 Button { playing = VodPlayTarget(movie: m, startMs: nil) } label: {
-                    Label(resume ? "Resume from \(formatTime(seconds: Double(resumeMs) / 1000))" : "Play", systemImage: "play.fill")
+                    Label(resume ? t("Resume from {time}", ["time": formatTime(seconds: Double(resumeMs) / 1000)]) : t("Play"), systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("vod.play")
             }
             if resume && m.info.libraryItemId == nil {
                 Button { playing = VodPlayTarget(movie: m, startMs: 0) } label: {
-                    Label("Play from Start", systemImage: "arrow.counterclockwise")
+                    Label(t("Play from Start"), systemImage: "arrow.counterclockwise")
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("vod.fromStart")
@@ -771,19 +774,19 @@ struct VodMovieView: View {
         } secondary: {
             let onList = watchlisted ?? m.info.watchlisted ?? false
             Button { toggleWatchlist(m, now: !onList) } label: {
-                Label(onList ? "On Watchlist" : "Watchlist", systemImage: onList ? "bookmark.fill" : "bookmark")
+                Label(onList ? t("On Watchlist") : t("Watchlist"), systemImage: onList ? "bookmark.fill" : "bookmark")
             }
             .buttonStyle(.bordered)
-            .accessibilityLabel(onList ? "On Watchlist" : "Watchlist")
+            .accessibilityLabel(onList ? t("On Watchlist") : t("Watchlist"))
             .accessibilityIdentifier("vod.watchlist")
             Button { toggleWatched(m, now: !isWatched) } label: {
-                Label(isWatched ? "Watched" : "Mark watched", systemImage: isWatched ? "checkmark.circle.fill" : "checkmark.circle")
+                Label(isWatched ? t("Watched") : t("Mark watched"), systemImage: isWatched ? "checkmark.circle.fill" : "checkmark.circle")
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("vod.watched")
             if resume && !isWatched {
                 // Part-way through: forget the resume point (it leaves Continue Watching).
-                Button { toggleWatched(m, now: false) } label: { Label("Mark unwatched", systemImage: "circle") }
+                Button { toggleWatched(m, now: false) } label: { Label(t("Mark unwatched"), systemImage: "circle") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("vod.unwatched")
             }
@@ -795,11 +798,13 @@ struct VodMovieView: View {
 
     @ViewBuilder private func credits(_ m: VodMovieDetail) -> some View {
         if let d = m.info.director, !d.isEmpty {
-            (Text("Directed by ").foregroundStyle(.secondary) + Text(d).fontWeight(.medium)).font(.callout)
+            let directed = t("Directed by {name}").components(separatedBy: "{name}")
+            (Text(directed[0]).foregroundStyle(.secondary) + Text(d).fontWeight(.medium)
+                + Text(directed.dropFirst().joined()).foregroundStyle(.secondary)).font(.callout)
         }
         if !m.info.cast.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Cast").font(.title3.bold())
+                Text(t("Cast")).font(.title3.bold())
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: isTV ? 320 : 150), alignment: .topLeading)], alignment: .leading, spacing: 10) {
                     ForEach(Array(m.info.cast.enumerated()), id: \.offset) { _, c in
                         VStack(alignment: .leading, spacing: 2) {
@@ -863,7 +868,7 @@ extension Color {
 
 /// "In your library", next to the title on a film's or show's page.
 struct VodInLibraryBadge: View {
-    static let text = "In your library"
+    static var text: String { t("In your library") }
 
     var body: some View {
         Label(Self.text, systemImage: "checkmark.circle.fill")
@@ -1021,7 +1026,7 @@ struct VodPlayerView: View {
         HStack(spacing: 12) {
             if !PlayerChrome.systemClose {
                 Button { close() } label: { PlayerBubble(systemImage: "xmark") }
-                    .accessibilityLabel("Close player")
+                    .accessibilityLabel(t("Close player"))
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(current.title).font(.headline).lineLimit(1)
@@ -1063,7 +1068,7 @@ struct VodPlayerView: View {
             session = s.id
             // A source's file converted as it plays can take a while to be ready.
             guard try await app.vodStreamReady(s.url) else {
-                throw MarqueeError(current.isEpisode ? "The episode took too long to start." : "The movie took too long to start.")
+                throw MarqueeError(current.isEpisode ? t("The episode took too long to start.") : t("The movie took too long to start."))
             }
             if Task.isCancelled || closing { return }
             let item = AVPlayerItem(url: s.url)
@@ -1082,8 +1087,8 @@ struct VodPlayerView: View {
             if from > 0 { await seek() }
             for _ in 0..<600 where item.status == .unknown && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
             if Task.isCancelled || closing { return }
-            if item.status == .failed { throw MarqueeError(item.error?.localizedDescription ?? "This couldn't be played") }
-            if item.status != .readyToPlay { throw MarqueeError(current.isEpisode ? "The episode took too long to start." : "The movie took too long to start.") }
+            if item.status == .failed { throw MarqueeError(item.error?.localizedDescription ?? t("This couldn't be played")) }
+            if item.status != .readyToPlay { throw MarqueeError(current.isEpisode ? t("The episode took too long to start.") : t("The movie took too long to start.")) }
             // The first seek didn't take (asked before the stream was ready): again, now.
             if from > 0 && !settled { await seek() }
             player.play()
@@ -1126,7 +1131,7 @@ struct VodPlayerView: View {
             Task { @MainActor in ended() }
         }
         let failed = NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { _ in
-            Task { @MainActor in error = current.isEpisode ? "The episode stopped playing." : "The movie stopped playing." }
+            Task { @MainActor in error = current.isEpisode ? t("The episode stopped playing.") : t("The movie stopped playing.") }
         }
         observers = [end, failed]
         rateWatch = player.observe(\.timeControlStatus, options: [.new]) { p, _ in
@@ -1329,8 +1334,8 @@ struct VodRatingStars: View {
     var body: some View {
         let current = local ?? rating
         HStack(spacing: 10) {
-            Text("Your rating").font(.callout).foregroundStyle(.secondary)
-            StarPicker(current: current, labelPrefix: "Rate ") { next in
+            Text(t("Your rating")).font(.callout).foregroundStyle(.secondary)
+            StarPicker(current: current, rateLabels: true) { next in
                 local = .some(next)
                 Task {
                     do { try await app.rateVod(id, series: series, next) } catch { local = .some(current) }

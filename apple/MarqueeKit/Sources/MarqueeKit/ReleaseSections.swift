@@ -10,9 +10,9 @@ public struct ReleaseSection: Sendable {
 
 public func releaseSections(_ items: [Item]) -> [ReleaseSection] {
     let order: [(String, Set<String>)] = [
-        ("Albums", ["album", ""]), ("Singles & EPs", ["ep", "single"]), ("Live Albums", ["live"]),
-        ("Compilations", ["compilation"]), ("Soundtracks", ["soundtrack"]), ("Remixes", ["remix"]),
-        ("Demos", ["demo"]), ("Other", ["other"]),
+        (t("Albums"), ["album", ""]), (t("Singles & EPs"), ["ep", "single"]), (t("Live Albums"), ["live"]),
+        (t("Compilations"), ["compilation"]), (t("Soundtracks"), ["soundtrack"]), (t("Remixes"), ["remix"]),
+        (t("Demos"), ["demo"]), (t("Other"), ["other"]),
     ]
     return order.compactMap { title, types in
         let list = items.filter { types.contains($0.releaseType?.rawValue ?? "") }

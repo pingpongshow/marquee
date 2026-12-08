@@ -22,25 +22,27 @@ struct MusicMatchSheet: View {
         NavigationStack {
             List {
                 Section {
-                    TextField(isAlbum ? "Album title" : "Artist name", text: $query)
+                    TextField(isAlbum ? t("Album title") : t("Artist name"), text: $query)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .submitLabel(.search).onSubmit { Task { await search() } }
                         .accessibilityIdentifier("musicMatch.query")
                     if isAlbum {
-                        TextField("Artist", text: $artist)
+                        TextField(t("Artist"), text: $artist)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .submitLabel(.search).onSubmit { Task { await search() } }
                             .accessibilityIdentifier("musicMatch.artist")
                     }
-                    Button("Search") { Task { await search() } }.disabled(busy)
+                    Button(t("Search")) { Task { await search() } }.disabled(busy)
                 } footer: {
-                    Text("Choose the MusicBrainz \(isAlbum ? "album" : "artist"). Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.")
+                    Text(isAlbum
+                         ? t("Choose the MusicBrainz album. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.")
+                         : t("Choose the MusicBrainz artist. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too."))
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 if let results {
-                    Section("Matches") {
+                    Section(t("Matches")) {
                         if results.isEmpty {
-                            Text("No matches. Try a different spelling\(isAlbum ? " or clear the artist" : "").").foregroundStyle(.secondary)
+                            Text(isAlbum ? t("No matches. Try a different spelling or clear the artist.") : t("No matches. Try a different spelling.")).foregroundStyle(.secondary)
                         }
                         ForEach(results, id: \.mbid) { c in
                             Button { confirming = c } label: { row(c) }
@@ -52,15 +54,15 @@ struct MusicMatchSheet: View {
                     ProgressView()
                 }
             }
-            .navigationTitle("Fix Match")
+            .navigationTitle(t("Fix Match"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             .overlay { if busy && results != nil { ProgressView().controlSize(.large) } }
-            .confirmationDialog("Match to \(confirming?.name ?? "")?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { c in
-                Button("Use This Match") { apply(c) }
-                Button("Cancel", role: .cancel) {}
+            .confirmationDialog(t("Match to {name}?", ["name": confirming?.name ?? ""]), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { c in
+                Button(t("Use This Match")) { apply(c) }
+                Button(t("Cancel"), role: .cancel) {}
             } message: { c in
-                Text(details(c).isEmpty ? "Its details are looked up again from MusicBrainz." : details(c))
+                Text(details(c).isEmpty ? t("Its details are looked up again from MusicBrainz.") : details(c))
             }
             .task {
                 query = item.title
@@ -76,7 +78,7 @@ struct MusicMatchSheet: View {
                 Text(c.name).foregroundStyle(.primary)
                 if let d = c.disambiguation, !d.isEmpty { Text("(\(d))").foregroundStyle(.secondary) }
                 if c.current == true {
-                    Label("Current", systemImage: "checkmark").font(.caption.bold()).foregroundStyle(Color.marqueeGold)
+                    Label(t("Current"), systemImage: "checkmark").font(.caption.bold()).foregroundStyle(Color.marqueeGold)
                 }
             }
             let info = details(c)
@@ -90,7 +92,7 @@ struct MusicMatchSheet: View {
             if let a = c.artist { parts.append(a) }
             if let t = c._type { parts.append(Self.typeLabel(t)) }
             if let y = c.year { parts.append(String(y)) }
-            if let n = c.trackCount, n > 0 { parts.append(n == 1 ? "1 track" : "\(n) tracks") }
+            if let n = c.trackCount, n > 0 { parts.append(tn("{count} track", "{count} tracks", n)) }
         } else {
             if let t = c._type { parts.append(Self.typeLabel(t)) }
             if let country = c.country { parts.append(country) }
@@ -99,8 +101,15 @@ struct MusicMatchSheet: View {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    static func typeLabel(_ t: String) -> String {
-        t == "ep" ? "EP" : t.prefix(1).uppercased() + t.dropFirst()
+    static func typeLabel(_ type: String) -> String {
+        switch type.lowercased() {
+        case "ep": "EP"
+        case "album": t("Album")
+        case "single": t("Single")
+        case "person": t("Person")
+        case "group": t("Group")
+        default: type.prefix(1).uppercased() + type.dropFirst()
+        }
     }
 
     private func search() async {
@@ -151,20 +160,20 @@ struct MoveTrackSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again.")
+                    Text(t("The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again."))
                         .font(.footnote).foregroundStyle(.secondary)
                     if moved {
-                        Button { undo() } label: { Label("Use the File's Tags", systemImage: "arrow.uturn.backward") }
+                        Button { undo() } label: { Label(t("Use the File's Tags"), systemImage: "arrow.uturn.backward") }
                             .disabled(busy)
                             .accessibilityIdentifier("moveTrack.useTags")
                     }
                 } footer: {
-                    if moved { Text("This track was moved by hand.") }
+                    if moved { Text(t("This track was moved by hand.")) }
                 }
                 Section {
-                    Picker("Move to", selection: $mode) {
-                        Text("Album in Library").tag(Mode.existing)
-                        Text("New Album").tag(Mode.new)
+                    Picker(t("Move to"), selection: $mode) {
+                        Text(t("Album in Library")).tag(Mode.existing)
+                        Text(t("New Album")).tag(Mode.new)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("moveTrack.mode")
@@ -172,9 +181,9 @@ struct MoveTrackSheet: View {
                 if let error { Text(error).foregroundStyle(.red) }
                 if mode == .existing { existing } else { newAlbum }
             }
-            .navigationTitle("Move “\(track.title)”")
+            .navigationTitle(t("Move “{title}”", ["title": track.title]))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             .overlay { if busy { ProgressView().controlSize(.large) } }
             .task {
                 query = track.parentTitle ?? ""
@@ -188,15 +197,15 @@ struct MoveTrackSheet: View {
 
     @ViewBuilder private var existing: some View {
         Section {
-            TextField("Search albums", text: $query)
+            TextField(t("Search albums"), text: $query)
                 .autocorrectionDisabled()
                 .submitLabel(.search).onSubmit { Task { await search() } }
                 .accessibilityIdentifier("moveTrack.query")
-            Button("Search") { Task { await search() } }.disabled(busy || query.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button(t("Search")) { Task { await search() } }.disabled(busy || query.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         if let albums {
-            Section("Albums") {
-                if albums.isEmpty { Text("No albums found. Try another title, or make a new album.").foregroundStyle(.secondary) }
+            Section(t("Albums")) {
+                if albums.isEmpty { Text(t("No albums found. Try another title, or make a new album.")).foregroundStyle(.secondary) }
                 ForEach(albums, id: \.id) { a in
                     Button { place { try await app.moveTrack(track.id, toAlbum: a.id) } } label: {
                         HStack(spacing: 12) {
@@ -205,7 +214,7 @@ struct MoveTrackSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(a.title).foregroundStyle(.primary).lineLimit(1)
-                                    if a.id == track.parentId { Text("Current").font(.caption.bold()).foregroundStyle(.secondary) }
+                                    if a.id == track.parentId { Text(t("Current")).font(.caption.bold()).foregroundStyle(.secondary) }
                                 }
                                 let sub = [a.artistCredit ?? a.parentTitle, a.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
                                 if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
@@ -221,17 +230,17 @@ struct MoveTrackSheet: View {
 
     @ViewBuilder private var newAlbum: some View {
         Section {
-            TextField("Album artist", text: $albumArtist).autocorrectionDisabled()
+            TextField(t("Album artist"), text: $albumArtist).autocorrectionDisabled()
                 .accessibilityIdentifier("moveTrack.albumArtist")
-            TextField("Album title", text: $albumTitle).autocorrectionDisabled()
+            TextField(t("Album title"), text: $albumTitle).autocorrectionDisabled()
                 .accessibilityIdentifier("moveTrack.albumTitle")
         } footer: {
-            Text("An album with this artist and title is used if there is one; otherwise it's created.")
+            Text(t("An album with this artist and title is used if there is one; otherwise it's created."))
         }
         Section {
             let artist = albumArtist.trimmingCharacters(in: .whitespaces)
             let title = albumTitle.trimmingCharacters(in: .whitespaces)
-            Button("Move") { place { try await app.moveTrack(track.id, albumArtist: artist, album: title) } }
+            Button(t("Move")) { place { try await app.moveTrack(track.id, albumArtist: artist, album: title) } }
                 .disabled(busy || artist.isEmpty || title.isEmpty)
                 .accessibilityIdentifier("moveTrack.move")
         }

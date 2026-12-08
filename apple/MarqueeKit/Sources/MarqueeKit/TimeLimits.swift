@@ -14,7 +14,7 @@ public struct TimeLimitReached: LocalizedError, Equatable, Sendable {
         self.reason = r.isEmpty ? Self.defaultReason : r
     }
     public var errorDescription: String? { reason }
-    public static let defaultReason = "Time's up for today."
+    public static var defaultReason: String { t("Time's up for today.") }
     public static let code = "time_limit"
 
     /// From a documented error body (a 403's): nil unless it's a time limit.
@@ -114,11 +114,12 @@ public final class TimeLimits {
         guard let s = status, s.limited else { return nil }
         if !s.allowedNow { return TimeLimitReached(reason: s.reason).reason }
         guard let left = s.minutesLeft else {
-            if let from = s.allowedFrom, let until = s.allowedUntil { return "Viewing hours \(from)–\(until)" }
+            if let from = s.allowedFrom, let until = s.allowedUntil { return t("Viewing hours {from}–{until}", ["from": from, "until": until]) }
             return nil
         }
         let m = max(0, left)
-        if m < 60 { return "\(m) min left today" }
-        return m % 60 == 0 ? "\(m / 60) hr left today" : "\(m / 60) hr \(m % 60) min left today"
+        let time = m < 60 ? t("{minutes} min", ["minutes": m])
+            : m % 60 == 0 ? t("{hours} hr", ["hours": m / 60]) : t("{hours} hr {minutes} min", ["hours": m / 60, "minutes": m % 60])
+        return t("{time} left today", ["time": time])
     }
 }

@@ -11,7 +11,7 @@ import SwiftUI
 private let followLimits: [Double] = [0, 5, 10, 20, 50, 100, 200]
 
 private func limitLabel(_ gb: Double) -> String {
-    gb == 0 ? "No limit" : "\(gb.formatted(.number.precision(.fractionLength(0...1)))) GB"
+    gb == 0 ? t("No limit") : "\(gb.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale()))) GB"
 }
 
 /// The Follow button on a show's page, or its follow's state (episodes, size, status) with
@@ -41,7 +41,7 @@ struct VodFollowControl: View {
             if let follow {
                 state(follow)
             } else if available {
-                Button { editing = true } label: { Label("Follow", systemImage: "plus.circle") }
+                Button { editing = true } label: { Label(t("Follow"), systemImage: "plus.circle") }
                     .buttonStyle(.bordered)
                     .disabled(busy)
                     .accessibilityIdentifier("vod.show.follow")
@@ -62,12 +62,12 @@ struct VodFollowControl: View {
     private func state(_ f: VodFollow) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Label("Following", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.marqueeGold)
+                Label(t("Following"), systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.marqueeGold)
                 Menu {
-                    Button("Change", systemImage: "slider.horizontal.3") { editing = true }
-                    Button("Unfollow", systemImage: "minus.circle", role: .destructive) { unfollow() }
+                    Button(t("Change"), systemImage: "slider.horizontal.3") { editing = true }
+                    Button(t("Unfollow"), systemImage: "minus.circle", role: .destructive) { unfollow() }
                 } label: {
-                    Label("Options", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                    Label(t("Options"), systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                 }
                 .disabled(busy)
                 .accessibilityIdentifier("vod.show.followOptions")
@@ -124,35 +124,35 @@ struct VodFollowSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Size limit", selection: $maxGB) {
+                    Picker(t("Size limit"), selection: $maxGB) {
                         ForEach(limits, id: \.self) { gb in Text(limitLabel(gb)).tag(gb) }
                     }
                     .accessibilityIdentifier("vod.follow.limit")
                     if existing == nil {
-                        Toggle("Also save the episodes already there", isOn: $includeExisting)
+                        Toggle(t("Also save the episodes already there"), isOn: $includeExisting)
                             .accessibilityIdentifier("vod.follow.existing")
                     }
                     if existing == nil, let folders = show.info.saveDestinations, !folders.isEmpty {
-                        Picker("Save to", selection: $destination) {
-                            Text("Shows folder").tag("")
+                        Picker(t("Save to"), selection: $destination) {
+                            Text(t("Shows folder")).tag("")
                             ForEach(folders, id: \.id) { d in Text(d.name).tag(d.name) }
                         }
                     }
                 } footer: {
-                    Text("New episodes are saved to the library as they appear. They count towards your recording space; once this show's saved episodes reach the size limit, new ones wait.")
+                    Text(t("New episodes are saved to the library as they appear. They count towards your recording space; once this show's saved episodes reach the size limit, new ones wait."))
                 }
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle(existing == nil ? "Follow \(show.title)" : show.title)
+            .navigationTitle(existing == nil ? t("Follow {title}", ["title": show.title]) : show.title)
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Follow" : "Save") { save() }
+                    Button(existing == nil ? t("Follow") : t("Save")) { save() }
                         .disabled(saving)
                         .accessibilityIdentifier("vod.follow.save")
                 }
@@ -202,22 +202,22 @@ struct VodFollowingView: View {
         List {
             if let error { ErrorBanner(message: error) }
             if loaded && follows.isEmpty && error == nil {
-                ContentUnavailableView("Not following any shows", systemImage: "play.tv",
-                                       description: Text("Follow a show from its page and its new episodes are saved to the library."))
+                ContentUnavailableView(t("Not following any shows"), systemImage: "play.tv",
+                                       description: Text(t("Follow a show from its page and its new episodes are saved to the library.")))
             }
             ForEach(follows, id: \.seriesId) { f in
                 NavigationLink(value: Route.vodSeries(f.seriesId)) { row(f) }
                     .contextMenu {
-                        Button("Unfollow", systemImage: "minus.circle", role: .destructive) { unfollow(f) }
+                        Button(t("Unfollow"), systemImage: "minus.circle", role: .destructive) { unfollow(f) }
                     }
                     #if !os(tvOS)
                     .swipeActions {
-                        Button("Unfollow", role: .destructive) { unfollow(f) }
+                        Button(t("Unfollow"), role: .destructive) { unfollow(f) }
                     }
                     #endif
             }
         }
-        .navigationTitle("Following")
+        .navigationTitle(t("Following"))
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("vod.following")
@@ -267,7 +267,7 @@ struct VodFollowingLink: View {
         Group {
             if count > 0 {
                 NavigationLink(value: Route.vodFollowing) {
-                    Label("Following (\(count))", systemImage: "checkmark.circle")
+                    Label(t("Following ({count})", ["count": count]), systemImage: "checkmark.circle")
                 }
                 #if !os(tvOS)
                 .buttonStyle(.bordered)

@@ -86,7 +86,7 @@ final class CastController: NSObject {
     @discardableResult
     func load(itemID: Int64, at seconds: Double, title: String, subtitle: String?, artwork: URL?, music: Bool,
               fileID: Int64? = nil, audio: Int64? = nil, subtitleStream: Int64? = nil, context: String? = nil) async -> String? {
-        guard let app, remote != nil else { return "Not connected to a Cast device" }
+        guard let app, remote != nil else { return t("Not connected to a Cast device") }
         loadGeneration += 1
         let generation = loadGeneration
         let s: PlaybackSession
@@ -102,11 +102,11 @@ final class CastController: NSObject {
         }
         guard let remote else {
             app.stopCastSession(s.id)
-            return "Not connected to a Cast device"
+            return t("Not connected to a Cast device")
         }
         guard let url = app.castURL(s.url) else {
             app.stopCastSession(s.id)
-            return "No server address"
+            return t("No server address")
         }
         let meta = GCKMediaMetadata(metadataType: music ? .musicTrack : .movie)
         meta.setString(title, forKey: kGCKMetadataKeyTitle)
@@ -124,7 +124,7 @@ final class CastController: NSObject {
         var active: [NSNumber] = []
         if let sub = s.subtitleUrl, s.subtitleFormat == .vtt, let subURL = app.castURL(sub),
            let track = GCKMediaTrack(identifier: 1, contentIdentifier: subURL.absoluteString, contentType: "text/vtt", type: .text,
-                                     textSubtype: .subtitles, name: "Subtitles", languageCode: nil, customData: nil) {
+                                     textSubtype: .subtitles, name: t("Subtitles"), languageCode: nil, customData: nil) {
             info.mediaTracks = [track]
             active = [1]
         }
@@ -220,7 +220,7 @@ extension CastController: RemotePlayback {
                   castingMusic else { return }
             // Couldn't cast: say why and carry on here.
             castingMusic = false
-            music?.showError("Couldn't cast: \(err)")
+            music?.showError(t("Couldn't cast: {error}", ["error": err]))
             music?.remote = nil
         }
     }

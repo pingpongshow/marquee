@@ -222,9 +222,9 @@ struct MacVideoTopButtons: View {
         MacOutputButton(scope: .video)
             .modifier(PlayerBubbleBackground())
         Button { NSApp.keyWindow?.toggleFullScreen(nil) } label: { PlayerBubble(systemImage: "arrow.up.left.and.arrow.down.right") }
-            .accessibilityLabel("Full Screen")
+            .accessibilityLabel(t("Full Screen"))
         Button { MacWindows.shared.switchToMini() } label: { PlayerBubble(systemImage: "pip.enter") }
-            .accessibilityLabel("Switch to Mini Player")
+            .accessibilityLabel(t("Switch to Mini Player"))
             .accessibilityIdentifier("video.mini")
     }
 }
@@ -242,15 +242,15 @@ struct MacTracksMenu: View {
         if playback.offlineTitle == nil, audio.count > 1 || !subs.isEmpty {
             Menu {
                 if !subs.isEmpty {
-                    Section("Subtitles") {
-                        Button("Off") { Task { await playback.change(subtitle: -1) } }
+                    Section(t("Subtitles")) {
+                        Button(t("Off")) { Task { await playback.change(subtitle: -1) } }
                         ForEach(subs, id: \.id) { s in
                             Button(trackTitle(s)) { Task { await playback.change(subtitle: s.id) } }
                         }
                     }
                 }
                 if audio.count > 1 {
-                    Section("Audio") {
+                    Section(t("Audio")) {
                         ForEach(audio, id: \.id) { s in
                             Toggle(trackTitle(s), isOn: Binding(get: { s.id == playback.session?.audioStreamId },
                                                                 set: { _ in Task { await playback.change(audio: s.id) } }))
@@ -264,7 +264,7 @@ struct MacTracksMenu: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
-            .accessibilityLabel("Subtitles and Audio")
+            .accessibilityLabel(t("Subtitles and Audio"))
             .accessibilityIdentifier("video.tracks")
         }
     }
@@ -293,7 +293,7 @@ struct MacMiniVideo: View {
                         Image(systemName: "arrow.up.left.and.arrow.down.right").modifier(MiniVideoBubble())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Back to Full Window")
+                    .accessibilityLabel(t("Back to Full Window"))
                     .accessibilityIdentifier("miniVideo.expand")
                 }
                 .foregroundStyle(.white)

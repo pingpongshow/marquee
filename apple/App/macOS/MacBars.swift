@@ -23,7 +23,7 @@ struct MacScrubber: View {
             .controlSize(.mini)
             .tint(Color.marqueeGold)
             .disabled(music.current == nil)
-            .accessibilityLabel("Position")
+            .accessibilityLabel(t("Position"))
             .accessibilityIdentifier("bar.scrubber")
             Text(formatTime(seconds: music.duration)).frame(minWidth: compact ? 34 : 40, alignment: .leading)
         }
@@ -67,12 +67,12 @@ struct MacTransport: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            MacBarButton(systemImage: "backward.fill", label: "Previous", identifier: "bar.previous", size: 13) { music.previous() }
+            MacBarButton(systemImage: "backward.fill", label: t("Previous"), identifier: "bar.previous", size: 13) { music.previous() }
                 .disabled(music.current == nil)
-            MacBarButton(systemImage: music.playing ? "pause.fill" : "play.fill", label: music.playing ? "Pause" : "Play",
+            MacBarButton(systemImage: music.playing ? "pause.fill" : "play.fill", label: music.playing ? t("Pause") : t("Play"),
                          identifier: "bar.playPause", size: large ? 20 : 16) { music.toggle() }
                 .disabled(music.current == nil)
-            MacBarButton(systemImage: "forward.fill", label: "Next", identifier: "bar.next", size: 13) { music.next() }
+            MacBarButton(systemImage: "forward.fill", label: t("Next"), identifier: "bar.next", size: 13) { music.next() }
                 .disabled(music.current == nil)
         }
     }
@@ -86,12 +86,12 @@ struct MacQueueList: View {
     var body: some View {
         List {
             if let current = music.current {
-                Section("Now Playing") { row(current, current: true) }
+                Section(t("Now Playing")) { row(current, current: true) }
             }
-            Section("Up Next") {
+            Section(t("Up Next")) {
                 let upcoming = Array(music.queue.upcoming)
                 if upcoming.isEmpty {
-                    Text("Nothing else is queued.").foregroundStyle(.secondary)
+                    Text(t("Nothing else is queued.")).foregroundStyle(.secondary)
                 }
                 ForEach(upcoming) { row($0, current: false) }
                     .onMove { from, to in
@@ -120,16 +120,16 @@ struct MacQueueList: View {
             if !current {
                 Button { music.remove(e.id) } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(.secondary) }
                     .buttonStyle(.plain)
-                    .help("Remove from Up Next")
-                    .accessibilityLabel("Remove \(e.item.title) from Up Next")
+                    .help(t("Remove from Up Next"))
+                    .accessibilityLabel(t("Remove {title} from Up Next", ["title": e.item.title]))
             }
         }
         .contextMenu {
-            if !current { Button("Play Now") { music.jump(e.id) } }
+            if !current { Button(t("Play Now")) { music.jump(e.id) } }
             ItemMenuItems(item: e.item)
             if !current {
                 Divider()
-                Button("Remove from Queue", role: .destructive) { music.remove(e.id) }
+                Button(t("Remove from Queue"), role: .destructive) { music.remove(e.id) }
             }
         }
     }
@@ -148,20 +148,20 @@ struct MacSongActions: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            if let t = music.current?.item {
+            if let track = music.current?.item {
                 if !app.offlineUI {
-                    MacBarButton(systemImage: "plus", label: "Add to Playlist", identifier: "bar.addToPlaylist") { adding = t }
+                    MacBarButton(systemImage: "plus", label: t("Add to Playlist"), identifier: "bar.addToPlaylist") { adding = track }
                         .popover(item: $adding, arrowEdge: .top) { song in
                             AddToPlaylistSheet(item: song).macEnvironment().frame(width: 360, height: 420).preferredColorScheme(.dark)
                         }
-                    MacBarButton(systemImage: "music.note", label: "Track Radio", identifier: "bar.trackRadio") {
-                        music.startRadio(itemID: t.id, app: app)
+                    MacBarButton(systemImage: "music.note", label: t("Track Radio"), identifier: "bar.trackRadio") {
+                        music.startRadio(itemID: track.id, app: app)
                     }
                 }
-                RowFavorite(item: t, size: 15, target: 28, identifier: "bar.favorite")
+                RowFavorite(item: track, size: 15, target: 28, identifier: "bar.favorite")
                 // Its own identity per track, so a menu left open as the track changes can't rate the next one.
-                RowRating(item: t, compact: true).id(t.id)
-                MacBarButton(systemImage: "list.bullet", label: "Up Next", identifier: "bar.queue", isOn: showingQueue) { showingQueue.toggle() }
+                RowRating(item: track, compact: true).id(track.id)
+                MacBarButton(systemImage: "list.bullet", label: t("Up Next"), identifier: "bar.queue", isOn: showingQueue) { showingQueue.toggle() }
                     .popover(isPresented: $showingQueue, arrowEdge: .top) {
                         MacQueueList().macEnvironment().frame(width: 360, height: 460).preferredColorScheme(.dark)
                     }
@@ -169,7 +169,7 @@ struct MacSongActions: View {
             MacOutputButton(scope: .music)
             if music.current != nil {
                 // Stops the music and empties the bar ("Not Playing") until something is played again.
-                MacBarButton(systemImage: "xmark", label: "Stop and Clear", identifier: "bar.close") { music.close() }
+                MacBarButton(systemImage: "xmark", label: t("Stop and Clear"), identifier: "bar.close") { music.close() }
             }
         }
     }
@@ -192,7 +192,7 @@ struct MacNowPlayingBar: View {
             .frame(maxWidth: .infinity)
             HStack(spacing: 2) {
                 MacSongActions()
-                MacBarButton(systemImage: "rectangle.compress.vertical", label: "Switch to Mini Player", identifier: "bar.mini") {
+                MacBarButton(systemImage: "rectangle.compress.vertical", label: t("Switch to Mini Player"), identifier: "bar.mini") {
                     MacWindows.shared.switchToMini()
                 }
             }
@@ -208,16 +208,16 @@ struct MacNowPlayingBar: View {
 
     private var info: some View {
         Group {
-            if let t = music.current?.item {
-                Button { openNowPlaying() } label: { MacTrackInfo(item: t, artSize: 46) }
+            if let track = music.current?.item {
+                Button { openNowPlaying() } label: { MacTrackInfo(item: track, artSize: 46) }
                     .buttonStyle(.plain)
-                    .help("Show Now Playing")
+                    .help(t("Show Now Playing"))
                     .accessibilityIdentifier("bar.openNowPlaying")
             } else {
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.2)).frame(width: 46, height: 46)
                         .overlay { Image(systemName: "music.note").foregroundStyle(.secondary) }
-                    Text("Not Playing").foregroundStyle(.secondary)
+                    Text(t("Not Playing")).foregroundStyle(.secondary)
                 }
                 .accessibilityIdentifier("bar.idle")
             }
@@ -242,7 +242,7 @@ struct MacTrackInfo: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .accessibilityIdentifier("bar.subtitle")
                 if let room = playback.sonos.activeRoomName {
-                    Label("Playing on \(room)", systemImage: "hifispeaker.fill")
+                    Label(t("Playing on {room}", ["room": room]), systemImage: "hifispeaker.fill")
                         .font(.caption2.weight(.semibold)).foregroundStyle(Color.marqueeGold).lineLimit(1)
                         .accessibilityIdentifier("bar.room")
                 } else if let note = playback.sonos.notice ?? music.error {
@@ -265,16 +265,16 @@ struct MacMiniBar: View {
         VStack(spacing: 2) {
             HStack(spacing: 12) {
                 Group {
-                    if let t = music.current?.item {
-                        MacTrackInfo(item: t, artSize: 42)
+                    if let track = music.current?.item {
+                        MacTrackInfo(item: track, artSize: 42)
                     } else {
-                        Text("Not Playing").foregroundStyle(.secondary)
+                        Text(t("Not Playing")).foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 MacTransport(large: false).fixedSize()
                 MacSongActions().fixedSize()
-                MacBarButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Back to Full Window", identifier: "mini.expand") {
+                MacBarButton(systemImage: "arrow.up.left.and.arrow.down.right", label: t("Back to Full Window"), identifier: "mini.expand") {
                     MacWindows.shared.switchToFull()
                 }
             }

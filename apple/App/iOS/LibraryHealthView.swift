@@ -23,7 +23,7 @@ struct LibraryHealthView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Library Health")
+        .navigationTitle(t("Library Health"))
         .task { await load() }
         .refreshable { await load() }
     }
@@ -34,12 +34,12 @@ struct LibraryHealthView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(c.title).font(.headline)
                 Text(c.description).font(.caption).foregroundStyle(.secondary)
-                if c.available == false { Text("Unavailable").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                if let n = c.repairing, n > 0 { Text("Repairing \(n.formatted())…").font(.caption.weight(.semibold)).foregroundStyle(.orange) }
+                if c.available == false { Text(t("Unavailable")).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+                if let n = c.repairing, n > 0 { Text(t("Repairing {count}…", ["count": n])).font(.caption.weight(.semibold)).foregroundStyle(.orange) }
             }
             Spacer()
             if c.available != false {
-                Text(c.count.formatted()).font(.callout.monospacedDigit().weight(.semibold))
+                Text(c.count.formatted(.number.locale(appLocale()))).font(.callout.monospacedDigit().weight(.semibold))
                     .foregroundStyle(c.count == 0 ? Color.secondary : severityColor(c.severity))
             }
         }
@@ -91,21 +91,21 @@ struct HealthIssuesView: View {
             Section {
                 Text(check.description).font(.footnote).foregroundStyle(.secondary)
                 if check.repairable == true, total > 0 {
-                    Button("Repair All", systemImage: "wrench.and.screwdriver") { repair(nil) }
+                    Button(t("Repair All"), systemImage: "wrench.and.screwdriver") { repair(nil) }
                         .accessibilityIdentifier("repairAll")
                 }
                 if repairing > 0 {
-                    Text("\(repairing.formatted()) \(repairing == 1 ? "repair" : "repairs") waiting or running, two at a time.")
+                    Text(tn("{count} repair waiting or running, two at a time.", "{count} repairs waiting or running, two at a time.", repairing))
                         .font(.footnote).foregroundStyle(.orange)
                 }
             }
             if loaded && issues.isEmpty {
-                ContentUnavailableView("Nothing to fix", systemImage: "checkmark.seal", description: Text("This check found nothing."))
+                ContentUnavailableView(t("Nothing to fix"), systemImage: "checkmark.seal", description: Text(t("This check found nothing.")))
             }
             ForEach(Array(issues.enumerated()), id: \.element.item.id) { i, issue in
                 issueRow(issue)
                     .onAppear { if i >= issues.count - 10 { Task { await loadMore() } } }
-                    .swipeActions { Button("Ignore") { ignore(issue) }.tint(.gray) }
+                    .swipeActions { Button(t("Ignore")) { ignore(issue) }.tint(.gray) }
             }
             if loading { ProgressView() }
         }
@@ -135,15 +135,15 @@ struct HealthIssuesView: View {
                 Text(issue.detail).font(.callout).foregroundStyle(.secondary)
                 if let path = issue.path { Text(path).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(2) }
                 if let others = issue.related, !others.isEmpty {
-                    Text("Other copies: " + others.map { [$0.title, $0.year.map(String.init)].compactMap { $0 }.joined(separator: " ") }.joined(separator: ", "))
+                    Text(t("Other copies:") + " " + others.map { [$0.title, $0.year.map(String.init)].compactMap { $0 }.joined(separator: " ") }.joined(separator: ", "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let r = issue.repair { repairStatus(r) }
                 if check.id == .frameTiming, issue.repairable == false {
-                    Text("Only MP4 and MOV files can be repaired; this one is converted while playing.").font(.caption).foregroundStyle(.secondary)
+                    Text(t("Only MP4 and MOV files can be repaired; this one is converted while playing.")).font(.caption).foregroundStyle(.secondary)
                 }
                 if check.id == .duplicates, let files = issue.files, files.count > 1 {
-                    Button("Compare \(files.count) Files", systemImage: "rectangle.split.3x1") { comparing = issue }
+                    Button(tn("Compare {count} File", "Compare {count} Files", files.count), systemImage: "rectangle.split.3x1") { comparing = issue }
                         .buttonStyle(.borderless).font(.callout.weight(.semibold))
                         .accessibilityIdentifier("compare-\(it.id)")
                         .padding(.top, 2)
@@ -151,25 +151,25 @@ struct HealthIssuesView: View {
             }
             Spacer(minLength: 0)
             Menu {
-                Button("Open", systemImage: "arrow.up.right.square") { open = it.id }
-                Button("Refresh Metadata", systemImage: "arrow.clockwise") { refresh(it) }
+                Button(t("Open"), systemImage: "arrow.up.right.square") { open = it.id }
+                Button(t("Refresh Metadata"), systemImage: "arrow.clockwise") { refresh(it) }
                 if [.movie, .show].contains(it._type) {
-                    Button("Fix Match…", systemImage: "wand.and.stars") { matching = it }
+                    Button(t("Fix Match…"), systemImage: "wand.and.stars") { matching = it }
                 }
                 if check.id == .missingSubtitles {
-                    Button("Download with Bazarr…", systemImage: "captions.bubble") { bazarr = it }
+                    Button(t("Download with Bazarr…"), systemImage: "captions.bubble") { bazarr = it }
                 }
                 if issue.repairable == true, let file = issue.fileId, issue.repair == nil || issue.repair?.state == .failed {
-                    Button(issue.repair == nil ? "Repair" : "Try Again", systemImage: "wrench.and.screwdriver") { repair([file]) }
+                    Button(issue.repair == nil ? t("Repair") : t("Try Again"), systemImage: "wrench.and.screwdriver") { repair([file]) }
                 }
                 if let r = issue.repair, r.state != .running, let file = issue.fileId {
-                    Button(r.state == .failed ? "Dismiss" : "Cancel Repair", systemImage: "xmark") { cancelRepair(file) }
+                    Button(r.state == .failed ? t("Dismiss") : t("Cancel Repair"), systemImage: "xmark") { cancelRepair(file) }
                 }
-                Button("Ignore", systemImage: "eye.slash") { ignore(issue) }
+                Button(t("Ignore"), systemImage: "eye.slash") { ignore(issue) }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 36)
             }
-            .accessibilityLabel("Actions for \(it.title)")
+            .accessibilityLabel(t("Actions for {title}", ["title": it.title]))
         }
         .padding(.vertical, 2)
     }
@@ -177,9 +177,9 @@ struct HealthIssuesView: View {
     @ViewBuilder private var banner: some View {
         if let ignored {
             HStack {
-                Text("Ignored \(ignored.issue.item.title)").lineLimit(1)
+                Text(t("Ignored {title}", ["title": ignored.issue.item.title])).lineLimit(1)
                 Spacer()
-                Button("Undo") { undo() }.bold()
+                Button(t("Undo")) { undo() }.bold()
             }
             .padding()
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
@@ -192,12 +192,12 @@ struct HealthIssuesView: View {
     @ViewBuilder private func repairStatus(_ r: FileRepair) -> some View {
         switch r.state {
         case .failed:
-            Text("Repair failed: \(r.error ?? "unknown error")").font(.caption).foregroundStyle(.red)
+            Text(t("Repair failed: {error}", ["error": r.error ?? t("unknown error")])).font(.caption).foregroundStyle(.red)
         case .queued:
-            Text("Waiting to be repaired").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+            Text(t("Waiting to be repaired")).font(.caption.weight(.semibold)).foregroundStyle(.orange)
         case .running:
             HStack(spacing: 8) {
-                Text("Repairing… \(Int((r.progress * 100).rounded()))%").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                Text(t("Repairing… {percent}%", ["percent": Int((r.progress * 100).rounded())])).font(.caption.weight(.semibold)).foregroundStyle(.orange)
                 ProgressView(value: Double(r.progress)).tint(.orange).frame(maxWidth: 140)
             }
         }
@@ -208,7 +208,7 @@ struct HealthIssuesView: View {
             do {
                 let n = try await app.repairFrameTiming(files)
                 if files == nil {
-                    notice = n == 0 ? "Every file that can be repaired is already queued." : "\(n.formatted()) \(n == 1 ? "file" : "files") queued for repair."
+                    notice = n == 0 ? t("Every file that can be repaired is already queued.") : tn("{count} file queued for repair.", "{count} files queued for repair.", n)
                 }
                 error = nil
                 await refreshShown()
@@ -302,7 +302,7 @@ struct HealthIssuesView: View {
         Task {
             do {
                 try await app.refreshMetadata(it.id)
-                notice = "Refreshed \(it.title)."
+                notice = t("Refreshed {title}.", ["title": it.title])
                 error = nil
             } catch {
                 self.error = error.localizedDescription
@@ -328,19 +328,19 @@ struct FixMatchSheet: View {
         NavigationStack {
             List {
                 if !files.isEmpty {
-                    Section(files.count == 1 ? "File" : "Files") {
+                    Section(tn("File", "Files", files.count)) {
                         ForEach(files, id: \.path) { f in FilePathLabel(path: f.path, caption: f.version) }
                     }
                 }
                 Section {
-                    TextField("Title, or a TMDB or IMDb link or ID", text: $title).autocorrectionDisabled()
-                    TextField("Year", text: $year).keyboardType(.numberPad)
-                    Button("Search") { Task { await search() } }.disabled(busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    TextField(t("Title, or a TMDB or IMDb link or ID"), text: $title).autocorrectionDisabled()
+                    TextField(t("Year"), text: $year).keyboardType(.numberPad)
+                    Button(t("Search")) { Task { await search() } }.disabled(busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 if let results {
-                    Section("Matches") {
-                        if results.isEmpty { Text("No matches.").foregroundStyle(.secondary) }
+                    Section(t("Matches")) {
+                        if results.isEmpty { Text(t("No matches.")).foregroundStyle(.secondary) }
                         ForEach(results, id: \.id) { c in
                             Button { apply(c) } label: {
                                 HStack(alignment: .top, spacing: 12) {
@@ -349,7 +349,7 @@ struct FixMatchSheet: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text([c.title, c.year.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")).foregroundStyle(.primary)
                                         if let o = c.overview { Text(o).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
-                                        if c.current == true { Text("Current match").font(.caption.bold()).foregroundStyle(Color.marqueeGold) }
+                                        if c.current == true { Text(t("Current match")).font(.caption.bold()).foregroundStyle(Color.marqueeGold) }
                                     }
                                 }
                             }
@@ -360,9 +360,9 @@ struct FixMatchSheet: View {
                     ProgressView()
                 }
             }
-            .navigationTitle("Fix Match")
+            .navigationTitle(t("Fix Match"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             .task {
                 title = item.title
                 year = item.year.map(String.init) ?? ""
@@ -420,30 +420,30 @@ struct IntegrationsView: View {
             if let error { ErrorBanner(message: error) }
             #if !MARQUEE_APP_STORE
             Section {
-                TextField(text: $seerrURL) { Text(verbatim: "Address, e.g. http://192.168.1.20:5055") } // verbatim: a localized key showed the address as a blue link
+                TextField(text: $seerrURL) { Text(verbatim: t("Address, e.g. {example}", ["example": "http://192.168.1.20:5055"])) } // verbatim: a localized key showed the address as a blue link
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField(seerrKeySet ? "API key (set)" : "API key", text: $seerrKey)
+                SecureField(seerrKeySet ? t("API key (set)") : t("API key"), text: $seerrKey)
             } header: {
-                Text("Seerr (requests)")
+                Text(t("Seerr (requests)"))
             }
             #endif
             Section {
-                TextField(text: $bazarrURL) { Text(verbatim: "Address, e.g. http://192.168.1.20:6767") } // verbatim: a localized key showed the address as a blue link
+                TextField(text: $bazarrURL) { Text(verbatim: t("Address, e.g. {example}", ["example": "http://192.168.1.20:6767"])) } // verbatim: a localized key showed the address as a blue link
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("bazarrURL")
-                SecureField(bazarrKeySet ? "API key (set)" : "API key", text: $bazarrKey)
+                SecureField(bazarrKeySet ? t("API key (set)") : t("API key"), text: $bazarrKey)
                     .accessibilityIdentifier("bazarrKey")
             } header: {
-                Text("Bazarr (subtitles)")
+                Text(t("Bazarr (subtitles)"))
             } footer: {
-                Text("Bazarr's API key is in Bazarr under Settings → General. Leave a key empty to keep the one that's set. An empty address turns the integration off.")
+                Text(t("Bazarr's API key is in Bazarr under Settings → General. Leave a key empty to keep the one that's set. An empty address turns the integration off."))
             }
             Section {
-                Button("Save") { save() }.disabled(!loaded)
+                Button(t("Save")) { save() }.disabled(!loaded)
                 if let message { Text(message).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Integrations")
+        .navigationTitle(t("Integrations"))
         .task { await load() }
     }
 
@@ -469,7 +469,7 @@ struct IntegrationsView: View {
                 seerrKey = ""
                 bazarrKey = ""
                 await load()
-                message = "Saved."
+                message = t("Saved.")
                 error = nil
             } catch {
                 self.error = error.localizedDescription

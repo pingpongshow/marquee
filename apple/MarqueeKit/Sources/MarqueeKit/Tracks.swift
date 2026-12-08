@@ -6,14 +6,14 @@ public struct TrackSummary: Equatable, Sendable {
     public var audio: [String]
     public var subtitles: [String]
 
-    public init(streams: [Schemas.MediaStream], locale: Locale = .current) {
+    public init(streams: [Schemas.MediaStream], locale: Locale = appLocale()) {
         var audio: [String] = [], subs: [String] = []
         for s in streams {
             let label: String
             switch s.kind {
             case .audio: label = Self.audioLabel(s, locale: locale)
             case .subtitle:
-                let flags = [s.forced ? "Forced" : nil, s.hearingImpaired ? "SDH" : nil].compactMap { $0 }.joined(separator: ", ")
+                let flags = [s.forced ? t("Forced") : nil, s.hearingImpaired ? "SDH" : nil].compactMap { $0 }.joined(separator: ", ")
                 label = Self.language(s.language, locale) + (flags.isEmpty ? "" : " (\(flags))")
             default: continue
             }
@@ -25,7 +25,7 @@ public struct TrackSummary: Equatable, Sendable {
     }
 
     /// For a video's page: nil for anything without a video stream (music).
-    public init?(versions: [Schemas.MediaVersion], locale: Locale = .current) {
+    public init?(versions: [Schemas.MediaVersion], locale: Locale = appLocale()) {
         let streams = versions.flatMap { $0.files.first?.streams ?? [] }
         guard streams.contains(where: { $0.kind == .video }) else { return nil }
         self.init(streams: streams, locale: locale)
@@ -35,7 +35,7 @@ public struct TrackSummary: Equatable, Sendable {
     static func audioLabel(_ s: Schemas.MediaStream, locale: Locale) -> String {
         var format = codecName(s.codec, s.profile)
         if let ch = s.channels, ch > 0 {
-            format += " " + (ch == 1 ? "Mono" : ch == 2 ? "Stereo" : ch >= 6 ? "\(ch - 1).1" : "\(ch).0")
+            format += " " + (ch == 1 ? t("Mono") : ch == 2 ? t("Stereo") : ch >= 6 ? "\(ch - 1).1" : "\(ch).0")
         }
         var parts = [language(s.language, locale), format]
         // Track titles worth showing say what the track is, not the release group or its format again.
@@ -59,7 +59,8 @@ public struct TrackSummary: Equatable, Sendable {
     }
 
     static func language(_ code: String?, _ locale: Locale) -> String {
-        guard let code, !code.isEmpty, code != "und" else { return "Unknown" }
-        return locale.localizedString(forLanguageCode: code) ?? code.uppercased()
+        guard let code, !code.isEmpty, code != "und" else { return t("Unknown") }
+        guard let name = locale.localizedString(forLanguageCode: code) else { return code.uppercased() }
+        return name.prefix(1).uppercased(with: locale) + name.dropFirst()
     }
 }

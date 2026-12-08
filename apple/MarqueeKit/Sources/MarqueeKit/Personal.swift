@@ -12,7 +12,7 @@ public typealias CinemaSettings = Components.Schemas.CinemaSettings
 public extension AppSession {
     private var personalAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -31,8 +31,8 @@ public extension AppSession {
         let body = rows.map { HomeLayoutRow(id: $0.id, hidden: $0.hidden ?? false) }
         switch try await personalAPI.setHomeLayout(body: .json(.init(rows: body))) {
         case .ok(let ok): return try ok.body.json.rows
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save Home.")
-        default: throw MarqueeError("Couldn't save Home.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save Home."))
+        default: throw MarqueeError(t("Couldn't save Home."))
         }
     }
 
@@ -74,6 +74,17 @@ public extension AppSession {
         try await updatePreferences { $0.cinemaTrailers = on }
     }
 
+    // MARK: - Language (USER-24)
+
+    /// The person's interface language, or "" for the device's.
+    var languagePreference: String { me?.preferences.language ?? "" }
+
+    /// Sets the language of every Marquee app the person signs in to; the server makes it
+    /// their audio and subtitle language too.
+    func setLanguage(_ tag: String) async throws {
+        try await updatePreferences { $0.language = tag }
+    }
+
     // MARK: - Night mode
 
     /// The person's "Night mode by default" choice (default off): quieter loud scenes and
@@ -91,8 +102,8 @@ public extension AppSession {
         change(&prefs)
         switch try await personalAPI.updateMe(body: .json(.init(preferences: prefs))) {
         case .ok: await refreshMe()
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save.")
-        default: throw MarqueeError("Couldn't save.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save."))
+        default: throw MarqueeError(t("Couldn't save."))
         }
     }
 
@@ -120,9 +131,9 @@ public extension AppSession {
     func saveRatingPromptSetting(_ on: Bool) async throws {
         switch try await personalAPI.updateSettings(body: .json(.init(general: .init(ratingPrompt: on)))) {
         case .ok: await refreshInfo()
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save the settings.")
-        case .forbidden: throw MarqueeError("Only admins can change this.")
-        default: throw MarqueeError("Couldn't save the settings.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save the settings."))
+        case .forbidden: throw MarqueeError(t("Only admins can change this."))
+        default: throw MarqueeError(t("Couldn't save the settings."))
         }
     }
 
@@ -135,9 +146,9 @@ public extension AppSession {
     func saveCinemaSettings(trailers: Int, prerollItemID: Int64) async throws {
         switch try await personalAPI.updateSettings(body: .json(.init(cinema: .init(trailers: trailers, prerollItemId: prerollItemID)))) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save the settings.")
-        case .forbidden: throw MarqueeError("Only admins can change this.")
-        default: throw MarqueeError("Couldn't save the settings.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save the settings."))
+        case .forbidden: throw MarqueeError(t("Only admins can change this."))
+        default: throw MarqueeError(t("Couldn't save the settings."))
         }
     }
 
@@ -154,16 +165,16 @@ public extension AppSession {
         case .created(let c):
             let made = try c.body.json
             return (made.invite, absoluteLink(made.path))
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't create the invite.")
-        case .forbidden: throw MarqueeError("Only admins can invite friends.")
-        default: throw MarqueeError("Couldn't create the invite.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't create the invite."))
+        case .forbidden: throw MarqueeError(t("Only admins can invite friends."))
+        default: throw MarqueeError(t("Couldn't create the invite."))
         }
     }
 
     func deleteInvite(_ id: Int64) async throws {
         switch try await personalAPI.deleteInvite(path: .init(inviteId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't delete the invite.")
+        default: throw MarqueeError(t("Couldn't delete the invite."))
         }
     }
 
@@ -178,7 +189,7 @@ public extension Components.Schemas.Invite {
     enum Status: Equatable { case pending, used(String), expired }
 
     var status: Status {
-        if usedAt != nil { return .used(usedBy ?? "someone") }
+        if usedAt != nil { return .used(usedBy ?? t("someone")) }
         if let e = expiresAt, e < Date() { return .expired }
         return .pending
     }

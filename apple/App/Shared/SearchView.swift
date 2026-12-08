@@ -26,6 +26,8 @@ struct SearchView: View {
 
     enum Mode: String, CaseIterable {
         case library = "Library", muse = "Muse"
+
+        var label: String { self == .library ? t("Library") : "Muse" }
     }
 
     var body: some View {
@@ -36,7 +38,7 @@ struct SearchView: View {
                 // collapsed button at the top left and can't be moved aside.
                 HStack(spacing: 16) {
                     Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(.secondary)
-                    TextField(mode == .muse ? "Describe what you want to watch" : "Movies, shows, music", text: $search.query)
+                    TextField(mode == .muse ? t("Describe what you want to watch") : t("Movies, shows, music"), text: $search.query)
                         .onSubmit {
                             guard mode == .muse else { return }
                             muse.prompt = query
@@ -48,8 +50,8 @@ struct SearchView: View {
                 .padding(.trailing, sidePadding)
                 #endif
                 if app.museOn {
-                    Picker("Search mode", selection: $mode) {
-                        ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker(t("Search mode"), selection: $mode) {
+                        ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .macLabelsHidden()
@@ -57,7 +59,7 @@ struct SearchView: View {
                 }
                 if mode == .muse {
                     if muse.result == nil && !muse.busy {
-                        Text("Describe what you want to watch, or try one of these:").font(.callout).foregroundStyle(.secondary)
+                        Text(t("Describe what you want to watch, or try one of these:")).font(.callout).foregroundStyle(.secondary)
                             .padding(.horizontal, sidePadding)
                     }
                     VideoMuseChips(muse: muse)
@@ -71,10 +73,10 @@ struct SearchView: View {
         }
         #if !os(tvOS)
         // On the TV no title: it sat under the keyboard, and the sidebar names the page.
-        .navigationTitle("Search")
+        .navigationTitle(t("Search"))
         #endif
         #if !os(tvOS)
-        .searchable(text: $search.query, prompt: mode == .muse ? "Describe what you want to watch" : "Movies, shows, music")
+        .searchable(text: $search.query, prompt: mode == .muse ? t("Describe what you want to watch") : t("Movies, shows, music"))
         #if os(macOS)
         .searchFocused($searchFieldFocused)
         .onChange(of: MacNavigation.shared.searchFocused, initial: true) {
@@ -124,17 +126,17 @@ struct SearchView: View {
         }
     }
 
-    private func title(_ t: Schemas.ItemType) -> String {
-        switch t {
-        case .movie: "Movies"
-        case .show: "Shows"
-        case .season: "Seasons"
-        case .episode: "Episodes"
-        case .artist: "Artists"
-        case .album: "Albums"
-        case .track: "Tracks"
-        case .video: "Videos"
-        case .collection: "Collections"
+    private func title(_ type: Schemas.ItemType) -> String {
+        switch type {
+        case .movie: t("Movies")
+        case .show: t("Shows")
+        case .season: t("Seasons")
+        case .episode: t("Episodes")
+        case .artist: t("Artists")
+        case .album: t("Albums")
+        case .track: t("Tracks")
+        case .video: t("Videos")
+        case .collection: t("Collections")
         }
     }
 }

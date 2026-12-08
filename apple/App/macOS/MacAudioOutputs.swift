@@ -197,8 +197,8 @@ struct MacOutputButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(scope == .music ? "Choose where the music plays" : "Choose where the sound plays")
-        .accessibilityLabel("Output")
+        .help(scope == .music ? t("Choose where the music plays") : t("Choose where the sound plays"))
+        .accessibilityLabel(t("Output"))
         .accessibilityValue(valueText)
         .accessibilityIdentifier("output.button")
         .popover(isPresented: $showing, arrowEdge: .top) {
@@ -219,7 +219,7 @@ struct MacOutputButton: View {
     private var valueText: String {
         if scope == .music, let room = sonos.activeRoomName ?? sonos.waitingRoom?.name { return room }
         if let uid = playback.outputs.activeUID { return playback.outputs.devices.first { $0.uid == uid }?.name ?? uid }
-        return "System default"
+        return t("System default")
     }
 }
 
@@ -238,8 +238,8 @@ struct MacOutputPicker: View {
         VStack(alignment: .leading, spacing: 6) {
             volumeRow
             Divider()
-            header("This Mac")
-            row(title: "System Default", subtitle: outputs.defaultName, icon: "macbook.and.iphone",
+            header(t("This Mac"))
+            row(title: t("System Default"), subtitle: outputs.defaultName, icon: "macbook.and.iphone",
                 selected: !inRoom && outputs.chosenUID == nil, identifier: "output.default") { pick(nil) }
             ForEach(outputs.devices) { d in
                 row(title: d.name, subtitle: nil, icon: d.icon, selected: !inRoom && outputs.activeUID == d.uid,
@@ -247,7 +247,8 @@ struct MacOutputPicker: View {
             }
             if outputs.chosenUID != nil, outputs.activeUID == nil {
                 // The chosen device has gone: says so, and uses it again when it's back.
-                Text("\(outputs.chosenName ?? "Your chosen output") isn't connected. Using the system default for now.")
+                Text(outputs.chosenName.map { t("{name} isn't connected. Using the system default for now.", ["name": $0]) }
+                     ?? t("Your chosen output isn't connected. Using the system default for now."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("output.missing")
             }
@@ -257,22 +258,22 @@ struct MacOutputPicker: View {
                 MacRoutePicker(player: scope == .music ? music.routingPlayer : MacVideo.shared.activePlayer)
                     .frame(width: 24, height: 24)
                     .accessibilityIdentifier("output.airplay")
-                Text(music.airPlaying ? "Playing over AirPlay" : "Choose a speaker or TV…")
+                Text(music.airPlaying ? t("Playing over AirPlay") : t("Choose a speaker or TV…"))
                 Spacer(minLength: 0)
             }
             if scope == .music {
-                Text("Over AirPlay the equaliser and levelling may not be heard, and crossfade is off.")
+                Text(t("Over AirPlay the equaliser and levelling may not be heard, and crossfade is off."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if scope == .music, !app.isOffline, !sonos.rooms.isEmpty {
                 Divider()
                 header("Sonos")
                 ForEach(sonos.rooms, id: \.id) { r in
-                    row(title: r.name, subtitle: sonos.waitingRoom?.id == r.id ? "Plays here when you start something" : r.model, icon: "hifispeaker",
+                    row(title: r.name, subtitle: sonos.waitingRoom?.id == r.id ? t("Plays here when you start something") : r.model, icon: "hifispeaker",
                         selected: (sonos.room?.id == r.id && sonos.isActive) || sonos.waitingRoom?.id == r.id,
                         identifier: "output.sonos.\(r.id)") { sonos.select(r) }
                 }
-                Text("The equaliser, crossfade and levelling don't apply on Sonos.")
+                Text(t("The equaliser, crossfade and levelling don't apply on Sonos."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("output.sonosNote")
             }
@@ -289,11 +290,11 @@ struct MacOutputPicker: View {
             Image(systemName: "speaker.fill").foregroundStyle(.secondary).font(.caption)
             if inRoom {
                 Slider(value: Binding(get: { Double(sonos.volume) }, set: { sonos.setVolume(Int($0)) }), in: 0...100)
-                    .accessibilityLabel("Room volume")
+                    .accessibilityLabel(t("Room volume"))
                     .accessibilityIdentifier("output.volume")
             } else {
                 Slider(value: Binding(get: { Double(music.appVolume) }, set: { playback.setVolume(Float($0)) }), in: 0...1)
-                    .accessibilityLabel("Volume")
+                    .accessibilityLabel(t("Volume"))
                     .accessibilityIdentifier("output.volume")
             }
             Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).font(.caption)
@@ -313,10 +314,10 @@ struct MacOutputPicker: View {
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
-                if selected { Image(systemName: "checkmark").foregroundStyle(Color.marqueeGold).accessibilityLabel("Selected") }
+                if selected { Image(systemName: "checkmark").foregroundStyle(Color.marqueeGold).accessibilityLabel(t("Selected")) }
             }
         }
-        .accessibilityValue(selected ? "Selected" : "")
+        .accessibilityValue(selected ? t("Selected") : "")
         .accessibilityIdentifier(identifier)
     }
 

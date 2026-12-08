@@ -26,7 +26,7 @@ public extension AppSession {
     /// context (MUSIC-17).
     func castSession(itemID: Int64, startMs: Int64, fileID: Int64? = nil, audio: Int64? = nil, subtitle: Int64? = nil,
                      context: String? = nil) async throws -> PlaybackSession {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         return try await client.startPlayback(body: .json(.init(
             itemId: itemID, fileId: fileID, audioStreamId: audio, subtitleStreamId: subtitle, startMs: startMs,
             profile: AppleDeviceProfile.chromecast(), context: context))).ok.body.json

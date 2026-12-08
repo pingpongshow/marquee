@@ -9,15 +9,15 @@ struct MiniPlayerBar: View {
     @Environment(\.openNowPlaying) private var openNowPlaying
 
     var body: some View {
-        if let t = music.current?.item {
+        if let track = music.current?.item {
             // The title gives way: on an iPhone the buttons leave it only a little room.
             HStack(spacing: 2) {
                 Button { openNowPlaying() } label: {
                     HStack(spacing: 10) {
-                        ArtworkView(item: t, shape: .square, width: 44).frame(width: 44)
+                        ArtworkView(item: track, shape: .square, width: 44).frame(width: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(t.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(t.artistCredit ?? t.grandparentTitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(track.artistCredit ?? track.grandparentTitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
@@ -27,24 +27,24 @@ struct MiniPlayerBar: View {
                 .accessibilityIdentifier("miniPlayer")
                 .padding(.trailing, 6)
                 if !app.offlineUI {
-                    Button { PlaylistPicker.shared.item = t } label: { Image(systemName: "plus").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
+                    Button { PlaylistPicker.shared.item = track } label: { Image(systemName: "plus").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Add to Playlist")
+                        .accessibilityLabel(t("Add to Playlist"))
                         .accessibilityIdentifier("mini.addToPlaylist")
                 }
-                RowFavorite(item: t, size: 19, target: 36, identifier: "mini.favorite")
+                RowFavorite(item: track, size: 19, target: 36, identifier: "mini.favorite")
                 // Its own identity per track, so a menu left open as the track changes can't rate the next one.
-                RowRating(item: t, compact: true).id(t.id)
+                RowRating(item: track, compact: true).id(track.id)
                 Button { music.toggle() } label: { Image(systemName: music.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(music.playing ? "Pause" : "Play")
+                    .accessibilityLabel(music.playing ? t("Pause") : t("Play"))
                 Button { music.next() } label: { Image(systemName: "forward.fill").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Next track")
+                    .accessibilityLabel(t("Next track"))
                 // Stops the music and puts the bar away until something is played again.
                 Button { music.close() } label: { Image(systemName: "xmark").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(width: 30, height: 36).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Close player")
+                    .accessibilityLabel(t("Close player"))
                     .accessibilityIdentifier("mini.close")
             }
             .padding(.horizontal, 10)
@@ -72,17 +72,17 @@ struct TVNowPlayingBar: View {
     @Environment(\.openNowPlaying) private var openNowPlaying
 
     var body: some View {
-        if let t = music.current?.item {
+        if let track = music.current?.item {
             HStack(spacing: 24) {
                 Button { openNowPlaying() } label: {
                     HStack(spacing: 24) {
-                        ArtworkView(item: t, shape: .square, width: 72).frame(width: 72)
+                        ArtworkView(item: track, shape: .square, width: 72).frame(width: 72)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(t.title).font(.headline).lineLimit(1)
-                            Text(t.artistCredit ?? t.grandparentTitle ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text(track.title).font(.headline).lineLimit(1)
+                            Text(track.artistCredit ?? track.grandparentTitle ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
-                        Label(music.playing ? "Playing" : "Paused", systemImage: music.playing ? "waveform" : "pause.fill")
+                        Label(music.playing ? t("Playing") : t("Paused"), systemImage: music.playing ? "waveform" : "pause.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
@@ -91,15 +91,15 @@ struct TVNowPlayingBar: View {
                     .overlay(alignment: .bottom) { MiniPlayerProgress().padding(.horizontal, 20).padding(.bottom, 4) }
                 }
                 .buttonStyle(.card)
-                .accessibilityLabel("Now Playing: \(t.title)")
-                .accessibilityValue(music.playing ? "Playing" : "Paused")
+                .accessibilityLabel(t("Now Playing: {title}", ["title": track.title]))
+                .accessibilityValue(music.playing ? t("Playing") : t("Paused"))
                 .accessibilityIdentifier("nowPlayingBar")
                 .frame(maxWidth: 1200)
                 // Right from the bar: stops the music and puts the bar away.
                 Button { music.close() } label: { Image(systemName: "xmark").font(.headline).padding(8) }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.circle)
-                    .accessibilityLabel("Close player")
+                    .accessibilityLabel(t("Close player"))
                     .accessibilityIdentifier("nowPlayingBar.close")
             }
             .focusSection()
@@ -177,8 +177,8 @@ private struct MusicScrubber: View {
                         if abs(v - music.time) > 0.5 { music.seek(v) }
                     }), in: 0...upper)
                 }
-                .accessibilityLabel("Position")
-                .accessibilityValue("\(formatTime(seconds: shown)) of \(formatTime(seconds: music.duration))")
+                .accessibilityLabel(t("Position"))
+                .accessibilityValue(t("{elapsed} of {total}", ["elapsed": formatTime(seconds: shown), "total": formatTime(seconds: music.duration)]))
             #endif
             HStack {
                 Text(formatTime(seconds: shown))
@@ -249,10 +249,18 @@ struct NowPlayingView: View {
 
     enum Panel: String, CaseIterable {
         case player = "Now Playing", lyrics = "Lyrics", queue = "Up Next"
+
+        var label: String {
+            switch self {
+            case .player: t("Now Playing")
+            case .lyrics: t("Lyrics")
+            case .queue: t("Up Next")
+            }
+        }
     }
 
     var body: some View {
-        if let t = music.current?.item {
+        if let track = music.current?.item {
             // The backdrop sits behind the content and never sizes it: a scaled-to-fill image in
             // a ZStack made the whole screen wider than the window.
             Group {
@@ -260,12 +268,12 @@ struct NowPlayingView: View {
                 HStack(spacing: 80) {
                     VStack(spacing: 30) {
                         sourceHeader
-                        player(t)
+                        player(track)
                     }
                     .frame(maxWidth: 700)
                     VStack(alignment: .leading, spacing: 20) {
-                        Text(panel == .lyrics ? "Lyrics" : "Up Next").font(.title3.bold())
-                        if panel == .lyrics { LyricsView(itemID: t.id).frame(maxHeight: .infinity) } else { queueList }
+                        Text(panel == .lyrics ? t("Lyrics") : t("Up Next")).font(.title3.bold())
+                        if panel == .lyrics { LyricsView(itemID: track.id).frame(maxHeight: .infinity) } else { queueList }
                     }
                     .frame(width: 700)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -275,14 +283,14 @@ struct NowPlayingView: View {
                 .onAppear { if panel == .player { panel = .queue } }
                 #else
                 if isLandscape {
-                    landscape(t)
+                    landscape(track)
                 } else {
                     VStack(spacing: 16) {
                         Capsule().fill(.secondary).frame(width: 40, height: 5).padding(.top, 8)
                         sourceHeader
                         switch panel {
-                        case .player: player(t)
-                        case .lyrics: LyricsView(itemID: t.id).padding(.horizontal, 8)
+                        case .player: player(track)
+                        case .lyrics: LyricsView(itemID: track.id).padding(.horizontal, 8)
                         case .queue: queueList
                         }
                         panelPicker.padding(.bottom)
@@ -292,7 +300,7 @@ struct NowPlayingView: View {
                 }
                 #endif
             }
-            .background { backdrop(t) }
+            .background { backdrop(track) }
             .savePlaylistFlow($saveRequest)
             .sheet(item: $adding) { AddToPlaylistSheet(item: $0).macSheetFrame(420, 440) }
             #if !os(tvOS)
@@ -300,7 +308,7 @@ struct NowPlayingView: View {
             .onChange(of: app.isOffline) { if app.isOffline, panel == .lyrics { panel = .player } }
             #endif
         } else {
-            ContentUnavailableView("Nothing playing", systemImage: "music.note")
+            ContentUnavailableView(t("Nothing playing"), systemImage: "music.note")
         }
     }
 
@@ -337,16 +345,16 @@ struct NowPlayingView: View {
 
     @ViewBuilder private var sourceTitle: some View {
         VStack(spacing: 2) {
-            Text(music.source == nil ? "NOW PLAYING" : "PLAYING FROM").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text((music.source == nil ? t("Now Playing") : t("Playing from")).uppercased(with: appLocale())).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 .lineLimit(1)
             if let s = music.source { Text(s.title).font(.footnote.weight(.semibold)).lineLimit(1).truncationMode(.tail) }
             #if os(iOS)
             if music.remote != nil, let d = CastController.shared.device {
-                Text("Playing on \(d)").font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold).lineLimit(1)
+                Text(t("Playing on {device}", ["device": d])).font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold).lineLimit(1)
             }
             #elseif os(macOS)
             if let d = MacPlayback.shared.sonos.activeRoomName {
-                Text("Playing on \(d)").font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold).lineLimit(1)
+                Text(t("Playing on {device}", ["device": d])).font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold).lineLimit(1)
             }
             #endif
         }
@@ -366,9 +374,9 @@ struct NowPlayingView: View {
 
     #if !os(tvOS)
     private var panelPicker: some View {
-        Picker("Show", selection: $panel.animation()) {
+        Picker(t("Show"), selection: $panel.animation()) {
             // Lyrics come from the server.
-            ForEach(Panel.allCases.filter { $0 != .lyrics || !app.isOffline }, id: \.self) { Text($0.rawValue).tag($0) }
+            ForEach(Panel.allCases.filter { $0 != .lyrics || !app.isOffline }, id: \.self) { Text($0.label).tag($0) }
         }
         .pickerStyle(.segmented)
         .macLabelsHidden()
@@ -439,7 +447,7 @@ struct NowPlayingView: View {
         let text = [f.label, music.currentStreamed.map { "→ \($0.label)" }].compactMap { $0 }.joined(separator: " ")
         return HStack(spacing: 6) {
             if f.isHiRes {
-                Text("Hi-Res").font(.caption2.weight(.heavy))
+                Text(t("Hi-Res")).font(.caption2.weight(.heavy))
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(Color.marqueeGold.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
                     .foregroundStyle(Color.marqueeGold)
@@ -478,29 +486,29 @@ struct NowPlayingView: View {
     private var transport: some View {
             HStack(spacing: 0) {
                 Button { music.toggleShuffle() } label: { Image(systemName: "shuffle").foregroundStyle(music.queue.shuffled ? Color.marqueeGold : .secondary) }
-                    .accessibilityLabel("Shuffle")
-                    .accessibilityValue(music.queue.shuffled ? "On" : "Off")
+                    .accessibilityLabel(t("Shuffle"))
+                    .accessibilityValue(music.queue.shuffled ? t("On") : t("Off"))
                     .accessibilityAddTraits(music.queue.shuffled ? .isSelected : [])
                     .accessibilityIdentifier("np.shuffle")
                 gap
                 Button { music.previous() } label: { Image(systemName: "backward.fill").font(.title) }
-                    .accessibilityLabel("Previous track")
+                    .accessibilityLabel(t("Previous track"))
                     .accessibilityIdentifier("np.previous")
                 gap
                 Button { music.toggle() } label: { Image(systemName: music.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: playSize)) }
-                    .accessibilityLabel(music.playing ? "Pause" : "Play")
+                    .accessibilityLabel(music.playing ? t("Pause") : t("Play"))
                     .accessibilityIdentifier("np.playPause")
                 gap
                 Button { music.next() } label: { Image(systemName: "forward.fill").font(.title) }
-                    .accessibilityLabel("Next track")
+                    .accessibilityLabel(t("Next track"))
                     .accessibilityIdentifier("np.next")
                 gap
                 Button { music.cycleRepeat() } label: {
                     Image(systemName: music.queue.repeatMode == .one ? "repeat.1" : "repeat")
                         .foregroundStyle(music.queue.repeatMode == .off ? .secondary : Color.marqueeGold)
                 }
-                .accessibilityLabel("Repeat")
-                .accessibilityValue(music.queue.repeatMode == .one ? "One" : music.queue.repeatMode == .off ? "Off" : "All")
+                .accessibilityLabel(t("Repeat"))
+                .accessibilityValue(music.queue.repeatMode == .one ? tc("repeat mode", "One") : music.queue.repeatMode == .off ? t("Off") : tc("repeat mode", "All"))
                 .accessibilityIdentifier("np.repeat")
             }
             .buttonStyle(.plain)
@@ -513,18 +521,18 @@ struct NowPlayingView: View {
             #endif
     }
 
-    private func actions(_ t: Item) -> some View {
+    private func actions(_ track: Item) -> some View {
             #if !os(tvOS)
             // Stars and the menus on one row when they fit, otherwise on two.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) {
-                    HStack(spacing: 10) { favorite(t); like(t); dislike(t); RatingStars(itemID: t.id, rating: t.userRating).id(t.id) }
+                    HStack(spacing: 10) { favorite(track); like(track); dislike(track); RatingStars(itemID: track.id, rating: track.userRating).id(track.id) }
                     Spacer(minLength: 8)
-                    actionMenus(t)
+                    actionMenus(track)
                 }
                 VStack(spacing: 12) {
-                    HStack(spacing: 10) { favorite(t); like(t); dislike(t); RatingStars(itemID: t.id, rating: t.userRating).id(t.id) }
-                    actionMenus(t)
+                    HStack(spacing: 10) { favorite(track); like(track); dislike(track); RatingStars(itemID: track.id, rating: track.userRating).id(track.id) }
+                    actionMenus(track)
                 }
             }
             .font(.title3)
@@ -532,22 +540,22 @@ struct NowPlayingView: View {
             .frame(maxWidth: .infinity)
             #else
             HStack(spacing: 24) {
-                favorite(t)
-                like(t)
-                dislike(t)
-                addToPlaylist(t)
+                favorite(track)
+                like(track)
+                dislike(track)
+                addToPlaylist(track)
                 Button { panel = panel == .lyrics ? .queue : .lyrics } label: {
-                    Label(panel == .lyrics ? "Show Up Next" : "Lyrics", systemImage: panel == .lyrics ? "list.bullet" : "quote.bubble")
+                    Label(panel == .lyrics ? t("Show Up Next") : t("Lyrics"), systemImage: panel == .lyrics ? "list.bullet" : "quote.bubble")
                         .labelStyle(.iconOnly)
                 }
-                .accessibilityLabel(panel == .lyrics ? "Show Up Next" : "Lyrics")
+                .accessibilityLabel(panel == .lyrics ? t("Show Up Next") : t("Lyrics"))
                 SleepMenu().labelStyle(.iconOnly)
                 DJMenu()
                 CrossfadeMenu()
                 Button { saveRequest = music.queueAsPlaylist } label: {
-                    Label("Save as Playlist", systemImage: "text.badge.plus").labelStyle(.iconOnly)
+                    Label(t("Save as Playlist"), systemImage: "text.badge.plus").labelStyle(.iconOnly)
                 }
-                .accessibilityLabel("Save as Playlist")
+                .accessibilityLabel(t("Save as Playlist"))
             }
             .font(.title3)
             .foregroundStyle(.secondary)
@@ -585,32 +593,32 @@ struct NowPlayingView: View {
     }
 
     /// Adds the playing song to a playlist.
-    private func addToPlaylist(_ t: Item) -> some View {
-        Button { adding = t } label: {
-            Label("Add to Playlist", systemImage: "plus.circle").labelStyle(.iconOnly)
+    private func addToPlaylist(_ track: Item) -> some View {
+        Button { adding = track } label: {
+            Label(t("Add to Playlist"), systemImage: "plus.circle").labelStyle(.iconOnly)
         }
         #if !os(tvOS)
         .buttonStyle(.plain)
         #endif
-        .accessibilityLabel("Add to Playlist")
+        .accessibilityLabel(t("Add to Playlist"))
         .accessibilityIdentifier("np.addToPlaylist")
     }
 
     #if !os(tvOS)
     /// Offline, only what works without the server.
-    private func actionMenus(_ t: Item) -> some View {
+    private func actionMenus(_ track: Item) -> some View {
         HStack(spacing: 18) {
-            if !app.isOffline { addToPlaylist(t) }
+            if !app.isOffline { addToPlaylist(track) }
             SleepMenu().labelStyle(.iconOnly)
             if !app.isOffline { DJMenu() }
             CrossfadeMenu()
             if !app.isOffline {
                 Menu {
-                    Button("Save as Playlist…", systemImage: "text.badge.plus") { saveRequest = music.queueAsPlaylist }
+                    Button(t("Save as Playlist…"), systemImage: "text.badge.plus") { saveRequest = music.queueAsPlaylist }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .accessibilityLabel("More")
+                .accessibilityLabel(t("More"))
                 .accessibilityIdentifier("np.more")
             }
         }
@@ -646,17 +654,17 @@ struct NowPlayingView: View {
     private var queueList: some View {
         List {
             if let cur = music.current {
-                Section("Now playing") { row(cur, current: true) }
+                Section(t("Now playing")) { row(cur, current: true) }
             }
             if !app.offlineUI {
                 Section {
                     Button { saveRequest = music.queueAsPlaylist } label: {
-                        Label("Save Queue as Playlist", systemImage: "text.badge.plus")
+                        Label(t("Save Queue as Playlist"), systemImage: "text.badge.plus")
                     }
                     .accessibilityIdentifier("saveQueue")
                 }
             }
-            Section("Up next") {
+            Section(t("Up next")) {
                 ForEach(Array(music.queue.upcoming)) { e in row(e, current: false) }
                     #if !os(tvOS)
                     .onMove { from, to in
@@ -690,11 +698,11 @@ struct NowPlayingView: View {
         .macRowHover()
         .macKeyboardRow(id: Int64(e.id)) { if !current { music.jump(e.id) } }
         .contextMenu {
-            if !current { Button("Play Now") { music.jump(e.id) } }
+            if !current { Button(t("Play Now")) { music.jump(e.id) } }
             ItemMenuItems(item: e.item)
             if !current {
                 Divider()
-                Button("Remove from Queue", role: .destructive) { music.remove(e.id) }
+                Button(t("Remove from Queue"), role: .destructive) { music.remove(e.id) }
             }
         }
         #endif
@@ -707,7 +715,7 @@ struct NowPlayingView: View {
                 VStack(alignment: .leading) {
                     HStack(spacing: 6) {
                         if e.dj != nil {
-                            Text("DJ").font(.caption2.bold()).padding(.horizontal, 4).background(Color.marqueeGold.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
+                            Text(t("DJ")).font(.caption2.bold()).padding(.horizontal, 4).background(Color.marqueeGold.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
                         }
                         Text(e.item.title).lineLimit(1).foregroundStyle(current ? Color.marqueeGold : .primary)
                     }

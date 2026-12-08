@@ -23,7 +23,7 @@ public struct MarqueeError: LocalizedError, Sendable {
 
 /// Sign-in needs the code from an authenticator app (two-factor, USER-9).
 public struct TwoFactorRequired: LocalizedError, Sendable {
-    public var errorDescription: String? { "Enter the code from your authenticator app." }
+    public var errorDescription: String? { t("Enter the code from your authenticator app.") }
 }
 
 /// The signed-in token, readable from the networking threads.
@@ -48,6 +48,8 @@ struct AuthMiddleware: ClientMiddleware {
                    next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)) async throws -> (HTTPResponse, HTTPBody?) {
         var request = request
         if let t = Self.leaving ?? token() { request.headerFields[.authorization] = "Bearer \(t)" }
+        // Text the server writes (errors, row titles) comes back in the app's language.
+        request.headerFields[.acceptLanguage] = I18nCatalog.current.tag
         return try await next(request, body, baseURL)
     }
 }
@@ -301,7 +303,7 @@ public final class AppSession {
                 return
             }
         }
-        throw MarqueeError("Couldn't reach a Marquee server at that address.")
+        throw MarqueeError(t("Couldn't reach a Marquee server at that address."))
     }
 
     /// Adds a server found with Bonjour.
@@ -355,7 +357,7 @@ public final class AppSession {
         }
         guard let (url, info) = chosen, server?.id == record.id else {
             if server?.id == record.id {
-                lastError = "Can't reach \(record.name). Check that you're on the home network or connected to Tailscale."
+                lastError = t("Can't reach {server}. Check that you're on the home network or connected to Tailscale.", ["server": record.name])
                 state = token == nil ? .signedOut : .signedIn
                 updateReachability { $0.checked(reached: false) }
                 // Not offline on one failed check: a second soon decides.
@@ -408,17 +410,17 @@ public final class AppSession {
     }
 
     public func signIn(username: String, password: String, totpCode: String? = nil) async throws {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         switch try await client.login(body: .json(.init(username: username, password: password, totpCode: totpCode, device: Self.deviceInfo))) {
         case .ok(let ok): signedIn(try ok.body.json)
         case .unauthorized(let r):
             switch try? r.body.json.code {
             case "totp_required": throw TwoFactorRequired()
-            case "invalid_totp": throw MarqueeError("That code didn't work. Try the newest one.")
-            default: throw MarqueeError("Incorrect username or password.")
+            case "invalid_totp": throw MarqueeError(t("That code didn't work. Try the newest one."))
+            default: throw MarqueeError(t("Incorrect username or password."))
             }
-        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? "Too many attempts. Wait a minute.")
-        default: throw MarqueeError("Sign-in failed.")
+        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? t("Too many attempts. Wait a minute."))
+        default: throw MarqueeError(t("Sign-in failed."))
         }
     }
 
@@ -429,34 +431,34 @@ public final class AppSession {
 
     /// PIN sign-in from the "Who's watching?" picker.
     public func pinSignIn(userID: Int64, pin: String?, password: String? = nil, totpCode: String? = nil) async throws {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         switch try await client.pinLogin(body: .json(.init(userId: userID, pin: pin, password: password, totpCode: totpCode, device: Self.deviceInfo))) {
         case .ok(let ok): signedIn(try ok.body.json)
         case .unauthorized(let r):
             if (try? r.body.json.code) == "totp_required" { throw TwoFactorRequired() }
-            throw MarqueeError((try? r.body.json.message) ?? "Incorrect PIN.")
-        case .forbidden(let r): throw MarqueeError((try? r.body.json.message) ?? "PIN sign-in isn't allowed here.")
-        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? "Too many attempts.")
-        default: throw MarqueeError("Sign-in failed.")
+            throw MarqueeError((try? r.body.json.message) ?? t("Incorrect PIN."))
+        case .forbidden(let r): throw MarqueeError((try? r.body.json.message) ?? t("PIN sign-in isn't allowed here."))
+        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? t("Too many attempts."))
+        default: throw MarqueeError(t("Sign-in failed."))
         }
     }
 
     /// Quick Connect: returns the code to show; call `pollQuickConnect` until it succeeds.
     public func startQuickConnect() async throws -> Schemas.QuickConnectStart {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         return try await client.startQuickConnect(body: .json(.init(device: Self.deviceInfo))).ok.body.json
     }
 
     /// Returns true once approved (and signs in), false while pending; throws when expired.
     public func pollQuickConnect(secret: String) async throws -> Bool {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         let st = try await client.pollQuickConnect(path: .init(secret: secret)).ok.body.json
         switch st.status {
         case .approved:
             if let auth = st.auth { signedIn(auth); return true }
-            throw MarqueeError("Approval failed.")
+            throw MarqueeError(t("Approval failed."))
         case .pending: return false
-        case .expired: throw MarqueeError("The code expired.")
+        case .expired: throw MarqueeError(t("The code expired."))
         }
     }
 
@@ -465,9 +467,9 @@ public final class AppSession {
         guard let client else { return }
         switch try await client.switchProfile(path: .init(userId: userID), body: .json(.init(pin: pin, password: password, device: Self.deviceInfo))) {
         case .ok(let ok): signedIn(try ok.body.json)
-        case .unauthorized(let r): throw MarqueeError((try? r.body.json.message) ?? "Incorrect PIN.")
-        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? "Too many attempts.")
-        default: throw MarqueeError("Couldn't switch profile.")
+        case .unauthorized(let r): throw MarqueeError((try? r.body.json.message) ?? t("Incorrect PIN."))
+        case .tooManyRequests(let r): throw MarqueeError((try? r.body.json.message) ?? t("Too many attempts."))
+        default: throw MarqueeError(t("Couldn't switch profile."))
         }
     }
 

@@ -8,7 +8,7 @@ public typealias SubtitleStyle = Components.Schemas.SubtitleStyle
 /// How text subtitles look (PLAY-20). It follows the person to every app; absent fields use
 /// the defaults: medium, white, outline, bottom.
 public extension Components.Schemas.SubtitleStyle {
-    static let colors: [(hex: String, name: String)] = [("#FFFFFF", "White"), ("#FFFF00", "Yellow"), ("#00FFFF", "Cyan"), ("#00FF00", "Green")]
+    static var colors: [(hex: String, name: String)] { [("#FFFFFF", t("White")), ("#FFFF00", t("Yellow")), ("#00FFFF", t("Cyan")), ("#00FF00", t("Green"))] }
 
     var sizeValue: SizePayload { size ?? .medium }
     var colorValue: String { (color ?? "#FFFFFF").uppercased() }
@@ -64,22 +64,29 @@ public extension Components.Schemas.SubtitleStyle {
 }
 
 public extension Components.Schemas.SubtitleStyle.SizePayload {
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .small: t("Small")
+        case .medium: t("Medium")
+        case .large: t("Large")
+        case .huge: t("Huge")
+        }
+    }
 }
 
 public extension Components.Schemas.SubtitleStyle.BackgroundPayload {
     var label: String {
         switch self {
-        case .none: "None (shadow)"
-        case .outline: "Outline"
-        case .translucent: "Translucent box"
-        case .opaque: "Solid box"
+        case .none: t("None (shadow)")
+        case .outline: t("Outline")
+        case .translucent: t("Translucent box")
+        case .opaque: t("Solid box")
         }
     }
 }
 
 public extension Components.Schemas.SubtitleStyle.PositionPayload {
-    var label: String { self == .bottom ? "Bottom" : "Raised" }
+    var label: String { self == .bottom ? t("Bottom") : t("Raised") }
 }
 
 @MainActor
@@ -88,14 +95,14 @@ public extension AppSession {
     var subtitleStyle: SubtitleStyle { me?.preferences.subtitleStyle ?? .init() }
 
     func setSubtitleStyle(_ style: SubtitleStyle) async throws {
-        guard let client else { throw MarqueeError("Not connected") }
+        guard let client else { throw MarqueeError(t("Not connected")) }
         // Preferences are replaced as a whole, so the others are sent back unchanged.
         var prefs = me?.preferences ?? .init()
         prefs.subtitleStyle = style
         switch try await client.updateMe(body: .json(.init(preferences: prefs))) {
         case .ok: await refreshMe()
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save.")
-        default: throw MarqueeError("Couldn't save.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save."))
+        default: throw MarqueeError(t("Couldn't save."))
         }
     }
 }

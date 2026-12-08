@@ -60,7 +60,7 @@ struct ItemDetailView: View {
                     #endif
                     contents(d)
                     if let extras = d.info.extras, !extras.isEmpty {
-                        ShelfRow(title: "Extras") {
+                        ShelfRow(title: t("Extras")) {
                             ForEach(extras, id: \.id) { x in ExtraCard(extra: x) { video.play(x.id) } }
                         }
                     }
@@ -71,17 +71,17 @@ struct ItemDetailView: View {
                         }
                     }
                     if !soundsLike.isEmpty {
-                        ShelfRow(title: "Sounds like this") {
+                        ShelfRow(title: t("Sounds like this")) {
                             ForEach(soundsLike, id: \.id) { PosterCard(item: $0) }
                         }
                     }
                     if !related.isEmpty {
-                        ShelfRow(title: d.type == .artist || d.type == .album ? "Similar in your library" : "More like this") {
+                        ShelfRow(title: d.type == .artist || d.type == .album ? t("Similar in your library") : t("More like this")) {
                             ForEach(related, id: \.id) { PosterCard(item: $0) }
                         }
                     }
                     #if !MARQUEE_APP_STORE
-                    VodSuggestionRow(title: "Also on VOD", list: vodSimilar, identifier: "item.alsoOnVod")
+                    VodSuggestionRow(title: t("Also on VOD"), list: vodSimilar, identifier: "item.alsoOnVod")
                     #endif
                 }
                 .padding(.bottom, 40)
@@ -112,8 +112,8 @@ struct ItemDetailView: View {
             if !Task.isCancelled { shows = found }
         }
         #endif
-        .alert("Couldn't play", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(t("Couldn't play"), isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button(t("OK"), role: .cancel) {}
         } message: {
             Text(actionError ?? "")
         }
@@ -279,7 +279,7 @@ struct ItemDetailView: View {
                         .accessibilityIdentifier("itemTitle")
                     if d.info.smartRules != nil {
                         // Members follow rules set on the web (META-7).
-                        Label("Smart collection", systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold)
+                        Label(t("Smart collection"), systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold)
                             .accessibilityIdentifier("smartCollection")
                     }
                     if let artist = d.base.artistCredit, d.type != .artist { Text(artist).font(.title3).foregroundStyle(.secondary) }
@@ -317,19 +317,19 @@ struct ItemDetailView: View {
     }
 
     /// The audio tracks and subtitles the title has (every version's, each once).
-    private func trackList(_ t: TrackSummary) -> some View {
+    private func trackList(_ summary: TrackSummary) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
             GridRow {
-                Text("Audio").foregroundStyle(.secondary)
+                Text(t("Audio")).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    if t.audio.isEmpty { Text("None").foregroundStyle(.secondary) }
-                    ForEach(t.audio, id: \.self) { Text($0) }
+                    if summary.audio.isEmpty { Text(t("None")).foregroundStyle(.secondary) }
+                    ForEach(summary.audio, id: \.self) { Text($0) }
                 }
             }
             GridRow {
-                Text("Subtitles").foregroundStyle(.secondary)
-                Text(t.subtitles.isEmpty ? "None" : t.subtitles.joined(separator: ", "))
-                    .foregroundStyle(t.subtitles.isEmpty ? .secondary : .primary)
+                Text(t("Subtitles")).foregroundStyle(.secondary)
+                Text(summary.subtitles.isEmpty ? t("None") : summary.subtitles.joined(separator: ", "))
+                    .foregroundStyle(summary.subtitles.isEmpty ? .secondary : .primary)
             }
         }
         .font(.callout)
@@ -349,15 +349,15 @@ struct ItemDetailView: View {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(p.check == .frameTiming
-                                 ? "Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired."
-                                 : "The file is damaged and may not play properly.")
+                                 ? t("Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired.")
+                                 : t("The file is damaged and may not play properly."))
                             Text(p.detail).font(.caption).foregroundStyle(.secondary)
                             #if !os(tvOS)
                             NavigationLink(value: Route.settings(.libraryHealth)) {
-                                Text(p.check == .frameTiming ? "Repair in Library Health" : "Open Library Health").font(.caption.weight(.semibold))
+                                Text(p.check == .frameTiming ? t("Repair in Library Health") : t("Open Library Health")).font(.caption.weight(.semibold))
                             }
                             #else
-                            Text(p.check == .frameTiming ? "Repair it from Library Health in the web app or on iPhone or iPad." : "See Library Health in the web app or on iPhone or iPad.")
+                            Text(p.check == .frameTiming ? t("Repair it from Library Health in the web app or on iPhone or iPad.") : t("See Library Health in the web app or on iPhone or iPad."))
                                 .font(.caption).foregroundStyle(.secondary)
                             #endif
                         }
@@ -381,7 +381,7 @@ struct ItemDetailView: View {
 
     private func metaLine(_ d: ItemDetail) -> String {
         var parts: [String] = []
-        if d.type == .episode, let season = d.base.parentTitle { parts.append("\(season) · Episode \(d.base.index ?? 0)") }
+        if d.type == .episode, let season = d.base.parentTitle { parts.append("\(season) · " + t("Episode {number}", ["number": Int(d.base.index ?? 0)])) }
         if let y = d.base.year { parts.append(String(y)) }
         if let r = d.info.contentRating, !r.isEmpty { parts.append(r) }
         let dur = formatDuration(ms: d.base.durationMs)
@@ -395,7 +395,7 @@ struct ItemDetailView: View {
             // Each chip stays on one line ("61%", never "61" over "%"); when the row is too narrow
             // for all of them, they stack.
             let chips = Group {
-                if let imdb = r.imdb { Label(String(format: "%.1f", imdb), systemImage: "star.fill").foregroundStyle(.yellow) }
+                if let imdb = r.imdb { Label(imdb.formatted(.number.precision(.fractionLength(1)).locale(appLocale())), systemImage: "star.fill").foregroundStyle(.yellow) }
                 if let rt = r.rottenTomatoes {
                     Label("\(rt)%", systemImage: "leaf.fill").foregroundStyle(rt >= 60 ? .red : .green).accessibilityIdentifier("rating.rottenTomatoes")
                 }
@@ -417,28 +417,28 @@ struct ItemDetailView: View {
         case .movie, .episode, .video:
             let resume = WatchStore.shared.canResume(d.base)
             Button { playHere(d) } label: {
-                Label(resume ? "Resume" : "Play", systemImage: "play.fill")
+                Label(resume ? t("Resume") : t("Play"), systemImage: "play.fill")
             }
             .buttonStyle(.borderedProminent)
         case .show, .season:
             Button {
                 run {
-                    guard let ep = try await app.leaves(d.id, unwatched: true).first else { throw MarqueeError("There are no unwatched episodes.") }
+                    guard let ep = try await app.leaves(d.id, unwatched: true).first else { throw MarqueeError(t("There are no unwatched episodes.")) }
                     startedHere = true
                     video.play(ep.id)
                 }
             } label: {
-                Label((d.base.watchedLeafCount ?? 0) > 0 ? "Continue" : "Play", systemImage: "play.fill")
+                Label((d.base.watchedLeafCount ?? 0) > 0 ? t("Continue") : t("Play"), systemImage: "play.fill")
             }
             .buttonStyle(.borderedProminent)
         case .album, .artist:
-            Button { run { music.play(try await app.leaves(d.id), source: d.title) } } label: { Label("Play", systemImage: "play.fill") }
+            Button { run { music.play(try await app.leaves(d.id), source: d.title) } } label: { Label(t("Play"), systemImage: "play.fill") }
                 .buttonStyle(.borderedProminent)
-            Button { run { music.play(try await app.leaves(d.id), shuffle: true, source: d.title) } } label: { Label("Shuffle", systemImage: "shuffle") }
+            Button { run { music.play(try await app.leaves(d.id), shuffle: true, source: d.title) } } label: { Label(t("Shuffle"), systemImage: "shuffle") }
                 .buttonStyle(.bordered)
             if d.type == .artist { radioButton(d) }
         case .track:
-            Button { music.play([d.base]) } label: { Label("Play", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+            Button { music.play([d.base]) } label: { Label(t("Play"), systemImage: "play.fill") }.buttonStyle(.borderedProminent)
         case .collection:
             PinToHomeButton(rowID: AppSession.pinnedRowID(collection: d.id))
         }
@@ -446,7 +446,7 @@ struct ItemDetailView: View {
 
     @ViewBuilder private func secondaryButtons(_ d: ItemDetail) -> some View {
         if [.movie, .episode, .video].contains(d.type), WatchStore.shared.canResume(d.base) {
-            Button { playHere(d, startMs: 0) } label: { Label("From start", systemImage: "arrow.counterclockwise") }.buttonStyle(.bordered)
+            Button { playHere(d, startMs: 0) } label: { Label(t("From start"), systemImage: "arrow.counterclockwise") }.buttonStyle(.bordered)
         }
         if let trailer, d.type == .movie || d.type == .show { TrailerButton(trailer: trailer, title: d.title) }
         if [.album, .track].contains(d.type) { radioButton(d) }
@@ -467,7 +467,7 @@ struct ItemDetailView: View {
                     }
                 }
             } label: {
-                Label(watchlisted ? "On Watchlist" : "Watchlist", systemImage: watchlisted ? "bookmark.fill" : "bookmark")
+                Label(watchlisted ? t("On Watchlist") : t("Watchlist"), systemImage: watchlisted ? "bookmark.fill" : "bookmark")
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("watchlistToggle")
@@ -481,7 +481,7 @@ struct ItemDetailView: View {
             // once the server has it (a show's or season's episodes too).
             let watched = WatchStore.shared.watched(d.base)
             Button { WatchStore.shared.mark(d.base, watched: !watched, app: app) } label: {
-                Label(watched ? "Watched" : "Mark watched", systemImage: watched ? "checkmark.circle.fill" : "checkmark.circle")
+                Label(watched ? t("Watched") : t("Mark watched"), systemImage: watched ? "checkmark.circle.fill" : "checkmark.circle")
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("markWatched")
@@ -492,15 +492,15 @@ struct ItemDetailView: View {
             ItemMenuItems(item: d.base, showsLibraryState: false)
             #if os(iOS)
             if isAdmin, d.type == .artist || d.type == .album {
-                Button { matching = d.base } label: { Label("Fix Match…", systemImage: "wand.and.stars") }
+                Button { matching = d.base } label: { Label(t("Fix Match…"), systemImage: "wand.and.stars") }
             }
             if isAdmin, d.type == .track {
-                Button { moving = d.base } label: { Label("Move to Album…", systemImage: "square.stack") }
+                Button { moving = d.base } label: { Label(t("Move to Album…"), systemImage: "square.stack") }
             }
             #endif
-        } label: { Label("More", systemImage: "ellipsis") }
+        } label: { Label(t("More"), systemImage: "ellipsis") }
             .buttonStyle(.bordered)
-            .accessibilityLabel("More")
+            .accessibilityLabel(t("More"))
             .accessibilityIdentifier("itemMore")
     }
 
@@ -509,11 +509,11 @@ struct ItemDetailView: View {
             let req = RadioRequest(seed: .item, itemId: d.id, limit: 50)
             run {
                 let st = try await app.radio(req)
-                guard !st.items.isEmpty else { throw MarqueeError("Couldn't find anything to play for this station.") }
+                guard !st.items.isEmpty else { throw MarqueeError(t("Couldn't find anything to play for this station.")) }
                 music.playStation(st, radio: req)
             }
         } label: {
-            Label(d.type == .artist ? "Artist Radio" : "Radio", systemImage: "dot.radiowaves.left.and.right")
+            Label(d.type == .artist ? t("Artist Radio") : t("Radio"), systemImage: "dot.radiowaves.left.and.right")
         }
         .buttonStyle(.bordered)
     }
@@ -586,46 +586,46 @@ struct ItemDetailView: View {
             if versions.count > 1 {
                 // 4K and 1080p, or a director's cut (LIB-7); streams differ per file.
                 Menu {
-                    Picker("Version", selection: $fileID) {
-                        Text("Best version").tag(Int64?.none)
+                    Picker(t("Version"), selection: $fileID) {
+                        Text(t("Best version")).tag(Int64?.none)
                         ForEach(versions, id: \.id) { v in Text(versionLabel(v)).tag(v.files.first.map { Int64?.some($0.id) } ?? nil) }
                     }
                 } label: {
-                    trackChip("Version", "square.stack.3d.up", fileID == nil ? (short ? "Best" : "Best version") : (chosen.map(versionLabel) ?? "Version"), short: short)
+                    trackChip(t("Version"), "square.stack.3d.up", fileID == nil ? (short ? t("Best") : t("Best version")) : (chosen.map(versionLabel) ?? t("Version")), short: short)
                 }
                 .accessibilityIdentifier("trackChip.version")
             }
             if audio.count > 1 {
                 Menu {
-                    Picker("Audio", selection: $audioID) {
-                        Text("Automatic").tag(Int64?.none)
+                    Picker(t("Audio"), selection: $audioID) {
+                        Text(t("Automatic")).tag(Int64?.none)
                         ForEach(audio, id: \.id) { s in Text(streamLabel(s)).tag(Int64?.some(s.id)) }
                     }
                 } label: {
-                    trackChip("Audio", "speaker.wave.2", audio.first { $0.id == audioID }.map { languageName($0.language) } ?? (short ? "Auto" : "Automatic"), short: short)
+                    trackChip(t("Audio"), "speaker.wave.2", audio.first { $0.id == audioID }.map { languageName($0.language) } ?? (short ? t("Auto") : t("Automatic")), short: short)
                 }
                 .accessibilityIdentifier("trackChip.audio")
             }
             if !subs.isEmpty {
                 Menu {
-                    Picker("Subtitles", selection: $subtitleID) {
-                        Text("Automatic").tag(Int64?.none)
-                        Text("Off").tag(Int64?.some(-1))
+                    Picker(t("Subtitles"), selection: $subtitleID) {
+                        Text(t("Automatic")).tag(Int64?.none)
+                        Text(t("Off")).tag(Int64?.some(-1))
                         ForEach(subs, id: \.id) { s in Text(streamLabel(s)).tag(Int64?.some(s.id)) }
                     }
                 } label: {
-                    trackChip("Subtitles", "captions.bubble",
-                              subtitleID == -1 ? "Off" : subs.first { $0.id == subtitleID }.map { languageName($0.language) } ?? (short ? "Auto" : "Automatic"),
+                    trackChip(t("Subtitles"), "captions.bubble",
+                              subtitleID == -1 ? t("Off") : subs.first { $0.id == subtitleID }.map { languageName($0.language) } ?? (short ? t("Auto") : t("Automatic")),
                               short: short)
                 }
                 .accessibilityIdentifier("trackChip.subtitles")
             }
             if d.type == .movie || d.type == .episode {
                 Button { findingSubs = true } label: {
-                    trackChip(nil, "magnifyingglass", short ? "Find" : "Find subtitles", short: short)
+                    trackChip(nil, "magnifyingglass", short ? t("Find") : t("Find subtitles"), short: short)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Find subtitles")
+                .accessibilityLabel(t("Find subtitles"))
                 .accessibilityIdentifier("trackChip.find")
             }
         }
@@ -637,7 +637,7 @@ struct ItemDetailView: View {
         HStack(spacing: 5) {
             Image(systemName: icon).imageScale(.small)
             if let name, !short {
-                Text(name + ":").foregroundStyle(.secondary)
+                Text(t("{label}:", ["label": name])).foregroundStyle(.secondary)
             }
             Text(value).truncationMode(.tail)
         }
@@ -651,7 +651,7 @@ struct ItemDetailView: View {
         .background(Color.secondary.opacity(0.16), in: Capsule())
         .contentShape(Capsule())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(name.map { "\($0): \(value)" } ?? value)
+        .accessibilityLabel(name.map { t("{label}: {value}", ["label": $0, "value": value]) } ?? value)
     }
 
     #if os(tvOS)
@@ -673,15 +673,15 @@ struct ItemDetailView: View {
         }
         if let hdr = f?.hdrFormat { tech.append(hdr == .dolbyVision ? "Dolby Vision" : hdr.rawValue.uppercased()) }
         if let c = f?.videoCodec { tech.append(["hevc": "HEVC", "h264": "H.264", "av1": "AV1"][c] ?? c.uppercased()) }
-        let t = tech.joined(separator: " · ")
-        return v.label.isEmpty ? (t.isEmpty ? "Version" : t) : (t.isEmpty ? v.label : "\(v.label) (\(t))")
+        let techs = tech.joined(separator: " · ")
+        return v.label.isEmpty ? (techs.isEmpty ? t("Version") : techs) : (techs.isEmpty ? v.label : "\(v.label) (\(techs))")
     }
 
     private func streamLabel(_ s: Schemas.MediaStream) -> String {
         var parts = [s.title ?? languageName(s.language)]
-        if s.kind == .audio, let ch = s.channels { parts.append(ch >= 6 ? "\(ch - 1).1" : ch == 2 ? "Stereo" : "\(ch) ch") }
+        if s.kind == .audio, let ch = s.channels { parts.append(ch >= 6 ? "\(ch - 1).1" : ch == 2 ? t("Stereo") : t("{count} ch", ["count": Int(ch)])) }
         parts.append(s.codec.uppercased())
-        if s.forced { parts.append("Forced") }
+        if s.forced { parts.append(t("Forced")) }
         if s.hearingImpaired { parts.append("SDH") }
         return parts.joined(separator: " · ")
     }
@@ -700,18 +700,18 @@ struct ItemDetailView: View {
                     }
                 }
             case .show, .collection:
-                ShelfRow(title: d.type == .show ? "Seasons" : "In this collection") {
+                ShelfRow(title: d.type == .show ? t("Seasons") : t("In this collection")) {
                     ForEach(children, id: \.id) { PosterCard(item: $0) }
                 }
             case .season:
                 // Lazy: a long season (anime, a daily show) builds and fetches only the rows on screen.
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    Text("Episodes").font(.title3.bold()).padding(.horizontal, sidePadding)
+                    Text(t("Episodes")).font(.title3.bold()).padding(.horizontal, sidePadding)
                     ForEach(children, id: \.id) { ep in EpisodeRow(episode: ep) }
                 }
             case .album:
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Text("Tracks").font(.title3.bold()).padding(.horizontal, sidePadding).padding(.bottom, 6)
+                    Text(t("Tracks")).font(.title3.bold()).padding(.horizontal, sidePadding).padding(.bottom, 6)
                     ForEach(children, id: \.id) { t in
                         TrackRow(track: t, album: d.base, onMove: moveAction) {
                             // From this track's place among the tracks (not among all children).
@@ -742,15 +742,15 @@ struct ItemDetailView: View {
     /// The artist's top songs for this person, best first (MUSIC-24).
     private func topSongsSection(_ d: ItemDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Top Songs").font(.title3.bold()).padding(.horizontal, sidePadding).padding(.bottom, 6)
+            Text(t("Top Songs")).font(.title3.bold()).padding(.horizontal, sidePadding).padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(Array(topSongs.enumerated()), id: \.element.id) { i, t in
-                TrackRow(track: t, onMove: moveAction, rank: i + 1) {
-                    music.play(topSongs, start: i, source: "\(d.title) – Top Songs")
+            ForEach(Array(topSongs.enumerated()), id: \.element.id) { i, song in
+                TrackRow(track: song, onMove: moveAction, rank: i + 1) {
+                    music.play(topSongs, start: i, source: t("{title} – Top Songs", ["title": d.title]))
                 }
             }
             if topSongsTotal > Self.topSongsShown {
-                NavigationLink("More", value: Route.topSongs(artist: d.id, name: d.title))
+                NavigationLink(t("More"), value: Route.topSongs(artist: d.id, name: d.title))
                     .font(.callout).padding(.horizontal, sidePadding).padding(.top, 4)
                     .accessibilityIdentifier("topSongs.more")
             }
@@ -763,7 +763,7 @@ struct ItemDetailView: View {
     @ViewBuilder private func cast(_ d: ItemDetail) -> some View {
         let actors = d.info.credits.filter { $0.role == .actor }.prefix(20)
         if !actors.isEmpty {
-            ShelfRow(title: "Cast") {
+            ShelfRow(title: t("Cast")) {
                 ForEach(Array(actors), id: \.personId) { c in
                     NavigationLink(value: Route.person(c.personId)) {
                         VStack(spacing: 6) {
@@ -801,11 +801,6 @@ struct ItemDetailView: View {
     func take(_ item: Int64) -> (audio: Int64?, subtitle: Int64?, file: Int64?) { choices.removeValue(forKey: item) ?? (nil, nil, nil) }
 }
 
-func languageName(_ code: String?) -> String {
-    guard let code, !code.isEmpty, code != "und" else { return "Unknown" }
-    return Locale.current.localizedString(forLanguageCode: code) ?? code.uppercased()
-}
-
 struct EpisodeRow: View {
     @Environment(VideoPresenter.self) private var video
     let episode: Item
@@ -827,7 +822,7 @@ struct EpisodeRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(episode.index ?? 0). \(episode.title)").font(.headline).lineLimit(2)
                     Text(formatDuration(ms: episode.durationMs)).font(.caption).foregroundStyle(.secondary)
-                    if WatchStore.shared.watched(episode) { Label("Watched", systemImage: "checkmark").font(.caption2).foregroundStyle(Color.marqueeGold) }
+                    if WatchStore.shared.watched(episode) { Label(t("Watched"), systemImage: "checkmark").font(.caption2).foregroundStyle(Color.marqueeGold) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -883,7 +878,7 @@ struct TrackRow: View {
             .contextMenu {
                 ItemMenuItems(item: track)
                 if let onMove {
-                    Button { onMove(track) } label: { Label("Move to Album…", systemImage: "square.stack") }
+                    Button { onMove(track) } label: { Label(t("Move to Album…"), systemImage: "square.stack") }
                 }
             }
             TrackRadioButton(track: track)
@@ -914,9 +909,9 @@ struct TopSongsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let error, songs.isEmpty { ErrorBanner(message: error).padding(sidePadding) }
-                ForEach(Array(songs.enumerated()), id: \.element.id) { i, t in
-                    TrackRow(track: t, rank: i + 1) {
-                        music.play(songs, start: i, source: "\(artistName) – Top Songs")
+                ForEach(Array(songs.enumerated()), id: \.element.id) { i, song in
+                    TrackRow(track: song, rank: i + 1) {
+                        music.play(songs, start: i, source: t("{title} – Top Songs", ["title": artistName]))
                     }
                     .onAppear { if i >= songs.count - 20 { Task { await loadMore() } } }
                 }
@@ -925,7 +920,7 @@ struct TopSongsView: View {
             .padding(.vertical, 8)
             .macFocusList(songs.map(\.id))
         }
-        .navigationTitle("Top Songs")
+        .navigationTitle(t("Top Songs"))
         .task { if !loaded { await loadMore() } }
     }
 
@@ -962,7 +957,7 @@ struct ExtraCard: View {
             #else
             .buttonStyle(.plain)
             #endif
-            .accessibilityLabel("Play \(extra.title)")
+            .accessibilityLabel(t("Play {title}", ["title": extra.title]))
             Text(extra.title).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(kind).font(.caption).foregroundStyle(.secondary)
         }
@@ -971,14 +966,14 @@ struct ExtraCard: View {
 
     private var kind: String {
         switch extra.extraType {
-        case .trailer: "Trailer"
-        case .featurette: "Featurette"
-        case .behindTheScenes: "Behind the scenes"
-        case .deletedScene: "Deleted scene"
-        case .interview: "Interview"
-        case .scene: "Scene"
-        case .short: "Short"
-        default: "Extra"
+        case .trailer: t("Trailer")
+        case .featurette: t("Featurette")
+        case .behindTheScenes: t("Behind the scenes")
+        case .deletedScene: t("Deleted scene")
+        case .interview: t("Interview")
+        case .scene: t("Scene")
+        case .short: t("Short")
+        default: t("Extra")
         }
     }
 

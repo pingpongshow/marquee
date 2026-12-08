@@ -76,15 +76,15 @@ struct VodRecommendedView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: isTV ? 30 : 24) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Picker("Movies or shows", selection: $series) {
-                        Text("Movies").tag(false)
-                        Text("Shows").tag(true)
+                    Picker(t("Movies or shows"), selection: $series) {
+                        Text(t("Movies")).tag(false)
+                        Text(t("Shows")).tag(true)
                     }
                     .pickerStyle(.segmented)
                     .macLabelsHidden()
                     .frame(maxWidth: isTV ? 500 : 320)
                     .accessibilityIdentifier("vodRecommended.kind")
-                    Text("Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch.")
+                    Text(t("Picked from your favourites, ratings and what you watch. Nothing here comes from what other people watch."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, sidePadding)
@@ -92,7 +92,7 @@ struct VodRecommendedView: View {
                     ErrorBanner(message: error).padding(.horizontal, sidePadding)
                 } else if let rows {
                     if rows.allSatisfy({ VodSuggestionHides.shared.visible($0.entries).isEmpty }) {
-                        Text("Nothing to recommend yet. Watch, rate or heart a few titles and come back.")
+                        Text(t("Nothing to recommend yet. Watch, rate or heart a few titles and come back."))
                             .foregroundStyle(.secondary).padding(.horizontal, sidePadding)
                             .accessibilityIdentifier("vodRecommended.empty")
                     }
@@ -105,7 +105,7 @@ struct VodRecommendedView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle(series ? "Recommended Shows" : "Recommended Movies")
+        .navigationTitle(series ? t("Recommended Shows") : t("Recommended Movies"))
         #if !os(tvOS)
         .refreshable { await load() }
         #endif
@@ -182,17 +182,17 @@ struct VodSuggestionTile: View {
     @ViewBuilder private func menu(_ route: Route) -> some View {
         if watchlist {
             Button(role: .destructive) { removeFromWatchlist() } label: {
-                Label("Remove from Watchlist", systemImage: "bookmark.slash")
+                Label(t("Remove from Watchlist"), systemImage: "bookmark.slash")
             }
             .accessibilityIdentifier("vod.removeFromWatchlist")
         } else {
             Button(role: .destructive) { VodSuggestionHides.shared.hide(suggestion, app: app) } label: {
-                Label("Not interested", systemImage: "eye.slash")
+                Label(t("Not interested"), systemImage: "eye.slash")
             }
             .accessibilityIdentifier("vod.notInterested")
         }
         NavigationLink(value: route) {
-            Label(suggestion.movie != nil ? "Go to film" : "Go to show", systemImage: suggestion.movie != nil ? "film" : "tv")
+            Label(suggestion.movie != nil ? t("Go to film") : t("Go to show"), systemImage: suggestion.movie != nil ? "film" : "tv")
         }
     }
 

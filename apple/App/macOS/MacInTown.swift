@@ -35,10 +35,10 @@ struct InTownView: View {
             } else if let error {
                 ErrorBanner(message: error).padding().frame(maxHeight: .infinity, alignment: .top)
             } else {
-                ProgressView("Looking for shows").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(t("Looking for shows")).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("In Town")
+        .navigationTitle(t("In Town"))
         .task(id: app.inTownBarred) {
             // Once per visit, not on every appear (coming back from an artist).
             if page == nil, !app.inTownBarred { await load() }
@@ -46,7 +46,7 @@ struct InTownView: View {
     }
 
     private var turnedOff: some View {
-        Text("In Town isn't turned on. An administrator can turn it on in Settings → Music.")
+        Text(t("In Town isn't turned on. An administrator can turn it on in Settings → Music."))
             .foregroundStyle(.secondary)
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -79,9 +79,9 @@ struct InTownView: View {
 
     private func artists(_ d: InTownPage, more: @escaping (Int64) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your artists on tour").font(.title3.bold())
+            Text(t("Your artists on tour")).font(.title3.bold())
             if d.artists.isEmpty {
-                Text("No shows found yet for artists in your libraries. The server looks them up a few at a time, so check back later.")
+                Text(t("No shows found yet for artists in your libraries. The server looks them up a few at a time, so check back later."))
                     .foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
@@ -102,12 +102,12 @@ struct InTownView: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(InTownFormat.nearTitle(d.location)).font(.title3.bold())
                 if let l = d.location, let distance = l.distance, let unit = l.unit {
-                    Text("Within \(distance) \(unit.rawValue)").font(.subheadline).foregroundStyle(.secondary)
+                    Text(unit == .km ? t("Within {distance} km", ["distance": distance]) : t("Within {distance} miles", ["distance": distance])).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if reloading { ProgressView().controlSize(.small) }
                 Spacer(minLength: 0)
                 if d.location != nil {
-                    Button { editing.toggle() } label: { Label("Change", systemImage: "mappin.and.ellipse") }
+                    Button { editing.toggle() } label: { Label(t("Change"), systemImage: "mappin.and.ellipse") }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("inTown.changeLocation")
@@ -116,7 +116,7 @@ struct InTownView: View {
             if d.needsLocation || editing {
                 VStack(alignment: .leading, spacing: 14) {
                     if d.needsLocation {
-                        Text("Where are you? Set a location to see shows near you.").font(.headline)
+                        Text(t("Where are you? Set a location to see shows near you.")).font(.headline)
                     }
                     InTownLocationForm {
                         editing = false
@@ -131,7 +131,7 @@ struct InTownView: View {
                 Label(nearError, systemImage: "info.circle").foregroundStyle(.secondary)
             }
             if !d.needsLocation, d.locationFound == false, d.near.isEmpty {
-                Text("Ticketmaster doesn't recognise that location. Try your nearest city instead.").foregroundStyle(.secondary)
+                Text(t("Ticketmaster doesn't recognise that location. Try your nearest city instead.")).foregroundStyle(.secondary)
             }
             if !d.near.isEmpty {
                 VStack(spacing: 0) {
@@ -143,7 +143,7 @@ struct InTownView: View {
                 .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
             if !d.needsLocation, d.locationFound != false, d.near.isEmpty, d.nearError == nil {
-                Text("No shows found near you right now.").foregroundStyle(.secondary)
+                Text(t("No shows found near you right now.")).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .contain)
@@ -178,14 +178,14 @@ private struct InTownFocus: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.title3.bold())
                 Spacer(minLength: 12)
-                Button("All artists", action: allArtists)
+                Button(t("All artists"), action: allArtists)
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("inTown.allArtists")
             }
             if let shows {
                 if shows.isEmpty {
-                    Text("No upcoming shows found.").foregroundStyle(.secondary)
+                    Text(t("No upcoming shows found.")).foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(shows.enumerated()), id: \.element.id) { i, show in
@@ -208,7 +208,7 @@ private struct InTownFocus: View {
 
     private var title: String {
         if let name, let shows { return InTownFormat.headline(artist: name, count: shows.count) }
-        return "Upcoming shows"
+        return t("Upcoming shows")
     }
 
     private func load() async {
@@ -257,7 +257,7 @@ private struct InTownArtistCard: View {
                 Divider()
                 Button { more(row.artist.id) } label: {
                     HStack(spacing: 4) {
-                        Text("\(others) more")
+                        Text(t("{count} more", ["count": others]))
                         Image(systemName: "chevron.right").font(.caption.bold())
                         Spacer(minLength: 0)
                     }
@@ -294,7 +294,7 @@ private struct InTownShowRow: View {
                 HStack(spacing: 8) {
                     Text(InTownFormat.when(show))
                     if show.status != .scheduled {
-                        Text(show.status == .postponed ? "Postponed" : "Rescheduled")
+                        Text(show.status == .postponed ? t("Postponed") : t("Rescheduled"))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -310,7 +310,7 @@ private struct InTownShowRow: View {
             Spacer(minLength: 8)
             if let url = InTownFormat.webURL(show.ticketsUrl) {
                 Button { openURL(url) } label: {
-                    Label("Tickets on \(attribution)", systemImage: "arrow.up.right.square").lineLimit(1)
+                    Label(t("Tickets on {name}", ["name": attribution]), systemImage: "arrow.up.right.square").lineLimit(1)
                 }
                 .help(url.absoluteString)
                 .accessibilityIdentifier("inTown.tickets")
@@ -352,7 +352,7 @@ private struct InTownShowRow: View {
                 Text(show.artistName).font(.headline)
             }
             if show.support, let headliner = show.lineup.first {
-                Text("supporting \(headliner)").foregroundStyle(.secondary)
+                Text(t("supporting {headliner}", ["headliner": headliner])).foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
@@ -365,7 +365,11 @@ private struct InTownAttributionLine: View {
     let attribution: InTownAttribution
 
     var body: some View {
+        // One sentence for translators, the link where <a>{text}</a> is.
+        let sentence = t("<a>{text}</a>. Tickets are sold on {name}'s site.", ["name": attribution.name])
+        let parts = sentence.components(separatedBy: "<a>{text}</a>")
         HStack(spacing: 0) {
+            if let before = parts.first, parts.count > 1, !before.isEmpty { Text(before) }
             if let url = InTownFormat.webURL(attribution.url) {
                 Button { openURL(url) } label: { Text(attribution.text).underline() }
                     .buttonStyle(.plain)
@@ -373,7 +377,7 @@ private struct InTownAttributionLine: View {
             } else {
                 Text(attribution.text)
             }
-            Text(". Tickets are sold on \(attribution.name)'s site.")
+            Text(parts.count > 1 ? parts[1...].joined() : sentence)
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -447,20 +451,20 @@ struct InTownLocationForm: View {
         VStack(alignment: .leading, spacing: 12) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
-                    Text("Postcode or ZIP")
-                    TextField("Postcode or ZIP", text: Binding(get: { currentPostalCode }, set: setPostalCode))
+                    Text(t("Postcode or ZIP"))
+                    TextField(t("Postcode or ZIP"), text: Binding(get: { currentPostalCode }, set: setPostalCode))
                         .labelsHidden()
                         .accessibilityIdentifier("inTown.postalCode")
                 }
                 GridRow {
-                    Text("Or city")
-                    TextField("Or city", text: Binding(get: { currentCity }, set: setCity))
+                    Text(t("Or city"))
+                    TextField(t("Or city"), text: Binding(get: { currentCity }, set: setCity))
                         .labelsHidden()
                         .accessibilityIdentifier("inTown.city")
                 }
                 GridRow {
-                    Text("Country")
-                    Picker("Country", selection: Binding(get: { currentCountry }, set: { country = $0 })) {
+                    Text(t("Country"))
+                    Picker(t("Country"), selection: Binding(get: { currentCountry }, set: { country = $0 })) {
                         ForEach(InTownFormat.countries, id: \.self) { Text(name(of: $0)).tag($0) }
                         if !InTownFormat.countries.contains(currentCountry) { Text(currentCountry).tag(currentCountry) }
                     }
@@ -468,15 +472,15 @@ struct InTownLocationForm: View {
                     .accessibilityIdentifier("inTown.country")
                 }
                 GridRow {
-                    Text("How far you'd go")
+                    Text(t("How far you'd go"))
                     HStack {
                         // Text, not a number: a number only reaches the form once the field loses focus.
-                        TextField("How far you'd go", text: Binding(get: { currentDistance }, set: { distance = String($0.filter(\.isNumber).prefix(4)) }))
+                        TextField(t("How far you'd go"), text: Binding(get: { currentDistance }, set: { distance = String($0.filter(\.isNumber).prefix(4)) }))
                             .labelsHidden()
                             .frame(width: 70)
                             .accessibilityIdentifier("inTown.distance")
-                        Picker("Unit", selection: Binding(get: { currentUnit }, set: { unit = $0 })) {
-                            Text("miles").tag(InTownLocation.UnitPayload.miles)
+                        Picker(t("Unit"), selection: Binding(get: { currentUnit }, set: { unit = $0 })) {
+                            Text(t("miles")).tag(InTownLocation.UnitPayload.miles)
                             Text("km").tag(InTownLocation.UnitPayload.km)
                         }
                         .labelsHidden()
@@ -487,7 +491,7 @@ struct InTownLocationForm: View {
             }
             .textFieldStyle(.roundedBorder) // In Settings' form too, where an empty field would look like none.
             .frame(maxWidth: 480, alignment: .leading)
-            Text("To find shows, this server sends your postcode or city to Ticketmaster, without your name. It never uses GPS, and only you can see what you enter here. In the UK, Ireland, Canada and the Netherlands only the first part of a postcode is kept. If a postcode finds nothing, try your city.")
+            Text(t("To find shows, this server sends your postcode or city to Ticketmaster, without your name. It never uses GPS, and only you can see what you enter here. In the UK, Ireland, Canada and the Netherlands only the first part of a postcode is kept. If a postcode finds nothing, try your city."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -496,12 +500,12 @@ struct InTownLocationForm: View {
                     .accessibilityIdentifier("inTown.locationError")
             }
             HStack {
-                Button("Save") { Task { await save() } }
+                Button(t("Save")) { Task { await save() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(busy || !hasPlace)
                     .accessibilityIdentifier("inTown.saveLocation")
                 if saved != nil {
-                    Button("Remove") { Task { await remove() } }
+                    Button(t("Remove")) { Task { await remove() } }
                         .disabled(busy)
                         .accessibilityIdentifier("inTown.removeLocation")
                 }
@@ -517,7 +521,7 @@ struct InTownLocationForm: View {
     }
 
     private func name(of code: String) -> String {
-        Locale.current.localizedString(forRegionCode: code) ?? code
+        appLocale().localizedString(forRegionCode: code) ?? code
     }
 
     private func save() async {
