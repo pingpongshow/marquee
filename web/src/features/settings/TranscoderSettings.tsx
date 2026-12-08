@@ -94,14 +94,14 @@ export function TranscoderSettings() {
 
         <Card title={t("Remote quality ladder")} description={t("Steps offered to remote devices. Marquee starts at the highest step the connection supports and moves between steps as bandwidth changes.")}>
           <div className="space-y-2">
-            <div className="grid grid-cols-[1fr_6rem_7rem_2.5rem] gap-2 px-1 text-xs font-medium text-faint">
-              <span>{t("Label")}</span>
-              <span>{t("Max height")}</span>
-              <span>{t("Video kbps")}</span>
+            <div className="grid grid-cols-[minmax(4.5rem,1fr)_minmax(4rem,6rem)_minmax(4.5rem,7rem)_2.5rem] gap-2 px-1 text-xs font-medium text-faint">
+              <span className="min-w-0 hyphens-auto break-words">{t("Label")}</span>
+              <span className="min-w-0 hyphens-auto break-words">{t("Max height")}</span>
+              <span className="min-w-0 hyphens-auto break-words">{t("Video kbps")}</span>
               <span />
             </div>
             {ladder.map((r, i) => (
-              <div key={i} className="grid grid-cols-[1fr_6rem_7rem_2.5rem] gap-2">
+              <div key={i} className="grid grid-cols-[minmax(4.5rem,1fr)_minmax(4rem,6rem)_minmax(4.5rem,7rem)_2.5rem] gap-2">
                 <Input aria-label={t("Label")} value={r.label} onChange={(e) => setLadder(ladder.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
                 <Input aria-label={t("Max height")} type="number" min={144} value={r.maxHeight} onChange={(e) => setLadder(ladder.map((x, j) => (j === i ? { ...x, maxHeight: Number(e.target.value) } : x)))} />
                 <Input aria-label={t("Video kbps")} type="number" min={100} value={r.videoKbps} onChange={(e) => setLadder(ladder.map((x, j) => (j === i ? { ...x, videoKbps: Number(e.target.value) } : x)))} />

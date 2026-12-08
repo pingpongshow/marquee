@@ -102,7 +102,7 @@ function platformName(p: string) {
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-surface px-4 py-3">
-      <div className="text-xs text-muted uppercase">{label}</div>
+      <div className="text-xs text-muted uppercase hyphens-auto break-words">{label}</div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
     </div>
   );
@@ -194,7 +194,7 @@ function Delivery({ s }: { s: Stats }) {
             <div key={r.key} className={r.cls} style={{ width: `${(r.n / total) * 100}%` }} />
           ))}
         </div>
-        <ul className="grid grid-cols-3 gap-2 text-xs text-muted">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {rows.map((r) => (
             <li key={r.key}>{r.text(Math.round((r.n / total) * 100))}</li>
           ))}

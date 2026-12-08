@@ -661,7 +661,7 @@ export function VodDownloadsPanel() {
     <section id="downloads" className="scroll-mt-4 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold">{t("Downloads")}</h2>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
           <Button size="sm" onClick={() => act.mutate({ action: d.paused ? "resume" : "pause" })}>
             {d.paused ? <Play className="size-4" /> : <Pause className="size-4" />} {d.paused ? t("Resume queue") : t("Pause queue")}
           </Button>
