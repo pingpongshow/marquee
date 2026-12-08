@@ -2740,6 +2740,7 @@ paths:
         - { name: codecs, in: query, description: "Only these video codecs, comma-separated FFprobe names (h264, hevc, mpeg2video, vc1, mpeg4, av1, vp9).", schema: { type: string } }
         - { name: hdr, in: query, description: "Only HDR (yes) or only SDR (no) files.", schema: { type: string, enum: ["yes", "no"] } }
         - { name: optimized, in: query, description: "Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted.", schema: { type: string, enum: ["yes", "no"] } }
+        - { name: skipped, in: query, description: "Only files the optimizer last skipped as not worth it (yes), or none of them (no).", schema: { type: string, enum: ["yes", "no"] } }
         - { name: presetId, in: query, description: "The preset the estimates are for (default: the default preset).", schema: { type: string } }
         - { name: sort, in: query, description: "perHour: the most GB per hour of running time first.", schema: { type: string, enum: [size, bitrate, perHour, title, savings], default: size } }
         - $ref: "#/components/parameters/Offset"
@@ -9869,6 +9870,7 @@ components:
         codecs: { type: array, items: { type: string } }
         hdr: { type: string, enum: ["yes", "no"] }
         optimized: { type: string, enum: ["yes", "no"], description: "Only files already optimized (yes) or still to do (no: not optimized, not queued)." }
+        skipped: { type: string, enum: ["yes", "no"], description: "Only files the optimizer last skipped (yes), or none of them (no)." }
 
     OptimizeQueueRequest:
       type: object

@@ -32,7 +32,7 @@ func adminOnly(ctx context.Context) int {
 	return 0
 }
 
-func optimizeFilter(libraryID *int64, typ *string, minGB, minMbps, minGBPerHour *float32, res *int, codecs []string, hdr, optimized *string) optimize.Filter {
+func optimizeFilter(libraryID *int64, typ *string, minGB, minMbps, minGBPerHour *float32, res *int, codecs []string, hdr, optimized, skipped *string) optimize.Filter {
 	var f optimize.Filter
 	if libraryID != nil {
 		f.LibraryID = *libraryID
@@ -65,6 +65,10 @@ func optimizeFilter(libraryID *int64, typ *string, minGB, minMbps, minGBPerHour 
 		b := *optimized == "yes"
 		f.Optimized = &b
 	}
+	if skipped != nil {
+		b := *skipped == "yes"
+		f.Skipped = &b
+	}
 	return f
 }
 
@@ -89,7 +93,7 @@ func (h *Handlers) ListLargeFiles(ctx context.Context, req ListLargeFilesRequest
 	if p.Codecs != nil {
 		codecs = strings.Split(*p.Codecs, ",")
 	}
-	f := optimizeFilter(p.LibraryId, (*string)(p.Type), p.MinSizeGb, p.MinBitrateMbps, p.MinGbPerHour, (*int)(p.Resolution), codecs, (*string)(p.Hdr), (*string)(p.Optimized))
+	f := optimizeFilter(p.LibraryId, (*string)(p.Type), p.MinSizeGb, p.MinBitrateMbps, p.MinGbPerHour, (*int)(p.Resolution), codecs, (*string)(p.Hdr), (*string)(p.Optimized), (*string)(p.Skipped))
 	if p.Sort != nil {
 		f.Sort = string(*p.Sort)
 	}
@@ -139,7 +143,7 @@ func (h *Handlers) QueueOptimizeJobs(ctx context.Context, req QueueOptimizeJobsR
 			codecs = *fl.Codecs
 		}
 		var err error
-		ids, err = svc.Matching(ctx, optimizeFilter(fl.LibraryId, (*string)(fl.Type), fl.MinSizeGb, fl.MinBitrateMbps, fl.MinGbPerHour, (*int)(fl.Resolution), codecs, (*string)(fl.Hdr), (*string)(fl.Optimized)))
+		ids, err = svc.Matching(ctx, optimizeFilter(fl.LibraryId, (*string)(fl.Type), fl.MinSizeGb, fl.MinBitrateMbps, fl.MinGbPerHour, (*int)(fl.Resolution), codecs, (*string)(fl.Hdr), (*string)(fl.Optimized), (*string)(fl.Skipped)))
 		if err != nil {
 			return nil, internal(ctx, "queueOptimizeJobs", err)
 		}

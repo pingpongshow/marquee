@@ -150,3 +150,52 @@ func TestReoptimize(t *testing.T) {
 		t.Errorf("queued twice: %d %d", queued, skipped)
 	}
 }
+
+// Files the optimizer last skipped can be hidden or listed on their own; one skipped and
+// optimized since isn't a skipped one.
+func TestSkippedFilter(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	const gb = 1_000_000_000
+	_, skipped := e.add(fileSpec{path: "/m/skipped.mkv", size: 30 * gb, w: 1920, h: 1080, available: true})
+	_, later := e.add(fileSpec{path: "/m/later.mkv", size: 20 * gb, w: 1920, h: 1080, available: true})
+	_, fresh := e.add(fileSpec{path: "/m/fresh.mkv", size: 10 * gb, w: 1920, h: 1080, available: true})
+	for _, j := range []struct {
+		file  int64
+		state string
+	}{{skipped, "skipped"}, {later, "skipped"}, {later, "done"}} {
+		if _, err := e.db.Exec(`INSERT INTO optimize_jobs (file_id, library_id, title, path, preset_id, preset_name, preset, state)
+			VALUES (?, ?, 't', 'p', 'x', 'x', '{}', ?)`, j.file, e.lib, j.state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Service{DB: e.db, Settings: e.settings}
+	ids := func(f Filter) string {
+		got, err := s.Matching(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, id := range got {
+			out += strconv.FormatInt(id, 10) + " "
+		}
+		return out
+	}
+	str := func(ids ...int64) string {
+		out := ""
+		for _, id := range ids {
+			out += strconv.FormatInt(id, 10) + " "
+		}
+		return out
+	}
+	if got, want := ids(Filter{Skipped: ptrBool(true)}), str(skipped); got != want {
+		t.Errorf("only skipped: %q, want %q", got, want)
+	}
+	if got, want := ids(Filter{Skipped: ptrBool(false)}), str(later, fresh); got != want {
+		t.Errorf("skipped hidden: %q, want %q", got, want)
+	}
+	// With "still to do": neither optimized nor skipped.
+	if got, want := ids(Filter{Skipped: ptrBool(false), Optimized: ptrBool(false)}), str(fresh); got != want {
+		t.Errorf("still to do, skipped hidden: %q, want %q", got, want)
+	}
+}
