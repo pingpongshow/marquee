@@ -36,7 +36,7 @@ func (h *Handlers) ListTasks(ctx context.Context, _ ListTasksRequestObject) (Lis
 func toAPITask(ctx context.Context, t tasks.TaskInfo) TaskInfo {
 	out := TaskInfo{Id: t.ID, Name: i18n.T(ctx, t.Name), Description: i18n.T(ctx, t.Description), Schedule: t.Schedule(), Running: t.Running, Enabled: ptr(t.Enabled)}
 	if t.Last != nil {
-		out.LastRun = &TaskRun{Status: TaskRunStatus(t.Last.Status), StartedAt: t.Last.StartedAt, FinishedAt: t.Last.FinishedAt, Message: nz(i18n.T(ctx, t.Last.Message))}
+		out.LastRun = &TaskRun{Status: TaskRunStatus(t.Last.Status), StartedAt: t.Last.StartedAt, FinishedAt: t.Last.FinishedAt, Message: nz(tasks.Describe(ctx, t.Last.Message))}
 	}
 	return out
 }

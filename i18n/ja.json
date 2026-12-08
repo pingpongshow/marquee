@@ -239,7 +239,11 @@
  "All studios": "すべてのスタジオ",
  "All time": "全期間",
  "All video libraries": "すべての動画ライブラリ",
+ "All {count} artists and albums are indexed": "アーティストとアルバム{count}件すべてのインデックスを作成済み",
+ "All {count} movies and shows are indexed": "映画と番組{count}件すべてのインデックスを作成済み",
  "All {count} on this device; changes download automatically.": "{count}件すべてがこのデバイスにあります。変更は自動的にダウンロードされます。",
+ "All {count} tracks analysed": "{count}曲すべて分析済み",
+ "All {count} tracks with lyrics are indexed": "歌詞のある{count}曲すべてのインデックスを作成済み",
  "Allow deleting media files": "メディアファイルの削除を許可",
  "Allow remote streaming": "リモートストリーミングを許可",
  "Allow streaming away from home": "外出先からのストリーミングを許可",
@@ -267,6 +271,8 @@
  "An image behind the main content, typically a pattern. It replaces the theme's own background, whichever theme is showing; the sidebar and bars stay solid.": "メインコンテンツの背後に表示する画像で、通常はパターン画像です。表示中のテーマに関係なくテーマ本来の背景を置き換えます。サイドバーとバーは単色のままです。",
  "Analyse music": "音楽を分析",
  "Analyse new tracks now": "新しいトラックを今すぐ分析",
+ "Analysed {count} tracks in {time}": "{count}曲を{time}で分析",
+ "Analysed {count} tracks in {time} ({failed} unreadable)": "{count}曲を{time}で分析（{failed}曲は読み取り不可）",
  "Analysing new tracks": "新しいトラックを分析中",
  "AniList average score": "AniListの平均スコア",
  "Animated Favourites": "人気のアニメーション",
@@ -517,6 +523,10 @@
  "Check files": "ファイルをチェック",
  "Check for Updates…": "アップデートを確認…",
  "Checked whenever the channel and film lists refresh.": "チャンネルと映画のリストが更新されるたびに確認されます。",
+ "Checked {count} movies": "映画{count}本を確認",
+ "Checked {count} recordings: found and removed {breaks} commercial breaks": "録画{count}件を確認：CM{breaks}か所を検出して削除",
+ "Checked {count} recordings: found {breaks} commercial breaks": "録画{count}件を確認：CM{breaks}か所を検出",
+ "Checked {count} seasons and movies in {time}: found {intros} intros and {credits} credits": "シーズンと映画{count}件を{time}で確認：イントロ{intros}件とクレジット{credits}件を検出",
  "Checked {date}": "{date}に確認",
  "Checking": "確認中",
  "Checking now…": "確認中…",
@@ -1274,6 +1284,7 @@
  "Fetch VOD suggestion data": "VODのおすすめ用データを取得",
  "Fetch lyrics": "歌詞を取得",
  "Fetch movie and show details": "映画と番組の詳細情報を取得",
+ "Fetched {count}": "{count}件を取得",
  "Fetches IMDb, Rotten Tomatoes and Metacritic ratings from OMDb within the daily request budget.": "1日のリクエスト上限の範囲内で、OMDbからIMDb、Rotten Tomatoes、Metacriticの評価を取得します。",
  "Fetches TMDB's recommendations, keywords and vote counts for films and series on demand matched before Marquee kept them, four a second, for suggestions from VOD. Runs in the maintenance window and carries on the next night where it stopped; after a VOD refresh matches new titles it also fetches up to 200 of them straight away.": "Marqueeがこれらのデータを保存するようになる前に照合されたオンデマンドの映画とシリーズについて、TMDBのおすすめ、キーワード、投票数を1秒あたり4件ずつ取得し、VODからのおすすめに使います。メンテナンス時間帯に実行され、翌晩は中断したところから続けます。VODの更新で新しい作品が照合されたときは、そのうち最大200件をすぐに取得します。",
  "Fetches keywords, countries, original language and TMDB's recommendations for movies and shows matched before Marquee stored them, a few a second (new matches get them straight away).": "Marqueeがこれらを保存するようになる前に照合された映画と番組について、キーワード、国、原語、TMDBのおすすめを1秒あたり数件ずつ取得します（新しく照合されたものはすぐに取得されます）。",
@@ -1380,8 +1391,10 @@
  "Forgot your password?": "パスワードをお忘れですか？",
  "Forward 30 seconds": "30秒進む",
  "Found by description": "説明で検索",
+ "Found the language of {found} of {total} subtitle tracks": "字幕トラック{total}件中{found}件の言語を検出",
  "Found with Comskip when a recording finishes, and nightly for older ones. Removing cuts them out of the file; the original goes to the media trash, where it can be restored from the recording's menu until the media trash is emptied (every night).": "録画終了時にComskipで検出し、古い録画は毎晩検出します。削除するとファイルから該当部分がカットされます。元のファイルはメディアのゴミ箱に移動し、ゴミ箱が空になるまで（毎晩）録画のメニューから復元できます。",
  "Frame timing errors": "フレームタイミングエラー",
+ "Frame timing of {count} checked, {wrong} out of order": "{count}件のフレームタイミングを確認、{wrong}件は順序が正しくありません",
  "Frames are timed in decode order ({count} of the first {total} out of order)": "フレームがデコード順にタイミング設定されています（最初の{total}フレームのうち{count}フレームが順序どおりではありません）",
  "Free at themoviedb.org → Settings → API. Required for movie and TV metadata.": "themoviedb.org → Settings → APIで無料で取得できます。映画とテレビのメタデータに必要です。",
  "French": "フランス語",
@@ -1576,6 +1589,9 @@
  "Index artists and albums": "アーティストとアルバムのインデックスを作成",
  "Index lyric themes": "歌詞テーマのインデックスを作成",
  "Index movies and shows": "映画と番組のインデックスを作成",
+ "Indexed the lyrics of {count} tracks in {time}": "{count}曲の歌詞のインデックスを{time}で作成",
+ "Indexed {count} artists and albums in {time}": "アーティストとアルバム{count}件のインデックスを{time}で作成",
+ "Indexed {count} movies and shows in {time}": "映画と番組{count}件のインデックスを{time}で作成",
  "Indexes movies, shows and lyrics. Changing it re-indexes in the background.": "映画、番組、歌詞のインデックスを作成します。変更するとバックグラウンドで再インデックスされます。",
  "Info": "情報",
  "Integrations": "連携",
@@ -1787,6 +1803,14 @@
  "Look up new artists and albums now": "新しいアーティストとアルバムを今すぐ調べる",
  "Look up now": "今すぐ調べる",
  "Look up similar artists and tags": "似たアーティストとタグを調べる",
+ "Looked up {checked} of {total} ({found} found)": "{total}件中{checked}件を照会（{found}件が見つかりました）",
+ "Looked up {checked} of {total} artists and albums ({found} found)": "アーティストとアルバム{total}件中{checked}件を照会（{found}件が見つかりました）",
+ "Looked up {count} anime ({found} found on AniList)": "アニメ{count}件を照会（AniListで{found}件が見つかりました）",
+ "Looked up {count} artists": "アーティスト{count}組を照会",
+ "Looked up {count} artists and albums ({found} found)": "アーティストとアルバム{count}件を照会（{found}件が見つかりました）",
+ "Looked up {count} artists, then stopped: {error}": "アーティスト{count}組を照会したあと停止：{error}",
+ "Looked up {count} tracks, found lyrics for {found}": "{count}曲を照会、{found}曲の歌詞が見つかりました",
+ "Looked up {things}": "照会：{things}",
  "Looking for TVs and speakers on this network…": "このネットワーク上のテレビとスピーカーを検索中…",
  "Looking for lyrics…": "歌詞を検索中…",
  "Looking for servers on your network…": "ネットワーク上のサーバーを検索中…",
@@ -1815,6 +1839,10 @@
  "M3U playlist": "M3Uプレイリスト",
  "Machine translated": "機械翻訳",
  "Made for this file": "このファイル用",
+ "Made previews for {count} videos in {time}": "動画{count}本のシークプレビューを{time}で作成",
+ "Made previews for {count} videos in {time} ({failed} failed)": "動画{count}本のシークプレビューを{time}で作成（{failed}本は失敗）",
+ "Made {count} thumbnails": "サムネイルを{count}件作成",
+ "Made {count} thumbnails ({failed} files couldn't be read)": "サムネイルを{count}件作成（{failed}件のファイルは読み取れませんでした）",
  "Mail server": "メールサーバー",
  "Maintenance": "メンテナンス",
  "Maintenance jobs and when they last ran. A task that's off never runs by itself (on its schedule, or after scans and recordings); Run now still works.": "メンテナンス処理と前回の実行日時です。オフにしたタスクは自動では実行されません（スケジュールでも、スキャンや録画の後でも）。「今すぐ実行」は引き続き使えます。",
@@ -2895,6 +2923,7 @@
  "Removed {count} entries.": {
   "other": "{count}件の項目を削除しました。"
  },
+ "Removed {count} past shows": "終了した公演{count}件を削除",
  "Removed {count} titles.": {
   "other": "{count}作品を削除しました。"
  },
@@ -3055,6 +3084,7 @@
  "Save “{title}” as playlist": "「{title}」をプレイリストとして保存",
  "Saved": "保存済み",
  "Saved in this browser. ±{max} dB per band.": "このブラウザに保存されます。各バンド±{max} dB。",
+ "Saved {name} ({size} MB)": "{name}を保存（{size} MB）",
  "Saved {speed} Mbps": "保存済み：{speed} Mbps",
  "Saved · Open “{title}”": "保存しました · 「{title}」を開く",
  "Saved — type to change": "保存済み — 入力すると変更できます",
@@ -3340,6 +3370,7 @@
  "Soundprint analysis is turned off": "Soundprint分析はオフになっています",
  "Soundprint analysis isn't running": "Soundprint分析が実行されていません",
  "Soundprint analysis isn't running on the server.": "サーバーでSoundprint分析が実行されていません。",
+ "Soundprint analysis isn't running: {error}": "Soundprint分析が実行されていません：{error}",
  "Soundprint analysis, lyrics and volume levelling.": "Soundprint分析、歌詞、音量の均一化。",
  "Sounds like this": "似たサウンド",
  "Sounds like {artist}": "{artist}のようなサウンド",
@@ -3391,6 +3422,9 @@
  "Stop {title}": "{title}を停止",
  "Stop: {title}": "停止：{title}",
  "Stopped": "停止",
+ "Stopped (AI turned off) after {count}": "{count}件で停止（AIがオフになりました）",
+ "Stopped (turned off) after {count} tracks": "{count}曲で停止（オフになりました）",
+ "Stopped after {count} of {total} tracks ({found} with lyrics)": "{total}曲中{count}曲で停止（歌詞あり{found}曲）",
  "Stopped early": "途中で停止",
  "Stopped: {reason}": "停止しました：{reason}",
  "Stops after this track": "このトラックの後に停止",
@@ -4321,6 +4355,8 @@
  "connection speed": "接続速度",
  "container {container} not supported": "コンテナ{container}は非対応",
  "contains": "含む",
+ "continues next run": "次回の実行で続行",
+ "continuing next time": "次回に続行",
  "couldn't build the request to Ticketmaster": "Ticketmasterへのリクエストを作成できませんでした",
  "couldn't check with plex.tv: {error}": "plex.tvで確認できませんでした：{error}",
  "couldn't encode the picture": "画像をエンコードできませんでした",
@@ -4376,6 +4412,7 @@
  "episode not found": "エピソードが見つかりません",
  "episode ordering must be aired, absolute or dvd": "エピソードの順序は放送順、通し番号、DVD順のいずれかにしてください",
  "episode ordering only applies to TV and anime libraries": "エピソードの順序はテレビとアニメのライブラリにのみ適用されます",
+ "every VOD title has its suggestion data": "VODのすべての作品におすすめ用データがあります",
  "expires {date}": "有効期限：{date}",
  "family animation": "家族で楽しめるアニメーション",
  "feel-good comedy under 90 minutes": "90分以内で見られる気分が明るくなるコメディ",
@@ -4390,6 +4427,8 @@
  "folder {folder} does not exist or is not a directory": "フォルダ{folder}が存在しないか、ディレクトリではありません",
  "folder {folder} must be an absolute path": "フォルダ{folder}は絶対パスにしてください",
  "following series isn't turned on": "シリーズのフォローがオンになっていません",
+ "found the language of {count} audio tracks": "音声トラック{count}件の言語を検出",
+ "frame timing of {count} checked, {wrong} out of order": "{count}件のフレームタイミングを確認、{wrong}件は順序が正しくありません",
  "frames are timed out of order, so the video must be converted": "フレームのタイミング順序が正しくないため、動画を変換する必要があります",
  "general": "汎用",
  "give either fileIds or all": "fileIdsまたはallのどちらかを指定してください",
@@ -4469,6 +4508,7 @@
  "matching now": "照合中",
  "matching…": "照合中…",
  "max concurrent transcodes must be at least 1": "同時トランスコードの最大数は1以上にしてください",
+ "measured what {count} tracks are like": "{count}曲の雰囲気を測定",
  "mediaType must be movie or tv": "mediaTypeはmovieまたはtvにしてください",
  "metrics are available on the home network, or to admins": "メトリクスはホームネットワークから、または管理者のみ利用できます",
  "midnight": "午前0時",
@@ -4576,11 +4616,13 @@
  "quality not known yet": "画質はまだ不明",
  "quality setting": "画質設定",
  "rating must be 0–10": "評価は0～10にしてください",
+ "read the language of {count} tracks' lyrics": "{count}曲の歌詞の言語を判定",
  "recording isn't available: the recordings folder can't be written": "録画できません：録画フォルダに書き込めません",
  "recording not found": "録画が見つかりません",
  "recording padding must be 0–60 minutes before and 0–120 after": "録画の前後マージンは、前は0～60分、後は0～120分にしてください",
  "recording {title}": "{title}の録画",
  "remote quality cannot be negative": "リモート画質は負の数にできません",
+ "removed {count} old backups": "古いバックアップを{count}件削除",
  "remuxed": "リマックス済み",
  "repeat mode::All": "すべて",
  "repeat mode::One": "1曲",
@@ -4616,6 +4658,7 @@
  "speaker unreachable": "スピーカーに接続できません",
  "start two-factor setup first": "先に2段階認証の設定を開始してください",
  "startMs cannot be negative": "startMsは負の数にできません",
+ "stopped: {error}": "停止：{error}",
  "stream copy can't cut it cleanly": "ストリームコピーではきれいにカットできません",
  "subtitle colour must look like #RRGGBB": "字幕の色は#RRGGBBの形式にしてください",
  "subtitles are delivered inside HLS": "字幕はHLS内で配信されます",
@@ -4770,6 +4813,8 @@
  "too many rows": "行が多すぎます",
  "track not found": "トラックが見つかりません",
  "transcoded": "トランスコード済み",
+ "tried the {model} sound model on the library: it's ready to compare": "{model}サウンドモデルをライブラリで試行：比較できます",
+ "tried the {model} sound model on {count} tracks": "{model}サウンドモデルを{count}曲で試行",
  "two frames have the same time, so their order can't be worked out": "2つのフレームが同じ時刻のため、順序を特定できません",
  "two-factor sign-in is already on": "2段階認証はすでにオンです",
  "types are movie and show": "種類はmovieとshowです",
@@ -4832,6 +4877,7 @@
  "{channel} isn't available right now.": "{channel}は現在利用できません。",
  "{channel}, unavailable": "{channel}、利用不可",
  "{channel}, unavailable: {reason}": "{channel}、利用不可：{reason}",
+ "{checked} checked, {damaged} damaged": "{checked}件を確認、{damaged}件が破損",
  "{checked} of {count} artists checked, {matched} matched": {
   "other": "{count}組中{checked}組のアーティストを確認、{matched}組が一致"
  },
@@ -4865,6 +4911,10 @@
  "{count} artists": {
   "other": "アーティスト{count}組"
  },
+ "{count} artists on Last.fm": "Last.fmのアーティスト{count}組",
+ "{count} artists' similar artists (ListenBrainz)": "アーティスト{count}組の似たアーティスト（ListenBrainz）",
+ "{count} artists' tags (ListenBrainz)": "アーティスト{count}組のタグ（ListenBrainz）",
+ "{count} being watched, left for next time": "{count}件は視聴中のため次回に持ち越し",
  "{count} calls today": {
   "other": "今日の呼び出し：{count}回"
  },
@@ -4890,6 +4940,7 @@
  "{count} copies in this library": {
   "other": "このライブラリに{count}個のコピー"
  },
+ "{count} couldn't be read (tried again next time)": "{count}件は読み取れませんでした（次回に再試行）",
  "{count} d": "{count}日",
  "{count} days": {
   "other": "{count}日"
@@ -4924,6 +4975,7 @@
  "{count} errors · {message}": {
   "other": "エラー{count}件 · {message}"
  },
+ "{count} failed": "{count}件が失敗",
  "{count} favourites": {
   "other": "お気に入り{count}件"
  },
@@ -4972,6 +5024,10 @@
  "{count} items · {size}": {
   "other": "{count}項目 · {size}"
  },
+ "{count} left for later": "{count}件はあとで処理",
+ "{count} left for next time": "{count}件は次回に持ち越し",
+ "{count} left for the next maintenance window": "{count}件は次のメンテナンス時間帯に持ち越し",
+ "{count} left for the next run": "{count}件は次回の実行に持ち越し",
  "{count} left on the key": {
   "other": "キーの残り：{count}回"
  },
@@ -5121,9 +5177,12 @@
  "{count} tracks in this order.": {
   "other": "この順序で{count}曲。"
  },
+ "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": "{count}曲を、一緒に再生または保存された曲と関連付け（リスニングセッション{sessions}回）",
  "{count} tracks · {size}": {
   "other": "{count}曲 · {size}"
  },
+ "{count} tracks' tags (Last.fm)": "{count}曲のタグ（Last.fm）",
+ "{count} tracks' tags (ListenBrainz)": "{count}曲のタグ（ListenBrainz）",
  "{count} trailers": {
   "other": "予告編{count}本"
  },
@@ -5170,6 +5229,8 @@
  "{episode} · resume": "{episode} · 続きから",
  "{field} not locked": "{field}はロックされていません",
  "{file} isn't in the library yet": "{file}はまだライブラリにありません",
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {removed} removed, {skipped} skipped, {failed} failed in {time}": "ファイル{found}件：追加{added}、更新{updated}、変更なし{unchanged}、移動{moved}、見つからない{missing}、復元{restored}、削除{removed}、スキップ{skipped}、失敗{failed}（{time}）",
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {skipped} skipped, {failed} failed in {time}": "ファイル{found}件：追加{added}、更新{updated}、変更なし{unchanged}、移動{moved}、見つからない{missing}、復元{restored}、スキップ{skipped}、失敗{failed}（{time}）",
  "{frames} frames for {samples} samples": "{samples}サンプルに対して{frames}フレーム",
  "{free} free of {total} ({percent}%)": "{total}中{free}空き（{percent}%）",
  "{frequency} hertz": "{frequency}ヘルツ",
@@ -5327,6 +5388,7 @@
  "{stars} stars": "星{stars}つ",
  "{status} · created {date}": "{status} · {date}に作成",
  "{status} · matching details…": "{status} · 詳細を照合中…",
+ "{tags} from tags, {measured} measured, {failed} unreadable": "タグから{tags}件、測定{measured}件、読み取り不可{failed}件",
  "{time} a day": "1日{time}",
  "{time} at weekends": "週末は{time}",
  "{time} in doesn't decode: {error}": "{time}の位置でデコードできません：{error}",

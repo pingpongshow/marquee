@@ -163,26 +163,26 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		}
 	}()
 	if err := report(s.lbSimilar(ctx, lib)); err != nil {
-		return strings.Join(parts, ", "), err
+		return strings.Join(parts, "; "), err
 	}
 	if err := report(s.lbArtistTags(ctx, lib)); err != nil {
-		return strings.Join(parts, ", "), err
+		return strings.Join(parts, "; "), err
 	}
 	if err := report(s.lbRecordingTags(ctx)); err != nil {
-		return strings.Join(parts, ", "), err
+		return strings.Join(parts, "; "), err
 	}
 	if key := s.key(); key != "" {
 		if err := report(s.lfmArtists(ctx, lib, key)); err != nil {
-			return strings.Join(parts, ", "), err
+			return strings.Join(parts, "; "), err
 		}
 		if err := report(s.lfmTracks(ctx, key)); err != nil {
-			return strings.Join(parts, ", "), err
+			return strings.Join(parts, "; "), err
 		}
 	}
 	if len(parts) == 0 {
 		return i18n.K("Nothing new to look up"), nil
 	}
-	return "Looked up " + strings.Join(parts, ", "), nil
+	return "Looked up " + strings.Join(parts, "; "), nil
 }
 
 func (s *Service) key() string {

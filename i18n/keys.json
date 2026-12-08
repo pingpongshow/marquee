@@ -1509,10 +1509,34 @@
    "web/src/features/settings/LargeFiles.tsx"
   ]
  },
+ "All {count} artists and albums are indexed": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "All {count} movies and shows are indexed": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "All {count} on this device; changes download automatically.": {
   "in": "apple",
   "files": [
    "apple/App/Shared/PlaylistsView.swift"
+  ]
+ },
+ "All {count} tracks analysed": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "All {count} tracks with lyrics are indexed": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Allow deleting media files": {
@@ -1689,6 +1713,18 @@
   "in": "web",
   "files": [
    "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
+ "Analysed {count} tracks in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Analysed {count} tracks in {time} ({failed} unreadable)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Analysing new tracks": {
@@ -3278,6 +3314,30 @@
   "in": "web",
   "files": [
    "web/src/features/settings/NotificationsSettings.tsx"
+  ]
+ },
+ "Checked {count} movies": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Checked {count} recordings: found and removed {breaks} commercial breaks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Checked {count} recordings: found {breaks} commercial breaks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Checked {count} seasons and movies in {time}: found {intros} intros and {credits} credits": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Checked {date}": {
@@ -7874,6 +7934,12 @@
    "server/cmd/marquee/main.go"
   ]
  },
+ "Fetched {count}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "Fetches IMDb, Rotten Tomatoes and Metacritic ratings from OMDb within the daily request budget.": {
   "in": "server",
   "files": [
@@ -8537,6 +8603,12 @@
    "web/src/features/settings/MusicSettings.tsx"
   ]
  },
+ "Found the language of {found} of {total} subtitle tracks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "Found with Comskip when a recording finishes, and nightly for older ones. Removing cuts them out of the file; the original goes to the media trash, where it can be restored from the recording's menu until the media trash is emptied (every night).": {
   "in": "web",
   "files": [
@@ -8547,6 +8619,12 @@
   "in": "server",
   "files": [
    "server/internal/health/health.go"
+  ]
+ },
+ "Frame timing of {count} checked, {wrong} out of order": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Frames are timed in decode order ({count} of the first {total} out of order)": {
@@ -9774,6 +9852,24 @@
   "in": "server",
   "files": [
    "server/cmd/marquee/main.go"
+  ]
+ },
+ "Indexed the lyrics of {count} tracks in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Indexed {count} artists and albums in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Indexed {count} movies and shows in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Indexes movies, shows and lyrics. Changing it re-indexes in the background.": {
@@ -11117,6 +11213,54 @@
    "web/src/features/settings/MusicSettings.tsx"
   ]
  },
+ "Looked up {checked} of {total} ({found} found)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {checked} of {total} artists and albums ({found} found)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {count} anime ({found} found on AniList)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {count} artists": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {count} artists and albums ({found} found)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {count} artists, then stopped: {error}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {count} tracks, found lyrics for {found}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Looked up {things}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "Looking for TVs and speakers on this network…": {
   "in": "android",
   "files": [
@@ -11296,6 +11440,30 @@
   "files": [
    "apple/App/Shared/FindSheets.swift",
    "web/src/features/player/SubtitleSearch.tsx"
+  ]
+ },
+ "Made previews for {count} videos in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Made previews for {count} videos in {time} ({failed} failed)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Made {count} thumbnails": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Made {count} thumbnails ({failed} files couldn't be read)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Mail server": {
@@ -18104,6 +18272,12 @@
    "web/src/features/playlists/PlaylistEditor.tsx"
   ]
  },
+ "Removed {count} past shows": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "Removed {count} titles.": {
   "one": "Removed {count} title.",
   "in": "web",
@@ -19046,6 +19220,12 @@
   "in": "web",
   "files": [
    "web/src/features/player/Equalizer.tsx"
+  ]
+ },
+ "Saved {name} ({size} MB)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Saved {speed} Mbps": {
@@ -20829,6 +21009,12 @@
    "server/internal/api/handlers_music.go"
   ]
  },
+ "Soundprint analysis isn't running: {error}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "Soundprint analysis, lyrics and volume levelling.": {
   "in": "web",
   "files": [
@@ -21159,6 +21345,24 @@
   "in": "web",
   "files": [
    "web/src/features/settings/WebhooksSettings.tsx"
+  ]
+ },
+ "Stopped (AI turned off) after {count}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Stopped (turned off) after {count} tracks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "Stopped after {count} of {total} tracks ({found} with lyrics)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "Stopped early": {
@@ -27021,6 +27225,18 @@
    "web/src/features/playlists/RulesEditor.tsx"
   ]
  },
+ "continues next run": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "continuing next time": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "couldn't build the request to Ticketmaster": {
   "in": "server",
   "files": [
@@ -27347,6 +27563,12 @@
    "server/internal/library/store.go"
   ]
  },
+ "every VOD title has its suggestion data": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "expires {date}": {
   "in": "web",
   "files": [
@@ -27434,6 +27656,18 @@
   "in": "server",
   "files": [
    "server/internal/vodsave/follow.go"
+  ]
+ },
+ "found the language of {count} audio tracks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "frame timing of {count} checked, {wrong} out of order": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "frames are timed out of order, so the video must be converted": {
@@ -27915,6 +28149,12 @@
   "in": "server",
   "files": [
    "server/internal/settings/validate.go"
+  ]
+ },
+ "measured what {count} tracks are like": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "mediaType must be movie or tv": {
@@ -28541,6 +28781,12 @@
    "server/internal/api/handlers_music.go"
   ]
  },
+ "read the language of {count} tracks' lyrics": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "recording isn't available: the recordings folder can't be written": {
   "in": "server",
   "files": [
@@ -28569,6 +28815,12 @@
   "in": "server",
   "files": [
    "server/internal/api/handlers_users.go"
+  ]
+ },
+ "removed {count} old backups": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "remuxed": {
@@ -28786,6 +29038,12 @@
   "files": [
    "server/internal/api/handlers_remote.go",
    "server/internal/api/handlers_speakers.go"
+  ]
+ },
+ "stopped: {error}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "stream copy can't cut it cleanly": {
@@ -29723,6 +29981,18 @@
    "android/app/src/main/java/app/marquee/music/AudioQuality.kt"
   ]
  },
+ "tried the {model} sound model on the library: it's ready to compare": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "tried the {model} sound model on {count} tracks": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "two frames have the same time, so their order can't be worked out": {
   "in": "server",
   "files": [
@@ -30082,6 +30352,12 @@
    "apple/App/Shared/LiveTVView.swift"
   ]
  },
+ "{checked} checked, {damaged} damaged": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "{checked} of {count} artists checked, {matched} matched": {
   "one": "{checked} of {count} artist checked, {matched} matched",
   "in": "web",
@@ -30174,6 +30450,30 @@
    "apple/App/Shared/MainView.swift"
   ]
  },
+ "{count} artists on Last.fm": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} artists' similar artists (ListenBrainz)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} artists' tags (ListenBrainz)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} being watched, left for next time": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "{count} calls today": {
   "one": "{count} call today",
   "in": "web",
@@ -30218,8 +30518,9 @@
  },
  "{count} collections": {
   "one": "{count} collection",
-  "in": "web",
+  "in": "server,web",
   "files": [
+   "server/internal/tasks/texts.go",
    "web/src/features/browse/LibraryPage.tsx"
   ]
  },
@@ -30235,6 +30536,12 @@
   "in": "server",
   "files": [
    "server/internal/health/health.go"
+  ]
+ },
+ "{count} couldn't be read (tried again next time)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{count} d": {
@@ -30324,6 +30631,12 @@
   "in": "server",
   "files": [
    "server/internal/health/health.go"
+  ]
+ },
+ "{count} failed": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{count} favourites": {
@@ -30444,6 +30757,30 @@
   "files": [
    "android/app/src/main/java/app/marquee/ui/SmartDownloadsScreen.kt",
    "apple/App/Shared/SettingsView.swift"
+  ]
+ },
+ "{count} left for later": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} left for next time": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} left for the next maintenance window": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} left for the next run": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{count} left on the key": {
@@ -30848,11 +31185,29 @@
    "apple/App/Shared/SavePlaylistFlow.swift"
   ]
  },
+ "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
  "{count} tracks · {size}": {
   "one": "{count} track · {size}",
   "in": "android",
   "files": [
    "android/app/src/main/java/app/marquee/ui/SmartDownloadsScreen.kt"
+  ]
+ },
+ "{count} tracks' tags (Last.fm)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{count} tracks' tags (ListenBrainz)": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{count} trailers": {
@@ -31046,6 +31401,18 @@
   "in": "server",
   "files": [
    "server/internal/commercials/service.go"
+  ]
+ },
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {removed} removed, {skipped} skipped, {failed} failed in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
+  ]
+ },
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {skipped} skipped, {failed} failed in {time}": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{frames} frames for {samples} samples": {
@@ -31883,6 +32250,12 @@
   "in": "apple",
   "files": [
    "apple/App/Shared/VodViews.swift"
+  ]
+ },
+ "{tags} from tags, {measured} measured, {failed} unreadable": {
+  "in": "server",
+  "files": [
+   "server/internal/tasks/texts.go"
   ]
  },
  "{time} a day": {
