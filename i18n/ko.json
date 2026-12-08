@@ -239,7 +239,11 @@
  "All studios": "모든 스튜디오",
  "All time": "전체 기간",
  "All video libraries": "모든 동영상 라이브러리",
+ "All {count} artists and albums are indexed": "아티스트와 앨범 {count}개 모두 색인됨",
+ "All {count} movies and shows are indexed": "영화와 시리즈 {count}개 모두 색인됨",
  "All {count} on this device; changes download automatically.": "{count}개 모두 이 기기에 있어요. 변경 사항은 자동으로 다운로드돼요.",
+ "All {count} tracks analysed": "{count}곡 모두 분석됨",
+ "All {count} tracks with lyrics are indexed": "가사가 있는 {count}곡 모두 색인됨",
  "Allow deleting media files": "미디어 파일 삭제 허용",
  "Allow remote streaming": "원격 스트리밍 허용",
  "Allow streaming away from home": "외부에서 스트리밍 허용",
@@ -267,6 +271,8 @@
  "An image behind the main content, typically a pattern. It replaces the theme's own background, whichever theme is showing; the sidebar and bars stay solid.": "기본 콘텐츠 뒤에 표시되는 이미지로, 보통 패턴을 사용해요. 어떤 테마가 표시되든 테마 자체 배경을 대신하며, 사이드바와 상단 바는 단색으로 유지돼요.",
  "Analyse music": "음악 분석",
  "Analyse new tracks now": "새 트랙 지금 분석",
+ "Analysed {count} tracks in {time}": "{time} 동안 {count}곡 분석",
+ "Analysed {count} tracks in {time} ({failed} unreadable)": "{time} 동안 {count}곡 분석({failed}곡 읽을 수 없음)",
  "Analysing new tracks": "새 트랙 분석 중",
  "AniList average score": "AniList 평균 점수",
  "Animated Favourites": "사랑받는 애니메이션",
@@ -517,6 +523,10 @@
  "Check files": "파일 검사",
  "Check for Updates…": "업데이트 확인…",
  "Checked whenever the channel and film lists refresh.": "채널 및 영화 목록을 새로 고칠 때마다 확인해요.",
+ "Checked {count} movies": "영화 {count}편 확인",
+ "Checked {count} recordings: found and removed {breaks} commercial breaks": "녹화 {count}개 확인: 광고 구간 {breaks}개를 찾아 제거",
+ "Checked {count} recordings: found {breaks} commercial breaks": "녹화 {count}개 확인: 광고 구간 {breaks}개 찾음",
+ "Checked {count} seasons and movies in {time}: found {intros} intros and {credits} credits": "{time} 동안 시즌과 영화 {count}개 확인: 인트로 {intros}개, 크레딧 {credits}개 찾음",
  "Checked {date}": "{date} 확인",
  "Checking": "확인 중",
  "Checking now…": "지금 확인 중…",
@@ -1274,6 +1284,7 @@
  "Fetch VOD suggestion data": "VOD 추천 데이터 가져오기",
  "Fetch lyrics": "가사 가져오기",
  "Fetch movie and show details": "영화 및 시리즈 정보 가져오기",
+ "Fetched {count}": "{count}개 가져옴",
  "Fetches IMDb, Rotten Tomatoes and Metacritic ratings from OMDb within the daily request budget.": "일일 요청 한도 안에서 OMDb로부터 IMDb, Rotten Tomatoes, Metacritic 평점을 가져와요.",
  "Fetches TMDB's recommendations, keywords and vote counts for films and series on demand matched before Marquee kept them, four a second, for suggestions from VOD. Runs in the maintenance window and carries on the next night where it stopped; after a VOD refresh matches new titles it also fetches up to 200 of them straight away.": "Marquee가 저장하기 전에 매칭된 VOD 영화와 시리즈의 TMDB 추천작, 키워드, 투표 수를 초당 4개씩 가져와 VOD 추천에 활용해요. 유지 관리 시간에 실행되며 다음 날 밤 멈춘 곳부터 이어서 해요. VOD 새로 고침으로 새 작품이 매칭되면 그중 최대 200개는 바로 가져와요.",
  "Fetches keywords, countries, original language and TMDB's recommendations for movies and shows matched before Marquee stored them, a few a second (new matches get them straight away).": "Marquee가 저장하기 전에 매칭된 영화와 시리즈의 키워드, 국가, 원어, TMDB 추천작을 초당 몇 개씩 가져와요(새로 매칭된 작품은 바로 가져와요).",
@@ -1380,8 +1391,10 @@
  "Forgot your password?": "비밀번호를 잊으셨나요?",
  "Forward 30 seconds": "30초 앞으로",
  "Found by description": "설명으로 찾음",
+ "Found the language of {found} of {total} subtitle tracks": "자막 트랙 {total}개 중 {found}개의 언어 찾음",
  "Found with Comskip when a recording finishes, and nightly for older ones. Removing cuts them out of the file; the original goes to the media trash, where it can be restored from the recording's menu until the media trash is emptied (every night).": "녹화가 끝나면 Comskip으로 찾고, 이전 녹화는 매일 밤 찾아요. 제거하면 파일에서 잘라내며, 원본은 미디어 휴지통으로 이동해 휴지통이 비워질 때까지(매일 밤) 녹화 메뉴에서 복원할 수 있어요.",
  "Frame timing errors": "프레임 타이밍 오류",
+ "Frame timing of {count} checked, {wrong} out of order": "프레임 타이밍 {count}개 확인, {wrong}개 순서 어긋남",
  "Frames are timed in decode order ({count} of the first {total} out of order)": "프레임 타이밍이 디코딩 순서로 되어 있어요(처음 {total}개 중 {count}개 순서 어긋남)",
  "Free at themoviedb.org → Settings → API. Required for movie and TV metadata.": "themoviedb.org → Settings → API에서 무료로 받을 수 있어요. 영화 및 TV 메타데이터에 필요해요.",
  "French": "프랑스어",
@@ -1576,6 +1589,9 @@
  "Index artists and albums": "아티스트 및 앨범 색인",
  "Index lyric themes": "가사 주제 색인",
  "Index movies and shows": "영화 및 시리즈 색인",
+ "Indexed the lyrics of {count} tracks in {time}": "{time} 동안 {count}곡의 가사 색인",
+ "Indexed {count} artists and albums in {time}": "{time} 동안 아티스트와 앨범 {count}개 색인",
+ "Indexed {count} movies and shows in {time}": "{time} 동안 영화와 시리즈 {count}개 색인",
  "Indexes movies, shows and lyrics. Changing it re-indexes in the background.": "영화, 시리즈, 가사를 색인해요. 변경하면 백그라운드에서 다시 색인해요.",
  "Info": "정보",
  "Integrations": "연동",
@@ -1787,6 +1803,14 @@
  "Look up new artists and albums now": "새 아티스트와 앨범 지금 조회",
  "Look up now": "지금 조회",
  "Look up similar artists and tags": "비슷한 아티스트와 태그 조회",
+ "Looked up {checked} of {total} ({found} found)": "{total}개 중 {checked}개 조회({found}개 찾음)",
+ "Looked up {checked} of {total} artists and albums ({found} found)": "아티스트와 앨범 {total}개 중 {checked}개 조회({found}개 찾음)",
+ "Looked up {count} anime ({found} found on AniList)": "애니메이션 {count}개 조회(AniList에서 {found}개 찾음)",
+ "Looked up {count} artists": "아티스트 {count}명 조회",
+ "Looked up {count} artists and albums ({found} found)": "아티스트와 앨범 {count}개 조회({found}개 찾음)",
+ "Looked up {count} artists, then stopped: {error}": "아티스트 {count}명 조회 후 중지됨: {error}",
+ "Looked up {count} tracks, found lyrics for {found}": "{count}곡 조회, {found}곡의 가사 찾음",
+ "Looked up {things}": "조회: {things}",
  "Looking for TVs and speakers on this network…": "이 네트워크에서 TV와 스피커를 찾는 중…",
  "Looking for lyrics…": "가사 찾는 중…",
  "Looking for servers on your network…": "네트워크에서 서버를 찾는 중…",
@@ -1815,6 +1839,10 @@
  "M3U playlist": "M3U 재생목록",
  "Machine translated": "기계 번역",
  "Made for this file": "이 파일용으로 제작됨",
+ "Made previews for {count} videos in {time}": "{time} 동안 동영상 {count}개의 탐색 미리보기 만듦",
+ "Made previews for {count} videos in {time} ({failed} failed)": "{time} 동안 동영상 {count}개의 탐색 미리보기 만듦({failed}개 실패)",
+ "Made {count} thumbnails": "썸네일 {count}개 만듦",
+ "Made {count} thumbnails ({failed} files couldn't be read)": "썸네일 {count}개 만듦(파일 {failed}개 읽을 수 없음)",
  "Mail server": "메일 서버",
  "Maintenance": "유지 관리",
  "Maintenance jobs and when they last ran. A task that's off never runs by itself (on its schedule, or after scans and recordings); Run now still works.": "유지 관리 작업과 마지막 실행 시간이에요. 꺼진 작업은 스스로 실행되지 않지만(일정에 따라, 또는 스캔과 녹화 후), 지금 실행은 계속 사용할 수 있어요.",
@@ -2895,6 +2923,7 @@
  "Removed {count} entries.": {
   "other": "항목 {count}개를 제거했어요."
  },
+ "Removed {count} past shows": "지난 공연 {count}개 삭제",
  "Removed {count} titles.": {
   "other": "작품 {count}개를 제거했어요."
  },
@@ -3055,6 +3084,7 @@
  "Save “{title}” as playlist": "“{title}”을(를) 재생목록으로 저장",
  "Saved": "저장됨",
  "Saved in this browser. ±{max} dB per band.": "이 브라우저에 저장돼요. 밴드당 ±{max} dB.",
+ "Saved {name} ({size} MB)": "{name} 저장됨({size} MB)",
  "Saved {speed} Mbps": "{speed} Mbps 저장됨",
  "Saved · Open “{title}”": "저장됨 · “{title}” 열기",
  "Saved — type to change": "저장됨 — 변경하려면 입력하세요",
@@ -3340,6 +3370,7 @@
  "Soundprint analysis is turned off": "Soundprint 분석이 꺼져 있어요",
  "Soundprint analysis isn't running": "Soundprint 분석이 실행 중이 아니에요",
  "Soundprint analysis isn't running on the server.": "서버에서 Soundprint 분석이 실행 중이 아니에요.",
+ "Soundprint analysis isn't running: {error}": "Soundprint 분석이 실행 중이 아님: {error}",
  "Soundprint analysis, lyrics and volume levelling.": "Soundprint 분석, 가사, 음량 평준화.",
  "Sounds like this": "이런 느낌의 곡",
  "Sounds like {artist}": "{artist}와(과) 비슷한 사운드",
@@ -3391,6 +3422,9 @@
  "Stop {title}": "{title} 중지",
  "Stop: {title}": "중지: {title}",
  "Stopped": "중지됨",
+ "Stopped (AI turned off) after {count}": "{count}개 처리 후 중지됨(AI 꺼짐)",
+ "Stopped (turned off) after {count} tracks": "{count}곡 처리 후 중지됨(꺼짐)",
+ "Stopped after {count} of {total} tracks ({found} with lyrics)": "{total}곡 중 {count}곡 처리 후 중지됨(가사 있음 {found}곡)",
  "Stopped early": "일찍 중지됨",
  "Stopped: {reason}": "중지됨: {reason}",
  "Stops after this track": "이 트랙 후 중지",
@@ -4321,6 +4355,8 @@
  "connection speed": "연결 속도",
  "container {container} not supported": "컨테이너 {container} 미지원",
  "contains": "포함",
+ "continues next run": "다음 실행 때 계속",
+ "continuing next time": "다음에 계속",
  "couldn't build the request to Ticketmaster": "Ticketmaster 요청을 만들 수 없었어요",
  "couldn't check with plex.tv: {error}": "plex.tv에서 확인할 수 없었어요: {error}",
  "couldn't encode the picture": "사진을 인코딩할 수 없음",
@@ -4376,6 +4412,7 @@
  "episode not found": "에피소드를 찾을 수 없어요",
  "episode ordering must be aired, absolute or dvd": "에피소드 순서는 방영순, 절대 순서, DVD순 중 하나여야 해요",
  "episode ordering only applies to TV and anime libraries": "에피소드 순서는 TV 및 애니메이션 라이브러리에만 적용돼요",
+ "every VOD title has its suggestion data": "모든 VOD 작품에 추천 데이터가 있음",
  "expires {date}": "{date} 만료",
  "family animation": "가족 애니메이션",
  "feel-good comedy under 90 minutes": "90분 이하의 기분 좋은 코미디",
@@ -4390,6 +4427,8 @@
  "folder {folder} does not exist or is not a directory": "폴더 {folder}이(가) 없거나 디렉터리가 아니에요",
  "folder {folder} must be an absolute path": "폴더 {folder}은(는) 절대 경로여야 해요",
  "following series isn't turned on": "시리즈 팔로우가 켜져 있지 않아요",
+ "found the language of {count} audio tracks": "오디오 트랙 {count}개의 언어 찾음",
+ "frame timing of {count} checked, {wrong} out of order": "프레임 타이밍 {count}개 확인, {wrong}개 순서 어긋남",
  "frames are timed out of order, so the video must be converted": "프레임 타이밍 순서가 어긋나 있어 동영상을 변환해야 해요",
  "general": "일반",
  "give either fileIds or all": "fileIds 또는 all 중 하나를 지정하세요",
@@ -4469,6 +4508,7 @@
  "matching now": "지금 매칭 중",
  "matching…": "매칭 중…",
  "max concurrent transcodes must be at least 1": "최대 동시 트랜스코딩 수는 1 이상이어야 해요",
+ "measured what {count} tracks are like": "{count}곡의 성격 측정",
  "mediaType must be movie or tv": "mediaType은 movie 또는 tv여야 해요",
  "metrics are available on the home network, or to admins": "지표는 홈 네트워크에서 또는 관리자만 볼 수 있어요",
  "midnight": "자정",
@@ -4576,11 +4616,13 @@
  "quality not known yet": "아직 화질을 알 수 없음",
  "quality setting": "화질 설정",
  "rating must be 0–10": "평점은 0–10이어야 해요",
+ "read the language of {count} tracks' lyrics": "{count}곡의 가사 언어 읽음",
  "recording isn't available: the recordings folder can't be written": "녹화할 수 없어요: 녹화 폴더에 쓸 수 없어요",
  "recording not found": "녹화를 찾을 수 없어요",
  "recording padding must be 0–60 minutes before and 0–120 after": "녹화 여유 시간은 시작 전 0–60분, 종료 후 0–120분이어야 해요",
  "recording {title}": "{title} 녹화",
  "remote quality cannot be negative": "원격 화질은 음수일 수 없어요",
+ "removed {count} old backups": "오래된 백업 {count}개 삭제",
  "remuxed": "리먹싱됨",
  "repeat mode::All": "전체",
  "repeat mode::One": "한 곡",
@@ -4616,6 +4658,7 @@
  "speaker unreachable": "스피커에 연결할 수 없어요",
  "start two-factor setup first": "먼저 2단계 인증 설정을 시작하세요",
  "startMs cannot be negative": "startMs는 음수일 수 없어요",
+ "stopped: {error}": "중지됨: {error}",
  "stream copy can't cut it cleanly": "스트림 복사로는 깔끔하게 자를 수 없어요",
  "subtitle colour must look like #RRGGBB": "자막 색상은 #RRGGBB 형식이어야 해요",
  "subtitles are delivered inside HLS": "자막을 HLS 안에 넣어 전달해요",
@@ -4770,6 +4813,8 @@
  "too many rows": "행이 너무 많아요",
  "track not found": "트랙을 찾을 수 없어요",
  "transcoded": "트랜스코딩됨",
+ "tried the {model} sound model on the library: it's ready to compare": "라이브러리에서 {model} 사운드 모델 시험 완료: 비교할 준비가 됨",
+ "tried the {model} sound model on {count} tracks": "{count}곡에서 {model} 사운드 모델 시험",
  "two frames have the same time, so their order can't be worked out": "두 프레임의 시간이 같아서 순서를 알아낼 수 없어요",
  "two-factor sign-in is already on": "2단계 인증이 이미 켜져 있어요",
  "types are movie and show": "유형은 movie와 show예요",
@@ -4832,6 +4877,7 @@
  "{channel} isn't available right now.": "지금은 {channel}을(를) 이용할 수 없어요.",
  "{channel}, unavailable": "{channel}, 이용할 수 없음",
  "{channel}, unavailable: {reason}": "{channel}, 이용할 수 없음: {reason}",
+ "{checked} checked, {damaged} damaged": "{checked}개 확인, {damaged}개 손상됨",
  "{checked} of {count} artists checked, {matched} matched": {
   "other": "아티스트 {count}명 중 {checked}명 확인, {matched}명 일치"
  },
@@ -4865,6 +4911,10 @@
  "{count} artists": {
   "other": "아티스트 {count}명"
  },
+ "{count} artists on Last.fm": "Last.fm의 아티스트 {count}명",
+ "{count} artists' similar artists (ListenBrainz)": "아티스트 {count}명의 비슷한 아티스트(ListenBrainz)",
+ "{count} artists' tags (ListenBrainz)": "아티스트 {count}명의 태그(ListenBrainz)",
+ "{count} being watched, left for next time": "{count}개는 시청 중이라 다음으로 미룸",
  "{count} calls today": {
   "other": "오늘 호출 {count}회"
  },
@@ -4890,6 +4940,7 @@
  "{count} copies in this library": {
   "other": "이 라이브러리에 사본 {count}개"
  },
+ "{count} couldn't be read (tried again next time)": "{count}개 읽을 수 없음(다음에 다시 시도)",
  "{count} d": "{count}일",
  "{count} days": {
   "other": "{count}일"
@@ -4924,6 +4975,7 @@
  "{count} errors · {message}": {
   "other": "오류 {count}개 · {message}"
  },
+ "{count} failed": "{count}개 실패",
  "{count} favourites": {
   "other": "즐겨찾기 {count}개"
  },
@@ -4972,6 +5024,10 @@
  "{count} items · {size}": {
   "other": "항목 {count}개 · {size}"
  },
+ "{count} left for later": "{count}개는 나중으로 미룸",
+ "{count} left for next time": "{count}개는 다음으로 미룸",
+ "{count} left for the next maintenance window": "{count}개는 다음 유지 관리 시간으로 미룸",
+ "{count} left for the next run": "{count}개는 다음 실행으로 미룸",
  "{count} left on the key": {
   "other": "키 잔여량 {count}회"
  },
@@ -5121,9 +5177,12 @@
  "{count} tracks in this order.": {
   "other": "이 순서로 트랙 {count}개."
  },
+ "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": "{count}곡을 함께 재생되거나 보관된 곡과 연결함(청취 세션 {sessions}회)",
  "{count} tracks · {size}": {
   "other": "트랙 {count}개 · {size}"
  },
+ "{count} tracks' tags (Last.fm)": "{count}곡의 태그(Last.fm)",
+ "{count} tracks' tags (ListenBrainz)": "{count}곡의 태그(ListenBrainz)",
  "{count} trailers": {
   "other": "예고편 {count}개"
  },
@@ -5170,6 +5229,8 @@
  "{episode} · resume": "{episode} · 이어 보기",
  "{field} not locked": "{field} 잠기지 않음",
  "{file} isn't in the library yet": "{file}은(는) 아직 라이브러리에 없어요",
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {removed} removed, {skipped} skipped, {failed} failed in {time}": "파일 {found}개: 추가 {added}, 업데이트 {updated}, 변경 없음 {unchanged}, 이동 {moved}, 없음 {missing}, 복원 {restored}, 제거 {removed}, 건너뜀 {skipped}, 실패 {failed}, 소요 시간 {time}",
+ "{found} files: {added} added, {updated} updated, {unchanged} unchanged, {moved} moved, {missing} missing, {restored} restored, {skipped} skipped, {failed} failed in {time}": "파일 {found}개: 추가 {added}, 업데이트 {updated}, 변경 없음 {unchanged}, 이동 {moved}, 없음 {missing}, 복원 {restored}, 건너뜀 {skipped}, 실패 {failed}, 소요 시간 {time}",
  "{frames} frames for {samples} samples": "샘플 {samples}개에 프레임 {frames}개",
  "{free} free of {total} ({percent}%)": "{total} 중 {free} 여유({percent}%)",
  "{frequency} hertz": "{frequency}헤르츠",
@@ -5327,6 +5388,7 @@
  "{stars} stars": "별 {stars}개",
  "{status} · created {date}": "{status} · {date} 생성",
  "{status} · matching details…": "{status} · 상세 정보 매칭 중…",
+ "{tags} from tags, {measured} measured, {failed} unreadable": "태그에서 {tags}개, 측정 {measured}개, 읽을 수 없음 {failed}개",
  "{time} a day": "하루 {time}",
  "{time} at weekends": "주말 {time}",
  "{time} in doesn't decode: {error}": "{time} 지점이 디코딩되지 않아요: {error}",
