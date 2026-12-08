@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Dialog, Spinner } from "@/components/ui";
 import { useLater } from "@/lib/useLater";
+import { t, tn } from "@/i18n";
 import { availabilityLabel, type DiscoverItem, requestsStatusQuery, useRequestAction } from "./api";
 import { DownloadFromVod } from "./DownloadFromVod";
 import { WatchOnVod } from "./WatchOnVod";
@@ -48,11 +49,11 @@ export function RequestDialog({
     <Dialog
       open
       onClose={onClose}
-      title={`Request ${item.title}`}
+      title={t("Request {title}", { title: item.title })}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -67,7 +68,7 @@ export function RequestDialog({
               })
             }
           >
-            {create.isPending ? "Requesting…" : "Request"}
+            {create.isPending ? t("Requesting…") : t("Request")}
           </Button>
         </>
       }
@@ -82,22 +83,22 @@ export function RequestDialog({
         )}
         <div className="space-y-3 text-sm">
           <p className="text-muted">
-            {[item.year, item.mediaType === "tv" ? "Series" : "Movie"]
+            {[item.year, item.mediaType === "tv" ? t("Series") : t("Movie")]
               .filter(Boolean)
               .join(" · ")}
           </p>
           {item.overview && <p className="line-clamp-6">{item.overview}</p>}
           {item.vod && (
             <div className="flex flex-wrap items-center gap-3 rounded-md bg-accent/10 p-3">
-              <span>It's on VOD now: no need to wait.</span>
+              <span>{t("It's on VOD now: no need to wait.")}</span>
               <WatchOnVod item={item} />
               <DownloadFromVod item={item} />
             </div>
           )}
           <p className="text-faint">
             {status.data?.autoApproved
-              ? "Requests go straight to Seerr to be downloaded."
-              : "An admin approves requests before they're downloaded."}
+              ? t("Requests go straight to Seerr to be downloaded.")
+              : t("An admin approves requests before they're downloaded.")}
           </p>
         </div>
       </div>
@@ -109,16 +110,16 @@ export function RequestDialog({
           <div className="mt-4">
             <Alert tone="error">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span>Couldn't load the seasons. {show.error.message}</span>
+                <span>{t("Couldn't load the seasons. {error}", { error: show.error.message })}</span>
                 <Button size="sm" onClick={() => void show.refetch()}>
-                  Try again
+                  {t("Try again")}
                 </Button>
               </div>
             </Alert>
           </div>
         ) : (
           <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
-            <legend className="mb-2 text-sm font-medium">Seasons</legend>
+            <legend className="mb-2 text-sm font-medium">{t("Seasons")}</legend>
             {show.data?.seasons.map((s) => {
               const can = s.availability === "none";
               return (
@@ -138,11 +139,13 @@ export function RequestDialog({
                       setPicked(next);
                     }}
                   />
-                  <span>{s.name ?? `Season ${s.number}`}</span>
+                  <span>{s.name ?? t("Season {number}", { number: s.number })}</span>
                   <span className="ml-auto text-xs text-faint">
                     {can
-                      ? `${s.episodeCount ?? "?"} episodes`
-                      : availabilityLabel[s.availability]}
+                      ? s.episodeCount != null
+                        ? tn("{count} episode", "{count} episodes", s.episodeCount)
+                        : t("? episodes")
+                      : t(availabilityLabel[s.availability])}
                   </span>
                 </label>
               );
@@ -150,7 +153,7 @@ export function RequestDialog({
           </fieldset>
         ))}
       {create.isSuccess && (
-        <Alert tone="success">Request sent.</Alert>
+        <Alert tone="success">{t("Request sent.")}</Alert>
       )}
       {create.error && <Alert tone="error">{create.error.message}</Alert>}
     </Dialog>

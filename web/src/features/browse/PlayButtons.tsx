@@ -6,6 +6,7 @@ import { api, unwrap } from "@/api/client";
 import { fetchLeaves } from "@/api/queries";
 import type { ItemDetail } from "@/api/types";
 import { Button, Select } from "@/components/ui";
+import { t } from "@/i18n";
 import { toast } from "@/components/Toast";
 import { ArtistRadioButton } from "../music/RadioButtons";
 import { useMusicActions } from "../player/MusicPlayer";
@@ -38,7 +39,7 @@ export function PlayButtons({ item }: { item: ItemDetail }) {
     try {
       await fn();
     } catch (e) {
-      toast(`Couldn't start playing. ${(e as Error).message}`, { tone: "error" });
+      toast(t("Couldn't start playing. {error}", { error: (e as Error).message }), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -51,11 +52,11 @@ export function PlayButtons({ item }: { item: ItemDetail }) {
       {playable && (
         <>
           <Button variant="primary" onClick={() => playVideo(item.id)} disabled={!item.available}>
-            <Play className="size-4 fill-current" /> {resume ? `Resume from ${formatTrackTime(item.viewOffsetMs)}` : "Play"}
+            <Play className="size-4 fill-current" /> {resume ? t("Resume from {time}", { time: formatTrackTime(item.viewOffsetMs) }) : t("Play")}
           </Button>
           {resume && (
             <Button onClick={() => playVideo(item.id, 0)}>
-              <RotateCcw className="size-4" /> Play from start
+              <RotateCcw className="size-4" /> {t("Play from start")}
             </Button>
           )}
         </>
@@ -71,30 +72,30 @@ export function PlayButtons({ item }: { item: ItemDetail }) {
             })
           }
         >
-          <Play className="size-4 fill-current" /> {item.watchedLeafCount ? "Continue" : "Play"}
+          <Play className="size-4 fill-current" /> {item.watchedLeafCount ? t("Continue") : t("Play")}
         </Button>
       )}
       {(item.type === "movie" || item.type === "show") && <TrailerButton item={item} />}
       {(item.type === "album" || item.type === "artist") && (
         <>
           <Button variant="primary" loading={busy} onClick={() => run(async () => music.play(await fetchLeaves(item.id), 0, { source: item.title }))}>
-            <Play className="size-4 fill-current" /> Play
+            <Play className="size-4 fill-current" /> {t("Play")}
           </Button>
           <Button loading={busy} onClick={() => run(async () => music.play(await fetchLeaves(item.id), 0, { shuffle: true, source: item.title }))}>
-            <Shuffle className="size-4" /> Shuffle
+            <Shuffle className="size-4" /> {t("Shuffle")}
           </Button>
           {item.type === "artist" && <ArtistRadioButton itemId={item.id} />}
         </>
       )}
       {item.type === "track" && (
         <Button variant="primary" onClick={() => music.play([item])}>
-          <Play className="size-4 fill-current" /> Play
+          <Play className="size-4 fill-current" /> {t("Play")}
         </Button>
       )}
       {playable && item.versions.length > 1 && (
         <div className="w-56">
-          <Select aria-label="Version" value={file ?? ""} onChange={(e) => setFile(e.target.value ? Number(e.target.value) : undefined)}>
-            <option value="">Best version</option>
+          <Select aria-label={t("Version")} value={file ?? ""} onChange={(e) => setFile(e.target.value ? Number(e.target.value) : undefined)}>
+            <option value="">{t("Best version")}</option>
             {item.versions.map((v) => (
               <option key={v.id} value={v.files[0]?.id}>
                 {versionLabel(v)}
@@ -105,12 +106,12 @@ export function PlayButtons({ item }: { item: ItemDetail }) {
       )}
       {(item.type === "movie" || item.type === "show" || item.type === "episode" || item.type === "video") && (
         <Button variant="ghost" onClick={() => toggleWatchlist.mutate(!listed)} aria-pressed={listed}>
-          {listed ? <BookmarkCheck className="size-4 text-accent" /> : <Bookmark className="size-4" />} {listed ? "On watchlist" : "Watchlist"}
+          {listed ? <BookmarkCheck className="size-4 text-accent" /> : <Bookmark className="size-4" />} {listed ? t("On watchlist") : t("Watchlist")}
         </Button>
       )}
       {(playable || item.type === "show" || item.type === "season") && (
-        <Button variant="ghost" onClick={() => toggleWatched.mutate({ item, watched: !watched })} aria-pressed={watched} title={watched ? "Mark as unwatched" : "Mark as watched"}>
-          <Check className={watched ? "size-4 text-success" : "size-4"} /> {watched ? "Watched" : "Mark watched"}
+        <Button variant="ghost" onClick={() => toggleWatched.mutate({ item, watched: !watched })} aria-pressed={watched} title={watched ? t("Mark as unwatched") : t("Mark as watched")}>
+          <Check className={watched ? "size-4 text-success" : "size-4"} /> {watched ? t("Watched") : t("Mark watched")}
         </Button>
       )}
     </div>

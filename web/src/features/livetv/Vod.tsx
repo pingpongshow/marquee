@@ -13,6 +13,7 @@ import { formatDuration, formatTrackTime } from "@/features/browse/format";
 import { Poster } from "@/features/browse/Poster";
 import { Rating } from "@/features/music/Rating";
 import { deviceProfile } from "@/features/player/deviceProfile";
+import { t, tk, tn, tr } from "@/i18n";
 import {
   type VodFilters,
   type VodMovie,
@@ -85,13 +86,13 @@ export function showPosterItem(m: VodSeries) {
  * and a label for screen readers), else the accent ring on hover. */
 function TilePoster({ item, src, inLibrary }: { item: Parameters<typeof Poster>[0]["item"]; src?: string; inLibrary?: boolean }) {
   return (
-    <div title={inLibrary ? "In your library" : undefined}>
+    <div title={inLibrary ? t("In your library") : undefined}>
       <Poster
         item={item}
         src={src}
         className={clsx("transition-transform group-hover:scale-[1.03]", inLibrary ? "ring-2 ring-success" : "group-hover:ring-2 group-hover:ring-accent")}
       />
-      {inLibrary && <span className="sr-only">In your library</span>}
+      {inLibrary && <span className="sr-only">{t("In your library")}</span>}
     </div>
   );
 }
@@ -113,8 +114,8 @@ function VodTile({ movie: m }: { movie: VodMovie }) {
 function ShowTile({ show: m }: { show: VodSeries }) {
   const next = m.nextEpisode;
   const sub = next
-    ? `S${next.season} · E${next.episode}${next.positionMs ? " · resume" : ""}`
-    : [m.year, m.seasonCount ? `${m.seasonCount} ${m.seasonCount === 1 ? "season" : "seasons"}` : ""]
+    ? `${t("S{season} · E{episode}", { season: next.season, episode: next.episode })}${next.positionMs ? ` · ${t("resume")}` : ""}`
+    : [m.year, m.seasonCount ? tn("{count} season", "{count} seasons", m.seasonCount) : ""]
         .filter(Boolean)
         .join(" · ");
   return (
@@ -133,7 +134,7 @@ export function VodPage() {
   return (
     <div className="space-y-4 p-4 lg:p-6">
       <div className="flex items-center gap-4">
-        <h1 className="text-2xl font-bold">VOD Movies</h1>
+        <h1 className="text-2xl font-bold">{t("VOD Movies")}</h1>
         <SavesLink />
       </div>
       <VodBrowse kind="movies" />
@@ -146,7 +147,7 @@ export function VodShowsPage() {
   return (
     <div className="space-y-4 p-4 lg:p-6">
       <div className="flex items-center gap-4">
-        <h1 className="text-2xl font-bold">VOD Shows</h1>
+        <h1 className="text-2xl font-bold">{t("VOD Shows")}</h1>
         <SavesLink />
       </div>
       <VodBrowse kind="shows" />
@@ -158,7 +159,7 @@ function Chip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
     <span className="flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pr-1 pl-3 text-xs text-accent">
       {label}
-      <button onClick={onClear} className="rounded-full p-0.5 hover:bg-accent/20" aria-label={`Remove filter ${label}`}>
+      <button onClick={onClear} className="rounded-full p-0.5 hover:bg-accent/20" aria-label={t("Remove filter {label}", { label })}>
         <X className="size-3" />
       </button>
     </span>
@@ -167,9 +168,9 @@ function Chip({ label, onClear }: { label: string; onClear: () => void }) {
 
 const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930];
 const WATCHED_LABELS: Record<NonNullable<VodFilters["watched"]>, string> = {
-  unwatched: "Unwatched",
-  inProgress: "In progress",
-  watched: "Watched",
+  unwatched: tk("Unwatched"),
+  inProgress: tk("In progress"),
+  watched: tk("Watched"),
 };
 
 function readFilters(key: string): VodFilters {
@@ -203,9 +204,9 @@ function ResumeTile({ title, entry, children }: { title: string; entry?: Continu
             open ? "opacity-100" : "opacity-0 group-hover/tile:opacity-100 focus-within:opacity-100",
           )}
         >
-          <Menu label={`More actions for ${title}`} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
+          <Menu label={t("More actions for {title}", { title })} trigger={<MoreHorizontal className="size-4" />} open={open} onOpenChange={setOpen} floating>
             <MenuItem icon={<EyeOff />} onClick={() => remove.mutate(entry)}>
-              Remove from Continue Watching
+              {t("Remove from Continue Watching")}
             </MenuItem>
           </Menu>
         </div>
@@ -252,7 +253,6 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
     : (movies.data?.pages.flatMap((p) => p.movies) ?? []);
   const total = shows ? series.data?.pages[0]?.total : movies.data?.pages[0]?.total;
   const all = categories.data?.reduce((n, c) => n + c.count, 0);
-  const noun = shows ? "shows" : "movies";
   const filtered = !!(filters.genre || filters.decade || filters.minRating || filters.watched || filters.sourceId || filters.inLibrary);
   const sourceName = sources.find((s) => s.id === filters.sourceId)?.name ?? filters.sourceId;
 
@@ -279,9 +279,9 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-full sm:w-56">
-            <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+            <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t("Category")}>
               <option value="">
-                All {noun}
+                {shows ? t("All shows") : t("All movies")}
                 {all != null ? ` (${all})` : ""}
               </option>
               {categories.data?.map((c) => (
@@ -296,8 +296,8 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={`Search ${noun}`}
-              aria-label={`Search ${noun}`}
+              placeholder={shows ? t("Search shows") : t("Search movies")}
+              aria-label={shows ? t("Search shows") : t("Search movies")}
               className="pl-9"
             />
           </div>
@@ -308,14 +308,14 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
               onClick={() => setFiltersOpen((v) => !v)}
               aria-expanded={filtersOpen}
             >
-              <Filter className="size-4" /> Filter
+              <Filter className="size-4" /> {t("Filter")}
             </Button>
             <div className="w-full sm:w-44">
-              <Select value={sort} onChange={(e) => setSort(e.target.value as VodSort)} aria-label="Sort">
-                <option value="title">Title</option>
-                <option value="added">Recently added</option>
-                <option value="year">Release year</option>
-                <option value="rating">Rating</option>
+              <Select value={sort} onChange={(e) => setSort(e.target.value as VodSort)} aria-label={t("Sort")}>
+                <option value="title">{t("Title")}</option>
+                <option value="added">{t("Recently added")}</option>
+                <option value="year">{t("Release year")}</option>
+                <option value="rating">{t("Rating")}</option>
               </Select>
             </div>
           </div>
@@ -324,17 +324,17 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
           <div className="rounded-lg border border-border bg-surface p-4">
             <div className={clsx("grid gap-3 sm:grid-cols-2", sources.length > 1 ? "lg:grid-cols-6" : "lg:grid-cols-5")}>
               <Select
-                aria-label="Watched state"
+                aria-label={t("Watched state")}
                 value={filters.watched ?? ""}
                 onChange={(e) => set({ watched: (e.target.value || undefined) as VodFilters["watched"] })}
               >
-                <option value="">Watched or not</option>
-                <option value="unwatched">{shows ? "Unwatched episodes" : "Unwatched"}</option>
-                <option value="inProgress">In progress</option>
-                <option value="watched">Watched</option>
+                <option value="">{t("Watched or not")}</option>
+                <option value="unwatched">{shows ? t("Unwatched episodes") : t("Unwatched")}</option>
+                <option value="inProgress">{t("In progress")}</option>
+                <option value="watched">{t("Watched")}</option>
               </Select>
-              <Select aria-label="Genre" value={filters.genre ?? ""} onChange={(e) => set({ genre: e.target.value || undefined })}>
-                <option value="">All genres</option>
+              <Select aria-label={t("Genre")} value={filters.genre ?? ""} onChange={(e) => set({ genre: e.target.value || undefined })}>
+                <option value="">{t("All genres")}</option>
                 {genres.data?.map((g) => (
                   <option key={g.name} value={g.name}>
                     {g.name} ({g.count})
@@ -342,41 +342,41 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
                 ))}
               </Select>
               <Select
-                aria-label="Decade"
+                aria-label={t("Decade")}
                 value={filters.decade ?? ""}
                 onChange={(e) => set({ decade: e.target.value ? Number(e.target.value) : undefined })}
               >
-                <option value="">Any decade</option>
+                <option value="">{t("Any decade")}</option>
                 {DECADES.map((d) => (
                   <option key={d} value={d}>
-                    {d}s
+                    {t("{decade}s", { decade: String(d) })}
                   </option>
                 ))}
               </Select>
               <Select
-                aria-label="Minimum rating"
+                aria-label={t("Minimum rating")}
                 value={filters.minRating ?? ""}
                 onChange={(e) => set({ minRating: e.target.value ? Number(e.target.value) : undefined })}
               >
-                <option value="">Any rating</option>
+                <option value="">{t("Any rating")}</option>
                 {[9, 8, 7, 6, 5].map((r) => (
                   <option key={r} value={r}>
-                    Rated {r}+
+                    {t("Rated {rating}+", { rating: r })}
                   </option>
                 ))}
               </Select>
               <Select
-                aria-label="In my library"
+                aria-label={t("In my library")}
                 value={filters.inLibrary ?? ""}
                 onChange={(e) => set({ inLibrary: (e.target.value || undefined) as VodFilters["inLibrary"] })}
               >
-                <option value="">In my library: any</option>
-                <option value="yes">In my library: yes</option>
-                <option value="no">In my library: no</option>
+                <option value="">{t("In my library: any")}</option>
+                <option value="yes">{t("In my library: yes")}</option>
+                <option value="no">{t("In my library: no")}</option>
               </Select>
               {sources.length > 1 && (
-                <Select aria-label="Source" value={filters.sourceId ?? ""} onChange={(e) => set({ sourceId: e.target.value || undefined })}>
-                  <option value="">All sources</option>
+                <Select aria-label={t("Source")} value={filters.sourceId ?? ""} onChange={(e) => set({ sourceId: e.target.value || undefined })}>
+                  <option value="">{t("All sources")}</option>
                   {sources.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -390,17 +390,17 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
         {filtered && (
           <div className="flex flex-wrap items-center gap-2">
             {filters.watched && (
-              <Chip label={WATCHED_LABELS[filters.watched]} onClear={() => set({ watched: undefined })} />
+              <Chip label={t(WATCHED_LABELS[filters.watched])} onClear={() => set({ watched: undefined })} />
             )}
             {filters.genre && <Chip label={filters.genre} onClear={() => set({ genre: undefined })} />}
-            {filters.decade && <Chip label={`${filters.decade}s`} onClear={() => set({ decade: undefined })} />}
-            {filters.minRating && <Chip label={`Rated ${filters.minRating}+`} onClear={() => set({ minRating: undefined })} />}
-            {filters.sourceId && <Chip label={sourceName ?? "Source"} onClear={() => set({ sourceId: undefined })} />}
+            {filters.decade && <Chip label={t("{decade}s", { decade: String(filters.decade) })} onClear={() => set({ decade: undefined })} />}
+            {filters.minRating && <Chip label={t("Rated {rating}+", { rating: filters.minRating })} onClear={() => set({ minRating: undefined })} />}
+            {filters.sourceId && <Chip label={sourceName ?? t("Source")} onClear={() => set({ sourceId: undefined })} />}
             {filters.inLibrary && (
-              <Chip label={filters.inLibrary === "yes" ? "In my library" : "Not in my library"} onClear={() => set({ inLibrary: undefined })} />
+              <Chip label={filters.inLibrary === "yes" ? t("In my library") : t("Not in my library")} onClear={() => set({ inLibrary: undefined })} />
             )}
             <button onClick={() => setFilters({})} className="text-xs text-muted hover:text-text">
-              Clear all
+              {t("Clear all")}
             </button>
           </div>
         )}
@@ -412,7 +412,7 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
 
       {showResumeRow && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Continue Watching</h2>
+          <h2 className="mb-3 text-lg font-semibold">{t("Continue Watching")}</h2>
           <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
             {shows
               ? resumeShows.map((m) => (
@@ -432,7 +432,7 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
       <section>
         {(category || q || filtered) && total != null && (
           <p className="mb-3 text-sm text-muted">
-            {total} {total === 1 ? noun.slice(0, -1) : noun}
+            {shows ? tn("{count} show", "{count} shows", total) : tn("{count} movie", "{count} movies", total)}
           </p>
         )}
         {list.isPending ? (
@@ -441,7 +441,15 @@ export function VodBrowse({ kind }: { kind: "movies" | "shows" }) {
           <Alert tone="error">{list.error.message}</Alert>
         ) : !items.length ? (
           <p className="text-muted">
-            {q ? `No ${noun} match “${q}”.` : filtered ? "Nothing matches these filters." : `No ${noun} here yet.`}
+            {q
+              ? shows
+                ? t("No shows match “{query}”.", { query: q })
+                : t("No movies match “{query}”.", { query: q })
+              : filtered
+                ? t("Nothing matches these filters.")
+                : shows
+                  ? t("No shows here yet.")
+                  : t("No movies here yet.")}
           </p>
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
@@ -465,7 +473,7 @@ function FollowingRow() {
   if (list.length === 0) return null;
   return (
     <section data-testid="vod-following">
-      <h2 className="mb-3 text-lg font-semibold">Following</h2>
+      <h2 className="mb-3 text-lg font-semibold">{t("Following")}</h2>
       <ul className="flex gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2">
         {list.map((f) => (
           <li key={f.seriesId} className="w-36 shrink-0">
@@ -475,7 +483,8 @@ function FollowingRow() {
                 {f.title}
               </div>
               <div className={clsx("truncate text-xs", f.status === "following" ? "text-muted" : "text-warning")} title={f.statusText}>
-                {f.statusText || `${f.episodesSaved} saved${f.episodesQueued ? ` · ${f.episodesQueued} saving` : ""}`}
+                {f.statusText ||
+                  `${tn("{count} saved", "{count} saved", f.episodesSaved)}${f.episodesQueued ? ` · ${tn("{count} saving", "{count} saving", f.episodesQueued)}` : ""}`}
               </div>
             </Link>
           </li>
@@ -529,9 +538,9 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
             <Poster item={posterItem(m)} src={m.posterUrl} />
           </div>
           <div className="min-w-0 flex-1">
-            <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1 text-sm text-muted">
+            <nav aria-label={t("Breadcrumb")} className="mb-2 flex items-center gap-1 text-sm text-muted">
               <Link to="/vod" className="hover:text-text">
-                VOD Movies
+                {t("VOD Movies")}
               </Link>
               {m.category && (
                 <>
@@ -545,7 +554,7 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
             {m.genres.length > 0 && <div className="mt-1 text-sm text-faint">{m.genres.join(", ")}</div>}
             {m.rating != null && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <span title="TMDB user score" className="inline-flex items-center gap-1.5 rounded-md bg-surface-2/80 px-2 py-1 text-sm">
+                <span title={t("TMDB user score")} className="inline-flex items-center gap-1.5 rounded-md bg-surface-2/80 px-2 py-1 text-sm">
                   <span className="text-xs font-semibold text-muted">TMDB</span>
                   <span className="font-semibold">{m.rating.toFixed(1)}</span>
                 </span>
@@ -559,20 +568,20 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
                     variant="primary"
                     onClick={() => navigate({ to: "/play/$itemId", params: { itemId: String(m.libraryItemId) }, search: { vm: m.id } })}
                   >
-                    <Play className="size-4 fill-current" /> Play from library
+                    <Play className="size-4 fill-current" /> {t("Play from library")}
                   </Button>
                   <Button onClick={() => play()}>
-                    <Play className="size-4" /> {resume ? `Resume on VOD from ${formatTrackTime(m.positionMs)}` : "Play on VOD"}
+                    <Play className="size-4" /> {resume ? t("Resume on VOD from {time}", { time: formatTrackTime(m.positionMs) }) : t("Play on VOD")}
                   </Button>
                 </>
               ) : (
                 <>
                   <Button variant="primary" onClick={() => play()}>
-                    <Play className="size-4 fill-current" /> {resume ? `Resume from ${formatTrackTime(m.positionMs)}` : "Play"}
+                    <Play className="size-4 fill-current" /> {resume ? t("Resume from {time}", { time: formatTrackTime(m.positionMs) }) : t("Play")}
                   </Button>
                   {resume && (
                     <Button onClick={() => play(0)}>
-                      <RotateCcw className="size-4" /> Play from start
+                      <RotateCcw className="size-4" /> {t("Play from start")}
                     </Button>
                   )}
                 </>
@@ -581,21 +590,21 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
                 variant="ghost"
                 onClick={() => watched.mutate(!isWatched)}
                 aria-pressed={isWatched}
-                title={isWatched ? "Mark as unwatched" : "Mark as watched"}
+                title={isWatched ? t("Mark as unwatched") : t("Mark as watched")}
               >
-                <Check className={isWatched ? "size-4 text-success" : "size-4"} /> {isWatched ? "Watched" : "Mark watched"}
+                <Check className={isWatched ? "size-4 text-success" : "size-4"} /> {isWatched ? t("Watched") : t("Mark watched")}
               </Button>
               <Button
                 variant="ghost"
                 onClick={() => watchlist.mutate({ kind: "movie", id: m.id, on: !listed }, { onError: (e) => toast(e.message, { tone: "error" }) })}
                 aria-pressed={listed}
               >
-                {listed ? <BookmarkCheck className="size-4 text-accent" /> : <Bookmark className="size-4" />} {listed ? "On watchlist" : "Watchlist"}
+                {listed ? <BookmarkCheck className="size-4 text-accent" /> : <Bookmark className="size-4" />} {listed ? t("On watchlist") : t("Watchlist")}
               </Button>
               {m.canSave && <SaveMovieButton movieId={m.id} save={m.save} library={m.library} targets={m} />}
             </div>
             <div className="mt-3 flex items-center gap-2 text-sm text-muted">
-              <span>Your rating</span>
+              <span>{t("Your rating")}</span>
               <Rating
                 key={m.id}
                 value={m.userRating}
@@ -608,28 +617,31 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
             </div>
             {m.libraryItemId && (
               <p className="mt-3 text-sm text-muted">
-                In your library ·{" "}
-                <Link to="/item/$itemId" params={{ itemId: String(m.libraryItemId) }} className="text-accent hover:underline">
-                  Open its page
-                </Link>
+                {tr("In your library · <a>Open its page</a>", {
+                  a: (s) => (
+                    <Link to="/item/$itemId" params={{ itemId: String(m.libraryItemId) }} className="text-accent hover:underline">
+                      {s}
+                    </Link>
+                  ),
+                })}
               </p>
             )}
             {m.tagline && <p className="mt-4 text-lg text-muted italic">{m.tagline}</p>}
             {m.overview && <p className="mt-5 max-w-3xl leading-relaxed text-text/90">{m.overview}</p>}
-            {!m.matched && <p className="mt-4 text-sm text-faint">Details from the source (not matched to TMDB).</p>}
+            {!m.matched && <p className="mt-4 text-sm text-faint">{t("Details from the source (not matched to TMDB).")}</p>}
           </div>
         </div>
         {(m.director || m.cast.length > 0) && (
           <section className="mt-10">
             {m.director && (
               <div className="mb-4 text-sm">
-                <span className="text-muted">Directed by </span>
+                <span className="text-muted">{t("Directed by")} </span>
                 <span className="font-medium">{m.director}</span>
               </div>
             )}
             {m.cast.length > 0 && (
               <>
-                <h2 className="mb-3 text-lg font-semibold">Cast</h2>
+                <h2 className="mb-3 text-lg font-semibold">{t("Cast")}</h2>
                 <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:grid-cols-3 lg:grid-cols-4">
                   {m.cast.map((c) => (
                     <li key={c.name + (c.character ?? "")} className="min-w-0">
@@ -767,7 +779,7 @@ export function VodVideo({
           } else if (!recovered && d.type === Hls.ErrorTypes.MEDIA_ERROR) {
             recovered = true;
             h.recoverMediaError();
-          } else setError("Playback stopped.");
+          } else setError(t("Playback stopped."));
         });
       } else {
         v.src = s.url; // Safari plays HLS itself
@@ -815,8 +827,8 @@ export function VodVideo({
 
   return (
     <div className="on-black fixed inset-0 z-40 bg-black">
-      <video ref={video} className="size-full object-contain" controls playsInline autoPlay aria-label={title ?? "Video"} />
-      {loading && !error && <div className="absolute inset-0 grid place-items-center text-sm text-muted">Loading…</div>}
+      <video ref={video} className="size-full object-contain" controls playsInline autoPlay aria-label={title ?? t("Video")} />
+      {loading && !error && <div className="absolute inset-0 grid place-items-center text-sm text-muted">{t("Loading…")}</div>}
       <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4">
         <button onClick={onBack} className="rounded-full bg-black/50 p-2" aria-label={backLabel}>
           <ChevronLeft className="size-5" />
@@ -853,10 +865,10 @@ export function VodPlayerPage({ movieId, startMs }: { movieId: number; startMs?:
         )
       }
       startMs={startMs}
-      title={m?.title ?? "Movie"}
+      title={m?.title ?? t("Movie")}
       subtitle={m ? [m.year, formatDuration(m.runtimeMs)].filter(Boolean).join(" · ") : undefined}
       onBack={back}
-      backLabel="Back to the movie"
+      backLabel={t("Back to the movie")}
     />
   );
 }

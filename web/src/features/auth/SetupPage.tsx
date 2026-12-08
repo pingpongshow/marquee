@@ -6,6 +6,7 @@ import { systemInfoQuery } from "@/api/queries";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { AuthLayout } from "./AuthLayout";
+import { t } from "@/i18n";
 
 /** First-run setup (ADM-1): name the server and create the admin account. */
 export function SetupPage() {
@@ -39,12 +40,12 @@ export function SetupPage() {
 
   return (
     <AuthLayout
-      title="Welcome to Marquee"
-      subtitle="Let’s set up your server. You’ll add libraries next."
+      title={t("Welcome to Marquee")}
+      subtitle={t("Let’s set up your server. You’ll add libraries next.")}
     >
       <form onSubmit={submit} className="space-y-4">
         {setup.isError && <Alert tone="error">{setup.error.message}</Alert>}
-        <Field label="Server name" help="Shown to every app that connects.">
+        <Field label={t("Server name")} help={t("Shown to every app that connects.")}>
           {(id) => (
             <Input
               id={id}
@@ -55,7 +56,7 @@ export function SetupPage() {
             />
           )}
         </Field>
-        <Field label="Admin username">
+        <Field label={t("Admin username")}>
           {(id) => (
             <Input
               id={id}
@@ -67,7 +68,7 @@ export function SetupPage() {
             />
           )}
         </Field>
-        <Field label="Password" help="At least 8 characters.">
+        <Field label={t("Password")} help={t("At least 8 characters.")}>
           {(id) => (
             <Input
               id={id}
@@ -81,8 +82,8 @@ export function SetupPage() {
           )}
         </Field>
         <Field
-          label="Confirm password"
-          error={mismatch ? "Passwords don’t match" : undefined}
+          label={t("Confirm password")}
+          error={mismatch ? t("Passwords don’t match") : undefined}
         >
           {(id) => (
             <Input
@@ -102,7 +103,7 @@ export function SetupPage() {
           loading={setup.isPending}
           disabled={mismatch}
         >
-          Create server
+          {t("Create server")}
         </Button>
       </form>
     </AuthLayout>

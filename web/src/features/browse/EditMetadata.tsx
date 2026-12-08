@@ -6,6 +6,7 @@ import { api, ApiError, imageUrl, session, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
 import type { ItemDetail } from "@/api/types";
 import { Alert, Button, Dialog, Field, Input, Spinner } from "@/components/ui";
+import { t, tk, tr } from "@/i18n";
 
 /**
  * The full metadata editor (META-13), like Plex's: General details, Tags (genres, and styles and
@@ -26,57 +27,63 @@ const isMusic = (t: ItemDetail["type"]) => t === "artist" || t === "album" || t 
 
 /** The details each kind of item has. */
 function generalFields(item: ItemDetail): TextField[] {
-  const t = item.type;
-  const title: TextField = { key: "title", label: t === "artist" ? "Name" : "Title" };
-  const sort: TextField = { key: "sortTitle", label: t === "artist" ? "Sort name" : "Sort title", placeholder: "Automatic" };
-  const summary: TextField = { key: "summary", label: t === "artist" ? "Biography" : "Summary", multiline: true };
-  const date: TextField = { key: "originallyAvailableAt", label: t === "episode" ? "Air date" : "Release date", type: "date" };
-  switch (t) {
+  const type = item.type;
+  const title: TextField = { key: "title", label: type === "artist" ? t("Name") : t("Title") };
+  const sort: TextField = { key: "sortTitle", label: type === "artist" ? t("Sort name") : t("Sort title"), placeholder: t("Automatic") };
+  const summary: TextField = { key: "summary", label: type === "artist" ? t("Biography") : t("Summary"), multiline: true };
+  const date: TextField = { key: "originallyAvailableAt", label: type === "episode" ? t("Air date") : t("Release date"), type: "date" };
+  switch (type) {
     case "track":
-      return [title, { key: "index", label: "Track number", type: "number" }, { key: "artistCredit", label: "Artist" }];
+      return [title, { key: "index", label: t("Track number"), type: "number" }, { key: "artistCredit", label: t("Artist") }];
     case "album":
-      return [title, sort, { key: "artistCredit", label: "Album artist" }, date, { key: "studio", label: "Record label" }, summary];
+      return [title, sort, { key: "artistCredit", label: t("Album artist") }, date, { key: "studio", label: t("Record label") }, summary];
     case "artist":
       return [title, sort, summary];
     case "season":
-      return [title, { key: "index", label: "Season number", type: "number" }, summary];
+      return [title, { key: "index", label: t("Season number"), type: "number" }, summary];
     case "episode":
-      return [title, { key: "index", label: "Episode number", type: "number" }, date, { key: "contentRating", label: "Content rating" }, summary];
+      return [title, { key: "index", label: t("Episode number"), type: "number" }, date, { key: "contentRating", label: t("Content rating") }, summary];
     case "show":
-      return [title, sort, { key: "originalTitle", label: "Original title" }, date, { key: "contentRating", label: "Content rating" },
-        { key: "studio", label: "Network" }, { key: "tagline", label: "Tagline" }, summary];
+      return [title, sort, { key: "originalTitle", label: t("Original title") }, date, { key: "contentRating", label: t("Content rating") },
+        { key: "studio", label: t("Network") }, { key: "tagline", label: t("Tagline") }, summary];
     default:
-      return [title, sort, { key: "originalTitle", label: "Original title" }, date, { key: "contentRating", label: "Content rating" },
-        { key: "studio", label: "Studio" }, { key: "tagline", label: "Tagline" }, summary];
+      return [title, sort, { key: "originalTitle", label: t("Original title") }, date, { key: "contentRating", label: t("Content rating") },
+        { key: "studio", label: t("Studio") }, { key: "tagline", label: t("Tagline") }, summary];
   }
 }
 
 type TagKey = "genres" | "styles" | "moods" | "countries";
 
-function tagFields(item: ItemDetail): { key: TagKey; label: string }[] {
-  const t = item.type;
-  if (t === "season" || t === "episode") return [];
-  if (isMusic(t)) return t === "track" ? [{ key: "genres", label: "Genres" }, { key: "moods", label: "Moods" }] : [
-    { key: "genres", label: "Genres" }, { key: "styles", label: "Styles" }, { key: "moods", label: "Moods" }];
-  return [{ key: "genres", label: "Genres" }, { key: "countries", label: "Countries" }];
+function tagFields(item: ItemDetail): { key: TagKey; label: string; placeholder: string }[] {
+  const type = item.type;
+  const genres = { key: "genres", label: t("Genres"), placeholder: t("Add genres…") } as const;
+  const moods = { key: "moods", label: t("Moods"), placeholder: t("Add moods…") } as const;
+  if (type === "season" || type === "episode") return [];
+  if (isMusic(type)) return type === "track" ? [genres, moods] : [
+    genres, { key: "styles", label: t("Styles"), placeholder: t("Add styles…") }, moods];
+  return [genres, { key: "countries", label: t("Countries"), placeholder: t("Add countries…") }];
 }
 
-function artworkTabs(item: ItemDetail): { kind: ArtworkKind; label: string }[] {
+type ArtworkTab = { kind: ArtworkKind; label: string; none: string };
+
+function artworkTabs(item: ItemDetail): ArtworkTab[] {
+  const poster: ArtworkTab = { kind: "poster", label: t("Poster"), none: t("No poster to choose from yet. Upload one, or paste a link.") };
+  const background: ArtworkTab = { kind: "backdrop", label: t("Background"), none: t("No background to choose from yet. Upload one, or paste a link.") };
   switch (item.type) {
     case "album":
-      return [{ kind: "poster", label: "Cover" }];
+      return [{ kind: "poster", label: t("Cover"), none: t("No cover to choose from yet. Upload one, or paste a link.") }];
     case "track":
       return [];
     case "artist":
-      return [{ kind: "poster", label: "Picture" }, { kind: "backdrop", label: "Background" }];
+      return [{ kind: "poster", label: t("Picture"), none: t("No picture to choose from yet. Upload one, or paste a link.") }, background];
     case "episode":
-      return [{ kind: "thumb", label: "Thumbnail" }];
+      return [{ kind: "thumb", label: t("Thumbnail"), none: t("No thumbnail to choose from yet. Upload one, or paste a link.") }];
     case "season":
-      return [{ kind: "poster", label: "Poster" }];
+      return [poster];
     case "collection":
-      return [{ kind: "poster", label: "Poster" }, { kind: "backdrop", label: "Background" }];
+      return [poster, background];
     default:
-      return [{ kind: "poster", label: "Poster" }, { kind: "backdrop", label: "Background" }, { kind: "logo", label: "Logo" }];
+      return [poster, background, { kind: "logo", label: t("Logo"), none: t("No logo to choose from yet. Upload one, or paste a link.") }];
   }
 }
 
@@ -112,8 +119,8 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
   const tags = tagFields(item);
   const art = artworkTabs(item);
   const tabs = [
-    { id: "general", label: "General" },
-    ...(tags.length ? [{ id: "tags", label: "Tags" }] : []),
+    { id: "general", label: t("General") },
+    ...(tags.length ? [{ id: "tags", label: t("Tags") }] : []),
     ...art.map((a) => ({ id: a.kind, label: a.label })),
   ];
   const [tab, setTab] = useState("general");
@@ -151,8 +158,8 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
           drop();
           setUnlock([...unlock, key]);
         }}
-        title={isLocked ? "Locked: metadata refreshes leave it alone. Click to hand it back." : "Not locked"}
-        aria-label={isLocked ? `Unlock ${label}` : `${label} not locked`}
+        title={isLocked ? t("Locked: metadata refreshes leave it alone. Click to hand it back.") : t("Not locked")}
+        aria-label={isLocked ? t("Unlock {field}", { field: label }) : t("{field} not locked", { field: label })}
         className={isLocked ? "shrink-0 self-start rounded p-2 text-accent hover:bg-surface-2" : "shrink-0 self-start p-2 text-faint"}
       >
         {isLocked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
@@ -165,35 +172,35 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
       open
       wide
       onClose={onClose}
-      title={`Edit ${item.title}`}
+      title={t("Edit {title}", { title: item.title })}
       footer={
         onArtTab ? (
           <Button variant="ghost" onClick={onClose}>
-            Done
+            {t("Done")}
           </Button>
         ) : (
           <>
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={submit}>
-              Save
+              {t("Save")}
             </Button>
           </>
         )
       }
     >
-      <div className="mb-5 flex flex-wrap rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label="Edit">
-        {tabs.map((t) => (
+      <div className="mb-5 flex flex-wrap rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label={t("Edit")}>
+        {tabs.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             role="tab"
             type="button"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={clsx("rounded px-3 py-1", tab === t.id ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
+            aria-selected={tab === tb.id}
+            onClick={() => setTab(tb.id)}
+            className={clsx("rounded px-3 py-1", tab === tb.id ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
           >
-            {t.label}
+            {tb.label}
           </button>
         ))}
       </div>
@@ -205,7 +212,7 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
       {tab === "general" && (
         <>
           <p className="mb-4 text-sm text-muted">
-            Edited details are locked <Lock className="inline size-3.5" /> so metadata refreshes won't change them. Click a lock to hand one back.
+            {tr("Edited details are locked <lock></lock> so metadata refreshes won't change them. Click a lock to hand one back.", { lock: () => <Lock className="inline size-3.5" /> })}
           </p>
           <div className="space-y-4">
             {fields.map((f) => (
@@ -244,19 +251,20 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
       )}
       {tab === "tags" && (
         <>
-          <p className="mb-4 text-sm text-muted">Type and press Enter to add; edited lists are locked like details.</p>
+          <p className="mb-4 text-sm text-muted">{t("Type and press Enter to add; edited lists are locked like details.")}</p>
           <div className="space-y-5">
-            {tags.map((t) => (
-              <Field key={t.key} label={t.label}>
+            {tags.map((tg) => (
+              <Field key={tg.key} label={tg.label}>
                 {() => (
                   <div className="flex gap-2">
                     <TagInput
-                      label={t.label}
-                      values={tagValues[t.key] ?? (item[t.key] as string[] | undefined) ?? []}
-                      onChange={(v) => setTagValues({ ...tagValues, [t.key]: v })}
+                      label={tg.label}
+                      placeholder={tg.placeholder}
+                      values={tagValues[tg.key] ?? (item[tg.key] as string[] | undefined) ?? []}
+                      onChange={(v) => setTagValues({ ...tagValues, [tg.key]: v })}
                     />
-                    {lockButton(t.key, t.label, t.key in tagValues, () => {
-                      const { [t.key]: _drop, ...rest } = tagValues;
+                    {lockButton(tg.key, tg.label, tg.key in tagValues, () => {
+                      const { [tg.key]: _drop, ...rest } = tagValues;
                       void _drop;
                       setTagValues(rest);
                     })}
@@ -267,13 +275,13 @@ export function EditMetadataDialog({ item, onClose }: { item: ItemDetail; onClos
           </div>
         </>
       )}
-      {art.map((a) => tab === a.kind && <ArtworkPicker key={a.kind} item={item} kind={a.kind} label={a.label} onChanged={updated} />)}
+      {art.map((a) => tab === a.kind && <ArtworkPicker key={a.kind} item={item} kind={a.kind} label={a.label} none={a.none} onChanged={updated} />)}
     </Dialog>
   );
 }
 
 /** A list of tags as removable chips, with a box to add more. */
-function TagInput({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
+function TagInput({ label, placeholder, values, onChange }: { label: string; placeholder: string; values: string[]; onChange: (v: string[]) => void }) {
   const [draft, setDraft] = useState("");
   const add = () => {
     const v = draft.trim();
@@ -293,16 +301,16 @@ function TagInput({ label, values, onChange }: { label: string; values: string[]
       {values.map((v) => (
         <span key={v} className="flex items-center gap-1 rounded bg-surface-3 px-2 py-0.5 text-sm">
           {v}
-          <button type="button" aria-label={`Remove ${v}`} className="text-muted hover:text-text" onClick={() => onChange(values.filter((x) => x !== v))}>
+          <button type="button" aria-label={t("Remove {tag}", { tag: v })} className="text-muted hover:text-text" onClick={() => onChange(values.filter((x) => x !== v))}>
             <X className="size-3.5" />
           </button>
         </span>
       ))}
       <input
-        aria-label={`Add to ${label}`}
+        aria-label={t("Add to {field}", { field: label })}
         className="min-w-32 flex-1 bg-transparent px-1 text-sm outline-none"
         value={draft}
-        placeholder={values.length ? "" : `Add ${label.toLowerCase()}…`}
+        placeholder={values.length ? "" : placeholder}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKey}
         onBlur={add}
@@ -323,12 +331,13 @@ async function uploadArtwork(itemId: number, kind: ArtworkKind, file: File): Pro
 }
 
 const sourceLabel: Record<string, string> = {
-  local: "From your files", embedded: "In the file", tmdb: "TMDB", deezer: "Deezer", fanart: "Fanart", plex: "From Plex",
-  upload: "Uploaded", chosen: "Chosen", generated: "From the video", frame: "From the video",
+  local: tk("From your files"), embedded: tk("In the file"), tmdb: "TMDB", deezer: "Deezer", fanart: "Fanart", plex: tk("From Plex"),
+  upload: tk("Uploaded"), chosen: tk("Chosen"), generated: tk("From the video"), frame: tk("From the video"),
 };
+const sourceName = (source: string) => (sourceLabel[source] ? t(sourceLabel[source]) : source);
 
 /** One kind of artwork: every option to click, an upload, a link, and back to automatic. */
-function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kind: ArtworkKind; label: string; onChanged: (it: ItemDetail) => void }) {
+function ArtworkPicker({ item, kind, label, none, onChanged }: { item: ItemDetail; kind: ArtworkKind; label: string; none: string; onChanged: (it: ItemDetail) => void }) {
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState("");
@@ -375,7 +384,7 @@ function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kin
           }}
         />
         <Button size="sm" onClick={() => file.current?.click()} loading={upload.isPending} disabled={busy}>
-          <ImagePlus className="size-4" /> Upload
+          <ImagePlus className="size-4" /> {t("Upload")}
         </Button>
         <form
           className="flex min-w-64 flex-1 gap-2"
@@ -384,14 +393,14 @@ function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kin
             if (link.trim()) choose.mutate({ url: link.trim() });
           }}
         >
-          <Input aria-label={`${label} image link`} placeholder="Or paste an image link (https://…)" value={link} onChange={(e) => setLink(e.target.value)} />
+          <Input aria-label={t("{artwork} image link", { artwork: label })} placeholder={t("Or paste an image link (https://…)")} value={link} onChange={(e) => setLink(e.target.value)} />
           <Button size="sm" type="submit" disabled={!link.trim() || busy}>
-            <Link2 className="size-4" /> Use
+            <Link2 className="size-4" /> {t("Use")}
           </Button>
         </form>
         {custom && (
-          <Button size="sm" variant="ghost" onClick={() => reset.mutate()} loading={reset.isPending} disabled={busy} title="Use the image from your files or the metadata agents again">
-            <RotateCcw className="size-4" /> Automatic
+          <Button size="sm" variant="ghost" onClick={() => reset.mutate()} loading={reset.isPending} disabled={busy} title={t("Use the image from your files or the metadata agents again")}>
+            <RotateCcw className="size-4" /> {t("Automatic")}
           </Button>
         )}
       </div>
@@ -399,11 +408,11 @@ function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kin
       {options.isPending ? (
         <Spinner />
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted">No {label.toLowerCase()} to choose from yet. Upload one, or paste a link.</p>
+        <p className="text-sm text-muted">{none}</p>
       ) : (
         <ul
           className={clsx("grid gap-3", wide || logo ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-5")}
-          aria-label={`${label} options`}
+          aria-label={t("{artwork} options", { artwork: label })}
         >
           {list.map((o: ArtworkOption, i) => (
             <li key={o.id ?? o.url ?? i}>
@@ -415,7 +424,11 @@ function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kin
                   "group relative block w-full overflow-hidden rounded-md border-2 text-left",
                   o.selected ? "border-accent" : "border-transparent hover:border-border",
                 )}
-                aria-label={`${o.selected ? "Current" : "Use this"} ${label.toLowerCase()} (${sourceLabel[o.source] ?? o.source})`}
+                aria-label={
+                  o.selected
+                    ? t("Current {artwork} ({source})", { artwork: label.toLowerCase(), source: sourceName(o.source) })
+                    : t("Use this {artwork} ({source})", { artwork: label.toLowerCase(), source: sourceName(o.source) })
+                }
               >
                 <img
                   src={o.id ? imageUrl(o.id, wide || logo ? 320 : 180) : o.previewUrl}
@@ -432,7 +445,7 @@ function ArtworkPicker({ item, kind, label, onChanged }: { item: ItemDetail; kin
                   </span>
                 )}
                 <span className="block truncate px-1.5 py-1 text-xs text-muted">
-                  {[sourceLabel[o.source] ?? o.source, o.language?.toUpperCase(), o.width && o.height ? `${o.width}×${o.height}` : ""].filter(Boolean).join(" · ")}
+                  {[sourceName(o.source), o.language?.toUpperCase(), o.width && o.height ? `${o.width}×${o.height}` : ""].filter(Boolean).join(" · ")}
                 </span>
               </button>
             </li>

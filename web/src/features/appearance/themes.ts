@@ -2,6 +2,7 @@
 // (server/internal/appearance/appearance.go); a test keeps the two lists matched, and checks
 // every theme's text and accent colours against WCAG AA.
 
+import { tk } from "@/i18n";
 import { patternImage, type PatternId } from "./patterns";
 
 export type ThemeGroup = "styles" | "seasons" | "holidays";
@@ -34,6 +35,7 @@ export type ThemeColors = {
 
 export type Theme = {
   id: string;
+  /** English, marked with tk(): show it with t(theme.name). */
   name: string;
   group: ThemeGroup;
   /** Light themes also get light form controls and scrollbars. */
@@ -138,7 +140,7 @@ export const themes: Theme[] = [
     immersiveStart: "#3a3a44",
     authGlow: "#2a2418",
   }),
-  dark("midnight-blue", "Midnight Blue", "styles", {
+  dark("midnight-blue", tk("Midnight Blue"), "styles", {
     bg: "#0b1226",
     surface: "#121b36",
     surface2: "#1a2547",
@@ -154,7 +156,7 @@ export const themes: Theme[] = [
     success: "#4fd1a1",
     immersive: "#050914",
   }, { pattern: { id: "stars", color: "#c9d8ff", opacity: 0.09 } }),
-  dark("true-black", "True Black (OLED)", "styles", {
+  dark("true-black", tk("True Black (OLED)"), "styles", {
     bg: "#000000",
     surface: "#0c0c0c",
     surface2: "#161616",
@@ -171,7 +173,7 @@ export const themes: Theme[] = [
     immersive: "#000000",
     authGlow: "#141414",
   }),
-  light("daylight", "Daylight", "styles", {
+  light("daylight", tk("Daylight"), "styles", {
     bg: "#f6f5f1",
     surface: "#ffffff",
     surface2: "#efeee9",
@@ -189,7 +191,7 @@ export const themes: Theme[] = [
     danger: "#b91c1c",
     success: "#15803d",
   }),
-  dark("vintage-cinema", "Vintage Cinema", "styles", {
+  dark("vintage-cinema", tk("Vintage Cinema"), "styles", {
     bg: "#1c140c",
     surface: "#281d12",
     surface2: "#33261a",
@@ -205,7 +207,7 @@ export const themes: Theme[] = [
     success: "#a9bd66",
     immersive: "#120c06",
   }, { roundness: 0.5, font: "serif", pattern: { id: "film", color: "#f3e6cf", opacity: 0.045 } }),
-  dark("neon", "Neon", "styles", {
+  dark("neon", tk("Neon"), "styles", {
     bg: "#0a0614",
     surface: "#140c24",
     surface2: "#1e1236",
@@ -222,7 +224,7 @@ export const themes: Theme[] = [
     charts: ["#22d3ee", "#2fffc0", "#fde047", "#c084fc", "#ff66c0", "#5eead4", "#a3e635"],
     immersive: "#06030d",
   }, { font: "geometric", pattern: { id: "grid", color: "#c084fc", opacity: 0.08 } }),
-  dark("forest", "Forest", "styles", {
+  dark("forest", tk("Forest"), "styles", {
     bg: "#0f1a13",
     surface: "#16241b",
     surface2: "#1e3025",
@@ -238,7 +240,7 @@ export const themes: Theme[] = [
     success: "#7fdca0",
     immersive: "#08110b",
   }, { font: "humanist", pattern: { id: "pines", color: "#b9dcb9", opacity: 0.06 } }),
-  dark("ocean", "Ocean", "styles", {
+  dark("ocean", tk("Ocean"), "styles", {
     bg: "#08191f",
     surface: "#0e2530",
     surface2: "#15313e",
@@ -254,7 +256,7 @@ export const themes: Theme[] = [
     success: "#52d9a6",
     immersive: "#041014",
   }, { pattern: { id: "waves", color: "#9fe3ee", opacity: 0.07 } }),
-  dark("rose", "Rosé", "styles", {
+  dark("rose", tk("Rosé"), "styles", {
     bg: "#1d1216",
     surface: "#2a1a20",
     surface2: "#36222a",
@@ -289,7 +291,7 @@ export const themes: Theme[] = [
     charts: ["#88c0d0", "#a3be8c", "#ebcb8b", "#b48ead", "#d08770", "#8fbcbb", "#d8dee9"],
     immersive: "#1f242d",
   }),
-  dark("high-contrast", "High Contrast", "styles", {
+  dark("high-contrast", tk("High Contrast"), "styles", {
     bg: "#000000",
     surface: "#0a0a0a",
     surface2: "#141414",
@@ -311,7 +313,7 @@ export const themes: Theme[] = [
   }),
 
   // Seasons
-  light("spring", "Spring", "seasons", {
+  light("spring", tk("Spring"), "seasons", {
     bg: "#f4f8ef",
     surface: "#ffffff",
     surface2: "#ecf3e4",
@@ -330,7 +332,7 @@ export const themes: Theme[] = [
     success: "#2e7d32",
     immersive: "#14201a",
   }, { roundness: 1.5, font: "rounded", pattern: { id: "blossoms", color: "#d65f91", opacity: 0.09 } }),
-  light("summer", "Summer", "seasons", {
+  light("summer", tk("Summer"), "seasons", {
     bg: "#fff9ec",
     surface: "#ffffff",
     surface2: "#fdf0d3",
@@ -349,7 +351,7 @@ export const themes: Theme[] = [
     success: "#15803d",
     immersive: "#1f1608",
   }, { font: "rounded", pattern: { id: "suns", color: "#e8912d", opacity: 0.11 } }),
-  dark("fall", "Fall", "seasons", {
+  dark("fall", tk("theme::Fall"), "seasons", {
     bg: "#1a120b",
     surface: "#261a10",
     surface2: "#322316",
@@ -365,7 +367,7 @@ export const themes: Theme[] = [
     success: "#b5c766",
     immersive: "#100a05",
   }, { font: "humanist", pattern: { id: "leaves", color: "#e8a062", opacity: 0.07 } }),
-  dark("winter", "Winter", "seasons", {
+  dark("winter", tk("Winter"), "seasons", {
     bg: "#0e1620",
     surface: "#162231",
     surface2: "#1f2e40",
@@ -383,7 +385,7 @@ export const themes: Theme[] = [
   }, { pattern: { id: "crystals", color: "#d6ecfa", opacity: 0.07 } }),
 
   // Holidays
-  dark("new-year", "New Year", "holidays", {
+  dark("new-year", tk("New Year"), "holidays", {
     bg: "#0d0f1f",
     surface: "#171a30",
     surface2: "#20243f",
@@ -399,7 +401,7 @@ export const themes: Theme[] = [
     success: "#6fdcb0",
     immersive: "#060812",
   }, { font: "geometric", pattern: { id: "fireworks", color: "#f2d58a", opacity: 0.08 } }),
-  dark("chinese-new-year", "Chinese New Year", "holidays", {
+  dark("chinese-new-year", tk("Chinese New Year"), "holidays", {
     bg: "#2a0808",
     surface: "#3a0e0e",
     surface2: "#4a1414",
@@ -417,7 +419,7 @@ export const themes: Theme[] = [
     ok: "#a9e6aa",
     immersive: "#1a0404",
   }, { font: "book", pattern: { id: "lanterns", color: "#f5c242", opacity: 0.08 } }),
-  dark("valentines", "Valentine's Day", "holidays", {
+  dark("valentines", tk("Valentine's Day"), "holidays", {
     bg: "#2a0f1b",
     surface: "#3a1626",
     surface2: "#4a1d31",
@@ -434,7 +436,7 @@ export const themes: Theme[] = [
     warning: "#ffc46b",
     immersive: "#190810",
   }, { roundness: 1.5, font: "book", pattern: { id: "hearts", color: "#ff9db8", opacity: 0.08 } }),
-  dark("mardi-gras", "Mardi Gras", "holidays", {
+  dark("mardi-gras", tk("Mardi Gras"), "holidays", {
     bg: "#1b0f2b",
     surface: "#281740",
     surface2: "#342053",
@@ -450,7 +452,7 @@ export const themes: Theme[] = [
     success: "#5fd38a",
     immersive: "#10081a",
   }, { font: "geometric", pattern: { id: "carnival", color: "#7ddc9c", opacity: 0.07 } }),
-  dark("st-patricks", "St Patrick's Day", "holidays", {
+  dark("st-patricks", tk("St Patrick's Day"), "holidays", {
     bg: "#07231a",
     surface: "#0d3226",
     surface2: "#134031",
@@ -466,7 +468,7 @@ export const themes: Theme[] = [
     success: "#f2d06b",
     immersive: "#04140f",
   }, { font: "humanist", pattern: { id: "shamrocks", color: "#8ee8ae", opacity: 0.07 } }),
-  light("easter", "Easter", "holidays", {
+  light("easter", tk("Easter"), "holidays", {
     bg: "#f8f5fb",
     surface: "#ffffff",
     surface2: "#f0ebf6",
@@ -485,7 +487,7 @@ export const themes: Theme[] = [
     success: "#2e7d32",
     immersive: "#1c1426",
   }, { roundness: 1.5, font: "rounded", pattern: { id: "eggs", color: "#b28ad6", opacity: 0.11 } }),
-  dark("independence-day", "Independence Day", "holidays", {
+  dark("independence-day", tk("Independence Day"), "holidays", {
     bg: "#0b1730",
     surface: "#132243",
     surface2: "#1b2e55",
@@ -501,7 +503,7 @@ export const themes: Theme[] = [
     success: "#6fdcb0",
     immersive: "#060d1c",
   }, { pattern: { id: "starsAndStripes", color: "#e8edf8", opacity: 0.06 } }),
-  dark("halloween", "Halloween", "holidays", {
+  dark("halloween", tk("Halloween"), "holidays", {
     bg: "#140d1c",
     surface: "#20142c",
     surface2: "#2b1c3a",
@@ -517,7 +519,7 @@ export const themes: Theme[] = [
     success: "#a3d65c",
     immersive: "#0a0610",
   }, { pattern: { id: "batsAndPumpkins", color: "#ffa64d", opacity: 0.1 } }),
-  dark("dia-de-los-muertos", "Día de los Muertos", "holidays", {
+  dark("dia-de-los-muertos", tk("Día de los Muertos"), "holidays", {
     bg: "#1a0a24",
     surface: "#2a1136",
     surface2: "#381847",
@@ -533,7 +535,7 @@ export const themes: Theme[] = [
     success: "#7fdcae",
     immersive: "#0f0515",
   }, { font: "book", pattern: { id: "marigolds", color: "#ffb74d", opacity: 0.08 } }),
-  dark("diwali", "Diwali", "holidays", {
+  dark("diwali", tk("Diwali"), "holidays", {
     bg: "#24091f",
     surface: "#340f2c",
     surface2: "#43163a",
@@ -549,7 +551,7 @@ export const themes: Theme[] = [
     success: "#8fe0a8",
     immersive: "#150512",
   }, { font: "book", pattern: { id: "diyas", color: "#ffc552", opacity: 0.08 } }),
-  dark("thanksgiving", "Thanksgiving", "holidays", {
+  dark("thanksgiving", tk("Thanksgiving"), "holidays", {
     bg: "#1e130a",
     surface: "#2c1c0f",
     surface2: "#3a2715",
@@ -565,7 +567,7 @@ export const themes: Theme[] = [
     success: "#b5c766",
     immersive: "#120b05",
   }, { font: "serif", pattern: { id: "harvest", color: "#e2b97a", opacity: 0.07 } }),
-  dark("hanukkah", "Hanukkah", "holidays", {
+  dark("hanukkah", tk("Hanukkah"), "holidays", {
     bg: "#0a1a3a",
     surface: "#102552",
     surface2: "#173166",
@@ -581,7 +583,7 @@ export const themes: Theme[] = [
     success: "#7fe0bc",
     immersive: "#060f24",
   }, { font: "book", pattern: { id: "menorahs", color: "#cfe3ff", opacity: 0.07 } }),
-  dark("christmas", "Christmas", "holidays", {
+  dark("christmas", tk("Christmas"), "holidays", {
     bg: "#0c1f17",
     surface: "#122b20",
     surface2: "#193729",
@@ -658,7 +660,7 @@ export function themePattern(t: Theme): string {
 }
 
 export const themeGroups: { id: ThemeGroup; label: string; help?: string }[] = [
-  { id: "styles", label: "Styles" },
-  { id: "seasons", label: "Seasons", help: "Seasons only show when you choose them." },
-  { id: "holidays", label: "Holidays" },
+  { id: "styles", label: tk("Styles") },
+  { id: "seasons", label: tk("theme group::Seasons"), help: tk("Seasons only show when you choose them.") },
+  { id: "holidays", label: tk("Holidays") },
 ];

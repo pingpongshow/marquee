@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { api, unwrap } from "@/api/client";
+import { t } from "@/i18n";
 
 export const recapYearsQuery = {
   queryKey: ["recap", "years"],
@@ -27,10 +28,10 @@ export function RecapCard({ className }: { className?: string }) {
       className={clsx("flex items-center gap-3 rounded-lg border border-border border-l-2 border-l-accent bg-surface px-3 py-2", className)}
     >
       <Sparkles className="size-4 shrink-0 text-accent" aria-hidden />
-      <div className="min-w-0 flex-1 truncate text-sm font-medium">Your {y} in Music</div>
+      <div className="min-w-0 flex-1 truncate text-sm font-medium">{t("Your {year} in Music", { year: String(y) })}</div>
       {list.length > 1 && (
         <select
-          aria-label="Recap year"
+          aria-label={t("Recap year")}
           value={y}
           onChange={(e) => setYear(Number(e.target.value))}
           className="h-7 shrink-0 rounded border border-border bg-surface-2 px-1.5 text-xs text-text"
@@ -45,10 +46,10 @@ export function RecapCard({ className }: { className?: string }) {
       <Link
         to="/recap"
         search={{ year: y }}
-        aria-label={`View your ${y} in Music`}
+        aria-label={t("View your {year} in Music", { year: String(y) })}
         className="shrink-0 rounded-md bg-surface-3 px-3 py-1 text-xs font-medium whitespace-nowrap text-text hover:bg-border"
       >
-        View
+        {t("View")}
       </Link>
     </div>
   );

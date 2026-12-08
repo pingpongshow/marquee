@@ -7,6 +7,7 @@ import { api, unwrap } from "@/api/client";
 import { playlistsQuery } from "@/api/queries";
 import type { ItemSummary, Playlist } from "@/api/types";
 import { Alert, Button, Dialog, Field, Input, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { useLater } from "@/lib/useLater";
 import { PlaylistMosaic } from "./PlaylistMosaic";
 import { countText, SharedIcon, sharedByText } from "./Sharing";
@@ -63,21 +64,21 @@ export function NewCollectionDialog({ libraryId, onClose }: { libraryId: number;
     <Dialog
       open
       onClose={onClose}
-      title="New collection"
+      title={t("New collection")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!title.trim()} loading={create.isPending} onClick={go}>
-            Create
+            {t("Create")}
           </Button>
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4">
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
-        <Field label="Name">{(id) => <Input id={id} autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+        <Field label={t("Name")}>{(id) => <Input id={id} autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
       </form>
     </Dialog>
   );
@@ -111,14 +112,14 @@ export function AddToMyCollectionDialog({ item, onClose }: { item: Pick<ItemSumm
     if (title.trim()) add.mutate({ name: title.trim() });
   };
   return (
-    <Dialog open onClose={onClose} title={`Add “${item.title}” to my collection`}>
+    <Dialog open onClose={onClose} title={t("Add “{title}” to my collection", { title: item.title })}>
       <div className="space-y-4">
-        {done && <Alert tone="success">Added to {done}.</Alert>}
+        {done && <Alert tone="success">{t("Added to {title}.", { title: done })}</Alert>}
         {add.isError && <Alert tone="error">{add.error.message}</Alert>}
         <form onSubmit={create} className="flex gap-2">
-          <Input aria-label="New collection name" placeholder="New collection" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <Input aria-label={t("New collection name")} placeholder={t("New collection")} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!title.trim()} loading={add.isPending && !!title}>
-            <Plus className="size-4" /> Create
+            <Plus className="size-4" /> {t("Create")}
           </Button>
         </form>
         {lists.isPending && <Spinner />}
@@ -137,7 +138,7 @@ export function AddToMyCollectionDialog({ item, onClose }: { item: Pick<ItemSumm
             </li>
           ))}
         </ul>
-        {own?.length === 0 && <p className="text-center text-sm text-muted">No collections in this library yet. Create one above.</p>}
+        {own?.length === 0 && <p className="text-center text-sm text-muted">{t("No collections in this library yet. Create one above.")}</p>}
       </div>
     </Dialog>
   );

@@ -1,5 +1,6 @@
 import { Delete } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "@/i18n";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
@@ -92,7 +93,7 @@ export function PinPad({
         key={String(resetKey)}
         className={error ? "pin-shake flex gap-3" : "flex gap-3"}
         role="status"
-        aria-label={`${pin.length} of 4 digits entered`}
+        aria-label={t("{count} of 4 digits entered", { count: pin.length })}
       >
         {[0, 1, 2, 3].map((i) => (
           <span
@@ -133,7 +134,7 @@ export function PinPad({
                 else add(k);
               }}
               className="flex h-11 w-14 touch-manipulation select-none items-center justify-center rounded-lg bg-surface-2 text-lg font-semibold hover:bg-surface-3 active:bg-surface-3 disabled:opacity-50"
-              aria-label={k === "⌫" ? "Delete digit" : k}
+              aria-label={k === "⌫" ? t("Delete digit") : k}
             >
               {k === "⌫" ? <Delete className="size-4" /> : k}
             </button>

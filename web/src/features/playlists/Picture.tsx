@@ -5,6 +5,7 @@ import { api, ApiError, session, unwrap } from "@/api/client";
 import { playlistQuery } from "@/api/queries";
 import type { Playlist } from "@/api/types";
 import { Alert, Button, Dialog, Input } from "@/components/ui";
+import { t } from "@/i18n";
 import { PlaylistMosaic } from "./PlaylistMosaic";
 
 // The file goes up as it is (raw bytes), which the typed client doesn't do.
@@ -45,10 +46,10 @@ export function PictureDialog({ playlist, onClose }: { playlist: Playlist; onClo
     <Dialog
       open
       onClose={onClose}
-      title="Change picture"
+      title={t("Change picture")}
       footer={
         <Button variant="primary" onClick={onClose}>
-          Done
+          {t("Done")}
         </Button>
       }
     >
@@ -69,14 +70,14 @@ export function PictureDialog({ playlist, onClose }: { playlist: Playlist; onClo
               }}
             />
             <Button size="sm" onClick={() => file.current?.click()} loading={upload.isPending} disabled={busy}>
-              <ImagePlus className="size-4" /> Upload image
+              <ImagePlus className="size-4" /> {t("Upload image")}
             </Button>
             {playlist.imageVersion && (
-              <Button size="sm" variant="ghost" onClick={() => remove.mutate()} loading={remove.isPending} disabled={busy} title="Show its covers again">
-                <Trash2 className="size-4" /> Remove picture
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate()} loading={remove.isPending} disabled={busy} title={t("Show its covers again")}>
+                <Trash2 className="size-4" /> {t("Remove picture")}
               </Button>
             )}
-            <p className="text-xs text-muted">JPEG, PNG or WebP, up to 20 MB.</p>
+            <p className="text-xs text-muted">{t("JPEG, PNG or WebP, up to 20 MB.")}</p>
           </div>
         </div>
         <form
@@ -86,9 +87,9 @@ export function PictureDialog({ playlist, onClose }: { playlist: Playlist; onClo
             if (link.trim() && !busy) useLink.mutate(link.trim());
           }}
         >
-          <Input aria-label="Image link" placeholder="Or paste an image link (https://…)" value={link} onChange={(e) => setLink(e.target.value)} />
+          <Input aria-label={t("Image link")} placeholder={t("Or paste an image link (https://…)")} value={link} onChange={(e) => setLink(e.target.value)} />
           <Button size="sm" type="submit" loading={useLink.isPending} disabled={!link.trim() || busy}>
-            <Link2 className="size-4" /> Use
+            <Link2 className="size-4" /> {t("Use")}
           </Button>
         </form>
       </div>

@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { api, unwrap } from "@/api/client";
+import { locale, t, tn } from "@/i18n";
 import { useMusicActions } from "../player/MusicPlayer";
 
 /** A rating from here up (3.5 stars) and a thumbs down take each other back, as on the server. */
@@ -82,8 +83,8 @@ export function ThumbsUpButton({
         onToggle();
       }}
       aria-pressed={on}
-      aria-label={on ? `Take back thumbs up: ${title}` : `Thumbs up: ${title}`}
-      title={on ? "Take back thumbs up" : "Thumbs up"}
+      aria-label={on ? t("Take back thumbs up: {title}", { title }) : t("Thumbs up: {title}", { title })}
+      title={on ? t("Take back thumbs up") : t("Thumbs up")}
       data-testid="thumbs-up"
       data-liked={on}
       className={clsx(
@@ -223,8 +224,8 @@ export function ThumbsDownButton({
         onToggle();
       }}
       aria-pressed={on}
-      aria-label={on ? `Take back thumbs down: ${title}` : `Thumbs down: ${title}`}
-      title={on ? "Take back thumbs down" : "Thumbs down"}
+      aria-label={on ? t("Take back thumbs down: {title}", { title }) : t("Thumbs down: {title}", { title })}
+      title={on ? t("Take back thumbs down") : t("Thumbs down")}
       data-testid="thumbs-down"
       data-disliked={on}
       className={clsx(
@@ -249,7 +250,7 @@ export function Rating({
   save,
   value,
   size = "md",
-  label = "Your rating",
+  label = t("Your rating"),
   className,
   testId,
   onChange,
@@ -369,7 +370,7 @@ export function Rating({
             key={n}
             type="button"
             className={clsx("relative", size === "xs" ? "p-px" : "p-0.5")}
-            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            aria-label={tn("{count} star", "{count} stars", n)}
             role="radio"
             aria-checked={(local ?? 0) >= n * 2}
             onMouseMove={(e) => {
@@ -446,7 +447,7 @@ export function RowRating({ item, className }: { item: Song & { userRating?: num
         itemId={item.id}
         value={item.userRating}
         size="xs"
-        label={(v) => (v ? `Rated ${v / 2} star${v === 2 ? "" : "s"}: ${item.title}` : `Rate ${item.title}`)}
+        label={(v) => (v ? tn("Rated {count} star: {title}", "Rated {count} stars: {title}", v / 2, { title: item.title }) : t("Rate {title}", { title: item.title }))}
         testId="row-rating"
         song={item}
         row
@@ -467,7 +468,7 @@ export function RatingStars({ value, className, label, testId = "row-rating" }: 
     <span
       className={clsx("inline-flex shrink-0 items-center", className)}
       role="img"
-      aria-label={label ?? `Rated ${stars} star${stars === 1 ? "" : "s"}`}
+      aria-label={label ?? tn("Rated {count} star", "Rated {count} stars", stars)}
       data-testid={testId}
       data-rating={value}
     >
@@ -492,7 +493,7 @@ export function RatingStars({ value, className, label, testId = "row-rating" }: 
 }
 
 /** "4.2" for an average of 8.4 out of 10. */
-export const starsText = (v: number) => (v / 2).toFixed(1);
+export const starsText = (v: number) => (v / 2).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Everyone's ratings combined, compact: "★ 4.2 (7)". Nothing when nobody rated it. */
 export function CommunityScore({ rating, className }: { rating?: { average: number; count: number }; className?: string }) {
@@ -500,12 +501,12 @@ export function CommunityScore({ rating, className }: { rating?: { average: numb
   return (
     <span
       className={clsx("inline-flex shrink-0 items-center gap-0.5 text-xs text-muted tabular-nums", className)}
-      title={`Community rating ${starsText(rating.average)} from ${rating.count} rating${rating.count === 1 ? "" : "s"}`}
-      aria-label={`Community rating ${starsText(rating.average)} from ${rating.count} rating${rating.count === 1 ? "" : "s"}`}
+      title={tn("Community rating {rating} from {count} rating", "Community rating {rating} from {count} ratings", rating.count, { rating: starsText(rating.average) })}
+      aria-label={tn("Community rating {rating} from {count} rating", "Community rating {rating} from {count} ratings", rating.count, { rating: starsText(rating.average) })}
       data-testid="community-score"
     >
       <Star className="size-3 fill-current" aria-hidden />
-      {starsText(rating.average)} ({rating.count})
+      {starsText(rating.average)} ({rating.count.toLocaleString(locale())})
     </span>
   );
 }

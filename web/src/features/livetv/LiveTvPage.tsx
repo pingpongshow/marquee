@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { meQuery } from "@/api/queries";
 import { Alert, Button, Select, Spinner } from "@/components/ui";
 import { formatTrackTime } from "@/features/browse/format";
+import { locale, t, tn } from "@/i18n";
 import {
   type LiveChannel,
   type LiveFilter,
@@ -119,8 +120,9 @@ export function LiveTvPage() {
     return (
       <div className="p-6">
         <Alert>
-          Live TV isn't available: there are no channels you can watch. An admin
-          can add an M3U playlist or Dispatcharr in Settings → Live TV.
+          {t(
+            "Live TV isn't available: there are no channels you can watch. An admin can add an M3U playlist or Dispatcharr in Settings → Live TV.",
+          )}
         </Alert>
       </div>
     );
@@ -128,26 +130,27 @@ export function LiveTvPage() {
   return (
     <div className="space-y-4 p-4 lg:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold whitespace-nowrap">Live TV</h1>
-        <div className="flex gap-1 sm:ml-4" role="tablist">
-          {tabs.map((t) => (
+        <h1 className="text-2xl font-bold whitespace-nowrap">{t("Live TV")}</h1>
+        {/* Longer names (other languages) scroll sideways rather than wrapping inside a tab. */}
+        <div className="flex max-w-full min-w-0 gap-1 overflow-x-auto sm:ml-4" role="tablist">
+          {tabs.map((tb) => (
             <button
-              key={t}
+              key={tb}
               role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              aria-selected={tab === tb}
+              onClick={() => setTab(tb)}
               className={clsx(
-                "rounded-full px-4 py-1.5 text-sm font-medium",
-                tab === t
+                "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap",
+                tab === tb
                   ? "border border-text text-text"
                   : "text-muted hover:text-text",
               )}
             >
-              {t === "guide"
-                ? "Guide"
-                : t === "now"
-                  ? "What's On"
-                  : "Recordings"}
+              {tb === "guide"
+                ? t("Guide")
+                : tb === "now"
+                  ? t("What's On")
+                  : t("Recordings")}
             </button>
           ))}
         </div>
@@ -160,12 +163,12 @@ export function LiveTvPage() {
           <Select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            aria-label="Channels to show"
+            aria-label={t("Channels to show")}
           >
-            <option value="all">All channels</option>
-            <option value="favorites">Favorites</option>
-            <option value="recent">Recently watched</option>
-            <option value="hidden">Hidden channels</option>
+            <option value="all">{t("All channels")}</option>
+            <option value="favorites">{t("Favorites")}</option>
+            <option value="recent">{t("Recently watched")}</option>
+            <option value="hidden">{t("Hidden channels")}</option>
             {groups.data?.map((g) => (
               <option key={g.name} value={g.name}>
                 {g.name} ({g.channels})
@@ -181,7 +184,7 @@ export function LiveTvPage() {
         <div className="on-black relative mx-auto aspect-video max-h-[42vh] overflow-hidden rounded-lg bg-black">
           {current.available === false ? (
             <div className="grid size-full place-items-center p-6 text-center text-sm text-muted">
-              {current.unavailableReason ?? "This channel isn't available right now."}
+              {current.unavailableReason ?? t("This channel isn't available right now.")}
             </div>
           ) : (
             <LivePlayer
@@ -195,7 +198,7 @@ export function LiveTvPage() {
           <button
             className="absolute top-3 left-3 rounded-full bg-black/60 p-2"
             onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? "Unmute" : "Mute"}
+            aria-label={muted ? t("Unmute") : t("Mute")}
           >
             {muted ? (
               <VolumeX className="size-5" />
@@ -211,7 +214,7 @@ export function LiveTvPage() {
                 params: { channelId: String(current.id) },
               })
             }
-            aria-label="Watch full screen"
+            aria-label={t("Watch full screen")}
           >
             <Maximize2 className="size-5" />
           </button>
@@ -221,7 +224,7 @@ export function LiveTvPage() {
               {previewError ? (
                 <span className="text-danger">{previewError}</span>
               ) : (
-                <>Now On: {current.now?.title ?? current.name}</>
+                <>{t("Now On: {title}", { title: current.now?.title ?? current.name })}</>
               )}
             </span>
           </div>
@@ -235,12 +238,12 @@ export function LiveTvPage() {
       ) : !channels.data?.length ? (
         <p className="text-muted">
           {filter === "favorites"
-            ? "No favourites yet. Tap the heart next to a channel."
+            ? t("No favourites yet. Tap the heart next to a channel.")
             : filter === "recent"
-              ? "Channels you watch will appear here."
+              ? t("Channels you watch will appear here.")
               : filter === "hidden"
-                ? "No hidden channels. Hide one from a programme's details in the guide."
-                : "No channels."}
+                ? t("No hidden channels. Hide one from a programme's details in the guide.")
+                : t("No channels.")}
         </p>
       ) : tab === "guide" ? (
         <Guide
@@ -375,10 +378,10 @@ function Guide({
               setDayOffset(Number(e.target.value)),
               setShift(0)
             )}
-            aria-label="Day"
+            aria-label={t("Day")}
           >
-            <option value={0}>Today</option>
-            <option value={1}>Tomorrow</option>
+            <option value={0}>{t("Today")}</option>
+            <option value={1}>{t("Tomorrow")}</option>
           </Select>
         </div>
         <span className="text-sm text-muted">{timeLabel(start)}</span>
@@ -387,14 +390,14 @@ function Guide({
             className="rounded-full bg-surface-2 p-2 disabled:opacity-40"
             onClick={() => setShift((s) => s - 3)}
             disabled={dayOffset === 0 && shift <= -6}
-            aria-label="Earlier"
+            aria-label={t("Earlier")}
           >
             <ChevronLeft className="size-4" />
           </button>
           <button
             className="rounded-full bg-surface-2 p-2"
             onClick={() => setShift((s) => s + 3)}
-            aria-label="Later"
+            aria-label={t("Later")}
           >
             <ChevronRight className="size-4" />
           </button>
@@ -406,7 +409,7 @@ function Guide({
         className="relative overflow-auto rounded-lg bg-surface"
         style={{ maxHeight: guideHeight ?? "75vh" }}
         role="grid"
-        aria-label="TV guide"
+        aria-label={t("TV guide")}
       >
         <div style={{ width: CHANNEL_COL + width }} className="relative">
           <div className="sticky top-0 z-10 flex h-9 border-b border-border bg-surface text-xs text-muted">
@@ -444,7 +447,7 @@ function Guide({
                     "flex min-w-0 flex-1 items-center gap-2",
                     c.available === false && "opacity-40",
                   )}
-                  aria-label={`Preview ${c.name}`}
+                  aria-label={t("Preview {channel}", { channel: c.name })}
                   title={c.available === false ? c.unavailableReason : undefined}
                 >
                   <ChannelLogo channel={c} className="h-9 w-14 shrink-0" />
@@ -453,7 +456,7 @@ function Guide({
                 {c.hidden ? (
                   <button
                     onClick={() => hide.mutate({ id: c.id, hidden: false })}
-                    aria-label={`Show ${c.name} in the guide`}
+                    aria-label={t("Show {channel} in the guide", { channel: c.name })}
                     className="p-1"
                   >
                     <Eye className="size-4 text-faint" />
@@ -463,8 +466,8 @@ function Guide({
                     onClick={() => fav.mutate({ id: c.id, on: !c.favorite })}
                     aria-label={
                       c.favorite
-                        ? `Remove ${c.name} from favourites`
-                        : `Add ${c.name} to favourites`
+                        ? t("Remove {channel} from favourites", { channel: c.name })
+                        : t("Add {channel} to favourites", { channel: c.name })
                     }
                     className="p-1"
                   >
@@ -511,15 +514,15 @@ function Guide({
                             )}
                             aria-label={
                               p.recording === "recording"
-                                ? "Recording"
-                                : "Will record"
+                                ? t("Recording")
+                                : t("Will record")
                             }
                           />
                         )}
                         <span className="truncate">{p.title}</span>
                       </div>
                       <div className="truncate text-xs text-muted">
-                        {onAir ? `${minutesLeft(p)}m left` : timeLabel(p.start)}
+                        {onAir ? t("{minutes}m left", { minutes: minutesLeft(p) }) : timeLabel(p.start)}
                       </div>
                     </button>
                   );
@@ -558,7 +561,7 @@ function Guide({
             </div>
             <h2 className="text-lg font-semibold">{details.p.title}</h2>
             <p className="text-sm text-muted">
-              {new Date(details.p.start).toLocaleDateString([], {
+              {new Date(details.p.start).toLocaleDateString(locale(), {
                 weekday: "long",
               })}{" "}
               {timeLabel(details.p.start)}–{timeLabel(details.p.end)}
@@ -571,7 +574,7 @@ function Guide({
             {details.c.available === false && (
               <p className="text-sm text-muted">
                 {details.c.unavailableReason ??
-                  "This channel isn't available right now."}
+                  t("This channel isn't available right now.")}
               </p>
             )}
             {canRecord && new Date(details.p.end) > now && (
@@ -591,7 +594,7 @@ function Guide({
                   )
                 }
               >
-                Hide {details.c.name} from the guide
+                {t("Hide {channel} from the guide", { channel: details.c.name })}
               </button>
             )}
           </div>
@@ -638,7 +641,7 @@ function WhatsOn({
             disabled={c.available === false}
             title={c.available === false ? c.unavailableReason : undefined}
             className="space-y-2 rounded-lg bg-surface p-3 text-left enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label={`Watch ${c.name}`}
+            aria-label={t("Watch {channel}", { channel: c.name })}
           >
             <div className="flex items-center gap-3">
               <ChannelLogo channel={c} className="h-10 w-16" />
@@ -646,9 +649,9 @@ function WhatsOn({
                 <div className="truncate font-medium">{p?.title ?? c.name}</div>
                 <div className="truncate text-xs text-muted">
                   {p
-                    ? `${minutesLeft(p)}m left · ${c.name}`
+                    ? `${t("{minutes}m left", { minutes: minutesLeft(p) })} · ${c.name}`
                     : c.number
-                      ? `Channel ${c.number}`
+                      ? t("Channel {number}", { number: c.number })
                       : ""}
                 </div>
               </div>
@@ -663,12 +666,12 @@ function WhatsOn({
             )}
             {c.available === false ? (
               <div className="text-xs text-muted">
-                {c.unavailableReason ?? "Not available right now"}
+                {c.unavailableReason ?? t("Not available right now")}
               </div>
             ) : (
               c.next && (
                 <div className="truncate text-xs text-faint">
-                  Next: {c.next.title} at {timeLabel(c.next.start)}
+                  {t("Next: {title} at {time}", { title: c.next.title, time: timeLabel(c.next.start) })}
                 </div>
               )
             )}
@@ -731,7 +734,7 @@ export function LiveWatchPage({ channelId }: { channelId: number }) {
         <Link
           to="/livetv"
           className="rounded-full bg-black/50 p-2"
-          aria-label="Back to the guide"
+          aria-label={t("Back to the guide")}
         >
           <ChevronLeft className="size-5" />
         </Link>
@@ -743,23 +746,23 @@ export function LiveWatchPage({ channelId }: { channelId: number }) {
           <div className="truncate text-xs text-muted">
             {c?.name}
             {c?.now && ` · ${timeLabel(c.now.start)}–${timeLabel(c.now.end)}`}
-            {c?.next && ` · Next: ${c.next.title}`}
+            {c?.next && ` · ${t("Next: {title}", { title: c.next.title })}`}
           </div>
         </div>
         <div className="ml-auto flex gap-2">
           <button
             className="rounded-full bg-black/50 px-3 py-2 text-sm"
             onClick={() => go(-1)}
-            aria-label="Channel up"
+            aria-label={t("Channel up")}
           >
-            CH ▲
+            {t("CH ▲")}
           </button>
           <button
             className="rounded-full bg-black/50 px-3 py-2 text-sm"
             onClick={() => go(1)}
-            aria-label="Channel down"
+            aria-label={t("Channel down")}
           >
-            CH ▼
+            {t("CH ▼")}
           </button>
         </div>
       </div>
@@ -800,21 +803,26 @@ function RecordButtons({
     <div className="space-y-2 pt-2">
       {p.series && (
         <p className="text-xs text-muted">
-          A series recording covers this title.
+          {t("A series recording covers this title.")}
         </p>
       )}
       {theirs && (
         <p className="text-xs text-muted">
-          {rec.status === "recording" ? "Being recorded" : "Will be recorded"}
-          {rec.ownerName ? ` by ${rec.ownerName}` : ""}.
+          {rec.status === "recording"
+            ? rec.ownerName
+              ? t("Being recorded by {name}.", { name: rec.ownerName })
+              : t("Being recorded.")
+            : rec.ownerName
+              ? t("Will be recorded by {name}.", { name: rec.ownerName })
+              : t("Will be recorded.")}
         </p>
       )}
       {!rec && usage.data?.overQuota && (
         <Alert tone="error">
-          You're using {usageLabel(usage.data)} of recording space.{" "}
+          {t("You're using {usage} of recording space.", { usage: usageLabel(usage.data) })}{" "}
           {usage.data.quotaAction === "deleteOldest"
-            ? "Your oldest watched recordings will be removed to make room; if there aren't enough, new recordings won't be made."
-            : "Delete some recordings to record more."}
+            ? t("Your oldest watched recordings will be removed to make room; if there aren't enough, new recordings won't be made.")
+            : t("Delete some recordings to record more.")}
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
@@ -826,7 +834,7 @@ function RecordButtons({
             loading={cancel.isPending}
             onClick={() => cancel.mutate({ id: rec.id }, { onSuccess: onDone })}
           >
-            Don't record
+            {t("Don't record")}
           </Button>
         ) : (
           <Button
@@ -839,7 +847,7 @@ function RecordButtons({
               )
             }
           >
-            Record
+            {t("Record")}
           </Button>
         )}
         {!p.series && (
@@ -858,7 +866,7 @@ function RecordButtons({
               )
             }
           >
-            Record series
+            {t("Record series")}
           </Button>
         )}
       </div>
@@ -869,7 +877,7 @@ function RecordButtons({
 
 function when(r: Recording) {
   const d = new Date(r.start);
-  return `${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} ${timeLabel(d)}–${timeLabel(r.end)}`;
+  return `${d.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })} ${timeLabel(d)}–${timeLabel(r.end)}`;
 }
 
 /** The DVR: in progress, upcoming, series and finished recordings (LIVE-5). */
@@ -927,7 +935,7 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
             r.title
           )}
           {r.series && (
-            <span className="ml-2 text-xs font-normal text-muted">Series</span>
+            <span className="ml-2 text-xs font-normal text-muted">{t("Series")}</span>
           )}
         </div>
         <div className="truncate text-sm text-muted">
@@ -935,15 +943,15 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
           {(r.episode || r.subtitle) && " · "}
           {r.channelName} · {when(r)}
           {r.sizeBytes ? ` · ${formatSize(r.sizeBytes)}` : ""}
-          {r.ownerName ? ` · Recorded by ${r.ownerName}` : ""}
-          {r.stoppedEarly ? " · Stopped early" : ""}
+          {r.ownerName ? ` · ${t("Recorded by {name}", { name: r.ownerName })}` : ""}
+          {r.stoppedEarly ? ` · ${t("Stopped early")}` : ""}
         </div>
         {r.status === "recording" && (
           <div className="text-xs text-muted">{recordingProgress(r)}</div>
         )}
         {r.status === "failed" && (
           <div className="truncate text-sm text-danger">
-            Failed: {r.error || "unknown error"}
+            {t("Failed: {error}", { error: r.error || t("unknown error") })}
           </div>
         )}
         {r.commercials && r.itemId && (
@@ -959,7 +967,7 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
           search={{}}
           className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-strong"
         >
-          {(r.viewOffsetMs ?? 0) > 0 ? "Resume" : "Play"}
+          {(r.viewOffsetMs ?? 0) > 0 ? t("Resume") : t("Play")}
         </Link>
       )}
       {action}
@@ -990,12 +998,12 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
     <div
       className="inline-flex rounded-lg bg-surface p-0.5 text-sm"
       role="group"
-      aria-label="Whose recordings"
+      aria-label={t("Whose recordings")}
     >
       {(
         [
-          ["all", "All recordings"],
-          ["me", "Only mine"],
+          ["all", t("All recordings")],
+          ["me", t("Only mine")],
         ] as const
       ).map(([o, label]) => (
         <button
@@ -1020,8 +1028,8 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
         {ownerToggle}
         <p className="text-muted">
           {owner === "me"
-            ? "You haven't recorded anything yet. Pick a programme in the guide and choose Record."
-            : "Nothing recorded yet. Pick a programme in the guide and choose Record."}
+            ? t("You haven't recorded anything yet. Pick a programme in the guide and choose Record.")
+            : t("Nothing recorded yet. Pick a programme in the guide and choose Record.")}
         </p>
       </div>
     );
@@ -1035,13 +1043,13 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
         </Alert>
       )}
       {section(
-        "Recording now",
+        t("Recording now"),
         active.map((r) =>
           row(r, mine(r) && <StopButtons r={r} stop={stop} />),
         ),
       )}
       {section(
-        "Upcoming",
+        t("Upcoming"),
         upcoming.map((r) =>
           row(
             r,
@@ -1052,14 +1060,14 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
                 disabled={cancelling(r.id)}
                 onClick={() => cancel.mutate({ id: r.id })}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
             ),
           ),
         ),
       )}
       {section(
-        "Series",
+        t("Series"),
         (rules.data ?? []).map((s) => (
           <li
             key={s.id}
@@ -1068,12 +1076,14 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{s.title}</div>
               <div className="text-sm text-muted">
-                {s.channelName || "Any channel"} · {s.upcoming} upcoming
+                {s.channelName || t("Any channel")} · {tn("{count} upcoming", "{count} upcoming", s.upcoming)}
                 {s.ownerName ? ` · ${s.ownerName}` : ""}
               </div>
               {s.paused && (
                 <div className="text-sm text-danger">
-                  Paused: {s.ownerName || "its owner"} may no longer record
+                  {s.ownerName
+                    ? t("Paused: {name} may no longer record", { name: s.ownerName })
+                    : t("Paused: its owner may no longer record")}
                 </div>
               )}
             </div>
@@ -1084,14 +1094,14 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
                 disabled={stopSeries.isPending && stopSeries.variables === s.id}
                 onClick={() => stopSeries.mutate(s.id)}
               >
-                Stop series
+                {t("Stop series")}
               </Button>
             )}
           </li>
         )),
       )}
       {section(
-        "Recorded",
+        t("Recorded"),
         done.map((r) =>
           row(
             r,
@@ -1103,7 +1113,7 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
                 onClick={() => {
                   if (
                     r.status === "failed" ||
-                    window.confirm(`Delete the recording of ${r.title}?`)
+                    window.confirm(t("Delete the recording of {title}?", { title: r.title }))
                   )
                     cancel.mutate({
                       id: r.id,
@@ -1111,7 +1121,7 @@ function Recordings({ canRecord }: { canRecord: boolean }) {
                     });
                 }}
               >
-                {r.status === "failed" ? "Dismiss" : "Delete"}
+                {r.status === "failed" ? t("Dismiss") : t("Delete")}
               </Button>
             ),
           ),
@@ -1143,7 +1153,7 @@ function StopButtons({
           stop.mutate({ id: r.id, keep: true }, { onSuccess: onDone })
         }
       >
-        Stop and keep
+        {t("Stop and keep")}
       </Button>
       <Button
         size="sm"
@@ -1155,7 +1165,7 @@ function StopButtons({
           stop.mutate({ id: r.id, keep: false }, { onSuccess: onDone })
         }
       >
-        Stop and delete
+        {t("Stop and delete")}
       </Button>
     </div>
   );
@@ -1175,12 +1185,12 @@ function RecordingNow() {
   if (!active.length) return null;
   return (
     <section
-      aria-label="Recording now"
+      aria-label={t("Recording now")}
       className="space-y-2 rounded-lg border border-red-500/40 bg-surface px-4 py-3"
     >
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         <span className="size-2.5 animate-pulse rounded-full bg-red-500" aria-hidden />
-        Recording now
+        {t("Recording now")}
       </h2>
       <ul className="divide-y divide-border">
         {active.map((r) => (
@@ -1212,7 +1222,7 @@ function RecordingProgress({ r }: { r: Recording }) {
         <div
           className="h-1 flex-1 overflow-hidden rounded-full bg-surface-3"
           role="progressbar"
-          aria-label="Watched so far"
+          aria-label={t("Watched so far")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(pct)}
@@ -1220,12 +1230,12 @@ function RecordingProgress({ r }: { r: Recording }) {
           <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
         </div>
         <span>
-          {formatTrackTime(offset)} of {formatTrackTime(total)}
+          {t("{done} of {total}", { done: formatTrackTime(offset), total: formatTrackTime(total) })}
         </span>
       </div>
     );
   }
-  if (r.watched) return <div className="mt-0.5 text-xs text-muted">Watched</div>;
+  if (r.watched) return <div className="mt-0.5 text-xs text-muted">{t("Watched")}</div>;
   return null;
 }
 
@@ -1250,7 +1260,7 @@ function UsageMeter({
   return (
     <div className="max-w-md space-y-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-muted">{followed > 0 ? "Your recordings and followed series" : "Your recordings"}</span>
+        <span className="text-muted">{followed > 0 ? t("Your recordings and followed series") : t("Your recordings")}</span>
         <span className={clsx(over ? "text-danger" : "text-text")}>
           {label}
         </span>
@@ -1259,7 +1269,7 @@ function UsageMeter({
         <div
           className="h-1.5 overflow-hidden rounded-full bg-surface-2"
           role="meter"
-          aria-label="Recording space used"
+          aria-label={t("Recording space used")}
           aria-valuemin={0}
           aria-valuemax={quota}
           aria-valuenow={Math.min(used, quota)}
@@ -1275,15 +1285,15 @@ function UsageMeter({
       )}
       {followed > 0 && (
         <p className="text-xs text-muted">
-          Includes {formatSize(followed)} of episodes saved for series you follow on demand.
+          {t("Includes {size} of episodes saved for series you follow on demand.", { size: formatSize(followed) })}
         </p>
       )}
       {over && (
         <p className="text-sm text-danger">
-          You're over your recording quota.{" "}
+          {t("You're over your recording quota.")}{" "}
           {action === "deleteOldest"
-            ? "Your oldest watched recordings are removed to make room for new ones; if there aren't enough, new recordings aren't made."
-            : "New recordings won't be made until you delete some."}
+            ? t("Your oldest watched recordings are removed to make room for new ones; if there aren't enough, new recordings aren't made.")
+            : t("New recordings won't be made until you delete some.")}
         </p>
       )}
     </div>
@@ -1314,18 +1324,18 @@ function RecordingCommercials({
         <button
           className="text-accent hover:underline disabled:opacity-50"
           disabled={remove.isPending}
-          onClick={() => window.confirm(removeConfirm) && remove.mutate()}
+          onClick={() => window.confirm(t(removeConfirm)) && remove.mutate()}
         >
-          Remove commercials now
+          {t("Remove commercials now")}
         </button>
       )}
       {c.canRestore && (
         <button
           className="text-accent hover:underline disabled:opacity-50"
           disabled={restore.isPending}
-          onClick={() => window.confirm(restoreConfirm) && restore.mutate()}
+          onClick={() => window.confirm(t(restoreConfirm)) && restore.mutate()}
         >
-          Restore original
+          {t("Restore original")}
         </button>
       )}
       {error && <span className="text-danger">{error.message}</span>}

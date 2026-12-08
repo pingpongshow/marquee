@@ -5,18 +5,19 @@ import { meQuery, useUpdateMe } from "@/api/queries";
 import type { SubtitleStyle } from "@/api/types";
 import { Alert, Button, Card, Field, Select } from "@/components/ui";
 import { defaultSubtitleStyle, resolveSubtitleStyle, subtitleTextStyle, type ResolvedSubtitleStyle } from "@/lib/subtitleStyle";
+import { t, tk } from "@/i18n";
 
 const sizes: [ResolvedSubtitleStyle["size"], string][] = [
-  ["small", "Small"],
-  ["medium", "Medium"],
-  ["large", "Large"],
-  ["huge", "Huge"],
+  ["small", tk("Small")],
+  ["medium", tk("Medium")],
+  ["large", tk("Large")],
+  ["huge", tk("Huge")],
 ];
 const colours: [string, string][] = [
-  ["#FFFFFF", "White"],
-  ["#FFFF00", "Yellow"],
-  ["#00FFFF", "Cyan"],
-  ["#00FF00", "Green"],
+  ["#FFFFFF", tk("White")],
+  ["#FFFF00", tk("Yellow")],
+  ["#00FFFF", tk("Cyan")],
+  ["#00FF00", tk("Green")],
 ];
 
 /**
@@ -38,24 +39,24 @@ export function SubtitleAppearanceCard() {
   const custom = !colours.some(([c]) => c === s.color);
   const text = subtitleTextStyle(s);
   return (
-    <Card title="Subtitle appearance" description="How text subtitles look on every app. Styled (ASS) subtitles keep their own look.">
+    <Card title={t("Subtitle appearance")} description={t("How text subtitles look on every app. Styled (ASS) subtitles keep their own look.")}>
       <div
         className="relative flex h-44 w-full items-end justify-center overflow-hidden rounded-lg bg-gradient-to-br from-sky-900 via-slate-700 to-amber-800 text-[22px]"
         data-testid="subtitle-preview"
-        aria-label="Subtitle preview"
+        aria-label={t("Subtitle preview")}
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(255,255,255,0.25),transparent_45%)]" aria-hidden />
         <span
           className={clsx("absolute px-1.5 py-0.5 text-center leading-snug", s.position === "raised" ? "bottom-[32%]" : "bottom-[7%]")}
           style={{ color: text.color, fontSize: text.fontSize, background: text.background, textShadow: text.textShadow }}
         >
-          This is how your subtitles will look.
+          {t("This is how your subtitles will look.")}
         </span>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Size">
+        <Field label={t("Size")}>
           {(id) => (
-            <div id={id} className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="group" aria-label="Subtitle size">
+            <div id={id} className="flex rounded-md bg-surface-2 p-0.5 text-sm" role="group" aria-label={t("Subtitle size")}>
               {sizes.map(([v, l]) => (
                 <button
                   key={v}
@@ -64,21 +65,21 @@ export function SubtitleAppearanceCard() {
                   onClick={() => set({ size: v })}
                   className={clsx("flex-1 rounded px-2 py-1.5", s.size === v ? "bg-surface-3 text-text" : "text-muted hover:text-text")}
                 >
-                  {l}
+                  {t(l)}
                 </button>
               ))}
             </div>
           )}
         </Field>
-        <Field label="Colour">
+        <Field label={t("Colour")}>
           {(id) => (
-            <div id={id} className="flex items-center gap-2" role="group" aria-label="Subtitle colour">
+            <div id={id} className="flex items-center gap-2" role="group" aria-label={t("Subtitle colour")}>
               {colours.map(([c, l]) => (
                 <button
                   key={c}
                   type="button"
-                  title={l}
-                  aria-label={l}
+                  title={t(l)}
+                  aria-label={t(l)}
                   aria-pressed={s.color === c}
                   onClick={() => set({ color: c })}
                   className={clsx("size-8 rounded-full border-2", s.color === c ? "border-accent" : "border-border")}
@@ -86,27 +87,27 @@ export function SubtitleAppearanceCard() {
                 />
               ))}
               <label className={clsx("flex h-8 items-center gap-1.5 rounded-full border-2 px-2 text-xs", custom ? "border-accent" : "border-border")}>
-                <input type="color" aria-label="Custom colour" value={s.color.toLowerCase()} onChange={(e) => set({ color: e.target.value.toUpperCase() })} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
-                Custom
+                <input type="color" aria-label={t("Custom colour")} value={s.color.toLowerCase()} onChange={(e) => set({ color: e.target.value.toUpperCase() })} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
+                {t("Custom")}
               </label>
             </div>
           )}
         </Field>
-        <Field label="Background">
+        <Field label={t("Background")}>
           {(id) => (
             <Select id={id} value={s.background} onChange={(e) => set({ background: e.target.value as ResolvedSubtitleStyle["background"] })}>
-              <option value="none">None (drop shadow)</option>
-              <option value="outline">Outline</option>
-              <option value="translucent">Translucent box</option>
-              <option value="opaque">Solid box</option>
+              <option value="none">{t("None (drop shadow)")}</option>
+              <option value="outline">{t("Outline")}</option>
+              <option value="translucent">{t("Translucent box")}</option>
+              <option value="opaque">{t("Solid box")}</option>
             </Select>
           )}
         </Field>
-        <Field label="Position">
+        <Field label={t("Position")}>
           {(id) => (
             <Select id={id} value={s.position} onChange={(e) => set({ position: e.target.value as ResolvedSubtitleStyle["position"] })}>
-              <option value="bottom">Bottom</option>
-              <option value="raised">Raised (above the controls)</option>
+              <option value="bottom">{t("Bottom")}</option>
+              <option value="raised">{t("Raised (above the controls)")}</option>
             </Select>
           )}
         </Field>
@@ -115,11 +116,11 @@ export function SubtitleAppearanceCard() {
       <div className="flex items-center justify-end gap-3">
         {saved && !draft && (
           <span className="text-sm text-success" role="status">
-            Subtitle appearance saved.
+            {t("Subtitle appearance saved.")}
           </span>
         )}
         <Button variant="ghost" disabled={JSON.stringify(s) === JSON.stringify(defaultSubtitleStyle)} onClick={() => set(defaultSubtitleStyle)}>
-          Reset to default
+          {t("Reset to default")}
         </Button>
         <Button
           variant="primary"
@@ -139,7 +140,7 @@ export function SubtitleAppearanceCard() {
             )
           }
         >
-          Save appearance
+          {t("Save appearance")}
         </Button>
       </div>
     </Card>

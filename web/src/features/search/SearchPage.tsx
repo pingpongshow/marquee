@@ -5,6 +5,7 @@ import { Search, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { searchQuery, useMuseOn } from "@/api/queries";
 import { Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { Poster } from "../browse/Poster";
 import { TrackRadioButton } from "../music/RadioButtons";
 import { RowRating } from "../music/Rating";
@@ -19,10 +20,10 @@ export function SearchPage() {
   const museOn = useMuseOn();
   const mode = museOn ? wanted : undefined;
   const tabs = museOn && (
-    <div className="mb-6 flex w-fit rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label="Search mode">
+    <div className="mb-6 flex w-fit rounded-md bg-surface-2 p-0.5 text-sm" role="tablist" aria-label={t("Search mode")}>
       {(
         [
-          [undefined, "Search", Search],
+          [undefined, t("Search"), Search],
           ["muse", "Muse", Sparkles],
         ] as const
       ).map(([m, label, Icon]) => (
@@ -81,17 +82,17 @@ function TextSearch({ q, tabs }: { q: string; tabs: ReactNode }) {
           autoFocus={!q}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Search movies, shows, music and people"
-          aria-label="Search everything"
+          placeholder={t("Search movies, shows, music and people")}
+          aria-label={t("Search everything")}
           className="h-11 w-full rounded-full border border-border bg-surface-2 pr-4 pl-10 placeholder:text-faint focus:border-accent focus:outline-none"
         />
       </div>
-      {q && <h1 className="mb-6 text-2xl font-bold">Results for “{q}”</h1>}
+      {q && <h1 className="mb-6 text-2xl font-bold">{t("Results for “{query}”", { query: q })}</h1>}
       {q && results.isPending && <Spinner />}
-      {results.data?.groups.length === 0 && <p className="text-muted">Nothing found.</p>}
+      {results.data?.groups.length === 0 && <p className="text-muted">{t("Nothing found.")}</p>}
       {results.data?.groups.map((g) => (
         <section key={g.type} className="mb-10">
-          <h2 className="mb-4 text-lg font-semibold">{groupLabels[g.type]}</h2>
+          <h2 className="mb-4 text-lg font-semibold">{t(groupLabels[g.type] ?? "")}</h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
             {g.items.map((it) => (
               <li key={it.id}>

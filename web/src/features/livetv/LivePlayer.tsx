@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "@/api/client";
 import { deviceProfile } from "@/features/player/deviceProfile";
 import { checkTimeUp } from "@/features/player/TimeUp";
+import { t } from "@/i18n";
 
 /** Why a live stream ended: its playlist answers 410 with a reason (null when it didn't end). */
 async function endReason(url: string): Promise<string | null> {
@@ -112,18 +113,20 @@ export function LivePlayer({
                   setAttempt((a) => a + 1);
                 }
                 else {
-                  onError?.(reason || "The stream stopped.");
+                  // "Stopped:" is the server's marker, in English; the rest is in the viewer's language.
+                  const stopped = reason.startsWith("Stopped:") ? reason.slice(8).trim() : "";
+                  onError?.(stopped ? t("Stopped: {reason}", { reason: stopped }) : reason || t("The stream stopped."));
                   if (reason.startsWith("Stopped:")) void checkTimeUp(); // a kid's time limit?
                 }
               } else if (!recovered) {
                 recovered = true;
                 h.startLoad();
-              } else onError?.("The stream stopped.");
+              } else onError?.(t("The stream stopped."));
             });
           } else if (!recovered && d.type === Hls.ErrorTypes.MEDIA_ERROR) {
             recovered = true;
             h.recoverMediaError();
-          } else onError?.("The stream stopped.");
+          } else onError?.(t("The stream stopped."));
         });
       } else {
         v.src = s.url; // Safari plays HLS itself
@@ -155,11 +158,11 @@ export function LivePlayer({
         controls={controls}
         playsInline
         autoPlay
-        aria-label="Live TV"
+        aria-label={t("Live TV")}
       />
       {loading && (
         <div className="absolute inset-0 grid place-items-center text-sm text-muted">
-          Tuning…
+          {t("Tuning…")}
         </div>
       )}
     </div>

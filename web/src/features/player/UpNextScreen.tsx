@@ -4,12 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { imageUrl } from "@/api/client";
 import { itemQuery } from "@/api/queries";
 import type { ItemDetail, ItemSummary } from "@/api/types";
+import { t } from "@/i18n";
 
 /** How long the countdown runs before the next episode starts. */
 export const UP_NEXT_SECONDS = 10;
 
 const episodeLine = (it: Pick<ItemSummary, "type" | "index" | "parentTitle">) =>
-  it.type === "episode" ? `${it.parentTitle ?? "Season"} - Episode ${it.index ?? ""}`.toUpperCase() : "";
+  it.type === "episode"
+    ? t("{season} - Episode {episode}", { season: it.parentTitle ?? t("Season"), episode: it.index ?? "" }).toUpperCase()
+    : "";
 
 /**
  * Up Next (PLAY-5): shown once an episode finishes. The one that just played on the left
@@ -50,8 +53,8 @@ export function UpNextScreen({
       play.current();
       return;
     }
-    const t = window.setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
   }, [left, held]);
   // Ahead of the player's own shortcuts: Escape leaves, the rest do nothing here.
   useEffect(() => {
@@ -75,7 +78,7 @@ export function UpNextScreen({
   const circumference = 2 * Math.PI * r;
 
   return (
-    <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-black text-white" role="dialog" aria-label="Up next">
+    <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-black text-white" role="dialog" aria-label={t("Up next")}>
       {background && (
         <img src={imageUrl(background, 1280)} alt="" className="absolute inset-0 size-full scale-105 object-cover opacity-40 blur-sm" />
       )}
@@ -83,7 +86,7 @@ export function UpNextScreen({
       <button
         onClick={onClose}
         className="absolute top-4 right-4 z-10 rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white"
-        aria-label="Close"
+        aria-label={t("Close")}
       >
         <X className="size-6" />
       </button>
@@ -91,11 +94,11 @@ export function UpNextScreen({
       <div className="relative m-auto flex w-full max-w-6xl flex-col items-center gap-8 px-6 py-16 lg:flex-row lg:items-end">
         {/* Previous */}
         <div className="hidden w-56 shrink-0 sm:block">
-          <div className="mb-2 text-sm font-medium text-white/70">Previous</div>
+          <div className="mb-2 text-sm font-medium text-white/70">{t("Previous")}</div>
           <button
             onClick={onReplay}
             className="group block w-full overflow-hidden rounded-lg bg-white/5 text-left shadow-lg ring-white/80 transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
-            aria-label={`Watch ${previous.title} again`}
+            aria-label={t("Watch {title} again", { title: previous.title })}
           >
             <span className="relative block aspect-video bg-white/10">
               {(previous.images?.thumb ?? previous.images?.backdrop) && (
@@ -123,12 +126,12 @@ export function UpNextScreen({
 
         {/* Playing next */}
         <div className="w-full max-w-md shrink-0">
-          <div className="mb-2 text-sm font-medium text-white/70">{held ? "Up next" : "Playing next"}</div>
+          <div className="mb-2 text-sm font-medium text-white/70">{held ? t("Up next") : t("Playing next")}</div>
           <button
             ref={nextRef}
             onClick={onPlay}
             className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-white/10 shadow-2xl ring-accent transition hover:ring-4 focus-visible:ring-4 focus-visible:outline-none"
-            aria-label={`Play ${next.title} now`}
+            aria-label={t("Play {title} now", { title: next.title })}
           >
             {(next.images?.thumb ?? next.images?.backdrop) && (
               <img src={imageUrl((next.images?.thumb ?? next.images?.backdrop)!, 480)} alt="" className="size-full object-cover" />
@@ -168,10 +171,10 @@ export function UpNextScreen({
           {nd?.summary && <p className="line-clamp-4 text-sm leading-relaxed text-white/75">{nd.summary}</p>}
           <div className="flex gap-2 pt-2">
             <button onClick={onPlay} className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
-              Play now
+              {t("Play now")}
             </button>
             <button onClick={onClose} className="rounded-md bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/20">
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
           {children && <div className="pt-3">{children}</div>}

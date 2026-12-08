@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { Bell, Check, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "@/api/client";
+import { t } from "@/i18n";
 import { timeAgo } from "@/lib/time";
 
 const notificationsKey = ["notifications"];
@@ -49,9 +50,9 @@ export function NotificationBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         className={clsx("relative rounded p-1.5 hover:bg-surface-2", unread ? "text-text" : "text-muted hover:text-text")}
-        aria-label={unread ? `Notifications: ${unread} unread` : "Notifications"}
+        aria-label={unread ? t("Notifications: {count} unread", { count: unread }) : t("Notifications")}
         aria-expanded={open}
-        title="Notifications"
+        title={t("Notifications")}
       >
         <Bell className="size-5" />
         {unread > 0 && (
@@ -63,18 +64,18 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-surface shadow-2xl">
           <div className="flex items-center border-b border-border px-4 py-2.5">
-            <span className="text-sm font-semibold">Notifications</span>
+            <span className="text-sm font-semibold">{t("Notifications")}</span>
             {unread > 0 && (
               <button className="ml-auto text-xs text-muted hover:text-text" onClick={() => readAll.mutate()}>
-                Mark all read
+                {t("Mark all read")}
               </button>
             )}
           </div>
-          {items.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">No alerts.</p>}
+          {items.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">{t("No alerts.")}</p>}
           <ul className="max-h-96 divide-y divide-border overflow-y-auto">
             {items.map((n) => (
               <li key={n.id} className={clsx("flex items-start gap-2 px-4 py-3", !n.read && "bg-accent/5")}>
-                {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
+                {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-label={t("Unread")} />}
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">{n.title}</div>
                   {n.message && <div className="mt-0.5 text-xs break-words text-muted">{n.message}</div>}
@@ -82,11 +83,11 @@ export function NotificationBell() {
                 </div>
                 <div className="flex shrink-0 gap-0.5">
                   {!n.read && (
-                    <button className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={`Mark read: ${n.title}`} title="Mark read" onClick={() => readOne.mutate(n.id)}>
+                    <button className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Mark read: {title}", { title: n.title })} title={t("Mark read")} onClick={() => readOne.mutate(n.id)}>
                       <Check className="size-3.5" />
                     </button>
                   )}
-                  <button className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={`Dismiss: ${n.title}`} title="Dismiss" onClick={() => dismiss.mutate(n.id)}>
+                  <button className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Dismiss: {title}", { title: n.title })} title={t("Dismiss")} onClick={() => dismiss.mutate(n.id)}>
                     <X className="size-3.5" />
                   </button>
                 </div>
@@ -94,7 +95,7 @@ export function NotificationBell() {
             ))}
           </ul>
           <Link to="/settings/$section" params={{ section: "notifications" }} onClick={() => setOpen(false)} className="block border-t border-border px-4 py-2 text-xs text-muted hover:text-text">
-            Choose alerts
+            {t("Choose alerts")}
           </Link>
         </div>
       )}

@@ -8,6 +8,7 @@ import { api, unwrap } from "@/api/client";
 import { allowsPersonalCollections, fetchLeaves, librariesQuery, meQuery } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
 import { Menu, MenuDivider, MenuItem } from "@/components/Menu";
+import { t } from "@/i18n";
 import { JourneyDialog } from "../music/Journey";
 import { useSetDisliked } from "../music/Rating";
 import { useRadio } from "../music/useRadio";
@@ -74,103 +75,103 @@ export function ItemMenu({
   const leaves = async () => (item.type === "track" ? [item] : await fetchLeaves(item.id));
   // Runs a menu action that loads tracks first; a failed load shows instead of vanishing.
   const withTracks = (fn: () => Promise<void>) => () =>
-    void fn().catch((e: Error) => toast(`Couldn't load the tracks. ${e.message}`, { tone: "error" }));
+    void fn().catch((e: Error) => toast(t("Couldn't load the tracks. {error}", { error: e.message }), { tone: "error" }));
   return (
     <>
-      <Menu label={`More actions for ${item.title}`} trigger={<MoreHorizontal className="size-4" />} className={className} open={open} onOpenChange={onOpenChange} floating={floating}>
+      <Menu label={t("More actions for {title}", { title: item.title })} trigger={<MoreHorizontal className="size-4" />} className={className} open={open} onOpenChange={onOpenChange} floating={floating}>
         {/* Part-way through (Continue Watching), both: finish it, or start over as unwatched. */}
         {markableTypes.has(item.type) && !watched && (
           <MenuItem icon={<CircleCheck />} onClick={() => markWatched.mutate({ item, watched: true })}>
-            Mark as watched
+            {t("Mark as watched")}
           </MenuItem>
         )}
         {markableTypes.has(item.type) && hasWatchState(item) && (
           <MenuItem icon={<CircleSlash />} onClick={() => markWatched.mutate({ item, watched: false })}>
-            Mark as unwatched
+            {t("Mark as unwatched")}
           </MenuItem>
         )}
         {continueWatching && (
           <MenuItem icon={<EyeOff />} onClick={() => removeCw.mutate(item.id)}>
-            Remove from Continue Watching
+            {t("Remove from Continue Watching")}
           </MenuItem>
         )}
         {suggestion && (item.type === "movie" || item.type === "show") && (
           <MenuItem icon={<ThumbsDown />} onClick={() => notInterested(item)}>
-            Not interested
+            {t("Not interested")}
           </MenuItem>
         )}
         {item.type === "episode" && item.grandparentId && (
           <MenuItem icon={<Tv />} onClick={() => navigate({ to: "/item/$itemId", params: { itemId: String(item.grandparentId) } })}>
-            Go to show
+            {t("Go to show")}
           </MenuItem>
         )}
         {isMusic && (
           <>
             <MenuItem icon={<ListStart />} onClick={withTracks(async () => player.playNext(await leaves()))}>
-              Play next
+              {t("Play next")}
             </MenuItem>
             <MenuItem icon={<ListEnd />} onClick={withTracks(async () => player.addToQueue(await leaves()))}>
-              Add to queue
+              {t("Add to queue")}
             </MenuItem>
             <MenuItem icon={<Radio />} onClick={() => radio.mutate({ seed: "item", itemId: item.id })}>
-              Start Radio
+              {t("Start Radio")}
             </MenuItem>
             {item.type === "track" && (
               <MenuItem icon={<Compass />} onClick={() => setJourney(true)}>
-                Sound Journey…
+                {t("Sound Journey…")}
               </MenuItem>
             )}
             {item.type !== "track" && (
               <MenuItem icon={<Shuffle />} onClick={withTracks(async () => player.play(await fetchLeaves(item.id, { shuffle: true }), 0, { source: item.title }))}>
-                Shuffle play
+                {t("Shuffle play")}
               </MenuItem>
             )}
           </>
         )}
         {favoriteTypes.has(item.type) && (
           <MenuItem icon={item.favorite ? <HeartOff /> : <Heart />} onClick={() => setFavorite.mutate({ itemId: item.id, on: !item.favorite })}>
-            {item.favorite ? "Remove from favourites" : "Add to favourites"}
+            {item.favorite ? t("Remove from favourites") : t("Add to favourites")}
           </MenuItem>
         )}
         {item.type === "track" && (
           <MenuItem icon={<ThumbsDown className={clsx(item.disliked && "fill-current")} />} onClick={() => setDisliked.mutate({ itemId: item.id, on: !item.disliked })}>
-            {item.disliked ? "Take back thumbs down" : "Thumbs down"}
+            {item.disliked ? t("Take back thumbs down") : t("Thumbs down")}
           </MenuItem>
         )}
         {watchable.has(item.type) && (
           <MenuItem icon={item.watchlisted ? <BookmarkMinus /> : <Bookmark />} onClick={() => watchlist.mutate(!item.watchlisted)}>
-            {item.watchlisted ? "Remove from watchlist" : "Add to watchlist"}
+            {item.watchlisted ? t("Remove from watchlist") : t("Add to watchlist")}
           </MenuItem>
         )}
         {isMusic && (
           <MenuItem icon={<ListPlus />} onClick={() => setAdding(true)}>
-            Add to playlist…
+            {t("Add to playlist…")}
           </MenuItem>
         )}
         {canCollect && (
           <MenuItem icon={<ListPlus />} onClick={() => setAdding(true)}>
-            Add to my collection…
+            {t("Add to my collection…")}
           </MenuItem>
         )}
         {admin && (item.type === "movie" || item.type === "show" || item.type === "video") && (
           <MenuItem icon={<Layers />} onClick={() => setCollecting(true)}>
-            Add to library collection…
+            {t("Add to library collection…")}
           </MenuItem>
         )}
         {admin && item.type === "track" && (
           <MenuItem icon={<Disc3 />} onClick={() => setMoving(true)}>
-            Move to album…
+            {t("Move to album…")}
           </MenuItem>
         )}
         {item.type === "track" && (item.parentId || item.grandparentId) && <MenuDivider />}
         {item.type === "track" && item.parentId && (
           <MenuItem icon={<Disc3 />} onClick={() => navigate({ to: "/item/$itemId", params: { itemId: String(item.parentId) } })}>
-            Go to album
+            {t("Go to album")}
           </MenuItem>
         )}
         {item.type === "track" && item.grandparentId && (
           <MenuItem icon={<UserRound />} onClick={() => navigate({ to: "/item/$itemId", params: { itemId: String(item.grandparentId) } })}>
-            Go to artist
+            {t("Go to artist")}
           </MenuItem>
         )}
       </Menu>
@@ -222,8 +223,8 @@ export function useNotInterested() {
   return (item: ItemSummary) =>
     void set(item, true)
       .then(() =>
-        toast(`We won't suggest ${item.title} again.`, {
-          action: { label: "Undo", onClick: () => void set(item, false).catch(() => {}) },
+        toast(t("We won't suggest {title} again.", { title: item.title }), {
+          action: { label: t("Undo"), onClick: () => void set(item, false).catch(() => {}) },
         }),
       )
       .catch((e: Error) => toast(e.message, { tone: "error" }));

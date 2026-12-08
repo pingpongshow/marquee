@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
 import { Card, Select, Spinner } from "@/components/ui";
+import { locale, t, tk, tn } from "@/i18n";
 
 // The dashboard's storage overview: the free space on the volumes Marquee uses, each
 // library's size and how it grew (one sample a day), and the biggest titles.
@@ -39,13 +40,13 @@ function VolumeBar({ v }: { v: StorageVolume }) {
           {v.label ?? v.path}
         </span>
         <span className={clsx("tabular-nums", low ? "font-medium text-danger" : "text-muted")}>
-          {formatBytes(v.freeBytes)} free of {formatBytes(v.totalBytes)} ({Math.round(freePct)}%)
+          {t("{free} free of {total} ({percent}%)", { free: formatBytes(v.freeBytes), total: formatBytes(v.totalBytes), percent: Math.round(freePct) })}
         </span>
       </div>
       <div
         className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-3"
         role="meter"
-        aria-label={`${v.label ?? v.path}: ${Math.round(usedPct)}% used`}
+        aria-label={t("{name}: {percent}% used", { name: v.label ?? v.path, percent: Math.round(usedPct) })}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(usedPct)}
@@ -87,7 +88,7 @@ function GrowthChart({ libraries }: { libraries: StorageLibrary[] }) {
   if (dates.length < 2) {
     return (
       <p className="text-sm text-muted" data-testid="storage-growth-empty">
-        The growth chart fills in from one reading a day; check back tomorrow.
+        {t("The growth chart fills in from one reading a day; check back tomorrow.")}
       </p>
     );
   }
@@ -112,7 +113,7 @@ function GrowthChart({ libraries }: { libraries: StorageLibrary[] }) {
   const first = dates[0]!;
   const last = dates.at(-1)!;
   const day = (d: string) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
+    new Date(`${d}T12:00:00`).toLocaleDateString(locale(), {
       month: "short",
       day: "numeric",
     });
@@ -136,7 +137,7 @@ function GrowthChart({ libraries }: { libraries: StorageLibrary[] }) {
             preserveAspectRatio="none"
             className="absolute inset-0 h-full w-full overflow-visible"
             role="img"
-            aria-label={`Library sizes from ${day(first)} to ${day(last)}`}
+            aria-label={t("Library sizes from {from} to {to}", { from: day(first), to: day(last) })}
           >
             {[0, 0.5, 1].map((f) => (
               <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -170,10 +171,10 @@ function LibraryTable({ libraries }: { libraries: StorageLibrary[] }) {
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-faint uppercase">
-            <th className="pb-2 font-normal">Library</th>
-            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">Size</th>
-            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">Files</th>
-            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">Change</th>
+            <th className="pb-2 font-normal">{t("Library")}</th>
+            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">{t("Size")}</th>
+            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">{t("Files")}</th>
+            <th className="pb-2 pl-3 text-right font-normal whitespace-nowrap">{t("Change")}</th>
           </tr>
         </thead>
         <tbody className="tabular-nums [&_td+td]:pl-3 [&_td+td]:whitespace-nowrap">
@@ -188,9 +189,9 @@ function LibraryTable({ libraries }: { libraries: StorageLibrary[] }) {
                   </span>
                 </td>
                 <td className="py-1.5 text-right">{formatBytes(l.bytes)}</td>
-                <td className="py-1.5 text-right text-muted">{l.files.toLocaleString()}</td>
+                <td className="py-1.5 text-right text-muted">{l.files.toLocaleString(locale())}</td>
                 <td className={clsx("py-1.5 text-right", c ? (c > 0 ? "text-text" : "text-success") : "text-faint")}>
-                  {c === undefined ? "–" : c === 0 ? "No change" : `${c > 0 ? "+" : "−"}${formatBytes(Math.abs(c))}`}
+                  {c === undefined ? "–" : c === 0 ? t("No change") : `${c > 0 ? "+" : "−"}${formatBytes(Math.abs(c))}`}
                 </td>
               </tr>
             );
@@ -199,9 +200,9 @@ function LibraryTable({ libraries }: { libraries: StorageLibrary[] }) {
         {libraries.length > 1 && (
           <tfoot className="tabular-nums [&_td+td]:pl-3 [&_td+td]:whitespace-nowrap">
             <tr className="border-t border-border font-medium">
-              <td className="py-1.5">Total</td>
+              <td className="py-1.5">{t("Total")}</td>
               <td className="py-1.5 text-right">{formatBytes(total)}</td>
-              <td className="py-1.5 text-right text-muted">{files.toLocaleString()}</td>
+              <td className="py-1.5 text-right text-muted">{files.toLocaleString(locale())}</td>
               <td />
             </tr>
           </tfoot>
@@ -212,29 +213,29 @@ function LibraryTable({ libraries }: { libraries: StorageLibrary[] }) {
 }
 
 const typeLabel: Record<string, string> = {
-  movie: "Movie",
-  show: "Show",
-  video: "Video",
+  movie: tk("Movie"),
+  show: tk("Show"),
+  video: tk("Video"),
 };
 
 function LargestList({ titles }: { titles: StorageTitle[] }) {
-  if (titles.length === 0) return <p className="text-sm text-muted">No titles yet.</p>;
+  if (titles.length === 0) return <p className="text-sm text-muted">{t("No titles yet.")}</p>;
   return (
     <ol className="space-y-1.5 text-sm">
-      {titles.map((t, i) => {
-        const perFile = t.files ? t.bytes / t.files : t.bytes;
-        const optimize = (t.type === "movie" || t.type === "show") && perFile >= OPTIMIZE_BYTES;
+      {titles.map((item, i) => {
+        const perFile = item.files ? item.bytes / item.files : item.bytes;
+        const optimize = (item.type === "movie" || item.type === "show") && perFile >= OPTIMIZE_BYTES;
         return (
-          <li key={t.itemId} className="flex items-baseline gap-2" data-testid="storage-title">
+          <li key={item.itemId} className="flex items-baseline gap-2" data-testid="storage-title">
             <span className="w-5 shrink-0 text-right text-xs text-faint tabular-nums">{i + 1}</span>
             <span className="min-w-0 flex-1">
-              <Link to="/item/$itemId" params={{ itemId: String(t.itemId) }} className="block truncate hover:underline">
-                {t.title}
-                {t.year ? <span className="text-muted"> ({t.year})</span> : null}
+              <Link to="/item/$itemId" params={{ itemId: String(item.itemId) }} className="block truncate hover:underline">
+                {item.title}
+                {item.year ? <span className="text-muted"> ({item.year})</span> : null}
               </Link>
               <span className="block text-xs text-muted">
-                {typeLabel[t.type] ?? t.type}
-                {t.type === "show" && t.files ? ` · ${t.files.toLocaleString()} files` : ""}
+                {typeLabel[item.type] ? t(typeLabel[item.type]!) : item.type}
+                {item.type === "show" && item.files ? ` · ${tn("{count} file", "{count} files", item.files)}` : ""}
                 {optimize && (
                   <>
                     {" · "}
@@ -243,15 +244,15 @@ function LargestList({ titles }: { titles: StorageTitle[] }) {
                       params={{ section: "library-health" }}
                       hash="large-files"
                       className="text-accent hover:underline"
-                      title="Convert big files to a smaller HEVC copy in Library Health → Large files"
+                      title={t("Convert big files to a smaller HEVC copy in Library Health → Large files")}
                     >
-                      Optimize
+                      {t("Optimize")}
                     </Link>
                   </>
                 )}
               </span>
             </span>
-            <span className="shrink-0 tabular-nums">{formatBytes(t.bytes)}</span>
+            <span className="shrink-0 tabular-nums">{formatBytes(item.bytes)}</span>
           </li>
         );
       })}
@@ -265,7 +266,7 @@ export function StorageReportView({ report }: { report: Report }) {
     <div className="space-y-6">
       {report.volumes.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-medium">Disks</h3>
+          <h3 className="mb-2 text-sm font-medium">{t("Disks")}</h3>
           <ul className="space-y-3">
             {report.volumes.map((v) => (
               <VolumeBar key={v.path} v={v} />
@@ -275,16 +276,16 @@ export function StorageReportView({ report }: { report: Report }) {
       )}
       <div className="grid gap-6 xl:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-sm font-medium">Libraries</h3>
-          {report.libraries.length === 0 ? <p className="text-sm text-muted">No libraries yet.</p> : <LibraryTable libraries={report.libraries} />}
+          <h3 className="mb-2 text-sm font-medium">{t("Libraries")}</h3>
+          {report.libraries.length === 0 ? <p className="text-sm text-muted">{t("No libraries yet.")}</p> : <LibraryTable libraries={report.libraries} />}
         </div>
         <div>
-          <h3 className="mb-2 text-sm font-medium">Growth</h3>
+          <h3 className="mb-2 text-sm font-medium">{t("Growth")}</h3>
           <GrowthChart libraries={report.libraries} />
         </div>
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-medium">Biggest titles</h3>
+        <h3 className="mb-2 text-sm font-medium">{t("Biggest titles")}</h3>
         <LargestList titles={report.largest} />
       </div>
     </div>
@@ -301,20 +302,20 @@ export function StorageCard() {
   });
   return (
     <Card
-      title="Storage"
-      description="Space used by each library's files and the free space on the disks Marquee uses."
+      title={t("Storage")}
+      description={t("Space used by each library's files and the free space on the disks Marquee uses.")}
       actions={
         <div className="w-40">
-          <Select aria-label="Growth period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-            <option value={365}>Last year</option>
+          <Select aria-label={t("Growth period")} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <option value={30}>{t("Last 30 days")}</option>
+            <option value={90}>{t("Last 90 days")}</option>
+            <option value={365}>{t("Last year")}</option>
           </Select>
         </div>
       }
     >
       {report.isPending && <Spinner />}
-      {report.isError && <p className="text-sm text-danger">Couldn't load the storage overview.</p>}
+      {report.isError && <p className="text-sm text-danger">{t("Couldn't load the storage overview.")}</p>}
       {report.data && <StorageReportView report={report.data} />}
     </Card>
   );

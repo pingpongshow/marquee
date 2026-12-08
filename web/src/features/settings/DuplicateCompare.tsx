@@ -7,6 +7,7 @@ import { settingsQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { Alert, Button, Dialog } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { locale, t, tk, tr } from "@/i18n";
 import { FileName } from "../browse/FileNames";
 import { channelsLabel, codecLabel, formatTrackTime, hdrLabel, resolutionLabel, splitPath } from "../browse/format";
 
@@ -28,17 +29,17 @@ const bitrate = (f: MediaFile) => f.bitrateKbps ?? (f.durationMs ? Math.round((f
 
 const rows: Row[] = [
   {
-    label: "Resolution",
+    label: tk("Resolution"),
     value: (f) => {
       const r = resolutionLabel(f);
-      return r ? `${r} · ${f.width}×${f.height}` : "Unknown";
+      return r ? `${r} · ${f.width}×${f.height}` : t("Unknown");
     },
     score: (f) => (f.width ?? 0) * (f.height ?? 0),
   },
-  { label: "Video", value: (f) => codecLabel(f.videoCodec) || "—" },
+  { label: tk("Video"), value: (f) => codecLabel(f.videoCodec) || "—" },
   { label: "HDR", value: (f) => hdrLabel(f.hdrFormat) || "SDR", score: (f) => (f.hdrFormat ? 1 : 0) },
   {
-    label: "Bitrate",
+    label: tk("Bitrate"),
     value: (f) => {
       const b = bitrate(f);
       return b ? `${(b / 1000).toFixed(1)} Mbps` : "—";
@@ -46,19 +47,19 @@ const rows: Row[] = [
     score: bitrate,
   },
   {
-    label: "Audio",
+    label: tk("Audio"),
     value: (f) => {
       const a = firstAudio(f);
-      if (!a) return "None";
+      if (!a) return t("None");
       return [codecLabel(a.codec), channelsLabel(a.channels)].filter(Boolean).join(" ");
     },
     score: (f) => firstAudio(f)?.channels ?? 0,
   },
-  { label: "Subtitles", value: (f) => String(subtitleCount(f)), score: subtitleCount },
-  { label: "Duration", value: (f) => formatTrackTime(f.durationMs) || "—" },
-  { label: "Container", value: (f) => f.container?.toUpperCase() || "—" },
-  { label: "Size", value: (f) => gb(f.size) },
-  { label: "Added", value: (_f, x) => new Date(x.addedAt).toLocaleDateString() },
+  { label: tk("Subtitles"), value: (f) => String(subtitleCount(f)), score: subtitleCount },
+  { label: tk("Duration"), value: (f) => formatTrackTime(f.durationMs) || "—" },
+  { label: tk("Container"), value: (f) => f.container?.toUpperCase() || "—" },
+  { label: tk("Size"), value: (f) => gb(f.size) },
+  { label: tk("Added"), value: (_f, x) => new Date(x.addedAt).toLocaleDateString(locale()) },
 ];
 
 /** Whether each file has the best value in a row (only when the files differ). */
@@ -81,7 +82,7 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
   const del = useMutation({
     mutationFn: (x: IssueFile) => unwrap(api.DELETE("/files/{fileId}", { params: { path: { fileId: x.file.id } } })),
     onSuccess: (_d, x) => {
-      toast(`Moved “${x.file.path ? splitPath(x.file.path).name : x.itemTitle}” to the trash.`);
+      toast(t("Moved “{name}” to the trash.", { name: x.file.path ? splitPath(x.file.path).name : x.itemTitle }));
       setConfirm(null);
       qc.invalidateQueries({ queryKey: ["library-health"] });
       qc.invalidateQueries({ queryKey: ["items"] });
@@ -93,11 +94,11 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
   return (
     <div className="mt-2 space-y-2">
       <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-max border-collapse text-xs" aria-label="Compare files">
+        <table className="w-full min-w-max border-collapse text-xs" aria-label={t("Compare files")}>
           <thead>
             <tr className="bg-surface-2 align-top">
               <th scope="col" className="w-24 px-3 py-2 text-left font-medium text-muted">
-                File
+                {t("File")}
               </th>
               {files.map((x) => (
                 <th key={x.file.id} scope="col" className="max-w-[16rem] px-3 py-2 text-left font-normal" data-testid={`compare-file-${x.file.id}`}>
@@ -111,7 +112,7 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
             {showVersion && (
               <tr className="border-t border-border">
                 <th scope="row" className="px-3 py-1.5 text-left font-medium text-muted">
-                  Edition
+                  {t("Edition")}
                 </th>
                 {files.map((x) => (
                   <td key={x.file.id} className="px-3 py-1.5">
@@ -123,7 +124,7 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
             {rows.map((r, i) => (
               <tr key={r.label} className="border-t border-border">
                 <th scope="row" className="px-3 py-1.5 text-left font-medium text-muted">
-                  {r.label}
+                  {t(r.label)}
                 </th>
                 {files.map((x, j) => {
                   const hi = highlights[i]?.[j];
@@ -145,15 +146,15 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
                       variant="ghost"
                       className="text-danger hover:text-danger"
                       disabled={last}
-                      title={last ? "This is the last copy" : x.file.path}
+                      title={last ? t("This is the last copy") : x.file.path}
                       data-testid={`delete-file-${x.file.id}`}
-                      aria-label={`Delete ${x.file.path ? splitPath(x.file.path).name : x.itemTitle}`}
+                      aria-label={t("Delete {name}", { name: x.file.path ? splitPath(x.file.path).name : x.itemTitle })}
                       onClick={() => {
                         del.reset();
                         setConfirm(x);
                       }}
                     >
-                      <Trash2 className="size-4" /> Delete…
+                      <Trash2 className="size-4" /> {t("Delete…")}
                     </Button>
                   </td>
                 ))}
@@ -163,19 +164,19 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
         </table>
       </div>
       {settings.isSuccess && !allowed && (
-        <p className="text-xs text-faint">Turn on 'Allow deleting media files' in Settings → Libraries to delete from here.</p>
+        <p className="text-xs text-faint">{t("Turn on 'Allow deleting media files' in Settings → Libraries to delete from here.")}</p>
       )}
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title="Delete this file?"
+        title={t("Delete this file?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="danger" loading={del.isPending} onClick={() => confirm && del.mutate(confirm)}>
-              Move to trash
+              {t("Move to trash")}
             </Button>
           </>
         }
@@ -184,8 +185,10 @@ export function DuplicateCompare({ files }: { files: IssueFile[] }) {
           <div className="space-y-3 text-sm text-muted">
             <div className="rounded-lg bg-surface-2 p-3">{confirm.file.path ? <FileName path={confirm.file.path} /> : confirm.itemTitle}</div>
             <p>
-              The file moves to the <code className="text-text">.marquee-trash</code> folder in its library folder and is deleted for good when the media trash is emptied (every night, in the maintenance window). Until then you
-              can move it back by hand.
+              {tr(
+                "The file moves to the <code>.marquee-trash</code> folder in its library folder and is deleted for good when the media trash is emptied (every night, in the maintenance window). Until then you can move it back by hand.",
+                { code: (s) => <code className="text-text">{s}</code> },
+              )}
             </p>
             {del.isError && <Alert tone="error">{del.error.message}</Alert>}
           </div>

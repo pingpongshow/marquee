@@ -3,6 +3,7 @@ import qrcode from "qrcode-generator";
 import { useMemo, useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { t, tn } from "@/i18n";
 
 /** Two-factor sign-in (TOTP) for password sign-ins: set up with an authenticator app. */
 export function TwoFactorCard() {
@@ -51,15 +52,14 @@ export function TwoFactorCard() {
 
   return (
     <Card
-      title="Two-factor sign-in"
-      description="Ask for a code from an authenticator app (1Password, Google Authenticator, Authy…) whenever this account signs in with its password. PIN sign-in on the home network isn't affected."
+      title={t("Two-factor sign-in")}
+      description={t("Ask for a code from an authenticator app (1Password, Google Authenticator, Authy…) whenever this account signs in with its password. PIN sign-in on the home network isn't affected.")}
     >
       <div className="space-y-4">
         {recovery && (
           <Alert tone="success">
             <p className="mb-2 font-medium">
-              Two-factor sign-in is on. Keep these recovery codes somewhere
-              safe; each works once if you lose your phone:
+              {t("Two-factor sign-in is on. Keep these recovery codes somewhere safe; each works once if you lose your phone:")}
             </p>
             <pre className="grid grid-cols-2 gap-1 font-mono text-sm">
               {recovery.join("\n")}
@@ -68,13 +68,13 @@ export function TwoFactorCard() {
         )}
         {on && !recovery && (
           <p className="text-sm text-muted">
-            On · {status.data?.recoveryCodesLeft ?? 0} recovery codes left.
+            {tn("On · {count} recovery code left.", "On · {count} recovery codes left.", status.data?.recoveryCodesLeft ?? 0)}
           </p>
         )}
         {on ? (
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-48">
-              <Field label="Code to turn it off">
+              <Field label={t("Code to turn it off")}>
                 {(id) => (
                   <Input
                     id={id}
@@ -91,7 +91,7 @@ export function TwoFactorCard() {
               onClick={() => disable.mutate()}
               disabled={!code || disable.isPending}
             >
-              Turn off
+              {t("Turn off")}
             </Button>
           </div>
         ) : setup ? (
@@ -99,18 +99,18 @@ export function TwoFactorCard() {
             {qr && (
               <div
                 className="w-44 shrink-0 rounded-lg bg-white p-2"
-                aria-label="QR code for your authenticator app"
+                aria-label={t("QR code for your authenticator app")}
                 dangerouslySetInnerHTML={{ __html: qr }}
               />
             )}
             <div className="min-w-60 flex-1 space-y-3">
               <p className="text-sm">
-                Scan the code with your authenticator app, or enter this key:
+                {t("Scan the code with your authenticator app, or enter this key:")}
               </p>
               <code className="block rounded bg-surface-2 px-2 py-1 text-sm break-all select-all">
                 {setup.secret.match(/.{1,4}/g)?.join(" ")}
               </code>
-              <Field label="Code from the app">
+              <Field label={t("Code from the app")}>
                 {(id) => (
                   <Input
                     id={id}
@@ -128,17 +128,17 @@ export function TwoFactorCard() {
                   onClick={() => enable.mutate()}
                   disabled={code.length < 6 || enable.isPending}
                 >
-                  Turn on
+                  {t("Turn on")}
                 </Button>
                 <Button variant="ghost" onClick={() => setSetup(null)}>
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </div>
             </div>
           </div>
         ) : (
           <Button onClick={() => start.mutate()} disabled={start.isPending}>
-            Set up two-factor sign-in
+            {t("Set up two-factor sign-in")}
           </Button>
         )}
         {(start.error ?? enable.error ?? disable.error) && (

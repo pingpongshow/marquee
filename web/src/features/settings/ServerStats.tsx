@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
 import { Card, Select, Spinner } from "@/components/ui";
+import { locale, t, tn } from "@/i18n";
 
 // The dashboard's server statistics, the way Plex shows them: the machine's CPU, memory and
 // GPU next to Marquee's own over the last hour, and who's been watching what.
@@ -23,7 +24,7 @@ const H = 100;
 /** Lines over the last hour on a 0–max scale. */
 function UsageChart({ samples, series, max, format, label }: { samples: Resource[]; series: Series[]; max: number; format: (v: number) => string; label: string }) {
   if (samples.length < 2) {
-    return <p className="text-sm text-muted">Collecting… readings appear within a minute of the server starting.</p>;
+    return <p className="text-sm text-muted">{t("Collecting… readings appear within a minute of the server starting.")}</p>;
   }
   const end = new Date(samples.at(-1)!.at).getTime();
   const start = end - 60 * 60 * 1000;
@@ -57,9 +58,9 @@ function UsageChart({ samples, series, max, format, label }: { samples: Resource
         </div>
       </div>
       <div className="mt-1 ml-16 flex justify-between text-[10px] text-faint" aria-hidden>
-        <span>60 min ago</span>
-        <span>30 min ago</span>
-        <span>Now</span>
+        <span>{t("60 min ago")}</span>
+        <span>{t("30 min ago")}</span>
+        <span>{t("Now")}</span>
       </div>
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         {series.map((s) => {
@@ -84,9 +85,12 @@ export function ResourcesCard({ status }: { status: Status }) {
   const host = status.host;
   const hasGPU = samples.some((s) => s.gpu !== undefined);
   return (
-    <Card title="Server" description={host ? [`${host.cpuCores} CPU threads`, `${gb(host.memTotalBytes)} memory`, host.gpuName].filter(Boolean).join(" · ") : undefined}>
+    <Card
+      title={t("Server")}
+      description={host ? [tn("{count} CPU thread", "{count} CPU threads", host.cpuCores), t("{size} memory", { size: gb(host.memTotalBytes) }), host.gpuName].filter(Boolean).join(" · ") : undefined}
+    >
       {!host ? (
-        <p className="text-sm text-muted">CPU and memory readings aren't available on this system.</p>
+        <p className="text-sm text-muted">{t("CPU and memory readings aren't available on this system.")}</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
@@ -95,22 +99,22 @@ export function ResourcesCard({ status }: { status: Status }) {
               samples={samples}
               max={100}
               format={pct}
-              label="CPU use over the last hour"
+              label={t("CPU use over the last hour")}
               series={[
-                { label: "System", className: "stroke-chart-1", dot: "bg-chart-1", value: (r) => r.hostCpu },
+                { label: t("System"), className: "stroke-chart-1", dot: "bg-chart-1", value: (r) => r.hostCpu },
                 { label: "Marquee", className: "stroke-accent", dot: "bg-accent", value: (r) => r.serverCpu },
               ]}
             />
           </div>
           <div>
-            <h3 className="mb-2 text-sm font-medium">Memory</h3>
+            <h3 className="mb-2 text-sm font-medium">{t("Memory")}</h3>
             <UsageChart
               samples={samples}
               max={host.memTotalBytes}
               format={gb}
-              label="Memory use over the last hour"
+              label={t("Memory use over the last hour")}
               series={[
-                { label: "System", className: "stroke-chart-1", dot: "bg-chart-1", value: (r) => r.hostMemBytes },
+                { label: t("System"), className: "stroke-chart-1", dot: "bg-chart-1", value: (r) => r.hostMemBytes },
                 { label: "Marquee", className: "stroke-accent", dot: "bg-accent", value: (r) => r.serverMemBytes },
               ]}
             />
@@ -122,11 +126,11 @@ export function ResourcesCard({ status }: { status: Status }) {
                 samples={samples}
                 max={100}
                 format={pct}
-                label="GPU use over the last hour"
+                label={t("GPU use over the last hour")}
                 series={[
                   { label: "GPU", className: "stroke-chart-1", dot: "bg-chart-1", value: (r) => r.gpu },
-                  { label: "Encoder", className: "stroke-accent", dot: "bg-accent", value: (r) => r.gpuEncoder },
-                  { label: "Decoder", className: "stroke-chart-2", dot: "bg-chart-2", value: (r) => r.gpuDecoder },
+                  { label: t("Encoder"), className: "stroke-accent", dot: "bg-accent", value: (r) => r.gpuEncoder },
+                  { label: t("Decoder"), className: "stroke-chart-2", dot: "bg-chart-2", value: (r) => r.gpuDecoder },
                 ]}
               />
             </div>
@@ -135,10 +139,10 @@ export function ResourcesCard({ status }: { status: Status }) {
       )}
       <div className="mt-5 flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-4 text-xs text-muted">
         <span>Marquee {status.version}</span>
-        <span>Up since {new Date(status.startedAt).toLocaleString()}</span>
+        <span>{t("Up since {date}", { date: new Date(status.startedAt).toLocaleString(locale()) })}</span>
         {status.libraries.map((l) => (
           <span key={l.id}>
-            {l.name}: {l.items.toLocaleString()}
+            {l.name}: {l.items.toLocaleString(locale())}
           </span>
         ))}
       </div>
@@ -147,7 +151,7 @@ export function ResourcesCard({ status }: { status: Status }) {
 }
 
 function hours(h: number) {
-  return h >= 10 ? `${Math.round(h)} h` : `${h.toFixed(1)} h`;
+  return t("{hours} h", { hours: h >= 10 ? Math.round(h) : h.toFixed(1) });
 }
 
 function TopList({ title, rows }: { title: string; rows: components["schemas"]["StatsCount"][] }) {
@@ -155,7 +159,7 @@ function TopList({ title, rows }: { title: string; rows: components["schemas"]["
     <div>
       <h3 className="mb-2 text-sm font-medium">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">Nothing yet.</p>
+        <p className="text-sm text-muted">{t("Nothing yet.")}</p>
       ) : (
         <ol className="space-y-1.5 text-sm">
           {rows.map((r, i) => (
@@ -166,7 +170,7 @@ function TopList({ title, rows }: { title: string; rows: components["schemas"]["
                   {r.title}
                 </span>
                 <span className="block text-xs text-muted tabular-nums">
-                  {r.plays.toLocaleString()} {r.plays === 1 ? "play" : "plays"} · {hours(r.hours)}
+                  {tn("{count} play", "{count} plays", r.plays)} · {hours(r.hours)}
                 </span>
               </span>
             </li>
@@ -189,19 +193,19 @@ export function WatchStatsCard() {
   const methods = s ? s.methods.directPlay + s.methods.directStream + s.methods.transcode : 0;
   const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "–");
   return (
-    <Card title="Watch stats">
+    <Card title={t("Watch stats")}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="w-44">
-          <Select aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={1}>Last 24 hours</option>
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={365}>Last year</option>
-            <option value={0}>All time</option>
+          <Select aria-label={t("Period")} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <option value={1}>{t("Last 24 hours")}</option>
+            <option value={7}>{t("Last 7 days")}</option>
+            <option value={30}>{t("Last 30 days")}</option>
+            <option value={365}>{t("Last year")}</option>
+            <option value={0}>{t("All time")}</option>
           </Select>
         </div>
         <Link to="/settings/$section" params={{ section: "statistics" }} className="text-sm text-accent hover:underline">
-          More in Statistics
+          {t("More in Statistics")}
         </Link>
       </div>
       {stats.isPending && <Spinner />}
@@ -209,33 +213,33 @@ export function WatchStatsCard() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div>
-              <div className="text-xs text-faint uppercase">Plays</div>
-              <div className="text-lg font-semibold tabular-nums">{s.plays.toLocaleString()}</div>
+              <div className="text-xs text-faint uppercase">{t("Plays")}</div>
+              <div className="text-lg font-semibold tabular-nums">{s.plays.toLocaleString(locale())}</div>
             </div>
             <div>
-              <div className="text-xs text-faint uppercase">Watched</div>
+              <div className="text-xs text-faint uppercase">{t("Watched")}</div>
               <div className="text-lg font-semibold tabular-nums">{hours(s.videoHours)}</div>
             </div>
             <div>
-              <div className="text-xs text-faint uppercase">Listened</div>
+              <div className="text-xs text-faint uppercase">{t("Listened")}</div>
               <div className="text-lg font-semibold tabular-nums">{hours(s.musicHours)}</div>
             </div>
             <div>
-              <div className="text-xs text-faint uppercase">People</div>
+              <div className="text-xs text-faint uppercase">{t("People")}</div>
               <div className="text-lg font-semibold tabular-nums">{s.users}</div>
             </div>
           </div>
           <div className="grid gap-6 md:grid-cols-3">
-            <TopList title="Top people" rows={s.people} />
-            <TopList title="Top movies" rows={s.movies} />
-            <TopList title="Top shows" rows={s.shows} />
+            <TopList title={t("Top people")} rows={s.people} />
+            <TopList title={t("Top movies")} rows={s.movies} />
+            <TopList title={t("Top shows")} rows={s.shows} />
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-4 text-xs text-muted">
-            <span>Direct Play {share(s.methods.directPlay, methods)}</span>
-            <span>Direct Stream {share(s.methods.directStream, methods)}</span>
-            <span>Transcode {share(s.methods.transcode, methods)}</span>
+            <span>{t("Direct Play {percent}", { percent: share(s.methods.directPlay, methods) })}</span>
+            <span>{t("Direct Stream {percent}", { percent: share(s.methods.directStream, methods) })}</span>
+            <span>{t("Transcode {percent}", { percent: share(s.methods.transcode, methods) })}</span>
             <span>
-              Local {share(s.local, s.local + s.remote)} · Remote {share(s.remote, s.local + s.remote)}
+              {t("Local {percent}", { percent: share(s.local, s.local + s.remote) })} · {t("Remote {percent}", { percent: share(s.remote, s.local + s.remote) })}
             </span>
           </div>
         </div>

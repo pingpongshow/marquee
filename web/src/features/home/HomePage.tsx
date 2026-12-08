@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { librariesQuery, meQuery } from "@/api/queries";
 import { Alert, Button, Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { ContinueTile, HubItem, ViewMoreTile } from "./ContinueWatching";
 import { EditHomeDialog } from "./EditHome";
 import { GettingStarted } from "./GettingStarted";
@@ -25,15 +26,14 @@ export function HomePage() {
       <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
         <FolderPlus className="size-14 text-faint" aria-hidden />
         <h1 className="text-xl font-semibold">
-          Your server has no libraries yet
+          {t("Your server has no libraries yet")}
         </h1>
         <p className="max-w-md text-muted">
-          Add your movie, TV, anime and music folders and Marquee will organise
-          them here.
+          {t("Add your movie, TV, anime and music folders and Marquee will organise them here.")}
         </p>
         {me.data?.isAdmin && (
           <Link to="/settings/$section" params={{ section: "libraries" }}>
-            <Button variant="primary">Add a library</Button>
+            <Button variant="primary">{t("Add a library")}</Button>
           </Link>
         )}
       </div>
@@ -46,7 +46,7 @@ export function HomePage() {
       <WatchTogetherBanner myId={me.data?.id} />
       {hubs.isError && (
         <div className="px-6 lg:px-8">
-          <Alert tone="error">Home didn&apos;t load: {hubs.error.message}</Alert>
+          <Alert tone="error">{t("Home didn't load: {error}", { error: hubs.error.message })}</Alert>
         </div>
       )}
       {hubs.data?.map((hub) => {
@@ -66,9 +66,9 @@ export function HomePage() {
               <Link
                 {...seeAllTarget(hub)}
                 className="ml-auto flex shrink-0 items-center gap-0.5 text-sm font-medium text-muted hover:text-accent"
-                aria-label={`See all of ${hub.title}`}
+                aria-label={t("See all of {title}", { title: hub.title })}
               >
-                See all <ChevronRight className="size-4" aria-hidden />
+                {t("See all")} <ChevronRight className="size-4" aria-hidden />
               </Link>
             </div>
             {/* A row scrolls sideways only, and keeps a sideways swipe to itself: on a phone a
@@ -96,12 +96,12 @@ export function HomePage() {
       })}
       {hubs.data?.length === 0 && (
         <p className="px-8 text-muted">
-          Nothing here yet. Libraries are still being scanned.
+          {t("Nothing here yet. Libraries are still being scanned.")}
         </p>
       )}
       <div className="flex justify-center px-6 lg:px-8">
         <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-          <LayoutList className="size-4" /> Edit Home
+          <LayoutList className="size-4" /> {t("Edit Home")}
         </Button>
       </div>
       {editing && <EditHomeDialog onClose={() => setEditing(false)} />}
@@ -130,8 +130,7 @@ function WatchTogetherBanner({ myId }: { myId?: number }) {
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{g.title}</div>
             <div className="truncate text-sm text-muted">
-              {g.members.map((m) => m.name).join(", ")}{" "}
-              {g.members.length === 1 ? "is" : "are"} watching together
+              {tn("{names} is watching together", "{names} are watching together", g.members.length, { names: g.members.map((m) => m.name).join(", ") })}
             </div>
           </div>
           <Link
@@ -139,7 +138,7 @@ function WatchTogetherBanner({ myId }: { myId?: number }) {
             params={{ itemId: String(g.itemId) }}
             search={{ g: g.id }}
           >
-            <Button variant="primary">Join</Button>
+            <Button variant="primary">{t("Join")}</Button>
           </Link>
         </div>
       ))}

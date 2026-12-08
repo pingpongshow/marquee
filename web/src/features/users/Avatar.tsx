@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, avatarSrc, session } from "@/api/client";
 import type { User } from "@/api/types";
 import { Alert, Button, Dialog } from "@/components/ui";
+import { t } from "@/i18n";
 
 /** A round profile picture, or the first letter of the name when there's none (USER-11). */
 export function Avatar({
@@ -100,7 +101,7 @@ export function AvatarPicker({ user }: { user: User }) {
         type="button"
         onClick={() => input.current?.click()}
         className="group relative rounded-full"
-        aria-label="Choose a profile picture"
+        aria-label={t("Choose a profile picture")}
       >
         <Avatar
           name={user.displayName}
@@ -114,7 +115,7 @@ export function AvatarPicker({ user }: { user: User }) {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => input.current?.click()}>
           <ImagePlus className="size-4" aria-hidden />{" "}
-          {user.avatarUrl ? "Change picture" : "Add picture"}
+          {user.avatarUrl ? t("Change picture") : t("Add picture")}
         </Button>
         {user.avatarUrl && (
           <Button
@@ -123,7 +124,7 @@ export function AvatarPicker({ user }: { user: User }) {
             loading={remove.isPending}
             onClick={() => remove.mutate({ userId: user.id })}
           >
-            <Trash2 className="size-4" aria-hidden /> Remove
+            <Trash2 className="size-4" aria-hidden /> {t("Remove")}
           </Button>
         )}
       </div>
@@ -209,7 +210,7 @@ function AvatarEditor({
 
   const export_ = () =>
     new Promise<Blob>((resolve, reject) => {
-      if (!img) return reject(new Error("no image"));
+      if (!img) return reject(new Error(t("no image")));
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = OUT;
       const ctx = canvas.getContext("2d")!;
@@ -229,7 +230,7 @@ function AvatarEditor({
       );
       canvas.toBlob(
         (b) =>
-          b ? resolve(b) : reject(new Error("couldn't encode the picture")),
+          b ? resolve(b) : reject(new Error(t("couldn't encode the picture"))),
         "image/jpeg",
         0.9,
       );
@@ -239,11 +240,11 @@ function AvatarEditor({
     <Dialog
       open
       onClose={onClose}
-      title="Adjust picture"
+      title={t("Adjust picture")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -261,7 +262,7 @@ function AvatarEditor({
               save.mutate({ userId: user.id, blob }, { onSuccess: onClose });
             }}
           >
-            Save
+            {t("Save")}
           </Button>
         </>
       }
@@ -269,13 +270,13 @@ function AvatarEditor({
       <div className="space-y-5">
         {loadError && (
           <Alert tone="error">
-            This file isn't an image this browser can open.
+            {t("This file isn't an image this browser can open.")}
           </Alert>
         )}
         {save.isError && <Alert tone="error">{save.error.message}</Alert>}
-        {exportError && <Alert tone="error">Couldn&apos;t make the picture: {exportError}</Alert>}
+        {exportError && <Alert tone="error">{t("Couldn't make the picture: {error}", { error: exportError })}</Alert>}
         <p className="text-center text-sm text-muted">
-          Drag to position. Zoom with the slider or scroll wheel.
+          {t("Drag to position. Zoom with the slider or scroll wheel.")}
         </p>
         <div
           className="relative mx-auto touch-none overflow-hidden rounded-lg bg-black select-none"
@@ -285,7 +286,7 @@ function AvatarEditor({
             cursor: dragging ? "grabbing" : "grab",
           }}
           tabIndex={0}
-          aria-label="Picture position. Use arrow keys to move and plus or minus to zoom."
+          aria-label={t("Picture position. Use arrow keys to move and plus or minus to zoom.")}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = {
@@ -347,7 +348,7 @@ function AvatarEditor({
             type="button"
             onClick={() => zoomTo(view.zoom / 1.2)}
             className="rounded p-1 text-muted hover:text-text"
-            aria-label="Zoom out"
+            aria-label={t("Zoom out")}
           >
             <Minus className="size-4" />
           </button>
@@ -358,14 +359,14 @@ function AvatarEditor({
             step={0.01}
             value={view.zoom}
             onChange={(e) => zoomTo(Number(e.target.value))}
-            aria-label="Zoom"
+            aria-label={t("Zoom")}
             className="flex-1 accent-[var(--color-accent)]"
           />
           <button
             type="button"
             onClick={() => zoomTo(view.zoom * 1.2)}
             className="rounded p-1 text-muted hover:text-text"
-            aria-label="Zoom in"
+            aria-label={t("Zoom in")}
           >
             <Plus className="size-4" />
           </button>

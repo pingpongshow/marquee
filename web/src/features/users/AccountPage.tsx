@@ -26,6 +26,7 @@ import {
   localQualityOptions,
   remoteQualityOptions,
 } from "./constants";
+import { deviceLanguage, LANGUAGES, languageName, t } from "@/i18n";
 
 /** Per-user account and playback preferences (any user). */
 export function AccountPage() {
@@ -53,13 +54,13 @@ export function AccountPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-6 lg:p-8">
-      <h1 className="text-2xl font-bold">Account</h1>
+      <h1 className="text-2xl font-bold">{t("Account")}</h1>
       {saved && <Alert tone="success">{saved}</Alert>}
       {update.isError && <Alert tone="error">{update.error.message}</Alert>}
 
-      <Card title="Profile">
+      <Card title={t("Profile")}>
         <AvatarPicker user={u} />
-        <Field label="Display name">
+        <Field label={t("Display name")}>
           {(id) => (
             <Input
               id={id}
@@ -77,24 +78,24 @@ export function AccountPage() {
             onClick={() =>
               update.mutate(
                 { displayName: name ?? undefined },
-                { onSuccess: done("Profile saved.") },
+                { onSuccess: done(t("Profile saved.")) },
               )
             }
           >
-            Save
+            {t("Save")}
           </Button>
         </div>
       </Card>
 
       <Card
-        title="Email"
-        description="For a link to reset your password or PIN if you forget it. Administrators also get alerts here."
+        title={t("Email")}
+        description={t("For a link to reset your password or PIN if you forget it. Administrators also get alerts here.")}
       >
-        <Field label="Email address">
+        <Field label={t("Email address")}>
           {(id) =>
             u.isManaged && !u.isAdmin ? (
               <p id={id} className="text-sm text-muted">
-                {u.email || "None"} · Ask an administrator to change it.
+                {u.email || t("None")} · {t("Ask an administrator to change it.")}
               </p>
             ) : (
               <Input
@@ -121,13 +122,13 @@ export function AccountPage() {
                   {
                     onSuccess: () => {
                       setEmail(null);
-                      done(email?.trim() ? "Email address saved." : "Email address removed.")();
+                      done(email?.trim() ? t("Email address saved.") : t("Email address removed."))();
                     },
                   },
                 )
               }
             >
-              Save
+              {t("Save")}
             </Button>
           </div>
         )}
@@ -137,16 +138,16 @@ export function AccountPage() {
 
       {!u.isManaged && (
         <Card
-          title="Password"
+          title={t("Password")}
           description={
             u.hasPassword
               ? undefined
-              : "You don't have a password. Add one to sign in from outside the home network or on devices without PIN sign-in."
+              : t("You don't have a password. Add one to sign in from outside the home network or on devices without PIN sign-in.")
           }
         >
           <div className="grid gap-5 sm:grid-cols-2">
             {u.hasPassword && (
-              <Field label="Current password">
+              <Field label={t("Current password")}>
                 {(id) => (
                   <Input
                     id={id}
@@ -158,7 +159,7 @@ export function AccountPage() {
                 )}
               </Field>
             )}
-            <Field label="New password" help="At least 8 characters.">
+            <Field label={t("New password")} help={t("At least 8 characters.")}>
               {(id) => (
                 <Input
                   id={id}
@@ -178,11 +179,11 @@ export function AccountPage() {
               onClick={() =>
                 update.mutate(
                   { currentPassword: cur || undefined, newPassword: next },
-                  { onSuccess: done("Password saved.") },
+                  { onSuccess: done(t("Password saved.")) },
                 )
               }
             >
-              {u.hasPassword ? "Change password" : "Set password"}
+              {u.hasPassword ? t("Change password") : t("Set password")}
             </Button>
           </div>
         </Card>
@@ -195,10 +196,10 @@ export function AccountPage() {
 
       {!u.isManaged && (
         <Card
-          title="Profile PIN"
-          description="Asked when someone switches to your profile on a shared device."
+          title={t("Profile PIN")}
+          description={t("Asked when someone switches to your profile on a shared device.")}
         >
-          <Field label={u.hasPin ? "New PIN" : "PIN"} help="4 digits.">
+          <Field label={u.hasPin ? t("New PIN") : t("PIN")} help={t("4 digits.")}>
             {(id) => (
               <Input
                 id={id}
@@ -216,11 +217,11 @@ export function AccountPage() {
                 onClick={() =>
                   update.mutate(
                     { pin: "" },
-                    { onSuccess: done("PIN removed.") },
+                    { onSuccess: done(t("PIN removed.")) },
                   )
                 }
               >
-                Remove PIN
+                {t("Remove PIN")}
               </Button>
             )}
             <Button
@@ -228,21 +229,51 @@ export function AccountPage() {
               disabled={pin.length !== 4}
               loading={update.isPending}
               onClick={() =>
-                update.mutate({ pin }, { onSuccess: done("PIN saved.") })
+                update.mutate({ pin }, { onSuccess: done(t("PIN saved.")) })
               }
             >
-              Save PIN
+              {t("Save PIN")}
             </Button>
           </div>
         </Card>
       )}
 
       <Card
-        title="Playback"
-        description="Defaults for every app you sign in to."
+        title={t("Language")}
+        description={t("The language of every Marquee app you sign in to. Choosing one also makes it your audio and subtitle language; you can change those below.")}
+      >
+        <Field label={t("Language")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={u.preferences?.language ?? ""}
+              disabled={update.isPending}
+              onChange={(e) =>
+                update.mutate(
+                  { preferences: { ...u.preferences, language: e.target.value } },
+                  { onError: (err) => setSaved(err.message) },
+                )
+              }
+            >
+              <option value="">
+                {t("Device language ({language})", { language: LANGUAGES.find((l) => l.tag === deviceLanguage())?.name ?? "English" })}
+              </option>
+              {LANGUAGES.map((l) => (
+                <option key={l.tag} value={l.tag}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </Card>
+
+      <Card
+        title={t("Playback")}
+        description={t("Defaults for every app you sign in to.")}
       >
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Preferred audio language">
+          <Field label={t("Preferred audio language")}>
             {(id) => (
               <Select
                 id={id}
@@ -251,15 +282,15 @@ export function AccountPage() {
                   setPrefs({ ...prefs, audioLanguage: e.target.value || undefined })
                 }
               >
-                {languageOptions.map(([v, l]) => (
+                {languageOptions.map((v) => (
                   <option key={v} value={v}>
-                    {l}
+                    {v ? languageName(v) : t("Default")}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-          <Field label="Preferred subtitle language">
+          <Field label={t("Preferred subtitle language")}>
             {(id) => (
               <Select
                 id={id}
@@ -271,15 +302,15 @@ export function AccountPage() {
                   })
                 }
               >
-                {languageOptions.map(([v, l]) => (
+                {languageOptions.map((v) => (
                   <option key={v} value={v}>
-                    {l}
+                    {v ? languageName(v) : t("Default")}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-          <Field label="Subtitles">
+          <Field label={t("Subtitles")}>
             {(id) => (
               <Select
                 id={id}
@@ -292,17 +323,17 @@ export function AccountPage() {
                   })
                 }
               >
-                <option value="off">Off</option>
-                <option value="forced">Forced only</option>
+                <option value="off">{t("Off")}</option>
+                <option value="forced">{t("Forced only")}</option>
                 <option value="foreign">
-                  When audio is in another language
+                  {t("When audio is in another language")}
                 </option>
-                <option value="always">Always</option>
+                <option value="always">{t("Always")}</option>
               </Select>
             )}
           </Field>
           <div />
-          <Field label="Quality at home">
+          <Field label={t("Quality at home")}>
             {(id) => (
               <Select
                 id={id}
@@ -313,15 +344,15 @@ export function AccountPage() {
               >
                 {localQualityOptions.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
           <Field
-            label="Quality away from home"
-            help="Automatic adapts to your connection."
+            label={t("Quality away from home")}
+            help={t("Automatic adapts to your connection.")}
           >
             {(id) => (
               <Select
@@ -333,7 +364,7 @@ export function AccountPage() {
               >
                 {remoteQualityOptions.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.value === 0 ? "Automatic" : o.label}
+                    {o.value === 0 ? t("Automatic") : o.label}
                   </option>
                 ))}
               </Select>
@@ -341,21 +372,21 @@ export function AccountPage() {
           </Field>
         </div>
         <Toggle
-          label="Play trailers before movies"
-          help="When the server has cinema trailers on, and a movie starts from the beginning."
+          label={t("Play trailers before movies")}
+          help={t("When the server has cinema trailers on, and a movie starts from the beginning.")}
           checked={p.cinemaTrailers !== false}
           onChange={(v) => setPrefs({ ...prefs, cinemaTrailers: v })}
         />
         <Toggle
-          label="Night mode by default"
-          help="Quieter loud scenes, clearer dialogue. Switch it per video in the player's Audio and subtitles menu."
+          label={t("Night mode by default")}
+          help={t("Quieter loud scenes, clearer dialogue. Switch it per video in the player's Audio and subtitles menu.")}
           checked={!!p.nightMode}
           onChange={(v) => setPrefs({ ...prefs, nightMode: v })}
         />
         {info.data?.ratingPrompt && (
           <Toggle
-            label="Ask me to rate after watching"
-            help="Stars to tap when a movie or episode ends."
+            label={t("Ask me to rate after watching")}
+            help={t("Stars to tap when a movie or episode ends.")}
             checked={p.ratingPrompt !== false}
             onChange={(v) => setPrefs({ ...prefs, ratingPrompt: v })}
           />
@@ -372,20 +403,20 @@ export function AccountPage() {
                 {
                   onSuccess: () => (
                     setPrefs(null),
-                    setSaved("Playback preferences saved.")
+                    setSaved(t("Playback preferences saved."))
                   ),
                 },
               )
             }
           >
-            Save preferences
+            {t("Save preferences")}
           </Button>
         </div>
       </Card>
       <SubtitleAppearanceCard />
       <Card
-        title="Your stats"
-        description="What you've watched and listened to."
+        title={t("Your stats")}
+        description={t("What you've watched and listened to.")}
       >
         <RecapCard />
         <StatsView admin={false} />

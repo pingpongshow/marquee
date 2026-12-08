@@ -23,6 +23,7 @@ import { api, imageUrl, unwrap } from "@/api/client";
 import { playlistQuery, searchQuery } from "@/api/queries";
 import type { ItemSummary, PlaylistEntry } from "@/api/types";
 import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { ignoreShortcut } from "@/lib/keys";
 import { formatDuration, formatTrackTime } from "../browse/format";
 import { CombinePlaylistsDialog } from "./Combine";
@@ -51,6 +52,24 @@ async function allEntries(playlistId: number): Promise<PlaylistEntry[]> {
     );
     out.push(...page.items);
     if (!page.items.length || out.length >= page.total) return out;
+  }
+}
+
+/** The note after a sort, in words. */
+function sortedText(key: SortKey) {
+  switch (key) {
+    case "title":
+      return t("Sorted by title.");
+    case "artist":
+      return t("Sorted by artist.");
+    case "album":
+      return t("Sorted by album.");
+    case "duration":
+      return t("Sorted by length.");
+    case "added":
+      return t("Sorted by order added.");
+    case "libraryAdded":
+      return t("Sorted by date added to the library.");
   }
 }
 
@@ -113,7 +132,11 @@ export function PlaylistEditorPage() {
 
   const dirty = saved !== null && !sameOrder(saved, draft);
   useBlocker({
-    shouldBlockFn: () => dirty && !window.confirm(`Leave without saving your changes to this ${pl.data?.kind === "video" ? "collection" : "playlist"}?`),
+    shouldBlockFn: () =>
+      dirty &&
+      !window.confirm(
+        pl.data?.kind === "video" ? t("Leave without saving your changes to this collection?") : t("Leave without saving your changes to this playlist?"),
+      ),
     enableBeforeUnload: dirty,
   });
 
@@ -140,7 +163,7 @@ export function PlaylistEditorPage() {
       unwrap(api.PUT("/playlists/{playlistId}/items", { params: { path: { playlistId: id } }, body: { entryIds: list.map((e) => e.entryId) } })),
     onSuccess: (p, list) => {
       setSaved(list);
-      setNotice("Saved.");
+      setNotice(t("Saved."));
       qc.setQueryData(playlistQuery(id).queryKey, p);
       void qc.invalidateQueries({ queryKey: ["playlists", "list"] });
       void qc.invalidateQueries({ queryKey: ["playlists", id, "items"], exact: true });
@@ -157,7 +180,7 @@ export function PlaylistEditorPage() {
     if (!selected.size) return;
     const next = draft.filter((e) => !selected.has(e.entryId));
     const n = draft.length - next.length;
-    change(next, `Removed ${n} ${n === 1 ? "entry" : "entries"}.`);
+    change(next, tn("Removed {count} entry.", "Removed {count} entries.", n));
     setSelected(new Set());
   }, [draft, selected, change]);
   const moveTo = (where: "top" | "bottom") => {
@@ -281,13 +304,18 @@ export function PlaylistEditorPage() {
   if (entries.isError) return <div className="p-8"><Alert tone="error">{entries.error.message}</Alert></div>;
   const p = pl.data;
   const audio = p.kind === "audio";
-  const noun = audio ? "playlist" : "collection";
   if (p.readOnly || p.rules)
     return (
       <div className="space-y-4 p-8">
-        <Alert tone="info">{p.readOnly ? `This ${noun} was shared with you, so only its owner can edit it.` : "A smart playlist fills itself from its rules: change them on its page."}</Alert>
+        <Alert tone="info">
+          {p.readOnly
+            ? audio
+              ? t("This playlist was shared with you, so only its owner can edit it.")
+              : t("This collection was shared with you, so only its owner can edit it.")
+            : t("A smart playlist fills itself from its rules: change them on its page.")}
+        </Alert>
         <Link to="/playlist/$playlistId" params={{ playlistId }} className="text-sm text-accent hover:underline">
-          Back to the {noun}
+          {audio ? t("Back to the playlist") : t("Back to the collection")}
         </Link>
       </div>
     );
@@ -299,30 +327,30 @@ export function PlaylistEditorPage() {
   return (
     <div className="flex min-h-full flex-col p-4 lg:p-8" data-testid="playlist-editor">
       <header className="mb-4 flex flex-wrap items-center gap-3">
-        <Link to="/playlist/$playlistId" params={{ playlistId }} className="rounded-full p-2 text-muted hover:bg-surface-2 hover:text-text" aria-label={`Back to the ${noun}`}>
+        <Link to="/playlist/$playlistId" params={{ playlistId }} className="rounded-full p-2 text-muted hover:bg-surface-2 hover:text-text" aria-label={audio ? t("Back to the playlist") : t("Back to the collection")}>
           <ArrowLeft className="size-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold tracking-wider text-faint uppercase">Edit {noun}</div>
+          <div className="text-xs font-semibold tracking-wider text-faint uppercase">{audio ? t("Edit playlist") : t("Edit collection")}</div>
           <h1 className="truncate text-2xl font-bold">{p.title}</h1>
           <div className="text-sm text-muted" data-testid="editor-summary">
-            {audio ? `${draft.length} tracks · ${formatDuration(totalMs)}` : `${draft.length} ${draft.length === 1 ? "title" : "titles"}`}
-            {selectedCount > 0 && ` · ${selectedCount} selected`}
-            {dirty && <span className="text-accent"> · Unsaved changes</span>}
+            {audio ? `${tn("{count} track", "{count} tracks", draft.length)} · ${formatDuration(totalMs)}` : tn("{count} title", "{count} titles", draft.length)}
+            {selectedCount > 0 && ` · ${t("{count} selected", { count: selectedCount })}`}
+            {dirty && <span className="text-accent"> · {t("Unsaved changes")}</span>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" onClick={undo} disabled={!history.length} title="Undo (⌘Z / Ctrl+Z)">
-            <Undo2 className="size-4" /> Undo
+          <Button variant="ghost" size="sm" onClick={undo} disabled={!history.length} title={t("Undo (⌘Z / Ctrl+Z)")}>
+            <Undo2 className="size-4" /> {t("Undo")}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => saved && change(saved, "Changes discarded.")} disabled={!dirty}>
-            Discard changes
+          <Button variant="ghost" size="sm" onClick={() => saved && change(saved, t("Changes discarded."))} disabled={!dirty}>
+            {t("Discard changes")}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setCombining(true)}>
-            <Combine className="size-4" /> Add {noun}s
+            <Combine className="size-4" /> {audio ? t("Add playlists") : t("Add collections")}
           </Button>
-          <Button variant="primary" size="sm" onClick={() => save.mutate(draft)} disabled={!dirty} loading={save.isPending} data-testid="editor-save" title="Save (⌘S / Ctrl+S)">
-            <Save className="size-4" /> Save
+          <Button variant="primary" size="sm" onClick={() => save.mutate(draft)} disabled={!dirty} loading={save.isPending} data-testid="editor-save" title={t("Save (⌘S / Ctrl+S)")}>
+            <Save className="size-4" /> {t("Save")}
           </Button>
         </div>
       </header>
@@ -337,62 +365,62 @@ export function PlaylistEditorPage() {
       <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur pointer-coarse:backdrop-blur-none lg:-mx-8 lg:px-8">
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" aria-hidden />
-          <Input aria-label={`Filter this ${noun}`} placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="pl-8" />
+          <Input aria-label={audio ? t("Filter this playlist") : t("Filter this collection")} placeholder={t("Filter")} value={filter} onChange={(e) => setFilter(e.target.value)} className="pl-8" />
         </div>
         <div className="flex items-center gap-1">
-          <Select aria-label="Sort by" value={sortBy} onChange={(e) => setSortKey(e.target.value as SortKey)} className="w-auto">
+          <Select aria-label={t("Sort by")} value={sortBy} onChange={(e) => setSortKey(e.target.value as SortKey)} className="w-auto">
             {sortKeys.map((k) => (
               <option key={k} value={k}>
-                {sortLabels[k]}
+                {t(sortLabels[k])}
               </option>
             ))}
           </Select>
-          <Button size="sm" variant="ghost" onClick={() => setDescending((d) => !d)} aria-label={descending ? "Descending" : "Ascending"} title={descending ? "Descending" : "Ascending"}>
+          <Button size="sm" variant="ghost" onClick={() => setDescending((d) => !d)} aria-label={descending ? t("Descending") : t("Ascending")} title={descending ? t("Descending") : t("Ascending")}>
             {descending ? <ArrowDown className="size-4" /> : <ArrowUp className="size-4" />}
           </Button>
-          <Button size="sm" onClick={() => change(sortEntries(draft, sortBy, descending), `Sorted by ${sortLabels[sortBy].toLowerCase()}.`)}>
-            Sort
+          <Button size="sm" onClick={() => change(sortEntries(draft, sortBy, descending), sortedText(sortBy))}>
+            {t("Sort")}
           </Button>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => change([...draft].reverse(), "Reversed.")} disabled={draft.length < 2}>
-          Reverse
+        <Button size="sm" variant="ghost" onClick={() => change([...draft].reverse(), t("Reversed."))} disabled={draft.length < 2}>
+          {t("Reverse")}
         </Button>
         {/* A collection holds each title once and has no shuffle. */}
         {audio && (
-          <Button size="sm" variant="ghost" onClick={() => change(shuffleEntries(draft), "Shuffled.")} disabled={draft.length < 2}>
-            <Shuffle className="size-4" /> Shuffle
+          <Button size="sm" variant="ghost" onClick={() => change(shuffleEntries(draft), t("Shuffled."))} disabled={draft.length < 2}>
+            <Shuffle className="size-4" /> {t("Shuffle")}
           </Button>
         )}
         {audio && (
-          <Button size="sm" variant="ghost" onClick={() => change(withoutDuplicates(draft), `Removed ${dupes} duplicate${dupes === 1 ? "" : "s"}.`)} disabled={!dupes} data-testid="editor-dedupe">
-            <CopyX className="size-4" /> Remove duplicates{dupes ? ` (${dupes})` : ""}
+          <Button size="sm" variant="ghost" onClick={() => change(withoutDuplicates(draft), tn("Removed {count} duplicate.", "Removed {count} duplicates.", dupes))} disabled={!dupes} data-testid="editor-dedupe">
+            <CopyX className="size-4" /> {t("Remove duplicates")}{dupes ? ` (${dupes})` : ""}
           </Button>
         )}
         <Button size="sm" variant={adding ? "secondary" : "ghost"} onClick={() => setAdding((a) => !a)}>
-          <Plus className="size-4" /> Add from library
+          <Plus className="size-4" /> {t("Add from library")}
         </Button>
       </div>
 
       {selectedCount > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm" data-testid="editor-selection">
-          <span className="font-medium">{selectedCount} selected</span>
+          <span className="font-medium">{t("{count} selected", { count: selectedCount })}</span>
           <Button size="sm" variant="danger" onClick={removeSelected}>
-            <Trash2 className="size-4" /> Remove
+            <Trash2 className="size-4" /> {t("Remove")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => moveTo("top")} title="Move to the top">
-            <ArrowUpToLine className="size-4" /> Top
+          <Button size="sm" variant="ghost" onClick={() => moveTo("top")} title={t("Move to the top")}>
+            <ArrowUpToLine className="size-4" /> {t("Top")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => nudge(-1)} aria-label="Move up">
+          <Button size="sm" variant="ghost" onClick={() => nudge(-1)} aria-label={t("Move up")}>
             <ArrowUp className="size-4" />
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => nudge(1)} aria-label="Move down">
+          <Button size="sm" variant="ghost" onClick={() => nudge(1)} aria-label={t("Move down")}>
             <ArrowDown className="size-4" />
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => moveTo("bottom")} title="Move to the bottom">
-            <ArrowDownToLine className="size-4" /> Bottom
+          <Button size="sm" variant="ghost" onClick={() => moveTo("bottom")} title={t("Move to the bottom")}>
+            <ArrowDownToLine className="size-4" /> {t("Bottom")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Clear selection
+            {t("Clear selection")}
           </Button>
         </div>
       )}
@@ -405,12 +433,16 @@ export function PlaylistEditorPage() {
               className="accent-accent"
               checked={allShownSelected}
               onChange={() => (allShownSelected ? setSelected(new Set()) : selectAll())}
-              aria-label={allShownSelected ? "Select none" : "Select all"}
+              aria-label={allShownSelected ? t("Select none") : t("Select all")}
             />
-            <span>{filter.trim() ? `${visible.length} of ${draft.length} match` : "Select all"}</span>
-            <span className="ml-auto max-sm:hidden">Shift-click selects a range · drag to move</span>
+            <span>{filter.trim() ? t("{count} of {total} match", { count: visible.length, total: draft.length }) : t("Select all")}</span>
+            <span className="ml-auto max-sm:hidden">{t("Shift-click selects a range · drag to move")}</span>
           </div>
-          {draft.length === 0 && <p className="p-4 text-muted">This {noun} is empty. Add from the library, or add other {noun}s to it.</p>}
+          {draft.length === 0 && <p className="p-4 text-muted">
+              {audio
+                ? t("This playlist is empty. Add from the library, or add other playlists to it.")
+                : t("This collection is empty. Add from the library, or add other collections to it.")}
+            </p>}
           <ol className="empty:hidden divide-y divide-border rounded-lg border border-border bg-surface" data-testid="editor-rows">
             {visible.map((e) => (
               <EditorRow
@@ -442,7 +474,7 @@ export function PlaylistEditorPage() {
               }}
               className={clsx("mt-1 rounded-lg border-2 border-dashed p-3 text-center text-sm text-muted", over === "end" ? "border-accent" : "border-border")}
             >
-              Drop here to move to the end
+              {t("Drop here to move to the end")}
             </div>
           )}
         </div>
@@ -512,7 +544,7 @@ const EditorRow = memo(function EditorRow({
         checked={selected}
         onClick={(ev) => ev.stopPropagation()}
         onChange={(ev) => onCheck(e.entryId, (ev.nativeEvent as globalThis.MouseEvent).shiftKey)}
-        aria-label={`Select ${it.title}`}
+        aria-label={t("Select {title}", { title: it.title })}
       />
       <GripVertical className="size-4 shrink-0 cursor-grab text-faint max-sm:hidden" aria-hidden />
       <span className="w-8 shrink-0 text-right text-xs text-faint tabular-nums max-sm:hidden">{position}</span>
@@ -531,7 +563,7 @@ const EditorRow = memo(function EditorRow({
           onRemove(e.entryId);
         }}
         className="rounded p-1 text-muted opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100 [@media(hover:none)]:opacity-100"
-        aria-label={`Remove ${it.title}`}
+        aria-label={t("Remove {title}", { title: it.title })}
       >
         <X className="size-4" />
       </button>
@@ -547,8 +579,8 @@ function AddFromLibrary({ playlistId, kind, libraryId, onAdded, onClose }: { pla
   const [q, setQ] = useState("");
   const [typed, setTyped] = useState("");
   useEffect(() => {
-    const t = window.setTimeout(() => setTyped(q), 250);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setTyped(q), 250);
+    return () => window.clearTimeout(timer);
   }, [q]);
   const results = useQuery(searchQuery(typed, 20));
   const fits = kind === "audio" ? musicTypes : videoTypes;
@@ -564,16 +596,25 @@ function AddFromLibrary({ playlistId, kind, libraryId, onAdded, onClose }: { pla
       onAdded();
     },
   });
-  const label: Record<string, string> = { track: "Songs", album: "Albums", artist: "Artists", movie: "Films", show: "Shows", season: "Seasons", episode: "Episodes", video: "Videos" };
+  const label: Record<string, string> = {
+    track: t("Songs"),
+    album: t("Albums"),
+    artist: t("Artists"),
+    movie: t("Films"),
+    show: t("Shows"),
+    season: t("Seasons"),
+    episode: t("Episodes"),
+    video: t("Videos"),
+  };
   return (
     <aside className="w-full shrink-0 rounded-lg border border-border bg-surface p-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-8rem)] lg:w-96 lg:overflow-y-auto" data-testid="editor-add">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-semibold">Add from the library</h2>
-        <button onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Close">
+        <h2 className="font-semibold">{t("Add from the library")}</h2>
+        <button onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Close")}>
           <X className="size-4" />
         </button>
       </div>
-      <Input autoFocus aria-label="Search the library" placeholder={kind === "audio" ? "Songs, albums or artists" : "Titles in this collection’s library"} value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input autoFocus aria-label={t("Search the library")} placeholder={kind === "audio" ? t("Songs, albums or artists") : t("Titles in this collection’s library")} value={q} onChange={(e) => setQ(e.target.value)} />
       {add.isError && <div className="mt-2"><Alert tone="error">{add.error.message}</Alert></div>}
       {results.isFetching && <Spinner />}
       {groups.map((g) => (
@@ -586,15 +627,15 @@ function AddFromLibrary({ playlistId, kind, libraryId, onAdded, onClose }: { pla
                   <span className="block truncate text-sm">{it.title}</span>
                   <span className="block truncate text-xs text-muted">{[artistOf(it), it.parentTitle].filter(Boolean).join(" · ")}</span>
                 </span>
-                <Button size="sm" variant={added.has(it.id) ? "ghost" : "secondary"} onClick={() => add.mutate(it)} aria-label={`Add ${it.title}`}>
-                  {added.has(it.id) ? "Added" : <Plus className="size-4" />}
+                <Button size="sm" variant={added.has(it.id) ? "ghost" : "secondary"} onClick={() => add.mutate(it)} aria-label={t("Add {title}", { title: it.title })}>
+                  {added.has(it.id) ? t("Added") : <Plus className="size-4" />}
                 </Button>
               </li>
             ))}
           </ul>
         </div>
       ))}
-      {typed.trim() && results.isSuccess && !groups.length && <p className="mt-3 text-sm text-muted">Nothing found.</p>}
+      {typed.trim() && results.isSuccess && !groups.length && <p className="mt-3 text-sm text-muted">{t("Nothing found.")}</p>}
     </aside>
   );
 }

@@ -6,6 +6,7 @@ import { itemQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import type { ItemDetail, ItemSummary } from "@/api/types";
 import { Alert, Button, Dialog, Field, Input, Spinner } from "@/components/ui";
+import { t, tk, tn } from "@/i18n";
 
 type MusicCandidate = components["schemas"]["MusicMatchCandidate"];
 
@@ -19,12 +20,12 @@ function useMusicUpdated() {
   };
 }
 
-const typeLabels: Record<string, string> = { ep: "EP", person: "Person", group: "Group", album: "Album", single: "Single", live: "Live", compilation: "Compilation", soundtrack: "Soundtrack", remix: "Remix", demo: "Demo" };
-const typeLabel = (t?: string) => (t ? (typeLabels[t] ?? t.charAt(0).toUpperCase() + t.slice(1)) : "");
+const typeLabels: Record<string, string> = { ep: "EP", person: tk("Person"), group: tk("Group"), album: tk("Album"), single: tk("Single"), live: tk("Live"), compilation: tk("Compilation"), soundtrack: tk("Soundtrack"), remix: tk("Remix"), demo: tk("Demo") };
+const typeLabel = (type?: string) => (type ? (typeLabels[type] ? t(typeLabels[type]) : type.charAt(0).toUpperCase() + type.slice(1)) : "");
 
 function candidateDetails(c: MusicCandidate, album: boolean): string {
   const years = c.beginYear ? `${c.beginYear}–${c.endYear ?? ""}` : "";
-  const parts = album ? [c.artist, typeLabel(c.type), c.year, c.trackCount ? `${c.trackCount} tracks` : ""] : [typeLabel(c.type), c.country, years];
+  const parts = album ? [c.artist, typeLabel(c.type), c.year, c.trackCount ? tn("{count} track", "{count} tracks", c.trackCount) : ""] : [typeLabel(c.type), c.country, years];
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -52,20 +53,22 @@ export function MusicMatchDialog({ item, onClose }: { item: ItemDetail; onClose:
     setQuery({ q: q.trim(), artist: artist.trim() });
   };
   return (
-    <Dialog open wide onClose={onClose} title="Fix match">
+    <Dialog open wide onClose={onClose} title={t("Fix match")}>
       <p className="mb-3 text-sm text-muted">
-        Choose the MusicBrainz {album ? "album" : "artist"}. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.
+        {album
+          ? t("Choose the MusicBrainz album. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.")
+          : t("Choose the MusicBrainz artist. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.")}
       </p>
       <form onSubmit={search} className="mb-4 flex flex-wrap gap-2 sm:flex-nowrap">
-        <Input aria-label={album ? "Album" : "Artist"} placeholder={album ? "Album title" : "Artist name"} value={q} onChange={(e) => setQ(e.target.value)} />
-        {album && <Input aria-label="Artist" placeholder="Artist" className="sm:w-56" value={artist} onChange={(e) => setArtist(e.target.value)} />}
+        <Input aria-label={album ? t("Album") : t("Artist")} placeholder={album ? t("Album title") : t("Artist name")} value={q} onChange={(e) => setQ(e.target.value)} />
+        {album && <Input aria-label={t("Artist")} placeholder={t("Artist")} className="sm:w-56" value={artist} onChange={(e) => setArtist(e.target.value)} />}
         <Button type="submit" variant="secondary">
-          <Search className="size-4" /> Search
+          <Search className="size-4" /> {t("Search")}
         </Button>
       </form>
       {(cands.isError || apply.isError) && <Alert tone="error">{(cands.error ?? apply.error)?.message}</Alert>}
-      {cands.isFetching && <Spinner label="Searching MusicBrainz" />}
-      {cands.data?.length === 0 && <p className="py-6 text-center text-sm text-muted">No matches. Try a different spelling{album ? " or clear the artist" : ""}.</p>}
+      {cands.isFetching && <Spinner label={t("Searching MusicBrainz")} />}
+      {cands.data?.length === 0 && <p className="py-6 text-center text-sm text-muted">{album ? t("No matches. Try a different spelling or clear the artist.") : t("No matches. Try a different spelling.")}</p>}
       <ul className="space-y-2">
         {cands.data?.map((c) => (
           <li key={c.mbid}>
@@ -79,7 +82,7 @@ export function MusicMatchDialog({ item, onClose }: { item: ItemDetail; onClose:
                 {c.disambiguation && <span className="font-normal text-muted">({c.disambiguation})</span>}
                 {c.current && (
                   <span className="flex items-center gap-1 rounded bg-success/15 px-1.5 text-[11px] text-success">
-                    <Check className="size-3" /> Current
+                    <Check className="size-3" /> {t("Current")}
                   </span>
                 )}
               </span>
@@ -88,7 +91,7 @@ export function MusicMatchDialog({ item, onClose }: { item: ItemDetail; onClose:
           </li>
         ))}
       </ul>
-      {apply.isPending && <Spinner label="Looking up details" />}
+      {apply.isPending && <Spinner label={t("Looking up details")} />}
     </Dialog>
   );
 }
@@ -126,22 +129,22 @@ export function MoveTrackDialog({ track, onClose }: { track: ItemSummary; onClos
   const error = place.error ?? undo.error;
   const busy = place.isPending || undo.isPending;
   return (
-    <Dialog open wide onClose={onClose} title={`Move “${track.title}”`}>
-      <p className="mb-3 text-sm text-muted">The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again.</p>
+    <Dialog open wide onClose={onClose} title={t("Move “{title}”", { title: track.title })}>
+      <p className="mb-3 text-sm text-muted">{t("The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again.")}</p>
       {detail.data?.placementOverride && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
-          <span className="text-muted">This track was moved by hand.</span>
+          <span className="text-muted">{t("This track was moved by hand.")}</span>
           <Button variant="secondary" size="sm" loading={undo.isPending} disabled={busy} onClick={() => undo.mutate()}>
-            <RotateCcw className="size-4" /> Use the file's tags
+            <RotateCcw className="size-4" /> {t("Use the file's tags")}
           </Button>
         </div>
       )}
       <div className="mb-4 flex gap-2" role="tablist">
         <Button variant={mode === "existing" ? "primary" : "ghost"} size="sm" role="tab" aria-selected={mode === "existing"} onClick={() => setMode("existing")}>
-          <Disc3 className="size-4" /> An album in the library
+          <Disc3 className="size-4" /> {t("An album in the library")}
         </Button>
         <Button variant={mode === "new" ? "primary" : "ghost"} size="sm" role="tab" aria-selected={mode === "new"} onClick={() => setMode("new")}>
-          <Plus className="size-4" /> New album
+          <Plus className="size-4" /> {t("New album")}
         </Button>
       </div>
       {error && (
@@ -158,13 +161,13 @@ export function MoveTrackDialog({ track, onClose }: { track: ItemSummary; onClos
             }}
             className="mb-4 flex gap-2"
           >
-            <Input aria-label="Album" placeholder="Search albums" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input aria-label={t("Album")} placeholder={t("Search albums")} value={q} onChange={(e) => setQ(e.target.value)} />
             <Button type="submit" variant="secondary">
-              <Search className="size-4" /> Search
+              <Search className="size-4" /> {t("Search")}
             </Button>
           </form>
-          {albums.isFetching && <Spinner label="Searching" />}
-          {albums.data?.length === 0 && <p className="py-6 text-center text-sm text-muted">No albums found. Try another title, or make a new album.</p>}
+          {albums.isFetching && <Spinner label={t("Searching")} />}
+          {albums.data?.length === 0 && <p className="py-6 text-center text-sm text-muted">{t("No albums found. Try another title, or make a new album.")}</p>}
           <ul className="space-y-2">
             {albums.data?.map((a) => (
               <li key={a.id}>
@@ -177,7 +180,7 @@ export function MoveTrackDialog({ track, onClose }: { track: ItemSummary; onClos
                   <span className="min-w-0">
                     <span className="flex items-center gap-2 truncate font-medium">
                       {a.title}
-                      {a.id === track.parentId && <span className="rounded bg-surface-3 px-1.5 text-[11px] font-normal text-muted">Current</span>}
+                      {a.id === track.parentId && <span className="rounded bg-surface-3 px-1.5 text-[11px] font-normal text-muted">{t("Current")}</span>}
                     </span>
                     <span className="block truncate text-sm text-muted">{[a.artistCredit ?? a.parentTitle, a.year].filter(Boolean).join(" · ")}</span>
                   </span>
@@ -194,13 +197,13 @@ export function MoveTrackDialog({ track, onClose }: { track: ItemSummary; onClos
           }}
           className="space-y-4"
         >
-          <Field label="Album artist">{(id) => <Input id={id} value={albumArtist} onChange={(e) => setAlbumArtist(e.target.value)} />}</Field>
-          <Field label="Album title" help="An album with this artist and title is used if there is one; otherwise it's created.">
+          <Field label={t("Album artist")}>{(id) => <Input id={id} value={albumArtist} onChange={(e) => setAlbumArtist(e.target.value)} />}</Field>
+          <Field label={t("Album title")} help={t("An album with this artist and title is used if there is one; otherwise it's created.")}>
             {(id) => <Input id={id} value={albumTitle} onChange={(e) => setAlbumTitle(e.target.value)} />}
           </Field>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" loading={place.isPending} disabled={busy || !albumArtist.trim() || !albumTitle.trim()}>
-              Move
+              {t("Move")}
             </Button>
           </div>
         </form>

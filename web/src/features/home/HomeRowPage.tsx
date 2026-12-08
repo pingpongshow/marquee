@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { api, unwrap } from "@/api/client";
 import { Alert, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { HubItem } from "./ContinueWatching";
 import { isSuggestionRow } from "./layout";
 import { VodSuggestionTile } from "../livetv/VodSuggestions";
@@ -32,7 +33,7 @@ export function HomeRowPage() {
         <span className="text-sm text-muted">{count}</span>
       </div>
       {count === 0 ? (
-        <p className="text-muted">Nothing here right now.</p>
+        <p className="text-muted">{t("Nothing here right now.")}</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-6">
           {mixed

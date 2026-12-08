@@ -44,26 +44,27 @@ import { ratingOptions, remoteQualityOptions } from "./constants";
 import { InviteDialog, InviteList } from "./Invites";
 import { TimeLimitsEditor } from "./TimeLimitsEditor";
 import { describeTimeLimits } from "./timeLimits";
+import { locale, t, tr } from "@/i18n";
 
 function describe(r: UserRestrictions, libraryNames: Map<number, string>) {
   const parts: string[] = [];
-  if (r.isKid) parts.push("Kid");
-  if (r.openSignIn) parts.push("No PIN at home");
+  if (r.isKid) parts.push(t("Kid"));
+  if (r.openSignIn) parts.push(t("No PIN at home"));
   if (r.libraryIds)
     parts.push(
       r.libraryIds.length
         ? r.libraryIds.map((id) => libraryNames.get(id) ?? "?").join(", ")
-        : "No libraries",
+        : t("No libraries"),
     );
-  if (r.maxContentRating) parts.push(`Up to ${r.maxContentRating}`);
-  if (r.allowRemote === false) parts.push("Home network only");
+  if (r.maxContentRating) parts.push(t("Up to {rating}", { rating: r.maxContentRating }));
+  if (r.allowRemote === false) parts.push(t("Home network only"));
   if (r.remoteQualityKbps)
-    parts.push(`Remote ≤ ${(r.remoteQualityKbps / 1000).toFixed(0)} Mbps`);
-  if (r.liveTv === false) parts.push("No Live TV");
-  if ((r.canRecordDVR ?? r.canRecord) === false) parts.push("No recording");
-  if (r.canRequest && r.autoApproveRequests) parts.push("Requests approved automatically");
-  if (r.canDownloadVod) parts.push("VOD downloads");
-  if (r.canViewDVR === false) parts.push("Can't watch recordings");
+    parts.push(t("Remote ≤ {mbps} Mbps", { mbps: Math.round(r.remoteQualityKbps / 1000) }));
+  if (r.liveTv === false) parts.push(t("No Live TV"));
+  if ((r.canRecordDVR ?? r.canRecord) === false) parts.push(t("No recording"));
+  if (r.canRequest && r.autoApproveRequests) parts.push(t("Requests approved automatically"));
+  if (r.canDownloadVod) parts.push(t("VOD downloads"));
+  if (r.canViewDVR === false) parts.push(t("Can't watch recordings"));
   const limits = describeTimeLimits(r);
   if (limits) parts.push(limits);
   return parts.join(" · ");
@@ -87,27 +88,27 @@ function RequestPermission({
   return (
     <div className="space-y-3">
       <Toggle
-        label="Can request movies and shows"
+        label={t("Can request movies and shows")}
         help={
           value.autoApproveRequests
-            ? "Through Seerr."
-            : "Through Seerr. Every request needs an admin's approval unless approved automatically (below)."
+            ? t("Through Seerr.")
+            : t("Through Seerr. Every request needs an admin's approval unless approved automatically (below).")
         }
         checked={!!value.canRequest}
         onChange={(v) => onChange({ ...value, canRequest: v })}
       />
       {value.canRequest && (
         <Toggle
-          label="Approve their requests automatically"
-          help="Their requests go straight to Seerr, without waiting for an admin."
+          label={t("Approve their requests automatically")}
+          help={t("Their requests go straight to Seerr, without waiting for an admin.")}
           checked={!!value.autoApproveRequests}
           onChange={(v) => onChange({ ...value, autoApproveRequests: v })}
         />
       )}
       {value.canRequest && (
         <Field
-          label="Request as Seerr user"
-          help="Requests appear in Seerr under this user."
+          label={t("Request as Seerr user")}
+          help={t("Requests appear in Seerr under this user.")}
         >
           {(id) => (
             <Select
@@ -120,7 +121,7 @@ function RequestPermission({
                 })
               }
             >
-              <option value="">Seerr's admin (the API key)</option>
+              <option value="">{t("Seerr's admin (the API key)")}</option>
               {seerrUsers.data?.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.displayName}
@@ -146,11 +147,11 @@ function VodDownloadPermission({
   if (!status.data?.enabled) return null;
   return (
     <Toggle
-      label="Can download from VOD"
+      label={t("Can download from VOD")}
       help={
         value.liveTv === false
-          ? "Needs Live TV, which on demand is part of."
-          : "Can queue films and episodes on demand into the library's download folders, from the VOD pages and Discover. Managing the download queue and replacing the library's copies stay with admins."
+          ? t("Needs Live TV, which on demand is part of.")
+          : t("Can queue films and episodes on demand into the library's download folders, from the VOD pages and Discover. Managing the download queue and replacing the library's copies stay with admins.")
       }
       checked={!!value.canDownloadVod}
       onChange={(v) => onChange({ ...value, canDownloadVod: v })}
@@ -170,7 +171,7 @@ function LiveTvPermission({
   if (!status.data?.enabled) return null;
   return (
     <Toggle
-      label="Can watch Live TV"
+      label={t("Can watch Live TV")}
       checked={value.liveTv !== false}
       onChange={(v) => {
         const next = { ...value, liveTv: v };
@@ -196,14 +197,14 @@ function DvrPermissions({
   return (
     <div className="space-y-3">
       <Toggle
-        label="Can record Live TV"
-        help="Schedule recordings and series. When off, their series are paused (kept) and nothing new is recorded for them."
+        label={t("Can record Live TV")}
+        help={t("Schedule recordings and series. When off, their series are paused (kept) and nothing new is recorded for them.")}
         checked={record}
         onChange={(v) => onChange({ ...value, canRecordDVR: v, canRecord: v })}
       />
       <Toggle
-        label="Can watch recordings"
-        help="See and play the household's recordings (within their rating limit): under Live TV → Recordings."
+        label={t("Can watch recordings")}
+        help={t("See and play the household's recordings (within their rating limit): under Live TV → Recordings.")}
         checked={value.canViewDVR !== false}
         onChange={(v) => onChange({ ...value, canViewDVR: v })}
       />
@@ -232,8 +233,8 @@ function DvrQuotaField({
   const [text, setText] = useState<string | null>(null);
   return (
       <Field
-        label="Recording quota"
-        help="Space their recordings may take, with the episodes saved for series they follow on demand. Recordings in progress always finish."
+        label={t("Recording quota")}
+        help={t("Space their recordings may take, with the episodes saved for series they follow on demand. Recordings in progress always finish.")}
       >
         {(id) => (
           <div className="flex flex-wrap items-center gap-2">
@@ -251,11 +252,13 @@ function DvrQuotaField({
             >
               <option value="default">
                 {admin
-                  ? "Use the default (no limit for admins)"
-                  : `Use the default (${def ? `${def} GB` : "no limit"})`}
+                  ? t("Use the default (no limit for admins)")
+                  : def
+                    ? t("Use the default ({size} GB)", { size: def })
+                    : t("Use the default (no limit)")}
               </option>
-              <option value="unlimited">No limit</option>
-              <option value="own">A set amount</option>
+              <option value="unlimited">{t("No limit")}</option>
+              <option value="own">{t("A set amount")}</option>
             </Select>
             {mode === "own" && (
               <>
@@ -263,7 +266,7 @@ function DvrQuotaField({
                   type="number"
                   min={1}
                   inputMode="numeric"
-                  aria-label="Quota in GB"
+                  aria-label={t("Quota in GB")}
                   className="w-28"
                   value={text ?? String(quota ?? "")}
                   onChange={(e) => {
@@ -299,15 +302,14 @@ function OpenSignInToggle({
   return (
     <div className="space-y-3">
       <Toggle
-        label="Sign in without a PIN or password"
-        help="At home, choosing this profile on “Who's watching?” or Switch profile opens it straight away. Away from home it still asks for its PIN or password."
+        label={t("Sign in without a PIN or password")}
+        help={t("At home, choosing this profile on “Who's watching?” or Switch profile opens it straight away. Away from home it still asks for its PIN or password.")}
         checked={!!value.openSignIn}
         onChange={(v) => onChange({ ...value, openSignIn: v })}
       />
       {value.openSignIn && admin && (
         <Alert tone="info">
-          Anyone on your home network can open this administrator profile, and change settings and
-          users, without a PIN or password.
+          {t("Anyone on your home network can open this administrator profile, and change settings and users, without a PIN or password.")}
         </Alert>
       )}
     </div>
@@ -329,8 +331,8 @@ function RestrictionsEditor({
     <div className="space-y-5">
       <div>
         <Toggle
-          label="Access to all libraries"
-          help="Includes libraries added later."
+          label={t("Access to all libraries")}
+          help={t("Includes libraries added later.")}
           checked={all}
           onChange={(v) =>
             onChange({
@@ -366,24 +368,24 @@ function RestrictionsEditor({
         )}
       </div>
       <Toggle
-        label="Kid's profile"
-        help="For a child. Kids don't get In Town."
+        label={t("Kid's profile")}
+        help={t("For a child. Kids don't get In Town.")}
         checked={!!value.isKid}
         onChange={(v) => onChange({ ...value, isKid: v })}
       />
       {value.isKid && !value.maxContentRating && (
         <Alert tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>This profile can watch anything until it has a maximum content rating.</span>
+            <span>{t("This profile can watch anything until it has a maximum content rating.")}</span>
             <Button size="sm" onClick={() => onChange({ ...value, maxContentRating: "PG" })}>
-              Use PG / TV-PG
+              {t("Use PG / TV-PG")}
             </Button>
           </div>
         </Alert>
       )}
       <Field
-        label="Maximum content rating"
-        help="Movies and shows rated higher, and unrated ones, are hidden. Music isn't affected."
+        label={t("Maximum content rating")}
+        help={t("Movies and shows rated higher, and unrated ones, are hidden. Music isn't affected.")}
       >
         {(id) => (
           <Select
@@ -399,7 +401,7 @@ function RestrictionsEditor({
           >
             {ratingOptions.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </Select>
@@ -410,12 +412,12 @@ function RestrictionsEditor({
       <VodDownloadPermission value={value} onChange={onChange} />
       <DvrPermissions value={value} onChange={onChange} />
       <Toggle
-        label="Allow streaming away from home"
-        help="Over Tailscale. Turn off to limit this person to the home network."
+        label={t("Allow streaming away from home")}
+        help={t("Over Tailscale. Turn off to limit this person to the home network.")}
         checked={value.allowRemote !== false}
         onChange={(v) => onChange({ ...value, allowRemote: v })}
       />
-      <Field label="Remote quality limit">
+      <Field label={t("Remote quality limit")}>
         {(id) => (
           <Select
             id={id}
@@ -426,7 +428,7 @@ function RestrictionsEditor({
           >
             {remoteQualityOptions.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </Select>
@@ -460,11 +462,11 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
       open
       wide
       onClose={onClose}
-      title="Add user"
+      title={t("Add user")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -486,7 +488,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
               )
             }
           >
-            Add user
+            {t("Add user")}
           </Button>
         </>
       }
@@ -498,14 +500,14 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
             {
               m: false,
               icon: UserRound,
-              title: "Person",
-              help: "Signs in by choosing their profile, with an optional PIN or password.",
+              title: t("Person"),
+              help: t("Signs in by choosing their profile, with an optional PIN or password."),
             },
             {
               m: true,
               icon: Users,
-              title: "Managed profile",
-              help: "For children or shared TVs. Opened by switching profile, optionally with a PIN.",
+              title: t("Managed profile"),
+              help: t("For children or shared TVs. Opened by switching profile, optionally with a PIN."),
             },
           ].map((o) => (
             <button
@@ -531,7 +533,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Username">
+          <Field label={t("Username")}>
             {(id) => (
               <Input
                 id={id}
@@ -542,7 +544,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
               />
             )}
           </Field>
-          <Field label="Display name" help="Optional.">
+          <Field label={t("Display name")} help={t("Optional.")}>
             {(id) => (
               <Input
                 id={id}
@@ -552,7 +554,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
               />
             )}
           </Field>
-          <Field label="Email" help="Optional. For reset links if they forget their password or PIN.">
+          <Field label={t("Email")} help={t("Optional. For reset links if they forget their password or PIN.")}>
             {(id) => (
               <Input
                 id={id}
@@ -566,11 +568,11 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
           </Field>
           {!managed && (
             <Field
-              label="Password"
+              label={t("Password")}
               help={
                 isAdmin
-                  ? "Required for administrators. At least 8 characters."
-                  : "Optional. Needed to sign in from outside the home network if PIN sign-in is home-only."
+                  ? t("Required for administrators. At least 8 characters.")
+                  : t("Optional. Needed to sign in from outside the home network if PIN sign-in is home-only.")
               }
             >
               {(id) => (
@@ -585,8 +587,8 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
             </Field>
           )}
           <Field
-            label="PIN"
-            help="Optional, 4 digits. Asked when choosing this profile."
+            label={t("PIN")}
+            help={t("Optional, 4 digits. Asked when choosing this profile.")}
           >
             {(id) => (
               <Input
@@ -601,8 +603,8 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
         </div>
         {!managed && (
           <Toggle
-            label="Administrator"
-            help="Can change settings, libraries and users."
+            label={t("Administrator")}
+            help={t("Can change settings, libraries and users.")}
             checked={isAdmin}
             onChange={setIsAdmin}
           />
@@ -646,11 +648,11 @@ function EditUserDialog({
       open
       wide
       onClose={onClose}
-      title={`Edit ${user.displayName}`}
+      title={t("Edit {name}", { name: user.displayName })}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -674,7 +676,7 @@ function EditUserDialog({
               )
             }
           >
-            Save changes
+            {t("Save changes")}
           </Button>
         </>
       }
@@ -683,7 +685,7 @@ function EditUserDialog({
         {update.isError && <Alert tone="error">{update.error.message}</Alert>}
         <AvatarPicker user={live} />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Display name">
+          <Field label={t("Display name")}>
             {(id) => (
               <Input
                 id={id}
@@ -693,7 +695,7 @@ function EditUserDialog({
               />
             )}
           </Field>
-          <Field label="Email" help="For reset links, and alerts for administrators. Empty removes it.">
+          <Field label={t("Email")} help={t("For reset links, and alerts for administrators. Empty removes it.")}>
             {(id) => (
               <Input
                 id={id}
@@ -707,13 +709,13 @@ function EditUserDialog({
           </Field>
           {!user.isManaged && (
             <Field
-              label={user.hasPassword ? "Reset password" : "Set a password"}
+              label={user.hasPassword ? t("Reset password") : t("Set a password")}
               help={
                 needsPassword
-                  ? "Administrators need a password."
+                  ? t("Administrators need a password.")
                   : user.hasPassword
-                    ? "Leave empty to keep the current one."
-                    : "Optional."
+                    ? t("Leave empty to keep the current one.")
+                    : t("Optional.")
               }
             >
               {(id) => (
@@ -728,11 +730,11 @@ function EditUserDialog({
             </Field>
           )}
           <Field
-            label="PIN"
+            label={t("PIN")}
             help={
               user.hasPin
-                ? "Set. Enter a new PIN, or clear it below."
-                : "Not set."
+                ? t("Set. Enter a new PIN, or clear it below.")
+                : t("Not set.")
             }
           >
             {(id) => (
@@ -747,7 +749,7 @@ function EditUserDialog({
                 />
                 {user.hasPin && (
                   <Button variant="ghost" onClick={() => setPin("")}>
-                    Remove
+                    {t("Remove")}
                   </Button>
                 )}
               </div>
@@ -764,10 +766,10 @@ function EditUserDialog({
         {live.hasTwoFactor && !isSelf && <TwoFactorOff user={live} />}
         {!user.isManaged && (
           <Toggle
-            label="Administrator"
+            label={t("Administrator")}
             help={
               isSelf
-                ? "You can't remove your own admin access if you're the only administrator."
+                ? t("You can't remove your own admin access if you're the only administrator.")
                 : undefined
             }
             checked={isAdmin}
@@ -808,10 +810,9 @@ function TwoFactorOff({ user }: { user: User }) {
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
       <div className="text-sm">
-        <div className="font-medium">Two-factor sign-in is on</div>
+        <div className="font-medium">{t("Two-factor sign-in is on")}</div>
         <div className="text-muted">
-          Turn it off if {user.displayName} can't get to their authenticator app
-          or recovery codes.
+          {t("Turn it off if {name} can't get to their authenticator app or recovery codes.", { name: user.displayName })}
         </div>
         {off.isError && <Alert tone="error">{off.error.message}</Alert>}
       </div>
@@ -820,7 +821,7 @@ function TwoFactorOff({ user }: { user: User }) {
         loading={off.isPending}
         onClick={() => off.mutate()}
       >
-        Turn off
+        {t("Turn off")}
       </Button>
     </div>
   );
@@ -831,12 +832,12 @@ function SignInOptions() {
   if (!s.draft) return null;
   return (
     <Card
-      title="Sign-in"
-      description="How people sign in on this server's apps and web page."
+      title={t("Sign-in")}
+      description={t("How people sign in on this server's apps and web page.")}
     >
       <Field
-        label="PIN sign-in"
-        help="Shows a “Who's watching?” profile picker where people enter their 4-digit PIN. Over Tailscale, a password is safer than a 4-digit PIN."
+        label={t("PIN sign-in")}
+        help={t("Shows a “Who's watching?” profile picker where people enter their 4-digit PIN. Over Tailscale, a password is safer than a 4-digit PIN.")}
       >
         {(id) => (
           <Select
@@ -849,16 +850,15 @@ function SignInOptions() {
             }
           >
             <option value="local">
-              On the home network only (recommended)
+              {t("On the home network only (recommended)")}
             </option>
-            <option value="everywhere">Everywhere, including remote</option>
-            <option value="off">Off: always use a password</option>
+            <option value="everywhere">{t("Everywhere, including remote")}</option>
+            <option value="off">{t("Off: always use a password")}</option>
           </Select>
         )}
       </Field>
       <p className="text-xs text-faint">
-        Five wrong PINs lock that profile for 15 minutes. People without a PIN
-        use their password; managed profiles without a PIN open with one tap.
+        {t("Five wrong PINs lock that profile for 15 minutes. People without a PIN use their password; managed profiles without a PIN open with one tap.")}
       </p>
       <SaveBar
         dirty={s.dirty}
@@ -908,24 +908,24 @@ export function UsersSettings() {
           {u.isAdmin && (
             <Badge tone="accent">
               <Shield className="mr-0.5 inline size-3" aria-hidden />{" "}
-              Admin
+              {t("Admin")}
             </Badge>
           )}
-          {u.isManaged && <Badge>Managed</Badge>}
+          {u.isManaged && <Badge>{t("Managed")}</Badge>}
           {u.hasPin && (
             <Badge>
               <KeyRound className="mr-0.5 inline size-3" aria-hidden />{" "}
-              PIN
+              {t("PIN")}
             </Badge>
           )}
-          {u.id === me.data?.id && <Badge>You</Badge>}
+          {u.id === me.data?.id && <Badge>{t("You")}</Badge>}
         </div>
         <div className="truncate text-xs text-muted">
           {u.isAdmin
-            ? "Full access"
-            : describe(u.restrictions, libraryNames) || "All libraries"}
+            ? t("Full access")
+            : describe(u.restrictions, libraryNames) || t("All libraries")}
           {u.lastSeenAt &&
-            ` · Last active ${new Date(u.lastSeenAt).toLocaleDateString()}`}
+            ` · ${t("Last active {date}", { date: new Date(u.lastSeenAt).toLocaleDateString(locale()) })}`}
         </div>
         {(() => {
           const du = usageOf.get(u.id);
@@ -933,10 +933,10 @@ export function UsersSettings() {
           const followed = followedOf.get(u.id) ?? 0;
           return (
             <div className={du.overQuota ? "text-xs text-danger" : "text-xs text-muted"}>
-              Recordings: {usageLabel(du)}
-              {followed > 0 ? ` (with ${formatSize(followed)} saved for followed series)` : ""}
-              {du.quotaSource === "user" ? " (own quota)" : ""}
-              {du.overQuota ? " · over quota" : ""}
+              {t("Recordings: {usage}", { usage: usageLabel(du) })}
+              {followed > 0 ? ` ${t("(with {size} saved for followed series)", { size: formatSize(followed) })}` : ""}
+              {du.quotaSource === "user" ? ` ${t("(own quota)")}` : ""}
+              {du.overQuota ? ` · ${t("over quota")}` : ""}
             </div>
           );
         })()}
@@ -944,7 +944,7 @@ export function UsersSettings() {
       <Button
         size="sm"
         variant="ghost"
-        aria-label={`Edit ${u.displayName}`}
+        aria-label={t("Edit {name}", { name: u.displayName })}
         onClick={() => setEditing(u)}
       >
         <Pencil className="size-4" />
@@ -953,7 +953,7 @@ export function UsersSettings() {
         <Button
           size="sm"
           variant="ghost"
-          aria-label={`Delete ${u.displayName}`}
+          aria-label={t("Delete {name}", { name: u.displayName })}
           onClick={() => {
             del.reset(); // not the last person's error
             setDeleting(u);
@@ -969,11 +969,11 @@ export function UsersSettings() {
     <div className="space-y-6">
       <SignInOptions />
       <Card
-        title="Users"
-        description="Everyone in your household. Managed profiles are for children and shared TVs."
+        title={t("Users")}
+        description={t("Everyone in your household. Managed profiles are for children and shared TVs.")}
         actions={
           <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> Add user
+            <Plus className="size-4" /> {t("Add user")}
           </Button>
         }
       >
@@ -981,20 +981,20 @@ export function UsersSettings() {
         <ul className="-my-2 divide-y divide-border">{household.map(row)}</ul>
       </Card>
       <Card
-        title="Friends"
-        description="People outside your household you've shared this server with. They sign in with their own password and can't switch profiles."
+        title={t("Friends")}
+        description={t("People outside your household you've shared this server with. They sign in with their own password and can't switch profiles.")}
         actions={
           <Button size="sm" variant="primary" onClick={() => setInviting(true)}>
-            <UserPlus className="size-4" /> Invite a friend
+            <UserPlus className="size-4" /> {t("Invite a friend")}
           </Button>
         }
       >
         {friends.length > 0 ? (
-          <ul className="-my-2 divide-y divide-border" aria-label="Friends">
+          <ul className="-my-2 divide-y divide-border" aria-label={t("Friends")}>
             {friends.map(row)}
           </ul>
         ) : (
-          <p className="text-sm text-muted">No friends have joined yet.</p>
+          <p className="text-sm text-muted">{t("No friends have joined yet.")}</p>
         )}
         <InviteList />
       </Card>
@@ -1017,11 +1017,11 @@ export function UsersSettings() {
       <Dialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="Delete user?"
+        title={t("Delete user?")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleting(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="danger"
@@ -1031,15 +1031,16 @@ export function UsersSettings() {
                 del.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
               }
             >
-              Delete user
+              {t("Delete user")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-muted">
-          <strong className="text-text">{deleting?.displayName}</strong> will be
-          signed out everywhere, and their watch history and playlists will be
-          removed.
+          {tr("<b>{name}</b> will be signed out everywhere, and their watch history and playlists will be removed.", {
+            b: (s) => <strong className="text-text">{s}</strong>,
+            name: deleting?.displayName,
+          })}
         </p>
         {del.isError && (
           <div className="mt-3">

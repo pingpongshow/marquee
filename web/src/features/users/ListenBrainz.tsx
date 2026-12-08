@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { t, tr } from "@/i18n";
 
 /** Send music plays to ListenBrainz (MUSIC-12), from every app, via the server. */
 export function ListenBrainzCard() {
@@ -28,29 +29,29 @@ export function ListenBrainzCard() {
   return (
     <Card
       title="ListenBrainz"
-      description="Share what you listen to on ListenBrainz. Tracks you play halfway or more on any device are sent as listens."
+      description={t("Share what you listen to on ListenBrainz. Tracks you play halfway or more on any device are sent as listens.")}
     >
       {s?.connected ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm">
-            Connected as <span className="font-medium">{s.username}</span>
+            {tr("Connected as <b>{name}</b>", { b: (x) => <span className="font-medium">{x}</span>, name: s.username })}
           </span>
           <Button
             variant="ghost"
             loading={disconnect.isPending}
             onClick={() => disconnect.mutate()}
           >
-            Disconnect
+            {t("Disconnect")}
           </Button>
           {s.error && (
-            <Alert tone="error">Last listen wasn't sent: {s.error}</Alert>
+            <Alert tone="error">{t("Last listen wasn't sent: {error}", { error: s.error })}</Alert>
           )}
         </div>
       ) : (
         <div className="space-y-3">
           <Field
-            label="User token"
-            help="Find it at listenbrainz.org → Settings → User token."
+            label={t("User token")}
+            help={t("Find it at listenbrainz.org → Settings → User token.")}
           >
             {(id) => (
               <Input
@@ -67,7 +68,7 @@ export function ListenBrainzCard() {
             loading={connect.isPending}
             onClick={() => connect.mutate()}
           >
-            Connect
+            {t("Connect")}
           </Button>
           {connect.error && <Alert tone="error">{connect.error.message}</Alert>}
         </div>

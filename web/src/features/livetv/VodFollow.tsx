@@ -3,6 +3,7 @@ import { Bell, BellRing } from "lucide-react";
 import { useState } from "react";
 import { meQuery, settingsQuery } from "@/api/queries";
 import { Alert, Button, Dialog, Field, Input, Select } from "@/components/ui";
+import { t, tn } from "@/i18n";
 import { formatSize } from "./api";
 import { type VodFollow, type VodSeriesDetail, useFollowVodSeries, useUnfollowVodSeries, vodFollowsQuery } from "./vodApi";
 
@@ -12,10 +13,10 @@ import { type VodFollow, type VodSeriesDetail, useFollowVodSeries, useUnfollowVo
 /** "Following · 3 episodes · 4.2 GB", then why it's stopped, if it has. */
 export function followSummary(f: VodFollow) {
   return [
-    "Following",
-    `${f.episodesSaved} ${f.episodesSaved === 1 ? "episode" : "episodes"}`,
+    t("Following"),
+    tn("{count} episode", "{count} episodes", f.episodesSaved),
     f.usedBytes ? formatSize(f.usedBytes) : "",
-    f.episodesQueued ? `${f.episodesQueued} saving` : "",
+    f.episodesQueued ? tn("{count} saving", "{count} saving", f.episodesQueued) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -37,10 +38,10 @@ export function FollowControls({ show }: { show: VodSeriesDetail }) {
             <BellRing className="size-4" aria-hidden /> {followSummary(f)}
           </span>
           <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-            Change
+            {t("Change")}
           </Button>
           <Button size="sm" variant="ghost" disabled={unfollow.isPending} onClick={() => unfollow.mutate({ seriesId: show.id })}>
-            Unfollow
+            {t("Unfollow")}
           </Button>
           {f.statusText && <span className={f.status === "following" ? "text-sm text-muted" : "text-sm text-warning"}>{f.statusText}</span>}
         </div>
@@ -49,9 +50,9 @@ export function FollowControls({ show }: { show: VodSeriesDetail }) {
           variant="ghost"
           onClick={() => setOpen(true)}
           disabled={show.following}
-          title="Save new episodes to the library automatically as they appear"
+          title={t("Save new episodes to the library automatically as they appear")}
         >
-          <Bell className="size-4" /> Follow
+          <Bell className="size-4" /> {t("Follow")}
         </Button>
       )}
       {open && <FollowDialog show={show} follow={f} onClose={() => setOpen(false)} />}
@@ -86,24 +87,25 @@ function FollowDialog({ show, follow, onClose }: { show: VodSeriesDetail; follow
     <Dialog
       open
       onClose={onClose}
-      title={follow ? `Following ${show.title}` : `Follow ${show.title}`}
+      title={follow ? t("Following {title}", { title: show.title }) : t("Follow {title}", { title: show.title })}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" onClick={submit} disabled={save.isPending}>
-            {follow ? "Save" : "Follow"}
+            {follow ? t("Save") : t("Follow")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          New episodes are saved to the library as they appear on the source. They count towards your recording space with
-          your recordings; saving stops while it&apos;s full.
+          {t(
+            "New episodes are saved to the library as they appear on the source. They count towards your recording space with your recordings; saving stops while it's full.",
+          )}
         </p>
-        <Field label="Size limit (GB)" help="Saving stops once this show's saved episodes reach it. 0 = no limit.">
+        <Field label={t("Size limit (GB)")} help={t("Saving stops once this show's saved episodes reach it. 0 = no limit.")}>
           {(id) => (
             <Input
               id={id}
@@ -111,7 +113,7 @@ function FollowDialog({ show, follow, onClose }: { show: VodSeriesDetail; follow
               min={0}
               step="any"
               className="max-w-40"
-              placeholder="Default"
+              placeholder={t("Default")}
               value={shown}
               onChange={(e) => setMaxGb(e.target.value)}
             />
@@ -120,14 +122,14 @@ function FollowDialog({ show, follow, onClose }: { show: VodSeriesDetail; follow
         {!follow && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
-            Also save episodes already there
+            {t("Also save episodes already there")}
           </label>
         )}
         {!follow && dests.length > 0 && (
-          <Field label="Save to">
+          <Field label={t("Save to")}>
             {(id) => (
               <Select id={id} value={dest} onChange={(e) => setDest(e.target.value)}>
-                {show.saveDefault !== false && <option value="">Shows folder</option>}
+                {show.saveDefault !== false && <option value="">{t("Shows folder")}</option>}
                 {dests.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}

@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api, unwrap } from "@/api/client";
 import type { RadioRequest } from "@/api/types";
 import { toast } from "@/components/Toast";
+import { t } from "@/i18n";
 import { useMusicActions } from "../player/MusicPlayer";
 
 /** Starts a station (MUSIC-3) and keeps it topped up as it plays. */
@@ -32,9 +33,9 @@ export function useStartRadio() {
     start: (input: RadioInput) =>
       radio.mutate(input, {
         onSuccess: ({ st }) => {
-          if (!st.items.length) toast("There's nothing to play on this radio yet.");
+          if (!st.items.length) toast(t("There's nothing to play on this radio yet."));
         },
-        onError: (e) => toast(`Couldn't start the radio. ${e.message}`, { tone: "error" }),
+        onError: (e) => toast(t("Couldn't start the radio. {error}", { error: e.message }), { tone: "error" }),
       }),
   };
 }

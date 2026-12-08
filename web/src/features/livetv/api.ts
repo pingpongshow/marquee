@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "@/api/client";
+import { locale, t } from "@/i18n";
 
 /** Deleting something that's already gone (a second click, another device) succeeded. */
 const goneIsDone = (e: unknown) => {
@@ -114,7 +115,7 @@ export function minutesLeft(p: LiveProgramme, now = Date.now()) {
 }
 
 export function timeLabel(d: Date | string) {
-  return new Date(d).toLocaleTimeString([], {
+  return new Date(d).toLocaleTimeString(locale(), {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -200,7 +201,7 @@ export function useStopRecording() {
 }
 
 export const stopDeleteConfirm = (title: string) =>
-  `Stop recording ${title} and delete what has been recorded so far?`;
+  t("Stop recording {title} and delete what has been recorded so far?", { title });
 
 /** "12 min in · 48 min left" for a recording in progress. */
 export function recordingProgress(r: Recording, now = Date.now()) {
@@ -208,10 +209,14 @@ export function recordingProgress(r: Recording, now = Date.now()) {
   const end = new Date(r.end).getTime();
   const fmt = (ms: number) => {
     const m = Math.max(0, Math.round(ms / 60_000));
-    return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+    return m >= 60
+      ? t("{hours} h {minutes} min", { hours: Math.floor(m / 60), minutes: m % 60 })
+      : t("{minutes} min", { minutes: m });
   };
   const left = end - now;
-  return `${fmt(now - start)} in · ${left > 0 ? `${fmt(left)} left` : "finishing"}`;
+  return left > 0
+    ? t("{elapsed} in · {left} left", { elapsed: fmt(now - start), left: fmt(left) })
+    : t("{elapsed} in · finishing", { elapsed: fmt(now - start) });
 }
 
 export function useDeleteRule() {
@@ -230,7 +235,12 @@ export function useDeleteRule() {
 export function formatSize(bytes?: number) {
   if (!bytes) return "";
   const gb = bytes / 1e9;
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+  return gb >= 1 ? `${fixed(gb, 1)} GB` : `${fixed(bytes / 1e6, 0)} MB`;
+}
+
+/** A number with this many decimals, in the app's locale. */
+function fixed(n: number, digits: number) {
+  return n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export type DvrUsage = components["schemas"]["DvrUsage"];
@@ -250,8 +260,8 @@ export const allRecordingUsageQuery = queryOptions({
 
 /** "12.4 of 50 GB", or "12.4 GB" with no quota. */
 export function usageLabel(u: DvrUsage) {
-  const gb = (b: number) => (b / 1e9).toFixed(b >= 10e9 ? 0 : 1);
+  const gb = (b: number) => fixed(b / 1e9, b >= 10e9 ? 0 : 1);
   return u.quotaBytes > 0
-    ? `${gb(u.usedBytes)} of ${gb(u.quotaBytes)} GB`
-    : `${gb(u.usedBytes)} GB (no limit)`;
+    ? t("{used} of {quota} GB", { used: gb(u.usedBytes), quota: gb(u.quotaBytes) })
+    : t("{used} GB (no limit)", { used: gb(u.usedBytes) });
 }

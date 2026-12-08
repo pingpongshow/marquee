@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { ApiError } from "./api/client";
 import { router } from "./app/router";
 import { AppearanceSync } from "./features/appearance/AppearanceSync";
+import { initialLanguage, setLanguage } from "./i18n";
+import { LanguageRoot } from "./i18n/LanguageRoot";
 import { AuthProvider } from "./lib/auth";
 import "./index.css";
 
@@ -17,13 +19,19 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AppearanceSync />
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
-  </StrictMode>,
+// The text in the language last used here (or the device's) loads before the first render.
+const stored = localStorage.getItem("marquee.language");
+void setLanguage(stored ? initialLanguage() : null).finally(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <AppearanceSync />
+        <AuthProvider>
+          <LanguageRoot>
+            <RouterProvider router={router} />
+          </LanguageRoot>
+        </AuthProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 );

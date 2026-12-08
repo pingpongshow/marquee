@@ -6,24 +6,25 @@ import { api, unwrap } from "@/api/client";
 import { Link } from "@tanstack/react-router";
 import { useCancelScan } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
+import { t } from "@/i18n";
 
 type Task = components["schemas"]["ActivityTask"];
 
-function taskDetail(t: Task) {
-  const p = t.progress;
+function taskDetail(task: Task) {
+  const p = task.progress;
   // VOD downloads: sizes, speed and time left, or why the queue waits.
-  if (t.kind === "download") return p?.current ?? (t.state === "queued" ? "Waiting…" : "");
-  if (t.kind === "optimize") return p && p.total > 0 ? `${Math.round((p.done / p.total) * 100)}%` : "";
+  if (task.kind === "download") return p?.current ?? (task.state === "queued" ? t("Waiting…") : "");
+  if (task.kind === "optimize") return p && p.total > 0 ? `${Math.round((p.done / p.total) * 100)}%` : "";
   // A Live TV recording in progress: time left.
-  if (isRecording(t)) return p?.current ?? "";
-  if (t.state === "queued" || !p) return "Waiting…";
-  if (t.kind === "stream") {
+  if (isRecording(task)) return p?.current ?? "";
+  if (task.state === "queued" || !p) return t("Waiting…");
+  if (task.kind === "stream") {
     const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     return `${fmt(p.done)} / ${fmt(p.total)}`;
   }
-  if (p.phase === "walking") return "Finding files…";
-  if (p.phase === "cleanup") return "Finishing up…";
-  return `${p.done.toLocaleString()} of ${p.total.toLocaleString()}`;
+  if (p.phase === "walking") return t("Finding files…");
+  if (p.phase === "cleanup") return t("Finishing up…");
+  return t("{done} of {total}", { done: p.done, total: p.total });
 }
 
 const isRecording = (t: Task) => t.id.startsWith("recording:");
@@ -78,9 +79,9 @@ export function ActivityIndicator() {
       <button
         onClick={() => setOpen((v) => !v)}
         className={clsx("relative rounded p-1.5 hover:bg-surface-2", busy ? "text-accent" : "text-muted hover:text-text")}
-        aria-label={busy ? `Activity: ${tasks.length} running` : "Activity"}
+        aria-label={busy ? t("Activity: {count} running", { count: tasks.length }) : t("Activity")}
         aria-expanded={open}
-        title="Activity"
+        title={t("Activity")}
       >
         <Activity className={clsx("size-5", busy && "animate-pulse")} />
         {busy && (
@@ -91,37 +92,37 @@ export function ActivityIndicator() {
       </button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-lg border border-border bg-surface shadow-2xl">
-          <div className="border-b border-border px-4 py-2.5 text-sm font-semibold">Activity</div>
-          {!busy && <p className="px-4 py-6 text-center text-sm text-muted">Nothing is running.</p>}
+          <div className="border-b border-border px-4 py-2.5 text-sm font-semibold">{t("Activity")}</div>
+          {!busy && <p className="px-4 py-6 text-center text-sm text-muted">{t("Nothing is running.")}</p>}
           <ul className="max-h-96 divide-y divide-border overflow-y-auto">
-            {tasks.map((t) => {
-              const percent = pct(t);
+            {tasks.map((task) => {
+              const percent = pct(task);
               return (
-                <li key={t.id} className="px-4 py-3">
+                <li key={task.id} className="px-4 py-3">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{t.title}</div>
-                      <div className="text-xs text-muted">{taskDetail(t)}</div>
+                      <div className="truncate text-sm font-medium">{task.title}</div>
+                      <div className="text-xs text-muted">{taskDetail(task)}</div>
                     </div>
-                    {(t.libraryId || t.kind === "stream") && (
+                    {(task.libraryId || task.kind === "stream") && (
                       <button
                         className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text"
-                        aria-label={`Stop: ${t.title}`}
-                        title="Stop"
+                        aria-label={t("Stop: {title}", { title: task.title })}
+                        title={t("Stop")}
                         onClick={() => {
-                          if (t.kind === "stream")
+                          if (task.kind === "stream")
                             void api
-                              .DELETE("/playback/sessions/{sessionId}", { params: { path: { sessionId: t.id.replace("stream:", "") } } })
+                              .DELETE("/playback/sessions/{sessionId}", { params: { path: { sessionId: task.id.replace("stream:", "") } } })
                               .then(() => activity.refetch())
                               .catch(() => {});
-                          else if (t.libraryId) cancel.mutate(t.libraryId);
+                          else if (task.libraryId) cancel.mutate(task.libraryId);
                         }}
                       >
                         <Square className="size-3.5" />
                       </button>
                     )}
                   </div>
-                  {t.state === "running" && (
+                  {task.state === "running" && (
                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3">
                       <div
                         className={clsx("h-full bg-accent", percent === null && "w-1/3 animate-pulse")}
@@ -129,22 +130,22 @@ export function ActivityIndicator() {
                       />
                     </div>
                   )}
-                  {t.progress?.current && t.kind !== "download" && !isRecording(t) && (
-                    <div className="mt-1 truncate text-[11px] text-faint">{t.progress.current}</div>
+                  {task.progress?.current && task.kind !== "download" && !isRecording(task) && (
+                    <div className="mt-1 truncate text-[11px] text-faint">{task.progress.current}</div>
                   )}
-                  {t.kind === "optimize" && (
+                  {task.kind === "optimize" && (
                     <Link to="/settings/$section" params={{ section: "library-health" }} onClick={() => setOpen(false)} className="mt-1 inline-block text-[11px] text-muted hover:text-text">
-                      Open Library Health
+                      {t("Open Library Health")}
                     </Link>
                   )}
-                  {isRecording(t) && (
+                  {isRecording(task) && (
                     <Link to="/livetv" search={{ tab: "recordings" }} onClick={() => setOpen(false)} className="mt-1 inline-block text-[11px] text-muted hover:text-text">
-                      Open Live TV recordings
+                      {t("Open Live TV recordings")}
                     </Link>
                   )}
-                  {t.kind === "download" && (
+                  {task.kind === "download" && (
                     <Link to="/settings/$section" params={{ section: "vod" }} hash="downloads" onClick={() => setOpen(false)} className="mt-1 inline-block text-[11px] text-muted hover:text-text">
-                      Open downloads
+                      {t("Open downloads")}
                     </Link>
                   )}
                 </li>
@@ -152,7 +153,7 @@ export function ActivityIndicator() {
             })}
           </ul>
           <Link to="/settings/$section" params={{ section: "dashboard" }} onClick={() => setOpen(false)} className="block border-t border-border px-4 py-2 text-xs text-muted hover:text-text">
-            Open dashboard
+            {t("Open dashboard")}
           </Link>
         </div>
       )}

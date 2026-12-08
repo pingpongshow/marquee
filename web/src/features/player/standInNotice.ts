@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { components } from "@/api/schema.gen";
 import { toast } from "@/components/Toast";
-import { languageName } from "@/features/browse/format";
+import { languageName, t } from "@/i18n";
 import { toastResult, useIsAdmin } from "../livetv/VodSaves";
 import { useSaveVod, vodMovieQuery } from "../livetv/vodApi";
 
@@ -26,14 +26,14 @@ export function useStandInNotice(sess: PlaybackSession | null) {
     const lang = sess?.vodAudioLanguage;
     const name = lang ? languageName(lang) : "";
     const message = name
-      ? `Playing the copy on demand: the library's copy has no ${name} audio.`
-      : "Playing the copy on demand in place of the library's.";
+      ? t("Playing the copy on demand: the library's copy has no {language} audio.", { language: name })
+      : t("Playing the copy on demand in place of the library's.");
     const canSave = !!lang && !!movie.data?.canSave;
     toast(message, {
       ms: 10_000,
       action: canSave
         ? {
-            label: `Save ${name} version`,
+            label: t("Save {language} version", { language: name }),
             onClick: () =>
               save.mutate(
                 { movieId, language: lang },

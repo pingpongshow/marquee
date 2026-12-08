@@ -9,6 +9,7 @@ import { Alert, Button, Dialog, Input, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useMusicActions } from "@/features/player/MusicPlayer";
 import { Avatar } from "./Avatar";
+import { t } from "@/i18n";
 
 /** Profile picker with an on-screen PIN pad. */
 export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
@@ -52,8 +53,10 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title={
         target
-          ? `Enter ${target.displayName}'s ${needs(target) === "pin" ? "PIN" : "password"}`
-          : "Switch profile"
+          ? needs(target) === "pin"
+            ? t("Enter {name}'s PIN", { name: target.displayName })
+            : t("Enter {name}'s password", { name: target.displayName })
+          : t("Switch profile")
       }
     >
       {sw.isError && !(target && needs(target) === "pin") && (
@@ -81,7 +84,7 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
                     {needs(p) !== "none" && (
                       <Lock
                         className="absolute -right-0.5 -bottom-0.5 size-5 rounded-full bg-surface p-1 text-muted"
-                        aria-label="Locked"
+                        aria-label={t("Locked")}
                       />
                     )}
                   </Avatar>
@@ -89,7 +92,7 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
                     {p.displayName}
                   </span>
                   {p.id === me.data?.id && (
-                    <span className="text-[11px] text-accent">Current</span>
+                    <span className="text-[11px] text-accent">{t("Current")}</span>
                   )}
                 </button>
               </li>
@@ -105,7 +108,7 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
             onComplete={(pin) => sw.mutate({ id: target.id, pin })}
           />
           <Button variant="ghost" size="sm" onClick={() => (setTarget(null), sw.reset())}>
-            Back
+            {t("Back")}
           </Button>
         </div>
       ) : (
@@ -122,7 +125,7 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            aria-label="Password"
+            aria-label={t("Password")}
           />
           <div className="flex justify-between">
             <Button
@@ -130,10 +133,10 @@ export function ProfileSwitcher({ onClose }: { onClose: () => void }) {
               variant="ghost"
               onClick={() => setTarget(null)}
             >
-              Back
+              {t("Back")}
             </Button>
             <Button type="submit" variant="primary" loading={sw.isPending}>
-              Switch
+              {t("Switch")}
             </Button>
           </div>
         </form>

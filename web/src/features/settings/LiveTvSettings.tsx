@@ -14,6 +14,7 @@ import {
   Spinner,
   Toggle,
 } from "@/components/ui";
+import { locale, t, tn } from "@/i18n";
 import { allRecordingUsageQuery, liveStatusQuery, usageLabel } from "../livetv/api";
 import { FolderBrowser } from "./FolderBrowser";
 import { SaveBar } from "./SaveBar";
@@ -49,23 +50,22 @@ export function LiveTvSettings() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">
-        Channels and the guide come from an M3U playlist with an XMLTV guide, or
-        from Dispatcharr (which can also bring in free channels such as Pluto
-        TV). Marquee reloads them every four hours and streams channels to every
-        app, transcoding on the GPU when a device needs it.
+        {t(
+          "Channels and the guide come from an M3U playlist with an XMLTV guide, or from Dispatcharr (which can also bring in free channels such as Pluto TV). Marquee reloads them every four hours and streams channels to every app, transcoding on the GPU when a device needs it.",
+        )}
       </p>
       {list.map((s, i) => {
         const st = state(s.id);
         return (
           <Card
             key={s.id ?? `new-${i}`}
-            title={s.name || "New source"}
+            title={s.name || t("New source")}
             description={
               st ? (
                 st.error ? (
                   <span className="text-danger">{st.error}</span>
                 ) : (
-                  `${st.channels} channels, ${st.programmes} guide entries${st.refreshedAt ? ` · loaded ${new Date(st.refreshedAt).toLocaleString()}` : ""}${st.maxStreams ? ` · ${st.inUse ?? 0} of ${st.maxStreams} connections in use` : st.inUse ? ` · ${st.inUse} connection${st.inUse === 1 ? "" : "s"} in use` : ""}`
+                  `${tn("{count} channel, {programmes} guide entries", "{count} channels, {programmes} guide entries", st.channels, { programmes: st.programmes })}${st.refreshedAt ? ` · ${t("loaded {date}", { date: new Date(st.refreshedAt).toLocaleString(locale()) })}` : ""}${st.maxStreams ? ` · ${tn("{inUse} of {count} connection in use", "{inUse} of {count} connections in use", st.maxStreams, { inUse: st.inUse ?? 0 })}` : st.inUse ? ` · ${tn("{count} connection in use", "{count} connections in use", st.inUse)}` : ""}`
                 )
               ) : undefined
             }
@@ -74,14 +74,14 @@ export function LiveTvSettings() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setDraft(list.filter((_, j) => j !== i))}
-                aria-label="Remove source"
+                aria-label={t("Remove source")}
               >
                 <Trash2 className="size-4" />
               </Button>
             }
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Name">
+              <Field label={t("Name")}>
                 {(id) => (
                   <Input
                     id={id}
@@ -90,7 +90,7 @@ export function LiveTvSettings() {
                   />
                 )}
               </Field>
-              <Field label="Type">
+              <Field label={t("Type")}>
                 {(id) => (
                   <Select
                     id={id}
@@ -100,19 +100,19 @@ export function LiveTvSettings() {
                     }
                   >
                     <option value="dispatcharr">Dispatcharr</option>
-                    <option value="m3u">M3U playlist</option>
+                    <option value="m3u">{t("M3U playlist")}</option>
                   </Select>
                 )}
               </Field>
               <Field
                 label={
                   s.kind === "dispatcharr"
-                    ? "Dispatcharr address"
-                    : "Playlist URL"
+                    ? t("Dispatcharr address")
+                    : t("Playlist URL")
                 }
                 help={
                   s.kind === "dispatcharr"
-                    ? "For example http://192.168.1.20:9191"
+                    ? t("For example http://192.168.1.20:9191")
                     : undefined
                 }
               >
@@ -131,8 +131,8 @@ export function LiveTvSettings() {
               </Field>
               {s.kind === "m3u" && (
                 <Field
-                  label="Guide (XMLTV) URL"
-                  help="Optional when the playlist names its guide."
+                  label={t("Guide (XMLTV) URL")}
+                  help={t("Optional when the playlist names its guide.")}
                 >
                   {(id) => (
                     <Input
@@ -144,8 +144,8 @@ export function LiveTvSettings() {
                 </Field>
               )}
               <Field
-                label="Connections allowed"
-                help="How many channels the provider lets you stream at once (0 = no limit). At the limit a recording keeps its connection: its channel can still be watched, other channels show as unavailable, and a recording that needs a connection stops live TV on another channel."
+                label={t("Connections allowed")}
+                help={t("How many channels the provider lets you stream at once (0 = no limit). At the limit a recording keeps its connection: its channel can still be watched, other channels show as unavailable, and a recording that needs a connection stops live TV on another channel.")}
               >
                 {(id) => (
                   <Input
@@ -163,8 +163,8 @@ export function LiveTvSettings() {
                 )}
               </Field>
               <Field
-                label="User agent"
-                help="Only if the provider needs a particular one."
+                label={t("User agent")}
+                help={t("Only if the provider needs a particular one.")}
               >
                 {(id) => (
                   <Input
@@ -177,7 +177,7 @@ export function LiveTvSettings() {
             </div>
             <div className="mt-4">
               <Toggle
-                label="Enabled"
+                label={t("Enabled")}
                 checked={s.enabled !== false}
                 onChange={(v) => edit(i, { enabled: v })}
               />
@@ -199,7 +199,7 @@ export function LiveTvSettings() {
             ])
           }
         >
-          <Plus className="size-4" /> Add source
+          <Plus className="size-4" /> {t("Add source")}
         </Button>
         {server.length > 0 && (
           <Button
@@ -210,16 +210,17 @@ export function LiveTvSettings() {
             <RefreshCw
               className={refresh.isPending ? "size-4 animate-spin" : "size-4"}
             />{" "}
-            Reload channels and guide now
+            {t("Reload channels and guide now")}
           </Button>
         )}
       </div>
       {status.data && server.length > 0 && (
         <p className="text-sm text-muted">
-          {status.data.channels} channels
-          {status.data.guideUntil &&
-            `, guide until ${new Date(status.data.guideUntil).toLocaleString()}`}
-          .
+          {status.data.guideUntil
+            ? tn("{count} channel, guide until {date}.", "{count} channels, guide until {date}.", status.data.channels, {
+                date: new Date(status.data.guideUntil).toLocaleString(locale()),
+              })
+            : tn("{count} channel.", "{count} channels.", status.data.channels)}
         </p>
       )}
       {refresh.error && <Alert tone="error">{refresh.error.message}</Alert>}
@@ -254,23 +255,24 @@ function RecordingSettings() {
   const status = useQuery(liveStatusQuery);
   const save = useUpdateSettings();
   const i = query.data?.integrations;
-  const minutes = (n: number) => (n === 0 ? "None" : `${n} min`);
+  const minutes = (n: number) => (n === 0 ? t("None") : tn("{count} min", "{count} min", n));
   return (
     <Card
-      title="Recording"
+      title={t("Recording")}
       description={
         status.data?.dvrAvailable ? (
-          "Recordings appear only under Live TV → Recordings (not in the libraries, Home or search), and everyone who may view recordings sees them (within their rating limit). Who may record or view, and per-person quotas, are in Settings → Users."
+          t("Recordings appear only under Live TV → Recordings (not in the libraries, Home or search), and everyone who may view recordings sees them (within their rating limit). Who may record or view, and per-person quotas, are in Settings → Users.")
         ) : (
           <span className="text-danger">
-            The recordings folder ({i?.dvrFolder || i?.dvrFolderDefault || "/recordings"}) can't be
-            written, so recording is off.
+            {t("The recordings folder ({folder}) can't be written, so recording is off.", {
+              folder: i?.dvrFolder || i?.dvrFolderDefault || "/recordings",
+            })}
           </span>
         )
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Start early">
+        <Field label={t("Start early")}>
           {(id) => (
             <Select
               id={id}
@@ -289,7 +291,7 @@ function RecordingSettings() {
             </Select>
           )}
         </Field>
-        <Field label="End late">
+        <Field label={t("End late")}>
           {(id) => (
             <Select
               id={id}
@@ -309,15 +311,14 @@ function RecordingSettings() {
           )}
         </Field>
         <Field
-          label="Commercials"
+          label={t("Commercials")}
           help={
             i?.comskipAvailable === false ? (
               <span className="text-danger">
-                This build of Marquee doesn't include Comskip, so commercials
-                can't be found.
+                {t("This build of Marquee doesn't include Comskip, so commercials can't be found.")}
               </span>
             ) : (
-              "Found with Comskip when a recording finishes, and nightly for older ones. Removing cuts them out of the file; the original goes to the media trash, where it can be restored from the recording's menu until the media trash is emptied (every night)."
+              t("Found with Comskip when a recording finishes, and nightly for older ones. Removing cuts them out of the file; the original goes to the media trash, where it can be restored from the recording's menu until the media trash is emptied (every night).")
             )
           }
         >
@@ -334,15 +335,15 @@ function RecordingSettings() {
                 })
               }
             >
-              <option value="off">Leave recordings alone</option>
-              <option value="detect">Detect only (keep the files as they are)</option>
-              <option value="remove">Remove commercials from recordings</option>
+              <option value="off">{t("Leave recordings alone")}</option>
+              <option value="detect">{t("Detect only (keep the files as they are)")}</option>
+              <option value="remove">{t("Remove commercials from recordings")}</option>
             </Select>
           )}
         </Field>
         <Field
-          label="Recording quota per person"
-          help="Space each person's recordings may take (finished and in progress), with the episodes saved for series they follow on demand. 0 = no limit. A person's own quota in Settings → Users overrides it."
+          label={t("Recording quota per person")}
+          help={t("Space each person's recordings may take (finished and in progress), with the episodes saved for series they follow on demand. 0 = no limit. A person's own quota in Settings → Users overrides it.")}
         >
           {(id) => (
             <QuotaInput
@@ -353,8 +354,8 @@ function RecordingSettings() {
           )}
         </Field>
         <Field
-          label="When someone is over quota"
-          help="Recordings in progress always finish. Removed recordings go to the media trash (restorable until it's emptied, every night); one being watched is never removed."
+          label={t("When someone is over quota")}
+          help={t("Recordings in progress always finish. Removed recordings go to the media trash (restorable until it's emptied, every night); one being watched is never removed.")}
         >
           {(id) => (
             <Select
@@ -366,8 +367,8 @@ function RecordingSettings() {
                 })
               }
             >
-              <option value="block">Don't record anything new</option>
-              <option value="deleteOldest">Remove their oldest watched recordings to make room</option>
+              <option value="block">{t("Don't record anything new")}</option>
+              <option value="deleteOldest">{t("Remove their oldest watched recordings to make room")}</option>
             </Select>
           )}
         </Field>
@@ -423,8 +424,12 @@ function DvrFolderField({ value, fallback, inLibrary }: { value: string; fallbac
   return (
     <div className="mt-4">
       <Field
-        label="Recordings folder"
-        help={`Where new recordings go. Empty = the server's folder${fallback ? ` (${fallback})` : ""}. Recordings already made stay where they are and keep working; the Recorded TV library takes the new folder too.`}
+        label={t("Recordings folder")}
+        help={
+          fallback
+            ? t("Where new recordings go. Empty = the server's folder ({folder}). Recordings already made stay where they are and keep working; the Recorded TV library takes the new folder too.", { folder: fallback })
+            : t("Where new recordings go. Empty = the server's folder. Recordings already made stay where they are and keep working; the Recorded TV library takes the new folder too.")
+        }
       >
         {(id) => (
           <div className="space-y-2">
@@ -437,16 +442,16 @@ function DvrFolderField({ value, fallback, inLibrary }: { value: string; fallbac
                 className="min-w-0 flex-1 font-mono"
               />
               <Button size="sm" variant="secondary" className="h-10" onClick={() => setBrowsing((b) => !b)}>
-                {browsing ? "Close" : "Browse"}
+                {browsing ? t("Close") : t("Browse")}
               </Button>
               {value && (
                 <Button size="sm" variant="ghost" className="h-10" onClick={() => commit("")}>
-                  Use default
+                  {t("Use default")}
                 </Button>
               )}
               {dirty && (
                 <Button size="sm" variant="primary" className="h-10" disabled={save.isPending} onClick={() => commit(current.trim())}>
-                  Save
+                  {t("Save")}
                 </Button>
               )}
             </div>
@@ -464,7 +469,7 @@ function DvrFolderField({ value, fallback, inLibrary }: { value: string; fallbac
       </Field>
       {inLibrary === false && (
         <Alert tone="error">
-          No library includes this folder's TV (and Movies) folder, so new recordings won't appear in the library. Add it to the Recorded TV library in Settings → Libraries.
+          {t("No library includes this folder's TV (and Movies) folder, so new recordings won't appear in the library. Add it to the Recorded TV library in Settings → Libraries.")}
         </Alert>
       )}
       {save.error && <Alert tone="error">{save.error.message}</Alert>}
@@ -477,23 +482,23 @@ function DvrUsageList() {
   const usage = useQuery(allRecordingUsageQuery);
   const rows = (usage.data ?? []).filter((u) => u.recordings > 0 || u.quotaSource === "user");
   return (
-    <Card title="Recording space" description="Each person's recordings (finished and in progress), against their quota.">
+    <Card title={t("Recording space")} description={t("Each person's recordings (finished and in progress), against their quota.")}>
       {usage.isPending ? (
         <Spinner />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-faint">No recordings yet.</p>
+        <p className="text-sm text-faint">{t("No recordings yet.")}</p>
       ) : (
         <ul className="divide-y divide-border">
           {rows.map((u) => (
             <li key={u.userId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate font-medium">{u.displayName}</span>
               <span className="text-muted">
-                {u.recordings} recording{u.recordings === 1 ? "" : "s"}
+                {tn("{count} recording", "{count} recordings", u.recordings)}
               </span>
               <span className={u.overQuota ? "text-danger" : "text-muted"}>
                 {usageLabel(u)}
-                {u.quotaSource === "default" && u.quotaBytes > 0 ? " (default)" : ""}
-                {u.overQuota ? " · over quota" : ""}
+                {u.quotaSource === "default" && u.quotaBytes > 0 ? ` ${t("(default)")}` : ""}
+                {u.overQuota ? ` · ${t("over quota")}` : ""}
               </span>
             </li>
           ))}

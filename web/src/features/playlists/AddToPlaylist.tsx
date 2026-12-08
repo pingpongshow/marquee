@@ -5,6 +5,7 @@ import { api, unwrap } from "@/api/client";
 import { playlistsQuery } from "@/api/queries";
 import type { ItemSummary } from "@/api/types";
 import { Alert, Button, Dialog, Input, Spinner } from "@/components/ui";
+import { t } from "@/i18n";
 import { useLater } from "@/lib/useLater";
 import { PlaylistMosaic } from "./PlaylistMosaic";
 import { countText } from "./Sharing";
@@ -34,14 +35,14 @@ export function AddToPlaylistDialog({ item, onClose }: { item: Pick<ItemSummary,
     if (title.trim()) add.mutate({ name: title.trim() });
   };
   return (
-    <Dialog open onClose={onClose} title={`Add “${item.title}” to a playlist`}>
+    <Dialog open onClose={onClose} title={t("Add “{title}” to a playlist", { title: item.title })}>
       <div className="space-y-4">
-        {done && <Alert tone="success">Added to {done}.</Alert>}
+        {done && <Alert tone="success">{t("Added to {title}.", { title: done })}</Alert>}
         {add.isError && <Alert tone="error">{add.error.message}</Alert>}
         <form onSubmit={create} className="flex gap-2">
-          <Input aria-label="New playlist name" placeholder="New playlist" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <Input aria-label={t("New playlist name")} placeholder={t("New playlist")} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!title.trim()} loading={add.isPending && !!title}>
-            <Plus className="size-4" /> Create
+            <Plus className="size-4" /> {t("Create")}
           </Button>
         </form>
         {lists.isPending && <Spinner />}
@@ -63,7 +64,7 @@ export function AddToPlaylistDialog({ item, onClose }: { item: Pick<ItemSummary,
             </li>
           ))}
         </ul>
-        {own?.length === 0 && <p className="text-center text-sm text-muted">No playlists yet. Create one above.</p>}
+        {own?.length === 0 && <p className="text-center text-sm text-muted">{t("No playlists yet. Create one above.")}</p>}
       </div>
     </Dialog>
   );

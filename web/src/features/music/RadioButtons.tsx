@@ -2,6 +2,7 @@ import { clsx } from "clsx";
 import { Loader2, Music2, Radio } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Button } from "@/components/ui";
+import { t } from "@/i18n";
 import { useStartRadio } from "./useRadio";
 
 /** A song row's small radio button: starts a station seeded with the track. Works inside a row's link. */
@@ -17,8 +18,8 @@ export function TrackRadioButton({ item, className }: { item: { id: number; titl
       type="button"
       onClick={start}
       disabled={radio.pending}
-      aria-label={`Track Radio: ${item.title}`}
-      title="Track Radio"
+      aria-label={t("Track Radio: {title}", { title: item.title })}
+      title={t("Track Radio")}
       data-testid="track-radio"
       className={clsx("shrink-0 rounded-full p-0.5 text-muted transition-colors hover:text-text disabled:opacity-50", className)}
     >
@@ -32,7 +33,7 @@ export function ArtistRadioButton({ itemId }: { itemId: number }) {
   const radio = useStartRadio();
   return (
     <Button loading={radio.pending} onClick={() => radio.start({ seed: "item", itemId })} data-testid="artist-radio">
-      {!radio.pending && <Radio className="size-4 text-accent" aria-hidden />} Artist Radio
+      {!radio.pending && <Radio className="size-4 text-accent" aria-hidden />} {t("Artist Radio")}
     </Button>
   );
 }

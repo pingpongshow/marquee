@@ -19,6 +19,7 @@ import {
   statusLabel,
   useRequestAction,
 } from "../requests/api";
+import { locale, t, tn } from "@/i18n";
 import { SaveBar } from "./SaveBar";
 
 /** Requests (REQ-1): the Seerr connection, and approving what people ask for. */
@@ -53,12 +54,12 @@ function Connection() {
   return (
     <Card
       title="Seerr"
-      description="People search for movies and shows that aren't here and request them from any Marquee app. Each request waits for an admin's approval below, then goes to Seerr (which hands it to Radarr or Sonarr)."
+      description={t("People search for movies and shows that aren't here and request them from any Marquee app. Each request waits for an admin's approval below, then goes to Seerr (which hands it to Radarr or Sonarr).")}
     >
       <div className="space-y-4">
         <Field
-          label="Address"
-          help="For example http://192.168.1.20:5055. Leave empty to turn requests off."
+          label={t("Address")}
+          help={t("For example http://192.168.1.20:5055. Leave empty to turn requests off.")}
         >
           {(id) => (
             <Input
@@ -70,11 +71,11 @@ function Connection() {
           )}
         </Field>
         <Field
-          label="API key"
+          label={t("API key")}
           help={
             saved?.seerrApiKeySet
-              ? "Saved. Enter a new key to replace it."
-              : "Seerr → Settings → General → API Key."
+              ? t("Saved. Enter a new key to replace it.")
+              : t("Seerr → Settings → General → API Key.")
           }
         >
           {(id) => (
@@ -93,19 +94,19 @@ function Connection() {
             onClick={() => test.mutate()}
             disabled={!value || test.isPending}
           >
-            Test connection
+            {t("Test connection")}
           </Button>
           {test.data &&
             (test.data.ok ? (
               <span className="text-sm text-ok">
-                Connected to Seerr {test.data.version}
+                {t("Connected to Seerr {version}", { version: test.data.version })}
               </span>
             ) : (
               <span className="text-sm text-danger">{test.data.error}</span>
             ))}
         </div>
         <p className="text-sm text-muted">
-          Who may request is set per person in Settings → Users.
+          {t("Who may request is set per person in Settings → Users.")}
         </p>
       </div>
       <SaveBar
@@ -151,12 +152,12 @@ function BazarrConnection() {
   return (
     <Card
       title="Bazarr"
-      description="Download subtitles for movies and episodes through Bazarr, from the player's Find subtitles and from Library Health."
+      description={t("Download subtitles for movies and episodes through Bazarr, from the player's Find subtitles and from Library Health.")}
     >
       <div className="space-y-4">
         <Field
-          label="Bazarr address"
-          help="For example http://192.168.1.20:6767. Leave empty to turn Bazarr off."
+          label={t("Bazarr address")}
+          help={t("For example http://192.168.1.20:6767. Leave empty to turn Bazarr off.")}
         >
           {(id) => (
             <Input
@@ -168,11 +169,11 @@ function BazarrConnection() {
           )}
         </Field>
         <Field
-          label="Bazarr API key"
+          label={t("Bazarr API key")}
           help={
             saved?.bazarrApiKeySet
-              ? "Set. Enter a new key to replace it."
-              : "Bazarr → Settings → General → API Key."
+              ? t("Set. Enter a new key to replace it.")
+              : t("Bazarr → Settings → General → API Key.")
           }
         >
           {(id) => (
@@ -251,10 +252,10 @@ function Approvals() {
   return (
     <>
       <Card
-        title={`Waiting for approval${pending.length ? ` (${pending.length})` : ""}`}
+        title={pending.length ? t("Waiting for approval ({count})", { count: pending.length }) : t("Waiting for approval")}
       >
         {pending.length === 0 && (
-          <p className="text-sm text-muted">Nothing to approve.</p>
+          <p className="text-sm text-muted">{t("Nothing to approve.")}</p>
         )}
         <ul className="divide-y divide-border">
           {pending.map((r) => (
@@ -271,10 +272,10 @@ function Approvals() {
                   {r.userName} ·{" "}
                   {r.mediaType === "tv"
                     ? r.seasons.length
-                      ? `Seasons ${r.seasons.join(", ")}`
-                      : "All seasons"
-                    : "Movie"}{" "}
-                  · {new Date(r.createdAt).toLocaleString()}
+                      ? tn("Season {seasons}", "Seasons {seasons}", r.seasons.length, { seasons: r.seasons.join(", ") })
+                      : t("All seasons")
+                    : t("Movie")}{" "}
+                  · {new Date(r.createdAt).toLocaleString(locale())}
                 </div>
               </div>
               <Button
@@ -282,9 +283,9 @@ function Approvals() {
                 variant="primary"
                 onClick={() => approve.mutate(r.id)}
                 disabled={approve.isPending}
-                aria-label={`Approve ${r.title}`}
+                aria-label={t("Approve {title}", { title: r.title })}
               >
-                <Check className="size-4" /> Approve
+                <Check className="size-4" /> {t("Approve")}
               </Button>
               <Button
                 size="sm"
@@ -294,9 +295,9 @@ function Approvals() {
                   decline.reset();
                   setDeclining(r);
                 }}
-                aria-label={`Decline ${r.title}`}
+                aria-label={t("Decline {title}", { title: r.title })}
               >
-                <X className="size-4" /> Decline
+                <X className="size-4" /> {t("Decline")}
               </Button>
             </li>
           ))}
@@ -307,11 +308,11 @@ function Approvals() {
         <Dialog
           open
           onClose={() => setDeclining(null)}
-          title={`Decline ${declining.title}?`}
+          title={t("Decline {title}?", { title: declining.title })}
           footer={
             <>
               <Button variant="ghost" onClick={() => setDeclining(null)}>
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 variant="danger"
@@ -323,14 +324,14 @@ function Approvals() {
                   )
                 }
               >
-                Decline
+                {t("Decline")}
               </Button>
             </>
           }
         >
           <Field
-            label="Reason (optional)"
-            help={`${declining.userName} sees this with the request.`}
+            label={t("Reason (optional)")}
+            help={t("{name} sees this with the request.", { name: declining.userName })}
           >
             {(id) => (
               <Input
@@ -349,7 +350,7 @@ function Approvals() {
         </Dialog>
       )}
       {decided.length > 0 && (
-        <Card title="Recent requests">
+        <Card title={t("Recent requests")}>
           <ul className="divide-y divide-border text-sm">
             {decided.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-2">
@@ -366,7 +367,7 @@ function Approvals() {
                       : "accent"
                   }
                 >
-                  {statusLabel[r.status]}
+                  {t(statusLabel[r.status])}
                 </Badge>
               </li>
             ))}

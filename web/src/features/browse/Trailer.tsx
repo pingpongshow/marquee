@@ -6,6 +6,7 @@ import { api, ApiError, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
 import type { ItemDetail } from "@/api/types";
 import { Button } from "@/components/ui";
+import { t } from "@/i18n";
 
 type ItemTrailer = components["schemas"]["ItemTrailer"];
 
@@ -34,20 +35,20 @@ export function TrailerButton({ item }: { item: ItemDetail }) {
     retry: false,
     staleTime: 10 * 60_000,
   });
-  const t = trailer.data;
-  if (!enabled || !t) return null;
-  if (t.source === "local" && !t.itemId) return null;
-  if (t.source === "youtube" && !t.youtubeKey) return null;
+  const found = trailer.data;
+  if (!enabled || !found) return null;
+  if (found.source === "local" && !found.itemId) return null;
+  if (found.source === "youtube" && !found.youtubeKey) return null;
   return (
     <>
       <Button
         onClick={() =>
-          t.source === "local" ? navigate({ to: "/play/$itemId", params: { itemId: String(t.itemId) }, search: {} }) : setOpen(true)
+          found.source === "local" ? navigate({ to: "/play/$itemId", params: { itemId: String(found.itemId) }, search: {} }) : setOpen(true)
         }
       >
-        <Clapperboard className="size-4" /> Trailer
+        <Clapperboard className="size-4" /> {t("Trailer")}
       </Button>
-      {open && t.source === "youtube" && <YouTubeTrailer trailer={t} title={item.title} onClose={() => setOpen(false)} />}
+      {open && found.source === "youtube" && <YouTubeTrailer trailer={found} title={item.title} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -75,7 +76,7 @@ function YouTubeTrailer({ trailer, title, onClose }: { trailer: ItemTrailer; tit
     >
       <header className="flex items-center justify-between gap-3 px-4 py-3">
         <h2 id={titleId} className="min-w-0 truncate text-base font-semibold">
-          {trailer.name || `${title} – Trailer`}
+          {trailer.name || t("{title} – Trailer", { title })}
         </h2>
         <div className="flex shrink-0 items-center gap-1">
           <a
@@ -84,9 +85,9 @@ function YouTubeTrailer({ trailer, title, onClose }: { trailer: ItemTrailer; tit
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-sm text-muted hover:bg-surface-2 hover:text-text"
           >
-            <ExternalLink className="size-4" aria-hidden /> Watch on YouTube
+            <ExternalLink className="size-4" aria-hidden /> {t("Watch on YouTube")}
           </a>
-          <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-text" aria-label={t("Close")}>
             <X className="size-5" />
           </button>
         </div>
@@ -94,7 +95,7 @@ function YouTubeTrailer({ trailer, title, onClose }: { trailer: ItemTrailer; tit
       <div className="aspect-video w-full bg-black">
         <iframe
           src={youtubeEmbedUrl(key)}
-          title={trailer.name || `${title} trailer`}
+          title={trailer.name || t("{title} trailer", { title })}
           className="size-full"
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           referrerPolicy="strict-origin-when-cross-origin"

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/components/Toast";
 import { saveActive, useSaveVod } from "../livetv/vodApi";
 import { saveLabel, toastResult, useIsAdmin } from "../livetv/VodSaves";
+import { t } from "@/i18n";
 import type { DiscoverItem } from "./api";
 
 /**
@@ -42,13 +43,11 @@ export function DownloadFromVod({
       onSuccess: (r) => {
         toastResult(r, admin);
         setQueued(
-          r.queued ? "Queued" : r.already ? "Already queued" : "In library",
+          r.queued ? t("Queued") : r.already ? t("Already queued") : t("In library"),
         );
       },
       onError: (e) => toast(e.message, { tone: "error" }),
     });
-  const what =
-    v.kind === "movie" ? "this film" : "the episodes the library doesn't have";
   return (
     <button
       type="button"
@@ -57,11 +56,15 @@ export function DownloadFromVod({
       disabled={!!status || save.isPending}
       title={
         status
-          ? `${item.title}: ${status}`
-          : `Queue ${what} in the VOD download tool`
+          ? t("{title}: {status}", { title: item.title, status })
+          : v.kind === "movie"
+            ? t("Queue this film in the VOD download tool")
+            : t("Queue the episodes the library doesn't have in the VOD download tool")
       }
       aria-label={
-        status ? `${item.title}: ${status}` : `Download ${item.title} from VOD`
+        status
+          ? t("{title}: {status}", { title: item.title, status })
+          : t("Download {title} from VOD", { title: item.title })
       }
     >
       {busy ? (
@@ -71,7 +74,7 @@ export function DownloadFromVod({
       ) : (
         <HardDriveDownload className={icon} aria-hidden />
       )}
-      {status ?? (size === "md" ? "Download from VOD" : "Download")}
+      {status ?? (size === "md" ? t("Download from VOD") : t("Download"))}
     </button>
   );
 }

@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema.gen";
+import { tk } from "@/i18n";
 
 export type DiscoverItem = components["schemas"]["DiscoverItem"];
 export type MediaRequest = components["schemas"]["MediaRequest"];
@@ -32,19 +33,21 @@ export function useRequestAction<T>(fn: (v: T) => Promise<unknown>) {
   });
 }
 
+/** English, marked with tk(): show with t(label). */
 export const availabilityLabel: Record<Availability, string> = {
   none: "",
-  pending: "Waiting for approval",
-  requested: "Requested",
-  processing: "On its way",
-  partial: "Partly available",
-  available: "In library",
+  pending: tk("Waiting for approval"),
+  requested: tk("Requested"),
+  processing: tk("On its way"),
+  partial: tk("Partly available"),
+  available: tk("In library"),
 };
 
+/** English, marked with tk(): show with t(label). */
 export const statusLabel: Record<MediaRequest["status"], string> = {
-  pending: "Waiting for approval",
-  approved: "Approved",
-  declined: "Declined",
-  failed: "Failed",
-  available: "Available",
+  pending: tk("Waiting for approval"),
+  approved: tk("Approved"),
+  declined: tk("Declined"),
+  failed: tk("Failed"),
+  available: tk("Available"),
 };

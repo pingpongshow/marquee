@@ -6,6 +6,7 @@ import { api, unwrap } from "@/api/client";
 import { allowsPersonalCollections, librariesQuery, useMuseOn } from "@/api/queries";
 import { Alert, Button } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { t, tk } from "@/i18n";
 import { Poster } from "../browse/Poster";
 import { subtitleFor } from "../browse/format";
 import { vodStatusQuery } from "../livetv/vodApi";
@@ -21,7 +22,7 @@ function readIncludeVod() {
   }
 }
 
-export const museVideoPrompts = ["90s sci-fi with time travel", "feel-good comedy under 90 minutes", "acclaimed war films I haven't seen", "family animation"];
+export const museVideoPrompts = [tk("90s sci-fi with time travel"), tk("feel-good comedy under 90 minutes"), tk("acclaimed war films I haven't seen"), tk("family animation")];
 
 /** Muse for movies and shows (USER-15): describe what you'd like to watch and get matches from your libraries. */
 export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: number; initialPrompt?: string }) {
@@ -55,14 +56,14 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
           body: { title: `Muse: ${muse.variables ?? ""}`.slice(0, 200), kind: "video", libraryId: saveTo?.id, itemIds: (muse.data?.items ?? []).map((i) => i.id) },
         }),
       ),
-    onSuccess: (pl) => toast(`Saved “${pl.title}”.`, { link: { label: "Open collection", to: "/playlist/$playlistId", params: { playlistId: String(pl.id) } } }),
+    onSuccess: (pl) => toast(t("Saved “{title}”.", { title: pl.title }), { link: { label: t("Open collection"), to: "/playlist/$playlistId", params: { playlistId: String(pl.id) } } }),
   });
   const ask = (p: string) => {
-    const t = p.trim();
-    if (t.length < 2) return;
-    setPrompt(t);
+    const text = p.trim();
+    if (text.length < 2) return;
+    setPrompt(text);
     save.reset();
-    muse.mutate(t);
+    muse.mutate(text);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,7 +81,7 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
             id="muse-video"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe what you want to watch…"
+            placeholder={t("Describe what you want to watch…")}
             maxLength={300}
             autoFocus
             className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-4 placeholder:text-faint focus:border-accent focus:outline-none"
@@ -90,7 +91,7 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
             disabled={muse.isPending || prompt.trim().length < 2}
             className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-50 sm:px-5"
           >
-            {muse.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Find
+            {muse.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} {t("Find")}
           </button>
         </div>
         {canVod && (
@@ -101,20 +102,20 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
               checked={includeVod}
               onChange={(e) => toggleVod(e.target.checked)}
             />
-            Include VOD
+            {t("Include VOD")}
           </label>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {museVideoPrompts.map((p) => (
-            <button key={p} type="button" onClick={() => ask(p)} disabled={muse.isPending} className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted hover:text-text">
-              {p}
+            <button key={p} type="button" onClick={() => ask(t(p))} disabled={muse.isPending} className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted hover:text-text">
+              {t(p)}
             </button>
           ))}
         </div>
       </form>
       {muse.isError && <Alert tone="error">{muse.error.message}</Alert>}
       {r && (
-        <section aria-label="Muse results">
+        <section aria-label={t("Muse results")}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <p className="text-sm text-muted" data-testid="muse-understood">
               <Sparkles className="mr-1.5 inline size-4 text-accent" aria-hidden />
@@ -122,11 +123,11 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
             </p>
             {canSave && (
               <Button size="sm" className="ml-auto" loading={save.isPending} onClick={() => save.mutate()}>
-                <ListPlus className="size-4" /> Save as collection
+                <ListPlus className="size-4" /> {t("Save as collection")}
               </Button>
             )}
           </div>
-          {r.analysed !== undefined && r.analysed < 1 && <p className="mb-4 text-sm text-faint">Muse is still learning your library ({Math.floor(r.analysed * 100)}%).</p>}
+          {r.analysed !== undefined && r.analysed < 1 && <p className="mb-4 text-sm text-faint">{t("Muse is still learning your library ({percent}%).", { percent: Math.floor(r.analysed * 100) })}</p>}
           {save.isError && (
             <div className="mb-4">
               <Alert tone="error">{save.error.message}</Alert>
@@ -134,7 +135,7 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
           )}
           {r.items.length === 0 ? (
             <p className="text-muted">
-              Nothing in your libraries matches that.{r.vod?.length ? "" : " Try describing it differently."}
+              {r.vod?.length ? t("Nothing in your libraries matches that.") : t("Nothing in your libraries matches that. Try describing it differently.")}
             </p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
@@ -151,7 +152,7 @@ export function MuseVideo({ libraryId, initialPrompt = "" }: { libraryId?: numbe
           )}
           {r.vod && r.vod.length > 0 && (
             <div className="mt-8">
-              <h2 className="mb-3 text-lg font-semibold">On VOD</h2>
+              <h2 className="mb-3 text-lg font-semibold">{t("On VOD")}</h2>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
                 {r.vod.map((s) => (
                   <VodSuggestionTile key={s.key} s={s} className="min-w-0" />
@@ -174,7 +175,7 @@ export function MuseButton({ libraryId }: { libraryId?: number }) {
       to="/search"
       search={{ q: "", mode: "muse", lib: libraryId }}
       className="inline-flex h-8 items-center gap-2 rounded-md bg-surface-3 px-3 text-sm font-medium text-text hover:bg-border"
-      title="Describe what you want to watch"
+      title={t("Describe what you want to watch")}
     >
       <Sparkles className="size-4 text-accent" aria-hidden /> Muse
     </Link>

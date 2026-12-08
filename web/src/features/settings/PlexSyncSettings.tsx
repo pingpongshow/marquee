@@ -6,6 +6,7 @@ import { usersQuery } from "@/api/queries";
 import type { components } from "@/api/schema.gen";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Toggle } from "@/components/ui";
+import { locale, t, tk, tn, tr } from "@/i18n";
 import { SecretField } from "./ServerSections";
 
 type S = components["schemas"];
@@ -18,40 +19,38 @@ export const syncQuery = {
   queryFn: () => unwrap(api.GET("/plex-sync")),
 };
 
-const intervals: [number, string][] = [
-  [5, "5 minutes"],
-  [15, "15 minutes"],
-  [30, "30 minutes"],
-  [60, "1 hour"],
-  [120, "2 hours"],
-  [360, "6 hours"],
-  [720, "12 hours"],
-  [1440, "24 hours"],
-];
+const intervals = [5, 15, 30, 60, 120, 360, 720, 1440];
+
+const intervalLabel = (m: number) => (m < 60 || m % 60 ? tn("{count} minute", "{count} minutes", m) : tn("{count} hour", "{count} hours", m / 60));
 
 const kindLabel: Record<S["PlexSyncChange"]["kind"], string> = {
-  watched: "Watched",
-  unwatched: "Unwatched",
-  plays: "Plays",
-  lastPlayed: "Last played",
-  position: "Resume position",
-  rating: "Rating",
-  history: "Play",
+  watched: tk("Watched"),
+  unwatched: tk("Unwatched"),
+  plays: tk("Plays"),
+  lastPlayed: tk("Last played"),
+  position: tk("Resume position"),
+  rating: tk("Rating"),
+  history: tk("Play"),
 };
 
 const accountKind: Record<S["PlexSyncUser"]["kind"], string> = {
-  owner: "Plex owner",
+  owner: tk("Plex owner"),
   home: "Plex Home",
-  managed: "Managed",
-  shared: "Shared",
+  managed: tk("Managed"),
+  shared: tk("Shared"),
   unknown: "",
 };
 
 export function summary(r: Report) {
-  if (r.waiting) return "Plex wasn't reachable; the sync waits for the next run.";
-  const parts = [`${r.dryRun ? "Would push" : "Pushed"} ${r.toPlex} to Plex`, `pulled ${r.toMarquee + r.historyPulled}`, `${r.conflicts} conflicts`, `${r.skipped} skipped`];
-  if (r.failed) parts.push(`${r.failed} failed`);
-  return parts.join(", ");
+  if (r.waiting) return t("Plex wasn't reachable; the sync waits for the next run.");
+  const vars = { pushed: r.toPlex, pulled: r.toMarquee + r.historyPulled, conflicts: r.conflicts, skipped: r.skipped, failed: r.failed };
+  if (r.dryRun)
+    return r.failed
+      ? t("Would push {pushed} to Plex, pulled {pulled}, {conflicts} conflicts, {skipped} skipped, {failed} failed", vars)
+      : t("Would push {pushed} to Plex, pulled {pulled}, {conflicts} conflicts, {skipped} skipped", vars);
+  return r.failed
+    ? t("Pushed {pushed} to Plex, pulled {pulled}, {conflicts} conflicts, {skipped} skipped, {failed} failed", vars)
+    : t("Pushed {pushed} to Plex, pulled {pulled}, {conflicts} conflicts, {skipped} skipped", vars);
 }
 
 function ReportView({ r }: { r: Report }) {
@@ -60,15 +59,15 @@ function ReportView({ r }: { r: Report }) {
       <p className={r.waiting ? "text-danger" : undefined}>{summary(r)}</p>
       {!r.waiting && (
         <p className="text-xs text-muted">
-          {r.usersSynced} {r.usersSynced === 1 ? "person" : "people"} · {r.unchanged.toLocaleString()} already in step
-          {r.historyPulled ? ` · ${r.historyPulled.toLocaleString()} plays from Plex's history` : ""}
-          {r.notInMarquee ? ` · ${r.notInMarquee.toLocaleString()} Plex items not in Marquee` : ""}
+          {tn("{count} person", "{count} people", r.usersSynced)} · {tn("{count} already in step", "{count} already in step", r.unchanged)}
+          {r.historyPulled ? ` · ${tn("{count} play from Plex's history", "{count} plays from Plex's history", r.historyPulled)}` : ""}
+          {r.notInMarquee ? ` · ${tn("{count} Plex item not in Marquee", "{count} Plex items not in Marquee", r.notInMarquee)}` : ""}
         </p>
       )}
       {r.changes.length > 0 && (
         <details className="rounded-md bg-surface-2 px-3 py-2" open={r.dryRun}>
           <summary className="cursor-pointer">
-            {r.dryRun ? "What would change" : "What changed"} ({r.changes.length}
+            {r.dryRun ? t("What would change") : t("What changed")} ({r.changes.length}
             {r.changesTruncated ? "+" : ""})
           </summary>
           <ul className="mt-2 max-h-80 space-y-1 overflow-y-auto text-xs">
@@ -77,23 +76,23 @@ function ReportView({ r }: { r: Report }) {
                 <span className={c.direction === "toPlex" ? "w-24 shrink-0 text-accent" : "w-24 shrink-0 text-success"}>{c.direction === "toPlex" ? "→ Plex" : "→ Marquee"}</span>
                 <span className="font-medium">{c.title}</span>
                 <span className="text-muted">
-                  {kindLabel[c.kind]}
+                  {t(kindLabel[c.kind])}
                   {c.from || c.to ? ": " : ""}
                   {c.from}
                   {c.from && c.to ? " → " : ""}
-                  {c.kind === "history" || c.kind === "lastPlayed" ? (c.to ? new Date(c.to).toLocaleString() : "") : c.to}
+                  {c.kind === "history" || c.kind === "lastPlayed" ? (c.to ? new Date(c.to).toLocaleString(locale()) : "") : c.to}
                 </span>
                 <span className="text-faint">{c.user}</span>
-                {c.conflict && <Badge tone="danger">changed on both</Badge>}
+                {c.conflict && <Badge tone="danger">{t("changed on both")}</Badge>}
               </li>
             ))}
           </ul>
-          {r.changesTruncated && <p className="mt-1 text-xs text-faint">Only the first changes are listed.</p>}
+          {r.changesTruncated && <p className="mt-1 text-xs text-faint">{t("Only the first changes are listed.")}</p>}
         </details>
       )}
       {r.errors.length > 0 && (
         <details className="rounded-md bg-surface-2 px-3 py-2">
-          <summary className="cursor-pointer text-danger">Problems ({r.errors.length})</summary>
+          <summary className="cursor-pointer text-danger">{t("Problems ({count})", { count: r.errors.length })}</summary>
           <ul className="mt-2 max-h-60 space-y-0.5 overflow-y-auto font-mono text-xs text-muted">
             {r.errors.map((e, i) => (
               <li key={i}>{e}</li>
@@ -102,7 +101,7 @@ function ReportView({ r }: { r: Report }) {
         </details>
       )}
       <p className="text-xs text-faint">
-        {r.dryRun ? "Checked" : "Finished"} {new Date(r.finishedAt).toLocaleString()}
+        {r.dryRun ? t("Checked {date}", { date: new Date(r.finishedAt).toLocaleString(locale()) }) : t("Finished {date}", { date: new Date(r.finishedAt).toLocaleString(locale()) })}
       </p>
     </div>
   );
@@ -142,7 +141,7 @@ function SignInWithPlex({ onDone }: { onDone: () => void }) {
           if (r.signedIn) {
             window.clearInterval(timer.current);
             setCode(null);
-            toast("Signed in with Plex");
+            toast(t("Signed in with Plex"));
             onDone();
           }
         } catch {
@@ -162,11 +161,11 @@ function SignInWithPlex({ onDone }: { onDone: () => void }) {
         }}
         loading={start.isPending}
       >
-        <LogIn className="size-4" /> Sign in with Plex
+        <LogIn className="size-4" /> {t("Sign in with Plex")}
       </Button>
       {code && (
         <span className="text-xs text-muted">
-          Waiting for you to approve in the Plex tab… (or enter <code className="text-text">{code}</code> at plex.tv/link)
+          {tr("Waiting for you to approve in the Plex tab… (or enter <code>{code}</code> at plex.tv/link)", { code: (x) => <code className="text-text">{x}</code> })}
         </span>
       )}
       {start.isError && <span className="text-xs text-danger">{start.error.message}</span>}
@@ -189,23 +188,24 @@ function ConnectionAndOptions({ st }: { st: Status }) {
     },
   });
   const mappings = v.pathMappings ?? [];
-  const intervalOptions = intervals.some(([m]) => m === v.intervalMinutes) ? intervals : [...intervals, [v.intervalMinutes, `${v.intervalMinutes} minutes`] as [number, string]];
+  const intervalOptions: [number, string][] = intervals.map((m) => [m, intervalLabel(m)]);
+  if (!intervals.includes(v.intervalMinutes)) intervalOptions.push([v.intervalMinutes, tn("{count} minute", "{count} minutes", v.intervalMinutes)]);
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Plex server address" help="As Marquee reaches it, with the port.">
+        <Field label={t("Plex server address")} help={t("As Marquee reaches it, with the port.")}>
           {(id) => <Input id={id} placeholder="http://192.168.1.10:32400" value={v.url} onChange={(e) => set({ url: e.target.value })} />}
         </Field>
         <SecretField
-          label="Plex token"
-          help="The Plex server owner's token. Stored on the server, never shown again."
-          placeholder="Paste a Plex token"
+          label={t("Plex token")}
+          help={t("The Plex server owner's token. Stored on the server, never shown again.")}
+          placeholder={t("Paste a Plex token")}
           isSet={c.tokenSet}
           value={draft.token}
-          onChange={(t) => {
+          onChange={(token) => {
             // Emptied again: nothing to save for it (not a change to "no token").
-            if (t !== undefined) return set({ token: t });
+            if (token !== undefined) return set({ token });
             const rest = { ...draft };
             delete rest.token;
             setDraft(rest);
@@ -215,20 +215,20 @@ function ConnectionAndOptions({ st }: { st: Status }) {
       <SignInWithPlex onDone={() => qc.invalidateQueries({ queryKey: syncQuery.queryKey })} />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Toggle label="Watched status and plays" help="Watched or unwatched, play counts and when last played." checked={v.watchState} onChange={(x) => set({ watchState: x })} />
-        <Toggle label="Ratings" checked={v.ratings} onChange={(x) => set({ ratings: x })} />
-        <Toggle label="Resume positions" help="Movies and episodes." checked={v.resumePositions} onChange={(x) => set({ resumePositions: x })} />
+        <Toggle label={t("Watched status and plays")} help={t("Watched or unwatched, play counts and when last played.")} checked={v.watchState} onChange={(x) => set({ watchState: x })} />
+        <Toggle label={t("Ratings")} checked={v.ratings} onChange={(x) => set({ ratings: x })} />
+        <Toggle label={t("Resume positions")} help={t("Movies and episodes.")} checked={v.resumePositions} onChange={(x) => set({ resumePositions: x })} />
         <Toggle
-          label="Play history"
-          help="Plays in Plex appear in Marquee's history. Plays in Marquee reach Plex when the sync runs, so Plex shows the sync time, not when you played them."
+          label={t("Play history")}
+          help={t("Plays in Plex appear in Marquee's history. Plays in Marquee reach Plex when the sync runs, so Plex shows the sync time, not when you played them.")}
           checked={v.playHistory}
           onChange={(x) => set({ playHistory: x })}
         />
       </div>
 
       <div className="flex flex-wrap items-end gap-4">
-        <Toggle label="Automatic sync" help="Off until you turn it on. Sync now works either way." checked={v.enabled} onChange={(x) => set({ enabled: x })} />
-        <Field label="Every">
+        <Toggle label={t("Automatic sync")} help={t("Off until you turn it on. Sync now works either way.")} checked={v.enabled} onChange={(x) => set({ enabled: x })} />
+        <Field label={t("Every")}>
           {(id) => (
             <Select id={id} className="w-36" value={v.intervalMinutes} disabled={!v.enabled} onChange={(e) => set({ intervalMinutes: Number(e.target.value) })}>
               {intervalOptions.map(([m, label]) => (
@@ -242,21 +242,21 @@ function ConnectionAndOptions({ st }: { st: Status }) {
       </div>
 
       <details className="rounded-md bg-surface-2 px-3 py-2">
-        <summary className="cursor-pointer text-sm">Folders ({mappings.length ? `${mappings.length} mapped` : "suggested automatically"})</summary>
-        <p className="mt-2 text-xs text-muted">Items pair up through their files: each Plex folder and the Marquee folder with the same files. The Plex import saves its folders here.</p>
+        <summary className="cursor-pointer text-sm">{mappings.length ? t("Folders ({count} mapped)", { count: mappings.length }) : t("Folders (suggested automatically)")}</summary>
+        <p className="mt-2 text-xs text-muted">{t("Items pair up through their files: each Plex folder and the Marquee folder with the same files. The Plex import saves its folders here.")}</p>
         <div className="mt-2 space-y-2">
           {mappings.map((m, i) => (
             <div key={i} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-              <Input aria-label="Plex folder" value={m.plexPath} onChange={(e) => set({ pathMappings: mappings.map((x, j) => (j === i ? { ...x, plexPath: e.target.value } : x)) })} />
+              <Input aria-label={t("Plex folder")} value={m.plexPath} onChange={(e) => set({ pathMappings: mappings.map((x, j) => (j === i ? { ...x, plexPath: e.target.value } : x)) })} />
               <ArrowRight className="size-4 text-faint" aria-hidden />
-              <Input aria-label="Marquee folder" value={m.marqueePath} onChange={(e) => set({ pathMappings: mappings.map((x, j) => (j === i ? { ...x, marqueePath: e.target.value } : x)) })} />
+              <Input aria-label={t("Marquee folder")} value={m.marqueePath} onChange={(e) => set({ pathMappings: mappings.map((x, j) => (j === i ? { ...x, marqueePath: e.target.value } : x)) })} />
               <Button size="sm" variant="ghost" onClick={() => set({ pathMappings: mappings.filter((_, j) => j !== i) })}>
-                Remove
+                {t("Remove")}
               </Button>
             </div>
           ))}
           <Button size="sm" variant="ghost" onClick={() => set({ pathMappings: [...mappings, { plexPath: "", marqueePath: "" }] })}>
-            Add folder
+            {t("Add folder")}
           </Button>
         </div>
       </details>
@@ -265,10 +265,10 @@ function ConnectionAndOptions({ st }: { st: Status }) {
       {dirty && (
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setDraft({})}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending}>
-            Save
+            {t("Save")}
           </Button>
         </div>
       )}
@@ -284,7 +284,7 @@ function People({ st }: { st: Status }) {
       unwrap(api.PUT("/plex-sync/users/{plexAccountId}", { params: { path: { plexAccountId } }, body: userId ? { userId } : {} })),
     onSuccess: (next) => qc.setQueryData(syncQuery.queryKey, next),
   });
-  if (!st.users.length) return <p className="text-sm text-muted">Plex accounts appear here after the Plex import, a preview or a sync.</p>;
+  if (!st.users.length) return <p className="text-sm text-muted">{t("Plex accounts appear here after the Plex import, a preview or a sync.")}</p>;
   return (
     <>
       {link.isError && <Alert tone="error">{link.error.message}</Alert>}
@@ -293,17 +293,17 @@ function People({ st }: { st: Status }) {
           <li key={u.plexAccountId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
             <div className="min-w-40 flex-1">
               <div className="text-sm font-medium">
-                {u.name || `Plex account ${u.plexAccountId}`} {accountKind[u.kind] && <span className="text-xs text-muted">({accountKind[u.kind]})</span>}
+                {u.name || t("Plex account {id}", { id: String(u.plexAccountId) })} {accountKind[u.kind] && <span className="text-xs text-muted">({t(accountKind[u.kind])})</span>}
               </div>
               {u.reason && <div className="text-xs text-muted">{u.reason}</div>}
             </div>
             <Select
-              aria-label={`Marquee user for ${u.name}`}
+              aria-label={t("Marquee user for {name}", { name: u.name })}
               className="h-8 w-44"
               value={u.userId ?? ""}
               onChange={(e) => link.mutate({ plexAccountId: u.plexAccountId, userId: Number(e.target.value) || undefined })}
             >
-              <option value="">Don't sync</option>
+              <option value="">{t("Don't sync")}</option>
               {users.data?.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.displayName}
@@ -337,42 +337,43 @@ export function PlexSyncSettings() {
   });
 
   if (status.isPending) return <Spinner />;
-  if (status.isError || !status.data) return <Alert tone="error">{status.error?.message ?? "Couldn't load Plex sync"}</Alert>;
+  if (status.isError || !status.data) return <Alert tone="error">{status.error?.message ?? t("Couldn't load Plex sync")}</Alert>;
   const st = status.data;
   const configured = !!st.settings.url && st.settings.tokenSet;
   const busy = st.running || run.isPending || check.isPending;
 
   return (
     <Card
-      title="Two-way sync"
-      description="Keeps watched status, plays, resume positions and ratings the same in Marquee and Plex. When something changed on one side, it's copied to the other; when it changed on both, the newer change wins. Plex is changed only through its own API: its database, libraries and files are never touched, and nothing in Plex is deleted."
+      title={t("Two-way sync")}
+      description={t("Keeps watched status, plays, resume positions and ratings the same in Marquee and Plex. When something changed on one side, it's copied to the other; when it changed on both, the newer change wins. Plex is changed only through its own API: its database, libraries and files are never touched, and nothing in Plex is deleted.")}
       actions={
         configured ? (
           st.reachable === false ? (
-            <Badge tone="danger">Plex isn't reachable</Badge>
+            <Badge tone="danger">{t("Plex isn't reachable")}</Badge>
           ) : st.reachable ? (
-            <Badge tone="accent">Connected</Badge>
+            <Badge tone="accent">{t("Connected")}</Badge>
           ) : undefined
         ) : undefined
       }
     >
       <div className="space-y-8">
         {configured && st.reachable === false && (
-          <Alert tone="error">Marquee can't reach Plex at {st.settings.url}. Is it running? The sync waits and carries on when Plex is back; nothing is lost.</Alert>
+          <Alert tone="error">{t("Marquee can't reach Plex at {url}. Is it running? The sync waits and carries on when Plex is back; nothing is lost.", { url: st.settings.url })}</Alert>
         )}
-        {st.lastError && <Alert tone="error">The last sync failed: {st.lastError}</Alert>}
+        {st.lastError && <Alert tone="error">{t("The last sync failed: {error}", { error: st.lastError })}</Alert>}
 
         <section>
-          <h3 className="mb-3 text-sm font-semibold">Connection and what to sync</h3>
+          <h3 className="mb-3 text-sm font-semibold">{t("Connection and what to sync")}</h3>
           {/* Not keyed on the settings: the draft holds only edits, so a sign-in elsewhere keeps them. */}
           <ConnectionAndOptions st={st} />
         </section>
 
         <section>
-          <h3 className="mb-2 text-sm font-semibold">People</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("People")}</h3>
           <p className="mb-3 text-xs text-muted">
-            Each Plex account syncs with the Marquee user you choose. Plex Home users sync through the owner's sign-in; friends you share the server with can only sync if Plex lets the owner act for
-            them.
+            {t(
+              "Each Plex account syncs with the Marquee user you choose. Plex Home users sync through the owner's sign-in; friends you share the server with can only sync if Plex lets the owner act for them.",
+            )}
           </p>
           <People st={st} />
         </section>
@@ -380,32 +381,32 @@ export function PlexSyncSettings() {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant={st.lastRun ? "ghost" : "primary"} onClick={() => check.mutate()} loading={check.isPending} disabled={!configured || busy}>
-              <Eye className="size-4" /> Preview
+              <Eye className="size-4" /> {t("Preview")}
             </Button>
             <Button variant={st.lastRun ? "primary" : "ghost"} onClick={() => run.mutate()} loading={run.isPending} disabled={!configured || busy}>
-              <ArrowLeftRight className="size-4" /> Sync now
+              <ArrowLeftRight className="size-4" /> {t("Sync now")}
             </Button>
-            {st.nextRunAt && !st.running && <span className="text-xs text-muted">Next automatic sync {new Date(st.nextRunAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
+            {st.nextRunAt && !st.running && <span className="text-xs text-muted">{t("Next automatic sync {time}", { time: new Date(st.nextRunAt).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) })}</span>}
           </div>
-          {!configured && <p className="text-xs text-muted">Set the Plex server address and token (or sign in with Plex) first.</p>}
-          {!st.lastRun && configured && !preview && <p className="text-xs text-muted">Try Preview first: it lists what would change each way without changing anything.</p>}
+          {!configured && <p className="text-xs text-muted">{t("Set the Plex server address and token (or sign in with Plex) first.")}</p>}
+          {!st.lastRun && configured && !preview && <p className="text-xs text-muted">{t("Try Preview first: it lists what would change each way without changing anything.")}</p>}
           {run.isError && <Alert tone="error">{run.error.message}</Alert>}
           {check.isError && <Alert tone="error">{check.error.message}</Alert>}
-          {check.isPending && <Spinner label="Comparing Marquee and Plex" />}
+          {check.isPending && <Spinner label={t("Comparing Marquee and Plex")} />}
           {st.running && (
             <div className="flex items-center gap-2 text-sm">
-              <RefreshCw className="size-4 animate-spin text-accent" /> {st.progress?.step ?? "Syncing"}…{st.progress?.done ? ` (${st.progress.done.toLocaleString()} items)` : ""}
+              <RefreshCw className="size-4 animate-spin text-accent" /> {st.progress?.step ?? t("Syncing")}…{st.progress?.done ? ` (${tn("{count} item", "{count} items", st.progress.done)})` : ""}
             </div>
           )}
           {preview && !check.isPending && (
             <div className="rounded-md border border-border p-3">
-              <h4 className="mb-2 text-sm font-semibold">Preview</h4>
+              <h4 className="mb-2 text-sm font-semibold">{t("Preview")}</h4>
               <ReportView r={preview} />
             </div>
           )}
           {st.lastRun && !st.running && (
             <div className="rounded-md border border-border p-3">
-              <h4 className="mb-2 text-sm font-semibold">Last sync</h4>
+              <h4 className="mb-2 text-sm font-semibold">{t("Last sync")}</h4>
               <ReportView r={st.lastRun} />
             </div>
           )}

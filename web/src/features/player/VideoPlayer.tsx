@@ -32,6 +32,7 @@ import type {
   Trickplay,
 } from "@/api/types";
 import { Spinner } from "@/components/ui";
+import { locale, t, tk } from "@/i18n";
 import { trackLanguage, versionLabel } from "../browse/format";
 import { isFullscreen, onFullscreenChange, toggleFullscreen } from "@/lib/fullscreen";
 import { ignoreShortcut } from "@/lib/keys";
@@ -47,7 +48,7 @@ import { finishedWatching, wantsRatingPrompt } from "./ratingRules";
 type PlaybackSession = components["schemas"]["PlaybackSession"];
 
 export const qualityOptions = [
-  { kbps: 0, label: "Original" },
+  { kbps: 0, label: tk("Original") },
   { kbps: 20000, label: "1080p · 20 Mbps" },
   { kbps: 12000, label: "1080p · 12 Mbps" },
   { kbps: 8000, label: "1080p · 8 Mbps" },
@@ -111,9 +112,9 @@ function trackLabel(s: MediaStream) {
     trackLanguage(s),
     s.title,
     s.codec.toUpperCase(),
-    s.channels ? `${s.channels > 2 ? `${s.channels - 1}.1` : "Stereo"}` : "",
-    s.forced ? "Forced" : "",
-    s.hearingImpaired ? "SDH" : "",
+    s.channels ? `${s.channels > 2 ? `${s.channels - 1}.1` : t("Stereo")}` : "",
+    s.forced ? t("Forced") : "",
+    s.hearingImpaired ? t("SDH") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -130,6 +131,22 @@ type Selection = {
   audioOffset?: number;
   /** Night mode (dialogue boost); unset lets the server use this person's default. */
   nightMode?: boolean;
+};
+
+/** 4000 kbps → "4.0" (Mbps, one decimal, in the app's locale). */
+const mbps = (kbps: number) =>
+  new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(kbps / 1000);
+
+/** What the last person in a watch-together group did, by the server's action name. */
+const togetherActions: Record<string, string> = {
+  start: tk("{name}: start"),
+  joined: tk("{name}: joined"),
+  left: tk("{name}: left"),
+  play: tk("{name}: play"),
+  pause: tk("{name}: pause"),
+  seek: tk("{name}: seek"),
+  buffering: tk("{name}: buffering"),
+  ready: tk("{name}: ready"),
 };
 
 /** Playback speeds (PLAY-19). Each new video starts at 1×. */
@@ -453,7 +470,7 @@ export function VideoPlayer({
       } else if (unplayableRef.current) {
         unplayableRef.current();
       } else {
-        setError(`This video can't be played in this browser (${message}).`);
+        setError(t("This video can't be played in this browser ({message}).", { message }));
       }
     },
     [fallback, restartAt],
@@ -826,7 +843,7 @@ export function VideoPlayer({
 
       {(buffering || !sess) && !error && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Spinner label={sess ? "Buffering" : "Starting"} />
+          <Spinner label={sess ? t("Buffering") : t("Starting")} />
         </div>
       )}
       {error && (
@@ -836,7 +853,7 @@ export function VideoPlayer({
             className="rounded-md bg-accent px-4 py-2 font-medium text-on-accent"
             onClick={() => (preroll ? preroll.onDone() : restart({}))}
           >
-            {preroll ? "Skip" : "Try again"}
+            {preroll ? t("Skip") : t("Try again")}
           </button>
         </div>
       )}
@@ -856,7 +873,7 @@ export function VideoPlayer({
             })
           }
           className="rounded-full p-2 text-white hover:bg-white/10"
-          aria-label="Back"
+          aria-label={t("Back")}
         >
           <ArrowLeft className="size-6" />
         </button>
@@ -866,7 +883,7 @@ export function VideoPlayer({
           </div>
           {d?.type === "episode" && (
             <div className="truncate text-sm text-white/70">
-              {d.parentTitle} · Episode {d.index} · {d.title}
+              {t("{season} · Episode {episode} · {title}", { season: d.parentTitle ?? "", episode: d.index ?? "", title: d.title })}
             </div>
           )}
         </div>
@@ -882,13 +899,13 @@ export function VideoPlayer({
             onClick={preroll.onDone}
             className="rounded-md border border-white/40 bg-black/60 px-4 py-2 font-semibold text-white backdrop-blur hover:bg-white hover:text-black"
           >
-            Skip
+            {t("Skip")}
           </button>
           <button
             onClick={preroll.onSkipAll}
             className="rounded-md border border-white/40 bg-black/60 px-4 py-2 font-semibold text-white backdrop-blur hover:bg-white hover:text-black"
           >
-            Skip all
+            {t("Skip all")}
           </button>
         </div>
       )}
@@ -902,7 +919,7 @@ export function VideoPlayer({
           }
           className="absolute right-8 bottom-28 z-10 rounded-md border border-white/40 bg-black/60 px-5 py-2.5 font-semibold text-white backdrop-blur hover:bg-white hover:text-black"
         >
-          Skip {marker.kind === "intro" ? "Intro" : "Credits"}
+          {marker.kind === "intro" ? t("Skip Intro") : t("Skip Credits")}
         </button>
       )}
 
@@ -961,7 +978,7 @@ export function VideoPlayer({
           <button
             onClick={toggle}
             className="rounded-full p-2 hover:bg-white/10"
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing ? t("Pause") : t("Play")}
           >
             {playing ? (
               <Pause className="size-7 fill-current" />
@@ -972,14 +989,14 @@ export function VideoPlayer({
           <button
             onClick={() => seekBy(-10)}
             className="rounded-full p-2 hover:bg-white/10"
-            aria-label="Back 10 seconds"
+            aria-label={t("Back 10 seconds")}
           >
             <RotateCcw className="size-5" />
           </button>
           <button
             onClick={() => seekBy(30)}
             className="rounded-full p-2 hover:bg-white/10"
-            aria-label="Forward 30 seconds"
+            aria-label={t("Forward 30 seconds")}
           >
             <RotateCw className="size-5" />
           </button>
@@ -987,7 +1004,7 @@ export function VideoPlayer({
             <button
               onClick={playNext}
               className="rounded-full p-2 hover:bg-white/10"
-              aria-label="Next episode"
+              aria-label={t("Next episode")}
             >
               <SkipForward className="size-5" />
             </button>
@@ -1002,7 +1019,7 @@ export function VideoPlayer({
                 videoRef.current && (videoRef.current.muted = !muted)
               }
               className="hidden rounded-full p-2 hover:bg-white/10 sm:block"
-              aria-label={muted ? "Unmute" : "Mute"}
+              aria-label={muted ? t("Unmute") : t("Mute")}
             >
               {muted || volume === 0 ? (
                 <VolumeX className="size-5" />
@@ -1016,7 +1033,7 @@ export function VideoPlayer({
               max={1}
               step={0.05}
               value={muted ? 0 : volume}
-              aria-label="Volume"
+              aria-label={t("Volume")}
               className="hidden w-24 accent-[var(--color-accent)] sm:block"
               onChange={(e) => {
                 const el = videoRef.current;
@@ -1029,14 +1046,14 @@ export function VideoPlayer({
             <button
               onClick={() => setMenu(menu === "subs" ? null : "subs")}
               className="rounded-full p-2 hover:bg-white/10"
-              aria-label="Audio and subtitles"
+              aria-label={t("Audio and subtitles")}
             >
               <Captions className="size-5" />
             </button>
             <button
               onClick={() => setMenu(menu === "settings" ? null : "settings")}
               className="rounded-full p-2 hover:bg-white/10"
-              aria-label="Settings"
+              aria-label={t("Settings")}
             >
               <Settings2 className="size-5" />
             </button>
@@ -1052,7 +1069,7 @@ export function VideoPlayer({
                 together.group && "text-accent",
               )}
               aria-label={
-                together.group ? "Watching together" : "Watch together"
+                together.group ? t("Watching together") : t("Watch together")
               }
             >
               <UsersRound className="size-5" />
@@ -1067,14 +1084,14 @@ export function VideoPlayer({
             <button
               onClick={() => setMenu(menu === "info" ? null : "info")}
               className="rounded-full p-2 hover:bg-white/10"
-              aria-label="Playback info"
+              aria-label={t("Playback info")}
             >
               <Info className="size-5" />
             </button>
             <button
               onClick={goFullscreen}
               className="rounded-full p-2 hover:bg-white/10"
-              aria-label="Full screen"
+              aria-label={t("Full screen")}
             >
               {fullscreen ? (
                 <Minimize className="size-5" />
@@ -1090,12 +1107,11 @@ export function VideoPlayer({
         <div className="absolute right-3 bottom-32 max-h-[60vh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto sm:right-6 sm:bottom-24 rounded-lg border border-white/15 bg-black/85 p-2 text-sm text-white shadow-2xl backdrop-blur">
           {menu === "together" && (
             <div className="space-y-2 p-2">
-              <MenuHeading>Watching together</MenuHeading>
+              <MenuHeading>{t("Watching together")}</MenuHeading>
               {together.group ? (
                 <>
                   <p className="text-white/70">
-                    Play, pause and seeking are shared. Others join from Home,
-                    where they'll see you're watching.
+                    {t("Play, pause and seeking are shared. Others join from Home, where they'll see you're watching.")}
                   </p>
                   <ul className="space-y-1">
                     {together.group.members.map((m) => (
@@ -1104,7 +1120,7 @@ export function VideoPlayer({
                         {m.name}
                         {m.buffering && (
                           <span className="text-xs text-white/50">
-                            loading…
+                            {t("loading…")}
                           </span>
                         )}
                       </li>
@@ -1112,7 +1128,9 @@ export function VideoPlayer({
                   </ul>
                   {together.group.lastBy && together.group.lastAction && (
                     <p className="text-xs text-white/50">
-                      {together.group.lastBy}: {together.group.lastAction}
+                      {togetherActions[together.group.lastAction]
+                        ? t(togetherActions[together.group.lastAction]!, { name: together.group.lastBy })
+                        : t("{name}: {action}", { name: together.group.lastBy, action: together.group.lastAction })}
                     </p>
                   )}
                   <button
@@ -1122,17 +1140,17 @@ export function VideoPlayer({
                       setMenu(null);
                     }}
                   >
-                    Leave the group
+                    {t("Leave the group")}
                   </button>
                 </>
               ) : (
-                <p className="text-white/70">{together.error ?? "Starting…"}</p>
+                <p className="text-white/70">{together.error ?? t("Starting…")}</p>
               )}
             </div>
           )}
           {menu === "subs" && (
             <>
-              <MenuHeading>Audio</MenuHeading>
+              <MenuHeading>{t("Audio")}</MenuHeading>
               {audioTracks.map((s) => (
                 <MenuItem
                   key={s.id}
@@ -1144,25 +1162,25 @@ export function VideoPlayer({
               ))}
               {!syncing && sess && !!file?.videoCodec && (
                 <OffsetStepper
-                  label="Audio timing"
+                  label={t("Audio timing")}
                   value={audioOffset}
                   onChange={changeAudioOffset}
                 />
               )}
               {sess && !!file?.videoCodec && (
                 <MenuSwitch
-                  label="Night mode"
-                  help="Quieter loud scenes, clearer dialogue"
+                  label={t("Night mode")}
+                  help={t("Quieter loud scenes, clearer dialogue")}
                   checked={!!sess.nightMode}
                   onChange={(on) => restart({ nightMode: on }, true)}
                 />
               )}
-              <MenuHeading>Subtitles</MenuHeading>
+              <MenuHeading>{t("Subtitles")}</MenuHeading>
               <MenuItem
                 active={!sess?.subtitleStreamId}
                 onClick={() => restart({ subtitle: -1 })}
               >
-                Off
+                {t("Off")}
               </MenuItem>
               {subTracks.map((s) => (
                 <MenuItem
@@ -1171,7 +1189,7 @@ export function VideoPlayer({
                   onClick={() => restart({ subtitle: s.id })}
                 >
                   {trackLabel(s)}
-                  {s.external ? " · External" : ""}
+                  {s.external ? ` · ${t("External")}` : ""}
                 </MenuItem>
               ))}
               {(item.data?.type === "movie" ||
@@ -1182,12 +1200,12 @@ export function VideoPlayer({
                     setFinding(true);
                   }}
                 >
-                  Find subtitles…
+                  {t("Find subtitles…")}
                 </MenuItem>
               )}
               {!syncing && !!sess?.subtitleStreamId && (
                 <OffsetStepper
-                  label="Subtitle timing"
+                  label={t("Subtitle timing")}
                   value={subOffset}
                   onChange={changeSubOffset}
                 />
@@ -1198,11 +1216,11 @@ export function VideoPlayer({
             <>
               {!syncing && (
                 <>
-                  <MenuHeading>Speed</MenuHeading>
+                  <MenuHeading>{t("Speed")}</MenuHeading>
                   <div
                     className="flex flex-wrap gap-1 px-2 pb-1"
                     role="group"
-                    aria-label="Playback speed"
+                    aria-label={t("Playback speed")}
                   >
                     {speeds.map((r) => (
                       <button
@@ -1222,7 +1240,7 @@ export function VideoPlayer({
               )}
               {(item.data?.versions.length ?? 0) > 1 && (
                 <>
-                  <MenuHeading>Version</MenuHeading>
+                  <MenuHeading>{t("Version")}</MenuHeading>
                   {item.data!.versions.map((v) => {
                     const id = v.files[0]?.id;
                     return (
@@ -1245,7 +1263,7 @@ export function VideoPlayer({
                 </>
               )}
               <MenuHeading>
-                Quality {remote ? "(away from home)" : "(home network)"}
+                {remote ? t("Quality (away from home)") : t("Quality (home network)")}
               </MenuHeading>
               {remote && (
                 <MenuItem
@@ -1255,7 +1273,7 @@ export function VideoPlayer({
                     restart({ quality: 0 })
                   )}
                 >
-                  Automatic
+                  {t("Automatic")}
                 </MenuItem>
               )}
               {qualityOptions
@@ -1269,7 +1287,7 @@ export function VideoPlayer({
                       restart({ quality: q.kbps })
                     )}
                   >
-                    {q.label}
+                    {t(q.label)}
                   </MenuItem>
                 ))}
             </>
@@ -1286,23 +1304,22 @@ export function VideoPlayer({
               )}
               <div className="text-white/70">
                 {sess.networkClass === "remote"
-                  ? "Away from home"
-                  : "Home network"}
+                  ? t("Away from home")
+                  : t("Home network")}
                 {sess.limitKbps
-                  ? ` · limited to ${(sess.limitKbps / 1000).toFixed(1)} Mbps by ${sess.limitReason}`
+                  ? ` · ${t("limited to {mbps} Mbps by {reason}", { mbps: mbps(sess.limitKbps), reason: sess.limitReason ?? "" })}`
                   : ""}
               </div>
               {sess.nightMode && (
                 <div className="text-white/70">
-                  Night mode: dialogue lifted, loud scenes quieter
+                  {t("Night mode: dialogue lifted, loud scenes quieter")}
                 </div>
               )}
               {file && (
                 <div className="text-white/50">
-                  Source: {file.container?.toUpperCase()} ·{" "}
-                  {file.videoCodec?.toUpperCase()} {file.height}p ·{" "}
-                  {file.audioCodec?.toUpperCase()} ·{" "}
-                  {((file.bitrateKbps ?? 0) / 1000).toFixed(1)} Mbps
+                  {t("Source: {details}", {
+                    details: `${file.container?.toUpperCase() ?? ""} · ${file.videoCodec?.toUpperCase() ?? ""} ${file.height ?? ""}p · ${file.audioCodec?.toUpperCase() ?? ""} · ${mbps(file.bitrateKbps ?? 0)} Mbps`,
+                  })}
                 </div>
               )}
             </div>
@@ -1341,7 +1358,7 @@ function OffsetStepper({
       <div className="flex items-center gap-1">
         <button
           className={btn}
-          aria-label={`${label}: earlier`}
+          aria-label={t("{label}: earlier", { label })}
           disabled={value <= -MAX_OFFSET}
           onClick={() => onChange(clampOffset(value - 100))}
         >
@@ -1356,7 +1373,7 @@ function OffsetStepper({
         </span>
         <button
           className={btn}
-          aria-label={`${label}: later`}
+          aria-label={t("{label}: later", { label })}
           disabled={value >= MAX_OFFSET}
           onClick={() => onChange(clampOffset(value + 100))}
         >
@@ -1367,7 +1384,7 @@ function OffsetStepper({
           disabled={value === 0}
           onClick={() => onChange(0)}
         >
-          Reset
+          {t("Reset")}
         </button>
       </div>
     </div>
@@ -1472,7 +1489,7 @@ function SeekBar({
       onMouseLeave={() => setHover(null)}
       onClick={(e) => onSeek(posFor(e.clientX))}
       role="slider"
-      aria-label="Seek"
+      aria-label={t("Seek")}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(time)}

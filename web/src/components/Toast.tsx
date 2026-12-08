@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { t } from "@/i18n";
 
 type ToastLink =
   | { label: string; to: "/playlist/$playlistId"; params: { playlistId: string } }
@@ -39,6 +40,7 @@ function subscribe(fn: () => void) {
 export function Toaster() {
   const list = useSyncExternalStore(subscribe, () => toasts);
   if (!list.length) return null;
+  const dismissLabel = t("Dismiss");
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4" aria-live="polite">
       {list.map((t) => (
@@ -77,7 +79,7 @@ export function Toaster() {
               {t.action.label}
             </button>
           )}
-          <button onClick={() => dismiss(t.id)} className="shrink-0 rounded p-0.5 text-muted hover:text-text" aria-label="Dismiss">
+          <button onClick={() => dismiss(t.id)} className="shrink-0 rounded p-0.5 text-muted hover:text-text" aria-label={dismissLabel}>
             <X className="size-4" />
           </button>
         </div>

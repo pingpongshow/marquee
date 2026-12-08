@@ -16,25 +16,26 @@ import { api, imageUrl, unwrap } from "@/api/client";
 import { useMuseOn } from "@/api/queries";
 import type { Station } from "@/api/types";
 import { Alert } from "@/components/ui";
+import { t, tk, tn, tr } from "@/i18n";
 import { useMusicActions } from "../player/MusicPlayer";
 import { useRadio, useMuse } from "./useRadio";
 import { SaveAsPlaylistDialog } from "../playlists/SaveAsPlaylist";
 
 const moods = [
-  "Chill",
-  "Energetic",
-  "Focus",
-  "Melancholy",
-  "Party",
-  "Romantic",
-  "Dreamy",
-  "Aggressive",
+  tk("Chill"),
+  tk("Energetic"),
+  tk("Focus"),
+  tk("Melancholy"),
+  tk("Party"),
+  tk("Romantic"),
+  tk("Dreamy"),
+  tk("Aggressive"),
 ];
 const musePrompts = [
-  "Rainy Sunday jazz",
-  "Late-night drive synthwave",
-  "Upbeat 80s pop for cleaning the house",
-  "Acoustic songs for a quiet evening",
+  tk("Rainy Sunday jazz"),
+  tk("Late-night drive synthwave"),
+  tk("Upbeat 80s pop for cleaning the house"),
+  tk("Acoustic songs for a quiet evening"),
 ];
 
 /** A mix's cover: the first four album covers. */
@@ -110,8 +111,10 @@ export function AnalysisNote() {
     <p className="flex items-center gap-2 text-sm text-muted">
       <Sparkles className="size-4 text-accent" aria-hidden />
       {st.available
-        ? `Listening to your music: ${st.analyzed.toLocaleString()} of ${st.total.toLocaleString()} tracks analysed. Radios and mixes improve as it goes.`
-        : `The Soundprint analysis service isn't running, so ${museOn ? "radios and Muse are" : "radios are"} unavailable.`}
+        ? t("Listening to your music: {done} of {total} tracks analysed. Radios and mixes improve as it goes.", { done: st.analyzed, total: st.total })
+        : museOn
+          ? t("The Soundprint analysis service isn't running, so radios and Muse are unavailable.")
+          : t("The Soundprint analysis service isn't running, so radios are unavailable.")}
     </p>
   );
 }
@@ -145,7 +148,7 @@ export function MusePanel({ libraryId }: { libraryId: number }) {
             id="muse"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a mood or moment…"
+            placeholder={t("Describe a mood or moment…")}
             maxLength={300}
             className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-4 placeholder:text-faint focus:border-accent focus:outline-none"
           />
@@ -159,21 +162,25 @@ export function MusePanel({ libraryId }: { libraryId: number }) {
             ) : (
               <Play className="size-4 fill-current" />
             )}{" "}
-            Play
+            {t("Play")}
           </button>
         </div>
         {muse.error && <div className="mt-3"><Alert tone="error">{muse.error.message}</Alert></div>}
         {muse.isSuccess && muse.data.items.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" data-testid="muse-playing">
             <span className="min-w-0 truncate text-muted">
-              Playing <strong className="text-text">{muse.data.title}</strong> · {muse.data.items.length} tracks
+              {tr("Playing <b>{title}</b> · {tracks}", {
+                b: (s) => <strong className="text-text">{s}</strong>,
+                title: muse.data.title,
+                tracks: tn("{count} track", "{count} tracks", muse.data.items.length),
+              })}
             </span>
             <button
               type="button"
               onClick={() => setSaving(true)}
               className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-medium hover:bg-surface-3"
             >
-              <ListPlus className="size-4" /> Save as playlist
+              <ListPlus className="size-4" /> {t("Save as playlist")}
             </button>
           </div>
         )}
@@ -182,11 +189,11 @@ export function MusePanel({ libraryId }: { libraryId: number }) {
             <button
               key={p}
               type="button"
-              onClick={() => muse.mutate({ prompt: p, libraryId })}
+              onClick={() => muse.mutate({ prompt: t(p), libraryId })}
               disabled={muse.isPending}
               className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted hover:text-text"
             >
-              {p}
+              {t(p)}
             </button>
           ))}
         </div>
@@ -211,13 +218,13 @@ export function StationChips({ libraryId }: { libraryId: number }) {
       <div className="flex flex-wrap gap-2">
         <StationChip
           icon={<LibraryIcon className="size-4" />}
-          label="Library Radio"
+          label={t("Library Radio")}
           disabled={busy}
           onClick={() => radio.mutate({ seed: "library", libraryId })}
         />
         <StationChip
           icon={<Heart className="size-4" />}
-          label="Favourites Radio"
+          label={t("Favourites Radio")}
           disabled={busy}
           onClick={() => radio.mutate({ seed: "favourites", libraryId })}
         />
@@ -225,7 +232,7 @@ export function StationChips({ libraryId }: { libraryId: number }) {
           <StationChip
             key={m}
             icon={<Radio className="size-4" />}
-            label={m}
+            label={t(m)}
             disabled={busy}
             onClick={() =>
               radio.mutate({ seed: "mood", value: m.toLowerCase(), libraryId })
@@ -236,7 +243,7 @@ export function StationChips({ libraryId }: { libraryId: number }) {
           <StationChip
             key={d.value}
             icon={<Radio className="size-4" />}
-            label={`${d.value}s`}
+            label={t("{decade}s", { decade: String(d.value) })}
             disabled={busy}
             onClick={() =>
               radio.mutate({ seed: "decade", value: d.value, libraryId })
@@ -332,7 +339,7 @@ export function BrowseMoodsAndStyles({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="mb-3 text-lg font-semibold">Moods</h2>
+        <h2 className="mb-3 text-lg font-semibold">{t("Moods")}</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
           {moods.map((m) => (
             <Link
@@ -341,14 +348,14 @@ export function BrowseMoodsAndStyles({
               params={{ libraryId: String(libraryId), kind: "mood", name: m }}
               className={clsx(tile, moodColours[m])}
             >
-              {m}
+              {t(m)}
             </Link>
           ))}
         </div>
       </div>
       {styles.length > 0 && (
         <div>
-          <h2 className="mb-3 text-lg font-semibold">Styles</h2>
+          <h2 className="mb-3 text-lg font-semibold">{t("Styles")}</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
             {styles.map((g, i) => (
               <Link
@@ -374,7 +381,7 @@ export function BrowseMoodsAndStyles({
                 <span>
                   {g.value}
                   <span className="block text-xs font-normal opacity-75">
-                    {g.count} albums
+                    {tn("{count} album", "{count} albums", g.count)}
                   </span>
                 </span>
               </Link>
