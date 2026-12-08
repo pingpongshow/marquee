@@ -129,7 +129,7 @@ struct ReviewsSheet: View {
                     ForEach(reviews?.reviews ?? [], id: \.userId) { r in row(r) }
                 }
             }
-            .navigationTitle(t("Ratings & Comments"))
+            .fittingNavigationTitle(t("Ratings & Comments"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

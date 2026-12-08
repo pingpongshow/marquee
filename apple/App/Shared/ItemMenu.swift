@@ -206,7 +206,7 @@ struct AddToPlaylistSheet: View {
                     }
                 }
             }
-            .navigationTitle(collection ? t("Add to My Collection") : t("Add to Playlist"))
+            .fittingNavigationTitle(collection ? t("Add to My Collection") : t("Add to Playlist"))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
             // Ones shared with this person can't be changed by them.
             .task { playlists = ((try? await app.playlists(kind: kind, libraryId: libraryID)) ?? []).filter { $0.readOnly != true } }

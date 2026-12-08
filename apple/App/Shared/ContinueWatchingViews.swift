@@ -193,7 +193,7 @@ struct ContinueWatchingView: View {
             .padding(.horizontal, sidePadding)
             .padding(.vertical)
         }
-        .navigationTitle(t("Continue Watching"))
+        .fittingNavigationTitle(t("Continue Watching"))
         .refreshable { await reload() }
         .task { if total == nil { await reload() } }
         // Back from a library title's player, or an on demand one's: where they are changed.

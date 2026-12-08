@@ -9,6 +9,9 @@ final class TVTourUITests: XCTestCase {
     private let remote = XCUIRemote.shared
     private var server: String { ProcessInfo.processInfo.environment["MARQUEE_TEST_SERVER"] ?? "http://localhost:32597" }
     private var adminToken: String? { ProcessInfo.processInfo.environment["MARQUEE_TEST_ADMIN_TOKEN"] }
+    /// The signed-in person's name in the sidebar: the admin's, or MARQUEE_TEST_PROFILE_NAME for the
+    /// account MARQUEE_TEST_ADMIN_TOKEN belongs to.
+    private var profileName: String { ProcessInfo.processInfo.environment["MARQUEE_TEST_PROFILE_NAME"] ?? "e2eadmin" }
     private var focused: XCUIElement { app.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true")) }
     /// What has the focus ("(icon)" for an unlabelled button), or "" when nothing does.
     private var focusedLabel: String {
@@ -27,7 +30,8 @@ final class TVTourUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-marquee-reset"]
+        app.launchArguments = ["-marquee-reset"] + UITestLanguage.launchArguments
+        UITestLanguage.setAccountLanguage(server: server, token: adminToken)
         app.launch()
     }
 
@@ -75,23 +79,23 @@ final class TVTourUITests: XCTestCase {
             remote.press(.select)
         } else {
             // Bonjour can miss a server on this Mac: type its address.
-            let enter = app.buttons["Enter an address"]
+            let enter = app.buttons[L("Enter an address")]
             XCTAssertTrue(enter.waitForExistence(timeout: 5))
             reach(enter)
             remote.press(.select)
-            let field = app.textFields["Home address, e.g. 192.168.1.20:32500"]
+            let field = app.textFields[L("Home address, e.g. 192.168.1.20:32500")]
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             reach(field)
             remote.press(.select)
             app.typeText(server.replacingOccurrences(of: "http://", with: "") + "\n")
-            let connect = app.buttons["Connect"]
-            if !app.buttons["Use Quick Connect"].waitForExistence(timeout: 8), connect.exists {
+            let connect = app.buttons[L("Connect")]
+            if !app.buttons[L("Use Quick Connect")].waitForExistence(timeout: 8), connect.exists {
                 if app.keyboards.count > 0 { remote.press(.menu) } // the keyboard held the focus
                 reach(connect)
                 remote.press(.select)
             }
         }
-        let qc = app.buttons["Use Quick Connect"]
+        let qc = app.buttons[L("Use Quick Connect")]
         XCTAssertTrue(qc.waitForExistence(timeout: 15))
         guard reach(qc) else { throw XCTSkip("couldn't reach Quick Connect") }
         remote.press(.select)
@@ -99,7 +103,7 @@ final class TVTourUITests: XCTestCase {
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         try approve(code: code.label.replacingOccurrences(of: " ", with: ""))
         let home = app.staticTexts.matching(NSPredicate(format:
-            "label IN {'Continue Watching', 'Recently Added Movies', 'New Releases'} OR label ENDSWITH ' Favourites'")).firstMatch
+            "label IN %@ OR label ENDSWITH %@", [L("Continue Watching"), L("Recently Added Movies"), L("New Releases")], " " + L("Favourites"))).firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 20), "Home loads after signing in")
     }
 
@@ -112,8 +116,10 @@ final class TVTourUITests: XCTestCase {
         if app.sidebarIsOpen { remote.press(.right); sleep(1) }
     }
 
-    private static let unsafe = ["Sign Out", "Delete", "Remove", "Reset", "Clear", "Empty", "Restart", "Scan", "Forget",
-                                 "Stop", "Cancel", "Disconnect", "Unlink", "Revoke", "Switch"]
+    private static let unsafeEnglish = ["Sign Out", "Delete", "Remove", "Reset", "Clear", "Empty", "Restart", "Scan", "Forget",
+                                        "Stop", "Cancel", "Disconnect", "Unlink", "Revoke", "Switch"]
+    /// In English and in the test's language (UITestLanguage).
+    private static let unsafe = unsafeEnglish + unsafeEnglish.map(L)
 
     /// Walks down a list from the focused row: opens each row, screenshots what it opens and
     /// comes back. Rows that would change or delete something, and switches, are passed over.
@@ -139,7 +145,7 @@ final class TVTourUITests: XCTestCase {
     /// Searches and opens the first result whose label contains the text.
     private func open(searching query: String, result: String? = nil) {
         app.openSection("Search")
-        let field = app.textFields["search.field"]
+        let field = app.textFields[L("search.field")]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         for _ in 0..<6 where !field.hasFocus { remote.press(.up) }
         remote.press(.select)
@@ -178,7 +184,7 @@ final class TVTourUITests: XCTestCase {
             app.openSection(name)
             page("section-\(name)", scrolls: 2)
         }
-        app.openSection("e2eadmin")
+        app.openSection(profileName)
         shot("section-profile")
     }
 
@@ -197,7 +203,7 @@ final class TVTourUITests: XCTestCase {
         open(searching: "Test Anime")
         page("show-page", scrolls: 3)
         // A season and an episode: down to the seasons, then the first one.
-        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season'")).firstMatch
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", L("Season"))).firstMatch
         if season.waitForExistence(timeout: 5), reach(season) {
             remote.press(.select)
             page("season-page", scrolls: 2)
@@ -219,7 +225,7 @@ final class TVTourUITests: XCTestCase {
     func testBackFromEpisodePageKeepsFocus() throws {
         try signIn()
         openAnime("Test Anime")
-        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season'")).firstMatch
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", L("Season"))).firstMatch
         guard season.waitForExistence(timeout: 10), reach(season) else { return XCTFail("no season on the show's page") }
         remote.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1. '")).firstMatch
@@ -265,7 +271,7 @@ final class TVTourUITests: XCTestCase {
     func testBackFromLateEpisodeShowsTheList() throws {
         try signIn()
         openAnime("Long Season")
-        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season'")).firstMatch
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", L("Season"))).firstMatch
         guard season.waitForExistence(timeout: 10), reach(season) else { return XCTFail("no season on the show's page") }
         remote.press(.select)
         // The list is lazy: the tenth row exists once the page has scrolled down to it.
@@ -287,7 +293,7 @@ final class TVTourUITests: XCTestCase {
         a.lifetime = .keepAlways
         add(a)
         remote.press(.select)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label IN {'Play', 'Resume'}")).firstMatch.waitForExistence(timeout: 10), "the episode's page didn't open")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label IN %@", [L("Play"), L("Resume"), L("Continue")])).firstMatch.waitForExistence(timeout: 10), "the episode's page didn't open")
         sleep(2)
         shot("late-1-episode-page")
         remote.press(.menu)
@@ -334,13 +340,13 @@ final class TVTourUITests: XCTestCase {
     func testUpNextPlaysNextEpisodeInChosenLanguage() throws {
         try signIn()
         openAnime("Dub Test")
-        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season'")).firstMatch
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", L("Season"))).firstMatch
         guard season.waitForExistence(timeout: 10), reach(season) else { return XCTFail("no season") }
         remote.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1. '")).firstMatch
         guard episode.waitForExistence(timeout: 10), reach(episode) else { return XCTFail("no episode 1") }
         remote.press(.select)
-        let audio = app.buttons["trackChip.audio"]
+        let audio = app.buttons[L("trackChip.audio")]
         guard audio.waitForExistence(timeout: 10), reach(audio) else { return XCTFail("no audio chip") }
         remote.press(.select)
         sleep(2)
@@ -353,7 +359,7 @@ final class TVTourUITests: XCTestCase {
         remote.press(.select)
         sleep(1)
         shot("upnext-1-english-chosen")
-        let play = app.buttons.matching(NSPredicate(format: "label IN {'Play', 'Resume'}")).firstMatch
+        let play = app.buttons.matching(NSPredicate(format: "label IN %@", [L("Play"), L("Resume"), L("Continue")])).firstMatch
         guard play.waitForExistence(timeout: 5), reach(play) else { return XCTFail("no Play") }
         remote.press(.select)
         // 45 s of episode 1, then the 10 s Up Next countdown, then episode 2 starting.
@@ -401,7 +407,7 @@ final class TVTourUITests: XCTestCase {
         print("BACK-FOCUS home card=\(homeCard)")
         // Show → season → episode, then Back twice.
         openAnime("Test Anime")
-        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season'")).firstMatch
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", L("Season"))).firstMatch
         guard season.waitForExistence(timeout: 10), reach(season) else { return XCTFail("no season") }
         remote.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1. '")).firstMatch
@@ -418,7 +424,7 @@ final class TVTourUITests: XCTestCase {
     func testTour3Player() throws {
         try signIn()
         open(searching: "00 Long Test")
-        let play = app.buttons.matching(NSPredicate(format: "label IN {'Play', 'Resume'}")).firstMatch
+        let play = app.buttons.matching(NSPredicate(format: "label IN %@", [L("Play"), L("Resume"), L("Continue")])).firstMatch
         guard play.waitForExistence(timeout: 10), reach(play) else { return XCTFail("no Play on the film's page") }
         remote.press(.select)
         sleep(6)
@@ -449,7 +455,7 @@ final class TVTourUITests: XCTestCase {
         try signIn()
         app.openSection("Music")
         page("music", scrolls: 3)
-        let artists = app.buttons["musicLibrary.artists"]
+        let artists = app.buttons[L("musicLibrary.artists")]
         if artists.waitForExistence(timeout: 5), reach(artists) {
             walk("music-library", rows: 12)
         }
@@ -458,11 +464,11 @@ final class TVTourUITests: XCTestCase {
             shot("music-artists")
             remote.press(.select)
             page("music-artist", scrolls: 2)
-            let album = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Album' OR label CONTAINS[c] 'Floating'")).firstMatch
+            let album = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] 'Floating'", L("Album"))).firstMatch
             if album.waitForExistence(timeout: 5), reach(album) {
                 remote.press(.select)
                 page("music-album", scrolls: 2)
-                let play = app.buttons.matching(NSPredicate(format: "label IN {'Play', 'Shuffle'}")).firstMatch
+                let play = app.buttons.matching(NSPredicate(format: "label IN %@", [L("Play"), L("Shuffle")])).firstMatch
                 if play.waitForExistence(timeout: 5), reach(play) {
                     remote.press(.select)
                     shot("music-album-playing")
@@ -471,18 +477,18 @@ final class TVTourUITests: XCTestCase {
         }
         // The Now Playing bar over a long list (Songs), then Now Playing and its lyrics.
         app.openSection("Music")
-        let songs = app.buttons["musicLibrary.songs"]
+        let songs = app.buttons[L("musicLibrary.songs")]
         if songs.waitForExistence(timeout: 5), reach(songs) {
             remote.press(.select)
             page("music-songs-with-bar", scrolls: 6)
         }
-        let bar = app.buttons["nowPlayingBar"]
+        let bar = app.buttons[L("nowPlayingBar")]
         if bar.waitForExistence(timeout: 10) {
             for _ in 0..<30 where !bar.hasFocus { remote.press(.down) }
             shot("music-bar-focused")
             remote.press(.select)
             shot("now-playing")
-            let lyrics = app.buttons["Lyrics"]
+            let lyrics = app.buttons[L("Lyrics")]
             if lyrics.waitForExistence(timeout: 5), reach(lyrics) {
                 remote.press(.select)
                 shot("now-playing-lyrics")
@@ -522,7 +528,7 @@ final class TVTourUITests: XCTestCase {
     func testTour8BackLeavesPages() throws {
         try signIn()
         app.openSection("Music")
-        let genres = app.buttons["musicLibrary.genres"]
+        let genres = app.buttons[L("musicLibrary.genres")]
         XCTAssertTrue(genres.waitForExistence(timeout: 10))
         // Below the music home's shelves (more of them once music has played): further than 8 presses.
         guard reach(genres, tries: 16) else { return }
@@ -533,7 +539,7 @@ final class TVTourUITests: XCTestCase {
         remote.press(.menu)
         XCTAssertTrue(genres.waitForExistence(timeout: 5), "Back from Genres returns to Music")
         XCTAssertTrue(genres.isHittable, "Back from Genres returns to Music")
-        let decades = app.buttons["musicLibrary.decades"]
+        let decades = app.buttons[L("musicLibrary.decades")]
         if decades.waitForExistence(timeout: 5), reach(decades, tries: 16) {
             remote.press(.select)
             sleep(3)
@@ -545,7 +551,7 @@ final class TVTourUITests: XCTestCase {
         }
 
         app.openSection("Settings")
-        let requests = app.buttons["Requests"].firstMatch
+        let requests = app.buttons[L("Requests")].firstMatch
         XCTAssertTrue(requests.waitForExistence(timeout: 10))
         guard reach(requests) else { return }
         remote.press(.select)
@@ -554,8 +560,8 @@ final class TVTourUITests: XCTestCase {
         XCTAssertFalse(focusedLabel.isEmpty, "something on Requests has the focus")
         remote.press(.menu)
         sleep(1)
-        XCTAssertTrue(app.buttons["Your Stats"].firstMatch.isHittable, "Back from Requests returns to Settings")
-        let edit = app.buttons["Edit Home"].firstMatch
+        XCTAssertTrue(app.buttons[L("Your Stats")].firstMatch.isHittable, "Back from Requests returns to Settings")
+        let edit = app.buttons[L("Edit Home")].firstMatch
         if edit.waitForExistence(timeout: 5), reach(edit) {
             remote.press(.select)
             sleep(3)
@@ -563,14 +569,14 @@ final class TVTourUITests: XCTestCase {
             XCTAssertFalse(focusedLabel.isEmpty, "something on Edit Home has the focus")
             remote.press(.menu)
             sleep(1)
-            XCTAssertTrue(app.buttons["Your Stats"].firstMatch.isHittable, "Back from Edit Home returns to Settings")
+            XCTAssertTrue(app.buttons[L("Your Stats")].firstMatch.isHittable, "Back from Edit Home returns to Settings")
         }
     }
 
     /// The profile page's entries.
     func testTour7Profile() throws {
         try signIn()
-        app.openSection("e2eadmin")
+        app.openSection(profileName)
         shot("profile")
         walk("profile", rows: 8)
     }

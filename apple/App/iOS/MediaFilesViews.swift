@@ -143,7 +143,7 @@ struct DuplicateCompareView: View {
             }
             .padding()
         }
-        .navigationTitle(t("Compare Files"))
+        .fittingNavigationTitle(t("Compare Files"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if files.isEmpty { files = issue.files ?? [] }
@@ -259,7 +259,7 @@ struct LibrarySettingsView: View {
                 Text(t("Lets admins delete media files from Library Health. Deleted files are moved to a .marquee-trash folder in their library folder and removed for good after 30 days."))
             }
         }
-        .navigationTitle(t("Library Settings"))
+        .fittingNavigationTitle(t("Library Settings"))
         .task {
             do { allow = try await app.mediaDeletionAllowed(); loaded = true } catch { self.error = error.localizedDescription }
         }

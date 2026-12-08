@@ -65,7 +65,7 @@ struct DownloadsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(t("Downloads"))
+        .fittingNavigationTitle(t("Downloads"))
     }
 
     private func row(_ e: Downloads.Entry) -> some View {
@@ -270,7 +270,7 @@ struct DownloadQualityView: View {
                 Text(kind == .song ? t("New song downloads use this. Anything but Original is converted on the server first. What's already downloaded stays as it is.") : t("New video downloads use this. Anything but Original is converted on the server first. What's already downloaded stays as it is."))
             }
         }
-        .navigationTitle(kind == .song ? t("Song Quality") : t("Video Quality"))
+        .fittingNavigationTitle(kind == .song ? t("Song Quality") : t("Video Quality"))
     }
 }
 #endif

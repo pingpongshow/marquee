@@ -74,7 +74,7 @@ targets:
   MarqueeTVUITests:
     type: bundle.ui-testing
     platform: tvOS
-    sources: [App/TVUITests]
+    sources: [App/TVUITests, App/UITests/UITestLanguage.swift]
     dependencies:
       - target: MarqueeTV
     settings:

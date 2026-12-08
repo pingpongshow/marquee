@@ -127,7 +127,7 @@ struct OfflineLibraryView: View {
                                        description: Text(t("Movies, episodes and music you download show here when the server can't be reached.")))
             }
         }
-        .navigationTitle(t("Offline Library"))
+        .fittingNavigationTitle(t("Offline Library"))
     }
 }
 

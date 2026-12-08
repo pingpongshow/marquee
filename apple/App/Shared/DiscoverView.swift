@@ -28,7 +28,7 @@ struct DiscoverView: View {
 
     var body: some View {
         content
-            .navigationTitle(t("Discover"))
+            .fittingNavigationTitle(t("Discover"))
             .searchable(text: $query, prompt: t("Find a movie or show to request"))
             .task {
                 status = try? await app.requestsStatus()
@@ -342,7 +342,7 @@ struct RequestSheet: View {
                 if let error { Text(error).foregroundStyle(.red) }
                 if done { Label(t("Requested"), systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             }
-            .navigationTitle(canRequest ? t("Request") : t("Details"))
+            .fittingNavigationTitle(canRequest ? t("Request") : t("Details"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -490,7 +490,7 @@ struct RequestApprovalsView: View {
                 }
             }
         }
-        .navigationTitle(t("Requests"))
+        .fittingNavigationTitle(t("Requests"))
         .task { await load() }
         .alert(t("Decline {title}?", ["title": declining?.title ?? ""]), isPresented: Binding(get: { declining != nil }, set: { if !$0 { declining = nil } })) {
             TextField(t("Reason (optional)"), text: $reason)

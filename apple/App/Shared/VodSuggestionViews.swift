@@ -105,7 +105,7 @@ struct VodRecommendedView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle(series ? t("Recommended Shows") : t("Recommended Movies"))
+        .fittingNavigationTitle(series ? t("Recommended Shows") : t("Recommended Movies"))
         #if !os(tvOS)
         .refreshable { await load() }
         #endif

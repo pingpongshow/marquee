@@ -45,7 +45,7 @@ struct StatsView: View {
         }
         // Without a year in music the recap row is empty: no 44-point blank band for it.
         .environment(\.defaultMinListRowHeight, 0)
-        .navigationTitle(t("Your Stats"))
+        .fittingNavigationTitle(t("Your Stats"))
         .task(id: days) {
             do { stats = try await app.stats(days: days); error = nil } catch { self.error = error.localizedDescription }
         }

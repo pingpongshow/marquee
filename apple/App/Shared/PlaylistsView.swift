@@ -941,7 +941,7 @@ struct PlaylistEditSheet: View {
             #if os(iOS)
             .environment(\.editMode, .constant(.active))
             #endif
-            .navigationTitle(playlist.isCollection ? t("Edit Collection") : t("Edit Playlist"))
+            .fittingNavigationTitle(playlist.isCollection ? t("Edit Collection") : t("Edit Playlist"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -1124,7 +1124,7 @@ struct CombinePlaylistsSheet: View {
                          : t("Only your own playlists are deleted: ones shared with you stay."))
                 }
             }
-            .navigationTitle(collections ? t("Combine Collections") : t("Combine Playlists"))
+            .fittingNavigationTitle(collections ? t("Combine Collections") : t("Combine Playlists"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

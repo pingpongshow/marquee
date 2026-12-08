@@ -47,7 +47,7 @@ struct EqualizerView: View {
             }
             .disabled(!eq.enabled)
         }
-        .navigationTitle(t("Equalizer"))
+        .fittingNavigationTitle(t("Equalizer"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

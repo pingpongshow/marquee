@@ -103,7 +103,8 @@ struct MyCollections: View {
             #endif
             .accessibilityLabel(t("New collection"))
             .accessibilityIdentifier("collections.new")
-            Text(t("New collection")).font(.subheadline.weight(.medium)).lineLimit(1)
+            // Two lines for longer languages' "New collection" (USER-24).
+            Text(t("New collection")).font(.subheadline.weight(.medium)).lineLimit(2)
         }
         .frame(width: width, alignment: .leading)
     }

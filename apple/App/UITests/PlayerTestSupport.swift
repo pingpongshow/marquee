@@ -44,15 +44,20 @@ extension XCUIApplication {
         return button
     }
 
+    /// The system's "Not Now", in English and the apps' other languages.
+    static let notNow = ["Not Now", "Nicht jetzt", "Ahora no", "Plus tard", "Non ora", "Niet nu", "Nie teraz", "Agora não",
+                         "Не сейчас", "Не зараз", "今はしない", "나중에", "Hindi Ngayon", "Hindi ngayon"]
+
     /// After a username and password sign-in, iOS offers to save the password (a card over the
     /// app, a moment after Home appears); the next tap only dismisses it. Answer Not Now.
     func dismissSavePassword() {
+        // In the device's language: the UI tests also run in each of the apps' (USER-24).
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let end = Date().addingTimeInterval(4)
         while Date() < end {
             for owner in [self, springboard] {
-                let notNow = owner.buttons["Not Now"].firstMatch
-                if notNow.exists, owner.staticTexts["Save Password?"].exists {
+                let notNow = owner.buttons.matching(NSPredicate(format: "label IN %@", Self.notNow)).firstMatch
+                if notNow.exists, owner.staticTexts["Save Password?"].exists || owner != self {
                     notNow.tap()
                     // Taps while it fades out are lost too.
                     _ = notNow.waitForNonExistence(timeout: 3)

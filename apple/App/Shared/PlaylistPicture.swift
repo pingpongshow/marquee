@@ -124,7 +124,7 @@ private struct PlaylistPictureSheet: View {
                 }
             }
             .disabled(working)
-            .navigationTitle(t("Change Picture"))
+            .fittingNavigationTitle(t("Change Picture"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image]) { result in

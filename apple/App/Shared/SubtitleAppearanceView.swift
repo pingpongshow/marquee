@@ -45,7 +45,7 @@ struct SubtitleAppearanceView: View {
                 Button(t("Reset to Default")) { update(SubtitleStyle()) }
             }
         }
-        .navigationTitle(t("Subtitle Appearance"))
+        .fittingNavigationTitle(t("Subtitle Appearance"))
         .disabled(!loaded)
         .task {
             await app.refreshMe()

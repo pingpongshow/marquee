@@ -217,7 +217,7 @@ struct VodFollowingView: View {
                     #endif
             }
         }
-        .navigationTitle(t("Following"))
+        .fittingNavigationTitle(t("Following"))
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("vod.following")
