@@ -42,6 +42,8 @@ import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.Playlist
 import app.marquee.api.models.PlaylistCreate
 import app.marquee.api.models.PlaylistKind
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,7 +54,7 @@ fun AddToPlaylistButton(itemId: Long) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(modifier = Modifier.focusRing(), onClick = { open = true }) {
         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
-        Text("Add to playlist")
+        Text(t("Add to playlist"))
     }
     if (open) AddToPlaylistDialog(itemId) { open = false }
 }
@@ -67,7 +69,7 @@ fun AddToCollectionButton(itemId: Long, libraryId: Long) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(modifier = Modifier.focusRing(), onClick = { open = true }) {
         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
-        Text("Add to my collection…")
+        Text(t("Add to my collection…"))
     }
     if (open) AddToPlaylistDialog(itemId, collectionsOf = libraryId) { open = false }
 }
@@ -98,17 +100,17 @@ fun AddToPlaylistDialog(itemId: Long, collectionsOf: Long? = null, onDone: () ->
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { work() } }
                 .onSuccess { done = label }
-                .onFailure { error = serverMessage(it, "That didn't work") }
+                .onFailure { error = serverMessage(it, t("That didn't work")) }
             busy = false
         }
     }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(if (collectionsOf != null) "Add to my collection" else "Add to playlist") },
+        title = { Text(if (collectionsOf != null) t("Add to my collection") else t("Add to playlist")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
-                    done != null -> Text("Added to $done.")
+                    done != null -> Text(t("Added to {title}.", "title" to done))
                     playlists == null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     else -> {
                         Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
@@ -118,22 +120,22 @@ fun AddToPlaylistDialog(itemId: Long, collectionsOf: Long? = null, onDone: () ->
                                 }.focusRing().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(p.title)
-                                        Text(if (collectionsOf != null) titlesCount(p.itemCount) else "${p.itemCount} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(if (collectionsOf != null) titlesCount(p.itemCount) else tn("{count} item", "{count} items", p.itemCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(newTitle, { newTitle = it }, Modifier.weight(1f), singleLine = true, label = { Text(if (collectionsOf != null) "New collection" else "New playlist") })
+                            OutlinedTextField(newTitle, { newTitle = it }, Modifier.weight(1f), singleLine = true, label = { Text(if (collectionsOf != null) t("New collection") else t("New playlist")) })
                             TextButton({ act(newTitle.trim()) { marquee.playlists.createPlaylist(PlaylistCreate(newTitle.trim(), kind, listOf(itemId), libraryId = collectionsOf)) } },
-                                Modifier.focusRing(), enabled = newTitle.isNotBlank() && !busy) { Text("Create") }
+                                Modifier.focusRing(), enabled = newTitle.isNotBlank() && !busy) { Text(t("Create")) }
                         }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onDone, Modifier.focusRing()) { Text(if (done != null) "Done" else "Cancel") } },
+        confirmButton = { TextButton(onDone, Modifier.focusRing()) { Text(if (done != null) t("Done") else t("Cancel")) } },
     )
 }
 
@@ -152,23 +154,23 @@ fun TrackMenu(track: ItemSummary, onMoved: (() -> Unit)? = null) {
     val marks by marquee.dislikes.marks.collectAsState()
     val disliked = marks.disliked(track.id, track.disliked)
     Box {
-        IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, "More actions for ${track.title}") }
+        IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, t("More actions for {title}", "title" to track.title)) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Play next") }, { music.enqueue(listOf(track), next = true); open = false })
-            DropdownMenuItem({ Text("Add to queue") }, { music.enqueue(listOf(track), next = false); open = false })
-            DropdownMenuItem({ Text("Add to playlist…") }, { playlist = true; open = false })
+            DropdownMenuItem({ Text(t("Play next")) }, { music.enqueue(listOf(track), next = true); open = false })
+            DropdownMenuItem({ Text(t("Add to queue")) }, { music.enqueue(listOf(track), next = false); open = false })
+            DropdownMenuItem({ Text(t("Add to playlist…")) }, { playlist = true; open = false })
             favorite?.let { f -> DropdownMenuItem({ Text(f.label) }, { f.run(); open = false }) }
             if (track.type == app.marquee.api.models.ItemType.TRACK) DropdownMenuItem({ Text(app.marquee.music.dislikeLabel(disliked)) },
                 { music.setDisliked(track.id, track.title, !disliked); open = false },
                 leadingIcon = { Icon(if (disliked) Icons.Filled.ThumbDown else Icons.Filled.ThumbDownOffAlt, null) })
-            DropdownMenuItem({ Text("Sound Journey…") }, { journey = true; open = false })
+            DropdownMenuItem({ Text(t("Sound Journey…")) }, { journey = true; open = false })
             // Admins (META-3): put the track on another album without editing its file.
-            if (onMoved != null && me?.isAdmin == true) DropdownMenuItem({ Text("Move to album…") }, { move = true; open = false })
+            if (onMoved != null && me?.isAdmin == true) DropdownMenuItem({ Text(t("Move to album…")) }, { move = true; open = false })
         }
     }
     if (move) MoveTrackDialog(track.id, track.title) { moved ->
         move = false
-        if (moved != null) { toast(context, "Moved “${moved.title}”"); onMoved?.invoke() }
+        if (moved != null) { toast(context, t("Moved “{title}”", "title" to moved.title)); onMoved?.invoke() }
     }
     if (playlist) AddToPlaylistDialog(track.id) { playlist = false }
     if (journey) app.marquee.music.SoundJourneyDialog(track.id, track.title) { journey = false }

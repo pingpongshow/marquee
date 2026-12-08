@@ -1,5 +1,6 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,14 +38,14 @@ fun TimeLimitHost() {
     val r = reason ?: return
     Dialog(onDismissRequest = marquee.timeLimits::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp).semantics { contentDescription = "Time limit" },
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp).semantics { contentDescription = t("Time limit") },
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(Icons.Filled.Timer, null, Modifier.size(64.dp), tint = Gold)
-            Text("Time's up", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(t("Time's up"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(r, Modifier.widthIn(max = 520.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Button(marquee.timeLimits::dismiss, Modifier.padding(top = 8.dp).focusRing().initialFocus(marquee.isTv)) { Text("OK") }
+            Button(marquee.timeLimits::dismiss, Modifier.padding(top = 8.dp).focusRing().initialFocus(marquee.isTv)) { Text(t("OK")) }
         }
     }
 }

@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -137,7 +139,7 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
     }
     val p = page
     if (p == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return }
-    val pg = p.getOrElse { Text("Couldn't load: ${serverMessage(it)}", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error); return }
+    val pg = p.getOrElse { Text(t("Couldn't load: {error}", "error" to serverMessage(it)), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error); return }
     val d = pg.detail
     fun leaves(shuffle: Boolean = false, unwatched: Boolean = false, then: (List<ItemSummary>) -> Unit) = scope.launch {
         val l = withContext(Dispatchers.IO) { runCatching { marquee.items.itemLeaves(d.id, shuffle, unwatched) }.getOrDefault(emptyList()) }
@@ -148,16 +150,16 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
     @Composable fun RadioButton() = OutlinedButton(modifier = Modifier.focusRing(), onClick = {
         scope.launch {
             runCatching { music.startRadio(RadioRequest(RadioRequest.Seed.ITEM, itemId = d.id)) }
-                .onFailure { toast(context, serverMessage(it, "Couldn't start a radio"), long = true) }
+                .onFailure { toast(context, serverMessage(it, t("Couldn't start a radio")), long = true) }
         }
-    }) { Icon(Icons.Filled.Radio, null); Text("Radio") }
+    }) { Icon(Icons.Filled.Radio, null); Text(t("Radio")) }
     /** An artist's station, next to Play and Shuffle and as easy to find (MUSIC-3). */
     @Composable fun ArtistRadioButton() = Button(modifier = Modifier.focusRing(), colors = ButtonDefaults.buttonColors(containerColor = Gold.copy(alpha = 0.2f), contentColor = Gold), onClick = {
         scope.launch {
             runCatching { music.startRadio(RadioRequest(RadioRequest.Seed.ITEM, itemId = d.id)) }
-                .onFailure { toast(context, serverMessage(it, "Couldn't start a radio"), long = true) }
+                .onFailure { toast(context, serverMessage(it, t("Couldn't start a radio")), long = true) }
         }
-    }) { Icon(Icons.Filled.Radio, null); Text("Artist Radio") }
+    }) { Icon(Icons.Filled.Radio, null); Text(t("Artist Radio")) }
     /** The heart (USER-12), watchlist (USER-8) and watched state. */
     @Composable fun StateButtons() {
         if (d.type in app.marquee.core.FavoriteState.types) FavoriteButton(d.id, d.title, d.favorite)
@@ -171,18 +173,18 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
             val on = !listed
             listed = on
             scope.launch { if (!marquee.sync.saveShowing(marquee.sync.watchlist(d.id, on), context)) listed = !on }
-        }) { Icon(if (listed) Icons.Filled.BookmarkAdded else Icons.Filled.BookmarkAdd, null); Text(if (listed) "On Watchlist" else "Watchlist") }
+        }) { Icon(if (listed) Icons.Filled.BookmarkAdded else Icons.Filled.BookmarkAdd, null); Text(if (listed) t("On Watchlist") else t("Watchlist")) }
         if (d.type in listOf(ItemType.MOVIE, ItemType.SHOW, ItemType.SEASON, ItemType.EPISODE, ItemType.VIDEO)) OutlinedButton(modifier = Modifier.focusRing(), onClick = {
             val id = d.id
             val on = !watched
             // The app's scope: leaving the page doesn't cancel the change.
-            marquee.scope.launch { if (!marquee.sync.setWatched(id, on)) toast(context, "Couldn't update “${d.title}”") }
-        }) { Icon(if (watched) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null); Text(if (watched) "Watched" else "Mark watched") }
+            marquee.scope.launch { if (!marquee.sync.setWatched(id, on)) toast(context, t("Couldn't update “{title}”", "title" to d.title)) }
+        }) { Icon(if (watched) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null); Text(if (watched) t("Watched") else t("Mark watched")) }
         // Part-way through (or a show or season partly watched): unwatched too, which forgets the resume point (PLAY-5).
         if (d.type in app.marquee.core.WatchState.videoTypes && !watched && watchChoices(d.summary()).markUnwatched) OutlinedButton(modifier = Modifier.focusRing(), onClick = {
             val id = d.id
-            marquee.scope.launch { if (!marquee.sync.setWatched(id, false)) toast(context, "Couldn't update “${d.title}”") }
-        }) { Icon(Icons.Filled.RemoveDone, null); Text("Mark unwatched") }
+            marquee.scope.launch { if (!marquee.sync.setWatched(id, false)) toast(context, t("Couldn't update “{title}”", "title" to d.title)) }
+        }) { Icon(Icons.Filled.RemoveDone, null); Text(t("Mark unwatched")) }
         // Music goes into playlists; videos into the person's collections of their library (USER-23).
         if (d.type in listOf(ItemType.ALBUM, ItemType.ARTIST, ItemType.TRACK)) AddToPlaylistButton(d.id)
         else if (d.type in listOf(ItemType.MOVIE, ItemType.SHOW, ItemType.SEASON, ItemType.EPISODE, ItemType.VIDEO)) AddToCollectionButton(d.id, d.libraryId)
@@ -205,21 +207,21 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
         var journey by remember { mutableStateOf(false) }
         var move by remember { mutableStateOf(false) }
         Box {
-            IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, "More actions") }
+            IconButton({ open = true }, Modifier.focusRing()) { Icon(Icons.Filled.MoreVert, t("More actions")) }
             DropdownMenu(open, { open = false }) {
-                if (admin) DropdownMenuItem({ Text("Fix match…") }, { match = true; open = false }, leadingIcon = { Icon(Icons.Filled.Search, null) })
-                if (track) DropdownMenuItem({ Text("Sound Journey…") }, { journey = true; open = false }, leadingIcon = { Icon(Icons.Filled.Explore, null) })
-                if (track && isAdmin) DropdownMenuItem({ Text("Move to album…") }, { move = true; open = false }, leadingIcon = { Icon(Icons.Filled.Album, null) })
+                if (admin) DropdownMenuItem({ Text(t("Fix match…")) }, { match = true; open = false }, leadingIcon = { Icon(Icons.Filled.Search, null) })
+                if (track) DropdownMenuItem({ Text(t("Sound Journey…")) }, { journey = true; open = false }, leadingIcon = { Icon(Icons.Filled.Explore, null) })
+                if (track && isAdmin) DropdownMenuItem({ Text(t("Move to album…")) }, { move = true; open = false }, leadingIcon = { Icon(Icons.Filled.Album, null) })
             }
         }
         val matched = { updated: ItemDetail? ->
             match = false
-            if (updated != null) { Toast.makeText(context, "Matched “${updated.title}”", Toast.LENGTH_SHORT).show(); reload++ }
+            if (updated != null) { Toast.makeText(context, t("Matched “{title}”", "title" to updated.title), Toast.LENGTH_SHORT).show(); reload++ }
         }
         if (match) { if (musicMatchable(d.type)) MusicMatchDialog(d, matched) else FixMatchDialog(d.id, matched) }
         if (move) MoveTrackDialog(d.id, d.title) { moved ->
             move = false
-            if (moved != null) { Toast.makeText(context, "Moved “${moved.title}”", Toast.LENGTH_SHORT).show(); reload++ }
+            if (moved != null) { Toast.makeText(context, t("Moved “{title}”", "title" to moved.title), Toast.LENGTH_SHORT).show(); reload++ }
         }
         if (journey) app.marquee.music.SoundJourneyDialog(d.id, d.title) { journey = false }
     }
@@ -232,15 +234,15 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
     var youTubeTrailer by remember(d.id) { mutableStateOf<String?>(null) }
     youTubeTrailer?.let { key -> YouTubeTrailerPlayer(key, trailer?.name ?: d.title) { youTubeTrailer = null } }
     @Composable fun TrailerButton() {
-        val t = trailer ?: return
+        val tr = trailer ?: return
         OutlinedButton(modifier = Modifier.focusRing(), onClick = {
-            when (t.source) {
-                app.marquee.api.models.ItemTrailer.Source.LOCAL -> t.itemId?.let { nav.navigate("player/$it") }
-                app.marquee.api.models.ItemTrailer.Source.YOUTUBE -> t.youtubeKey?.let {
-                    if (Trailers.webViewAvailable()) youTubeTrailer = it else Trailers.openYouTube(context, it, t.name ?: d.title)
+            when (tr.source) {
+                app.marquee.api.models.ItemTrailer.Source.LOCAL -> tr.itemId?.let { nav.navigate("player/$it") }
+                app.marquee.api.models.ItemTrailer.Source.YOUTUBE -> tr.youtubeKey?.let {
+                    if (Trailers.webViewAvailable()) youTubeTrailer = it else Trailers.openYouTube(context, it, tr.name ?: d.title)
                 }
             }
-        }) { Icon(Icons.Filled.Theaters, null); Text("Trailer") }
+        }) { Icon(Icons.Filled.Theaters, null); Text(t("Trailer")) }
     }
     @Composable fun Actions() {
             when (d.type) {
@@ -250,11 +252,11 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
                     val resume = (d.viewOffsetMs ?: 0) > 0 && marquee.watch.markFor(d.summary(), marks) == null
                     Button(onClick = { nav.navigate("player/${d.id}") }, modifier = Modifier.focusRing().initialFocus(marquee.isTv)) {
                         Icon(Icons.Filled.PlayArrow, null)
-                        Text(if (resume) "Resume" else "Play")
+                        Text(if (resume) t("Resume") else t("Play"))
                     }
                     if (resume) OutlinedButton(modifier = Modifier.focusRing(), onClick = { nav.navigate("player/${d.id}?start=0") }) {
                         Icon(Icons.Filled.Replay, null)
-                        Text("From start")
+                        Text(t("From start"))
                     }
                 }
                 // Everything watched: from the first episode again (there's no unwatched one to go to).
@@ -266,15 +268,15 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
                     val seen = d.watchedLeafCount ?: 0
                     val again = seen > 0 && seen >= d.leafCount
                     Icon(if (again) Icons.Filled.Replay else Icons.Filled.PlayArrow, null)
-                    Text(when { again -> "Play again"; seen > 0 -> "Continue"; else -> "Play" })
+                    Text(when { again -> t("Play again"); seen > 0 -> t("Continue"); else -> t("Play") })
                 }
                 ItemType.ALBUM, ItemType.ARTIST -> {
-                    Button(onClick = { leaves { music.play(it, 0, source = d.title) } }, modifier = Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.PlayArrow, null); Text("Play") }
-                    OutlinedButton(modifier = Modifier.focusRing(), onClick = { leaves(shuffle = true) { music.play(it, 0, source = d.title) } }) { Icon(Icons.Filled.Shuffle, null); Text("Shuffle") }
+                    Button(onClick = { leaves { music.play(it, 0, source = d.title) } }, modifier = Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.PlayArrow, null); Text(t("Play")) }
+                    OutlinedButton(modifier = Modifier.focusRing(), onClick = { leaves(shuffle = true) { music.play(it, 0, source = d.title) } }) { Icon(Icons.Filled.Shuffle, null); Text(t("Shuffle")) }
                     if (d.type == ItemType.ARTIST) ArtistRadioButton() else RadioButton()
                 }
                 ItemType.TRACK -> {
-                    Button(onClick = { leaves { music.play(it, 0) } }, modifier = Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.PlayArrow, null); Text("Play") }
+                    Button(onClick = { leaves { music.play(it, 0) } }, modifier = Modifier.focusRing().initialFocus(marquee.isTv)) { Icon(Icons.Filled.PlayArrow, null); Text(t("Play")) }
                     RadioButton()
                 }
                 ItemType.COLLECTION -> PinToHomeButton("collection-${d.id}")
@@ -328,7 +330,7 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
         if (pg.children.isNotEmpty()) item {
             when (d.type) {
                 ItemType.SEASON -> Column {
-                    Text("Episodes", Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Episodes"), Modifier.padding(horizontal = sidePadding, vertical = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     pg.children.forEach { ep -> EpisodeRow(nav, ep) }
                 }
                 ItemType.ALBUM -> Column {
@@ -338,8 +340,8 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
                     val shared = tracks.mapNotNull { it.audioFormat?.let(app.marquee.music.AudioQuality::short) }.distinct()
                         .singleOrNull()?.takeIf { showQuality && tracks.all { it.audioFormat != null } }
                     Row(Modifier.padding(horizontal = sidePadding, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tracks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        shared?.let { Text(it, Modifier.padding(start = 10.dp).semantics { contentDescription = "Album audio quality: $it" },
+                        Text(t("Tracks"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        shared?.let { Text(it, Modifier.padding(start = 10.dp).semantics { contentDescription = t("Album audio quality: {format}", "format" to it) },
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     tracks.forEachIndexed { i, t ->
@@ -373,7 +375,7 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
                         }
                     }
                 }
-                else -> Shelf(when (d.type) { ItemType.SHOW -> "Seasons"; ItemType.ARTIST -> "Albums"; else -> "In this collection" }, pg.children, sidePadding) { _, it ->
+                else -> Shelf(when (d.type) { ItemType.SHOW -> t("Seasons"); ItemType.ARTIST -> t("Albums"); else -> t("In this collection") }, pg.children, sidePadding) { _, it ->
                     PosterCard(it, marquee.imageUrl(it.images?.poster, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, it) }, actions = tileActions(it, nav = nav))
                 }
             }
@@ -381,7 +383,7 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
         val cast = d.credits.filter { it.role == Credit.Role.ACTOR }.take(20)
         if (cast.isNotEmpty()) item {
             Column {
-                Text("Cast", Modifier.padding(start = sidePadding, bottom = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(t("Cast"), Modifier.padding(start = sidePadding, bottom = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(contentPadding = PaddingValues(horizontal = sidePadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(cast) { c ->
                         Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -394,19 +396,19 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
             }
         }
         if (pg.similar.isNotEmpty()) item {
-            Shelf(if (d.type == ItemType.ARTIST) "Similar artists" else "Sounds like this", pg.similar, sidePadding) { _, it ->
+            Shelf(if (d.type == ItemType.ARTIST) t("Similar artists") else t("Sounds like this"), pg.similar, sidePadding) { _, it ->
                 PosterCard(it, marquee.imageUrl(it.images?.poster, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, it) })
             }
         }
         // Extras: trailers, featurettes and more (LIB-8).
         d.extras?.takeIf { it.isNotEmpty() }?.let { extras ->
             item {
-                Shelf("Extras", extras, sidePadding) { _, it ->
+                Shelf(t("Extras"), extras, sidePadding) { _, it ->
                     Column(Modifier.width(if (marquee.isTv) 220.dp else 180.dp)) {
                         Artwork(marquee.imageUrl(it.images?.thumb ?: it.images?.poster, 300), it.title, Shape.Wide,
-                            Modifier.fillMaxWidth().focusCard({ nav.navigate("player/${it.id}") }).semantics { contentDescription = "Play ${it.title}" })
+                            Modifier.fillMaxWidth().focusCard({ nav.navigate("player/${it.id}") }).semantics { contentDescription = t("Play {title}", "title" to it.title) })
                         Text(it.title, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                        it.extraType?.let { t -> Text(t.value.replace('_', ' ').replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodySmall,
+                        it.extraType?.let { x -> Text(extraLabel(x), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
@@ -415,18 +417,18 @@ fun ItemScreen(nav: NavHostController, itemId: Long) {
         // Film series this belongs to (META-7).
         d.collections?.takeIf { it.isNotEmpty() }?.let { cols ->
             item {
-                Shelf("Part of", cols, sidePadding) { _, it ->
+                Shelf(t("Part of"), cols, sidePadding) { _, it ->
                     PosterCard(it, marquee.imageUrl(it.images?.poster, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, it) })
                 }
             }
         }
         if (pg.related.isNotEmpty()) item {
-            Shelf("More like this", pg.related, sidePadding) { _, it ->
+            Shelf(t("More like this"), pg.related, sidePadding) { _, it ->
                 PosterCard(it, marquee.imageUrl(it.images?.poster, 240), if (marquee.isTv) 130.dp else 110.dp, { openItem(nav, it) })
             }
         }
         if (vodOn && d.type in listOf(ItemType.MOVIE, ItemType.SHOW) && !alsoOnVod.isNullOrEmpty()) item(key = "alsoOnVod") {
-            VodSuggestionRow(nav, "Also on VOD", alsoOnVod)
+            VodSuggestionRow(nav, t("Also on VOD"), alsoOnVod)
         }
         // Last, so the Community rating can scroll here.
         if (reviewable(d.type)) item { ReviewsSection(d, reviews, me?.isAdmin == true) { reviewsVersion++ } }
@@ -443,12 +445,12 @@ private fun EpisodeRow(nav: NavHostController, ep: ItemSummary) {
     Box {
         ListItem(
             headlineContent = { Text("${ep.index ?: ""}. ${ep.title}") },
-            supportingContent = { Text(listOfNotNull(ep.durationMs?.let { formatTime(it) }, if (watched) "Watched" else null).joinToString(" · ")) },
+            supportingContent = { Text(listOfNotNull(ep.durationMs?.let { formatTime(it) }, if (watched) t("Watched") else null).joinToString(" · ")) },
             leadingContent = { Artwork(marquee.imageUrl(ep.images?.thumb, 200), ep.title, Shape.Wide, Modifier.width(120.dp)) },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FavoriteButton(ep, small = true)
-                    if (watched) Icon(Icons.Filled.CheckCircle, "Watched", tint = Gold)
+                    if (watched) Icon(Icons.Filled.CheckCircle, t("Watched"), tint = Gold)
                 }
             },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -471,7 +473,7 @@ private fun Meta(d: ItemDetail) {
     // Smart collections (META-7) fill themselves from their rules.
     if (d.type == ItemType.COLLECTION && d.smartRules != null) Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = Gold)
-        Text("Smart collection", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, color = Gold)
+        Text(t("Smart collection"), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, color = Gold)
     }
     if (d.type != ItemType.ARTIST) d.artistCredit?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     Text(listOfNotNull(d.year?.toString(), d.contentRating, d.durationMs?.takeIf { d.type in listOf(ItemType.MOVIE, ItemType.EPISODE, ItemType.VIDEO) }?.let { formatTime(it) }).joinToString(" · "),
@@ -480,7 +482,7 @@ private fun Meta(d: ItemDetail) {
     // Critic and community ratings, where known (AniList for anime).
     d.ratings?.let { r ->
         val parts = listOfNotNull(
-            r.imdb?.let { "IMDb %.1f".format(it) },
+            r.imdb?.let { String.format(appLocale(), "IMDb %.1f", it) },
             r.rottenTomatoes?.let { "RT $it%" },
             r.metacritic?.let { "Metacritic $it" },
             r.anilist?.let { "AniList $it%" },
@@ -514,19 +516,19 @@ private fun TvHeader(d: ItemDetail, square: Boolean, ratings: @Composable () -> 
 
 /** The audio tracks and subtitles the title has (every version's, each once). */
 @Composable
-private fun TrackList(t: TrackSummary, modifier: Modifier = Modifier) {
+private fun TrackList(tracks: TrackSummary, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.widthIn(max = 720.dp).semantics(mergeDescendants = true) {}.testTag("trackList"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row {
-            Text("Audio", Modifier.width(96.dp), color = muted, style = MaterialTheme.typography.bodyMedium)
+            Text(t("Audio"), Modifier.width(96.dp), color = muted, style = MaterialTheme.typography.bodyMedium)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (t.audio.isEmpty()) Text("None", color = muted, style = MaterialTheme.typography.bodyMedium)
-                t.audio.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (tracks.audio.isEmpty()) Text(t("None"), color = muted, style = MaterialTheme.typography.bodyMedium)
+                tracks.audio.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         Row {
-            Text("Subtitles", Modifier.width(96.dp), color = muted, style = MaterialTheme.typography.bodyMedium)
-            Text(t.subtitles.joinToString(", ").ifEmpty { "None" }, color = if (t.subtitles.isEmpty()) muted else Color.Unspecified,
+            Text(t("Subtitles"), Modifier.width(96.dp), color = muted, style = MaterialTheme.typography.bodyMedium)
+            Text(tracks.subtitles.joinToString(", ").ifEmpty { t("None") }, color = if (tracks.subtitles.isEmpty()) muted else Color.Unspecified,
                 style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -534,10 +536,22 @@ private fun TrackList(t: TrackSummary, modifier: Modifier = Modifier) {
 
 /** An artist's releases by release type: Albums (and unknown), Singles & EPs, Live Albums… */
 fun releaseSections(items: List<ItemSummary>): List<Pair<String, List<ItemSummary>>> = listOf(
-    "Albums" to setOf("album", ""), "Singles & EPs" to setOf("ep", "single"), "Live Albums" to setOf("live"),
-    "Compilations" to setOf("compilation"), "Soundtracks" to setOf("soundtrack"), "Remixes" to setOf("remix"),
-    "Demos" to setOf("demo"), "Other" to setOf("other"),
+    t("Albums") to setOf("album", ""), t("Singles & EPs") to setOf("ep", "single"), t("Live Albums") to setOf("live"),
+    t("Compilations") to setOf("compilation"), t("Soundtracks") to setOf("soundtrack"), t("Remixes") to setOf("remix"),
+    t("Demos") to setOf("demo"), t("Other") to setOf("other"),
 ).map { (title, types) -> title to items.filter { (it.releaseType?.value ?: "") in types } }.filter { it.second.isNotEmpty() }
+
+/** An extra's kind, under its title: Trailer, Featurette, Behind the scenes… */
+private fun extraLabel(type: ItemSummary.ExtraType) = when (type) {
+    ItemSummary.ExtraType.TRAILER -> t("Trailer")
+    ItemSummary.ExtraType.FEATURETTE -> t("Featurette")
+    ItemSummary.ExtraType.BEHIND_THE_SCENES -> t("Behind the scenes")
+    ItemSummary.ExtraType.DELETED_SCENE -> t("Deleted scene")
+    ItemSummary.ExtraType.INTERVIEW -> t("Interview")
+    ItemSummary.ExtraType.SCENE -> t("Scene")
+    ItemSummary.ExtraType.SHORT -> t("Short")
+    ItemSummary.ExtraType.OTHER -> t("Other")
+}
 
 /** Problems Library Health found with the title's files, each with the way to its check. */
 @Composable
@@ -549,10 +563,10 @@ private fun FileProblems(problems: List<app.marquee.api.models.FileProblem>, onO
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Filled.Warning, null, tint = Gold)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (timing) "Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired."
-                        else "The file is damaged and may not play properly.", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (timing) t("Its frames are timed out of order, so it stutters unless converted: Marquee converts it while playing until it's repaired.")
+                        else t("The file is damaged and may not play properly."), style = MaterialTheme.typography.bodyMedium)
                     Text(p.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({ onOpen(p.check.value) }, Modifier.focusRing()) { Text(if (timing) "Repair in Library Health" else "Open Library Health") }
+                    TextButton({ onOpen(p.check.value) }, Modifier.focusRing()) { Text(if (timing) t("Repair in Library Health") else t("Open Library Health")) }
                 }
             }
         }

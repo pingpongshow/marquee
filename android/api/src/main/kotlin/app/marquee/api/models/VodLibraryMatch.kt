@@ -38,6 +38,7 @@ import kotlinx.serialization.Contextual
  * @param libraryQuality 
  * @param libraryItemId The library's film or episode.
  * @param pending This copy's quality is being checked (the verdict is same until then); fetch again in a few seconds.
+ * @param addsLanguage Films: an audio language (ISO 639-2) this copy has and none of the library's files do: the asking admin's audioLanguage, else English (LIVE-6). The library plays this copy in its place for people with that language; saveVodMovie with language saves it beside the library's as another version. Absent when the library's copy has it, or this copy's audio languages aren't known yet (they're read when it's played or saved).
  */
 @Serializable
 
@@ -62,7 +63,11 @@ data class VodLibraryMatch (
 
     /* This copy's quality is being checked (the verdict is same until then); fetch again in a few seconds. */
     @SerialName(value = "pending")
-    val pending: kotlin.Boolean? = null
+    val pending: kotlin.Boolean? = null,
+
+    /* Films: an audio language (ISO 639-2) this copy has and none of the library's files do: the asking admin's audioLanguage, else English (LIVE-6). The library plays this copy in its place for people with that language; saveVodMovie with language saves it beside the library's as another version. Absent when the library's copy has it, or this copy's audio languages aren't known yet (they're read when it's played or saved). */
+    @SerialName(value = "addsLanguage")
+    val addsLanguage: kotlin.String? = null
 
 ) {
 

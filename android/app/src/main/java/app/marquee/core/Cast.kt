@@ -9,6 +9,7 @@ import app.marquee.api.models.DeviceProfile
 import app.marquee.api.models.PlaybackProgress
 import app.marquee.api.models.PlaybackRequest
 import app.marquee.api.models.PlaybackSession
+import app.marquee.i18n.t
 import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.HlsSegmentFormat
 import com.google.android.gms.cast.HlsVideoSegmentFormat
@@ -211,10 +212,10 @@ class MarqueeCast(private val context: Context, private val marquee: Marquee) {
         itemId: Long, positionMs: Long, title: String, subtitle: String?, artwork: String?, music: Boolean,
         fileId: Long? = null, audioStreamId: Long? = null, subtitleStreamId: Long? = null, context: String? = null,
     ): String? {
-        val r = withContext(Dispatchers.Main) { remote } ?: return "Not connected to a Cast device"
+        val r = withContext(Dispatchers.Main) { remote } ?: return t("Not connected to a Cast device")
         val req = PlaybackRequest(itemId, CastProfile.profile, fileId = fileId, audioStreamId = audioStreamId,
             subtitleStreamId = subtitleStreamId, startMs = positionMs, context = context)
-        val s = withContext(Dispatchers.IO) { runCatching { marquee.playback.startPlayback(req) } }.getOrElse { return it.message ?: "Couldn't start playback" }
+        val s = withContext(Dispatchers.IO) { runCatching { marquee.playback.startPlayback(req) } }.getOrElse { return it.message ?: t("Couldn't start playback") }
         val meta = MediaMetadata(if (music) MediaMetadata.MEDIA_TYPE_MUSIC_TRACK else MediaMetadata.MEDIA_TYPE_MOVIE).apply {
             putString(MediaMetadata.KEY_TITLE, title)
             subtitle?.let { putString(if (music) MediaMetadata.KEY_ARTIST else MediaMetadata.KEY_SUBTITLE, it) }
@@ -232,7 +233,7 @@ class MarqueeCast(private val context: Context, private val marquee: Marquee) {
         val active = mutableListOf<Long>()
         s.subtitleUrl?.takeIf { s.subtitleFormat == PlaybackSession.SubtitleFormat.VTT }?.let { u ->
             info.setMediaTracks(listOf(MediaTrack.Builder(1, MediaTrack.TYPE_TEXT).setContentId(castUrl(u)).setContentType("text/vtt")
-                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES).setName("Subtitles").build()))
+                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES).setName(t("Subtitles")).build()))
             active += 1
         }
         val load = MediaLoadRequestData.Builder().setMediaInfo(info.build()).setAutoplay(true).setCurrentTime(s.startMs)

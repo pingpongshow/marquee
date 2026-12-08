@@ -48,6 +48,8 @@ import app.marquee.core.DownloadQuality
 import app.marquee.core.Downloads
 import app.marquee.core.SmartDownloads
 import app.marquee.core.SmartSelection
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 
 /**
  * Settings → Downloads (phones and tablets): what's on the device, opening Downloads; the song and
@@ -62,11 +64,11 @@ fun DownloadsSettings(nav: NavHostController) {
     val entries by downloads.entries.collectAsState()
     val done = entries.values.count { it.state == Downloads.State.Done }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Downloads", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        SettingRow(Icons.Filled.DownloadDone, "Downloaded", "$done ${if (done == 1) "item" else "items"} · ${Formatter.formatShortFileSize(context, downloads.totalBytes)}") { nav.navigate("downloads") }
-        QualityPicker(DownloadQuality.Kind.Songs, "Song quality", Icons.Filled.MusicNote)
-        QualityPicker(DownloadQuality.Kind.Videos, "Video quality", Icons.Filled.Movie)
-        SettingRow(Icons.Filled.AutoMode, "Smart downloads", summary(s), if (s.on) Gold else MaterialTheme.colorScheme.onSurfaceVariant) { nav.navigate("smartdownloads") }
+        Text(t("Downloads"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        SettingRow(Icons.Filled.DownloadDone, t("Downloaded"), tn("{count} item · {size}", "{count} items · {size}", done, "size" to Formatter.formatShortFileSize(context, downloads.totalBytes))) { nav.navigate("downloads") }
+        QualityPicker(DownloadQuality.Kind.Songs, t("Song quality"), Icons.Filled.MusicNote)
+        QualityPicker(DownloadQuality.Kind.Videos, t("Video quality"), Icons.Filled.Movie)
+        SettingRow(Icons.Filled.AutoMode, t("Smart downloads"), summary(s), if (s.on) Gold else MaterialTheme.colorScheme.onSurfaceVariant) { nav.navigate("smartdownloads") }
     }
 }
 
@@ -92,7 +94,7 @@ private fun QualityPicker(kind: DownloadQuality.Kind, title: String, icon: andro
     // Follows the free storage, so it's looked up on opening the page and the picker.
     val recommended = remember(open) { downloads.recommendedQuality(kind) }
     val current = chosen ?: recommended
-    SettingRow(icon, title, DownloadQuality.label(kind, current) + if (current == recommended) " · Recommended" else "") { open = true }
+    SettingRow(icon, title, if (current == recommended) t("{quality} · Recommended", "quality" to DownloadQuality.label(kind, current)) else DownloadQuality.label(kind, current)) { open = true }
     if (open) AlertDialog(onDismissRequest = { open = false },
         title = { Text(title) },
         text = {
@@ -104,23 +106,23 @@ private fun QualityPicker(kind: DownloadQuality.Kind, title: String, icon: andro
                     }.focusRing(RoundedCornerShape(8.dp)).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(current == q, null)
                         Column(Modifier.padding(start = 12.dp)) {
-                            Text(DownloadQuality.label(kind, q) + if (q == recommended) " · Recommended" else "", fontWeight = if (q == recommended) FontWeight.SemiBold else null)
+                            Text(if (q == recommended) t("{quality} · Recommended", "quality" to DownloadQuality.label(kind, q)) else DownloadQuality.label(kind, q), fontWeight = if (q == recommended) FontWeight.SemiBold else null)
                             Text(DownloadQuality.sizeGuide(kind, q), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                Text("Applies to new downloads. What's already on this device stays as it is.", Modifier.padding(top = 8.dp),
+                Text(t("Applies to new downloads. What's already on this device stays as it is."), Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton({ open = false }, Modifier.focusRing()) { Text("Cancel") } })
+        confirmButton = { TextButton({ open = false }, Modifier.focusRing()) { Text(t("Cancel")) } })
 }
 
 private fun summary(s: SmartDownloads.Settings): String = when {
-    s.showsOn && s.musicOn -> "Shows and music"
-    s.showsOn -> "Shows: the next ${s.episodes} ${if (s.episodes == 1) "episode" else "episodes"}"
-    s.musicOn -> "Music: favourites and most played"
-    else -> "Off"
+    s.showsOn && s.musicOn -> t("Shows and music")
+    s.showsOn -> tn("Shows: the next {count} episode", "Shows: the next {count} episodes", s.episodes)
+    s.musicOn -> t("Music: favourites and most played")
+    else -> t("Off")
 }
 
 /**
@@ -144,50 +146,50 @@ fun SmartDownloadsScreen(nav: NavHostController) {
     val chip = RoundedCornerShape(8.dp)
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(sidePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Smart downloads", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("Keeps what you'll want next on this device, so it plays without the server. Downloads you make yourself are never removed.",
+        Text(t("Smart downloads"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("Keeps what you'll want next on this device, so it plays without the server. Downloads you make yourself are never removed."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
         // Shows
-        SwitchRow("Shows", "The next unwatched episodes of shows you're watching. Watched episodes are removed. Turning this off removes them.",
+        SwitchRow(t("Shows"), t("The next unwatched episodes of shows you're watching. Watched episodes are removed. Turning this off removes them."),
             s.showsOn) { on -> smart.update { it.copy(showsOn = on) } }
         if (s.showsOn) {
-            Text("Episodes ahead", style = MaterialTheme.typography.labelLarge)
+            Text(t("Episodes ahead"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmartSelection.episodeCounts.forEach { n ->
                     FilterChip(s.episodes == n, { smart.update { it.copy(episodes = n) } }, { Text("$n") }, Modifier.focusRing(chip))
                 }
             }
             Budget(s.showsBudgetGb) { gb -> smart.update { it.copy(showsBudgetGb = gb) } }
-            Text("${count(Downloads.SmartKind.Shows)} episodes · ${size(Downloads.SmartKind.Shows)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(tn("{count} episode · {size}", "{count} episodes · {size}", count(Downloads.SmartKind.Shows), "size" to size(Downloads.SmartKind.Shows)), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider()
 
         // Music
-        SwitchRow("Music", "Your favourite songs, albums and artists, then what you play most. Turning this off removes them.",
+        SwitchRow(t("Music"), t("Your favourite songs, albums and artists, then what you play most. Turning this off removes them."),
             s.musicOn) { on -> smart.update { it.copy(musicOn = on) } }
         if (s.musicOn) {
             Budget(s.musicBudgetGb) { gb -> smart.update { it.copy(musicBudgetGb = gb) } }
-            Text("${count(Downloads.SmartKind.Music)} tracks · ${size(Downloads.SmartKind.Music)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(tn("{count} track · {size}", "{count} tracks · {size}", count(Downloads.SmartKind.Music), "size" to size(Downloads.SmartKind.Music)), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider()
 
         // Options
-        SwitchRow("Wi-Fi only", "Download only on Wi-Fi (an unmetered network), never on mobile data.", s.wifiOnly) { on -> smart.update { it.copy(wifiOnly = on) } }
-        Text("Downloads at the song and video quality set in Settings.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        SwitchRow(t("Wi-Fi only"), t("Download only on Wi-Fi (an unmetered network), never on mobile data."), s.wifiOnly) { on -> smart.update { it.copy(wifiOnly = on) } }
+        Text(t("Downloads at the song and video quality set in Settings."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         if (s.on) {
             Text(when {
-                running -> "Updating…"
-                lastRun != null -> "Updated " + android.text.format.DateUtils.getRelativeTimeSpanString(lastRun!!)
-                else -> "Updates soon, and every few hours" + if (s.wifiOnly) " on Wi-Fi" else ""
+                running -> t("Updating…")
+                lastRun != null -> t("Updated {time}", "time" to app.marquee.i18n.relativeTime(lastRun!!))
+                else -> if (s.wifiOnly) t("Updates soon, and every few hours on Wi-Fi") else t("Updates soon, and every few hours")
             }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (s.on) OutlinedButton({ smart.runSoon(delaySeconds = 0) }, Modifier.focusRing(), enabled = !running) { Text("Update now") }
-            OutlinedButton({ nav.navigate("downloads") }, Modifier.focusRing()) { Text("Open Downloads") }
+            if (s.on) OutlinedButton({ smart.runSoon(delaySeconds = 0) }, Modifier.focusRing(), enabled = !running) { Text(t("Update now")) }
+            OutlinedButton({ nav.navigate("downloads") }, Modifier.focusRing()) { Text(t("Open Downloads")) }
         }
     }
 }
@@ -206,7 +208,7 @@ private fun SwitchRow(title: String, help: String, on: Boolean, onChange: (Boole
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Budget(gb: Int, onChange: (Int) -> Unit) {
-    Text("Storage", style = MaterialTheme.typography.labelLarge)
+    Text(t("Storage"), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SmartSelection.budgets.forEach { n ->
             FilterChip(gb == n, { onChange(n) }, { Text("$n GB") }, Modifier.focusRing(RoundedCornerShape(8.dp)))

@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -101,7 +103,7 @@ fun RatingPromptCard(req: RatingRequest, onDone: () -> Unit, modifier: Modifier 
         scope.launch {
             val ok = marquee.sync.saveShowing(marquee.sync.rating(req.itemId, v), context)
             busy = false
-            if (ok) thanks = true else Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show()
+            if (ok) thanks = true else Toast.makeText(context, t("Couldn't save the rating"), Toast.LENGTH_SHORT).show()
         }
     }
     fun dontAsk() {
@@ -115,20 +117,20 @@ fun RatingPromptCard(req: RatingRequest, onDone: () -> Unit, modifier: Modifier 
     }
     Row(
         modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(Surface2.copy(alpha = 0.97f))
-            .semantics { contentDescription = "Rating request" }.padding(12.dp),
+            .semantics { contentDescription = t("Rating request") }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(8.dp)).background(Surface1)) {
             if (req.imageUrl != null) AsyncImage(req.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Text(if (thanks) "Thanks!" else "How was it?", style = MaterialTheme.typography.labelLarge, color = Gold)
+            Text(if (thanks) t("Thanks!") else t("How was it?"), style = MaterialTheme.typography.labelLarge, color = Gold)
             Text(req.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White)
             if (!thanks) {
                 PromptStars(onPreview = onInteract, onPick = ::rate)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onDone, Modifier.focusRing()) { Text("Not now") }
-                    TextButton(::dontAsk, Modifier.focusRing()) { Text("Don't ask again") }
+                    TextButton(onDone, Modifier.focusRing()) { Text(t("Not now")) }
+                    TextButton(::dontAsk, Modifier.focusRing()) { Text(t("Don't ask again")) }
                 }
             }
         }
@@ -147,8 +149,8 @@ private fun PromptStars(onPreview: () -> Unit, onPick: (Double) -> Unit) {
     val size = if (marquee.isTv) 30 else 28
     Row(
         Modifier.semantics {
-            contentDescription = "Your rating"
-            stateDescription = if (pending <= 0) "Not rated" else "${"%.1f".format(stars).removeSuffix(".0")} of 5 stars"
+            contentDescription = t("Your rating")
+            stateDescription = if (pending <= 0) t("Not rated") else t("{stars} of 5 stars", "stars" to stars)
         }
             .focusRing(RoundedCornerShape(8.dp))
             .onPreviewKeyEvent { e ->
@@ -173,7 +175,7 @@ private fun PromptStars(onPreview: () -> Unit, onPick: (Double) -> Unit) {
             Box(Modifier.size((size + 12).dp), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(size.dp), tint = if (stars >= star - 0.5) Gold else Color.White.copy(alpha = 0.7f))
                 Row(Modifier.matchParentSize()) {
-                    for ((half, value) in listOf("${star - 1}.5 stars" to star * 2.0 - 1, "$star star${if (star == 1) "" else "s"}" to star * 2.0)) {
+                    for ((half, value) in listOf(tn("{count} star", "{count} stars", star - 0.5) to star * 2.0 - 1, tn("{count} star", "{count} stars", star) to star * 2.0)) {
                         Box(Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
                             .semantics { contentDescription = half }
                             .clickable(remember { MutableInteractionSource() }, indication = null) { pending = value; onPick(value) })

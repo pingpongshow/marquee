@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tk
+import app.marquee.i18n.t
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
@@ -74,10 +76,10 @@ private data class Dest(val route: String, val label: String, val icon: ImageVec
 // Live TV isn't a tab: it's listed under Libraries when it's set up. Nor are Playlists: they're
 // music only and open from the music library (USER-23).
 private val tabs = listOf(
-    Dest("home", "Home", Icons.Filled.Home),
-    Dest("libraries", "Libraries", Icons.Filled.VideoLibrary),
-    Dest("search", "Search", Icons.Filled.Search),
-    Dest("settings", "Settings", Icons.Filled.Settings),
+    Dest("home", tk("Home"), Icons.Filled.Home),
+    Dest("libraries", tk("Libraries"), Icons.Filled.VideoLibrary),
+    Dest("search", tk("Search"), Icons.Filled.Search),
+    Dest("settings", tk("Settings"), Icons.Filled.Settings),
 )
 
 // The TV's rail: Search first of what you browse, above Libraries.
@@ -85,8 +87,8 @@ private val railTabs = tabs.sortedBy { if (it.route == "home") 0 else if (it.rou
 
 // While offline (phones and tablets) only what works without the server: its screens and Settings.
 private val offlineTabs = listOf(
-    Dest(OFFLINE_ROUTE, "Library", Icons.Filled.DownloadDone),
-    Dest("settings", "Settings", Icons.Filled.Settings),
+    Dest(OFFLINE_ROUTE, tk("Library"), Icons.Filled.DownloadDone),
+    Dest("settings", tk("Settings"), Icons.Filled.Settings),
 )
 
 /** Screens that take over the whole display, without the tabs and mini player. */
@@ -169,13 +171,13 @@ fun MainScreen() {
                 if (!isFullScreen(shownRoute)) Column {
                     MiniPlayer(onOpen = { shownNav.navigate("nowplaying") })
                     NavigationBar {
-                        if (library) offlineTabs.forEach { t ->
-                            NavigationBarItem(selected = offlineTab == t.route, onClick = {
-                                offlineNav.navigate(t.route) { popUpTo(OFFLINE_ROUTE); launchSingleTop = true }
-                            }, icon = { Icon(t.icon, t.label) }, label = { Text(t.label) })
+                        if (library) offlineTabs.forEach { d ->
+                            NavigationBarItem(selected = offlineTab == d.route, onClick = {
+                                offlineNav.navigate(d.route) { popUpTo(OFFLINE_ROUTE); launchSingleTop = true }
+                            }, icon = { Icon(d.icon, t(d.label)) }, label = { Text(t(d.label)) })
                         }
-                        else tabs.forEach { t ->
-                            NavigationBarItem(selected = tab == t.route, onClick = { go(t.route) }, icon = { Icon(t.icon, t.label) }, label = { Text(t.label) })
+                        else tabs.forEach { d ->
+                            NavigationBarItem(selected = tab == d.route, onClick = { go(d.route) }, icon = { Icon(d.icon, t(d.label)) }, label = { Text(t(d.label)) })
                         }
                     }
                 }
@@ -199,7 +201,7 @@ private fun OfflineBanner() {
         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("offlineBanner"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         Icon(Icons.Filled.CloudOff, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Offline: showing downloads", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Offline: showing downloads"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -342,7 +344,7 @@ val sidePadding get() = 16.dp
 
 /** A TV rail entry: gold when selected, a filled pill under the D-pad. */
 @Composable
-private fun TvRailItem(t: Dest, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun TvRailItem(dest: Dest, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val tint = when { focused -> MaterialTheme.colorScheme.background; selected -> Gold; else -> MaterialTheme.colorScheme.onSurfaceVariant }
     Column(
@@ -353,8 +355,8 @@ private fun TvRailItem(t: Dest, selected: Boolean, modifier: Modifier = Modifier
             .selectable(selected, onClick = onClick, role = androidx.compose.ui.semantics.Role.Tab).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(t.icon, null, tint = tint)
-        Text(t.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Icon(dest.icon, null, tint = tint)
+        Text(t(dest.label), style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
@@ -364,5 +366,5 @@ private fun TvNowPlaying(onOpen: () -> Unit) {
     val music = LocalMusic.current
     val now by music.now.collectAsState()
     if (now == null) return
-    TvRailItem(Dest("nowplaying", "Playing", Icons.Filled.GraphicEq), false, onClick = onOpen)
+    TvRailItem(Dest("nowplaying", tk("Playing"), Icons.Filled.GraphicEq), false, onClick = onOpen)
 }

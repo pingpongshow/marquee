@@ -1,6 +1,7 @@
 package app.marquee.core
 
 import app.marquee.api.models.ItemType
+import app.marquee.i18n.t
 
 /**
  * The quality downloads use: the choice in Settings, one for songs and one for videos, else the
@@ -30,32 +31,32 @@ object DownloadQuality {
     /** "High (1080p)", "High (256 kbps)". */
     fun label(kind: Kind, q: Downloads.Quality): String = when (kind) {
         Kind.Videos -> when (q) {
-            Downloads.Quality.Original -> "Original"
-            Downloads.Quality.High -> "High (1080p)"
-            Downloads.Quality.Medium -> "Medium (720p)"
-            Downloads.Quality.Low -> "Low (480p)"
+            Downloads.Quality.Original -> t("Original")
+            Downloads.Quality.High -> t("High (1080p)")
+            Downloads.Quality.Medium -> t("Medium (720p)")
+            Downloads.Quality.Low -> t("Low (480p)")
         }
         Kind.Songs -> when (q) {
-            Downloads.Quality.Original -> "Original"
-            Downloads.Quality.High -> "High (256 kbps)"
-            Downloads.Quality.Medium -> "Medium (160 kbps)"
-            Downloads.Quality.Low -> "Low (96 kbps)"
+            Downloads.Quality.Original -> t("Original")
+            Downloads.Quality.High -> t("High (256 kbps)")
+            Downloads.Quality.Medium -> t("Medium (160 kbps)")
+            Downloads.Quality.Low -> t("Low (96 kbps)")
         }
     }
 
     /** Roughly the space it takes (the server's bit rates; a song of about four minutes). */
     fun sizeGuide(kind: Kind, q: Downloads.Quality): String = when (kind) {
         Kind.Videos -> when (q) {
-            Downloads.Quality.Original -> "The file as it is, often 4 GB or more an hour"
-            Downloads.Quality.High -> "About 2 GB an hour"
-            Downloads.Quality.Medium -> "About 1 GB an hour"
-            Downloads.Quality.Low -> "About 500 MB an hour"
+            Downloads.Quality.Original -> t("The file as it is, often 4 GB or more an hour")
+            Downloads.Quality.High -> t("About 2 GB an hour")
+            Downloads.Quality.Medium -> t("About 1 GB an hour")
+            Downloads.Quality.Low -> t("About 500 MB an hour")
         }
         Kind.Songs -> when (q) {
-            Downloads.Quality.Original -> "The file as it is, up to about 30 MB a song"
-            Downloads.Quality.High -> "About 8 MB a song"
-            Downloads.Quality.Medium -> "About 5 MB a song"
-            Downloads.Quality.Low -> "About 3 MB a song"
+            Downloads.Quality.Original -> t("The file as it is, up to about 30 MB a song")
+            Downloads.Quality.High -> t("About 8 MB a song")
+            Downloads.Quality.Medium -> t("About 5 MB a song")
+            Downloads.Quality.Low -> t("About 3 MB a song")
         }
     }
 

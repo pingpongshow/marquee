@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.marquee.api.models.Profile
 import app.marquee.api.models.QuickConnectState
 import app.marquee.api.models.StartQuickConnectRequest
+import app.marquee.i18n.t
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -67,7 +68,7 @@ fun SignInScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(40.dp))
-        Text("Who's watching?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("Who's watching?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(marquee.server?.name ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 28.dp))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -87,10 +88,10 @@ fun SignInScreen() {
         Spacer(Modifier.height(32.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // No profiles to pick (the server lists none): signing in by name is where the D-pad starts.
-            TextButton(onClick = { manual = true }, Modifier.focusRing().initialFocus(marquee.isTv && profiles?.isEmpty() == true)) { Text("Sign in with a username") }
-            TextButton(onClick = { quick = true }, Modifier.focusRing()) { Text("Use Quick Connect") }
+            TextButton(onClick = { manual = true }, Modifier.focusRing().initialFocus(marquee.isTv && profiles?.isEmpty() == true)) { Text(t("Sign in with a username")) }
+            TextButton(onClick = { quick = true }, Modifier.focusRing()) { Text(t("Use Quick Connect")) }
         }
-        TextButton(onClick = { marquee.forgetServer() }, Modifier.focusRing()) { Text("Use a different server", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        TextButton(onClick = { marquee.forgetServer() }, Modifier.focusRing()) { Text(t("Use a different server"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 
     asking?.takeIf { it.requires == Profile.Requires.PIN }?.let { p ->
@@ -102,13 +103,13 @@ fun SignInScreen() {
     asking?.takeIf { it.requires != Profile.Requires.PIN }?.let { p ->
         SecretDialog(
             title = p.displayName,
-            label = if (p.requires == Profile.Requires.PIN) "PIN" else "Password",
+            label = if (p.requires == Profile.Requires.PIN) t("PIN") else t("Password"),
             numeric = p.requires == Profile.Requires.PIN,
             onDismiss = { asking = null },
         ) { secret, code ->
             runCatching {
                 if (p.requires == Profile.Requires.PIN) marquee.signInProfile(p.id, secret, null) else marquee.signInProfile(p.id, null, secret, code)
-            }.exceptionOrNull()?.let { signInError(it, "That didn't work. Try again.") }
+            }.exceptionOrNull()?.let { signInError(it, t("That didn't work. Try again.")) }
         }
     }
     if (manual) UsernameDialog(onDismiss = { manual = false })
@@ -124,21 +125,21 @@ fun Avatar(name: String, url: String?, size: Int) {
 }
 
 /** Returned by a sign-in when the account also needs an authenticator code (USER-9). */
-private const val NEEDS_CODE = "Enter the code from your authenticator app, or a recovery code."
+private val NEEDS_CODE get() = t("Enter the code from your authenticator app, or a recovery code.")
 
 /** The message for a failed sign-in: [NEEDS_CODE] when two-factor is on, else [fallback]. */
 private fun signInError(e: Throwable, fallback: String): String {
     val body = ((e as? ClientException)?.response as? ClientError<*>)?.body?.toString() ?: ""
     return when {
         "totp_required" in body -> NEEDS_CODE
-        "invalid_totp" in body -> "That code didn't work. Try the newest one."
+        "invalid_totp" in body -> t("That code didn't work. Try the newest one.")
         else -> fallback
     }
 }
 
 @Composable
 private fun CodeField(code: String, onChange: (String) -> Unit) {
-    OutlinedTextField(code, onChange, label = { Text("Authenticator code") }, singleLine = true,
+    OutlinedTextField(code, onChange, label = { Text(t("Authenticator code")) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.testTag("totpCode"))
 }
 
@@ -164,9 +165,9 @@ internal fun SecretDialog(title: String, label: String, numeric: Boolean, onDism
         },
         confirmButton = {
             Button(onClick = { scope.launch { error = submit(value, code.takeIf { needsCode }); if (error == NEEDS_CODE) needsCode = true } },
-                enabled = value.isNotEmpty() && (!needsCode || code.isNotBlank())) { Text("Sign In") }
+                enabled = value.isNotEmpty() && (!needsCode || code.isNotBlank())) { Text(t("Sign In")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -181,11 +182,11 @@ private fun UsernameDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sign in") },
+        title = { Text(t("Sign in")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true)
-                OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                OutlinedTextField(user, { user = it }, label = { Text(t("Username")) }, singleLine = true)
+                OutlinedTextField(pass, { pass = it }, label = { Text(t("Password")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 if (needsCode) CodeField(code) { code = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -195,13 +196,13 @@ private fun UsernameDialog(onDismiss: () -> Unit) {
             Button(onClick = {
                 scope.launch {
                     runCatching { marquee.signIn(user, pass, code.takeIf { needsCode }) }.onFailure {
-                        error = signInError(it, "Wrong username or password.")
+                        error = signInError(it, t("Wrong username or password."))
                         if (error == NEEDS_CODE) needsCode = true
                     }
                 }
-            }, enabled = user.isNotBlank() && pass.isNotEmpty() && (!needsCode || code.isNotBlank())) { Text("Sign In") }
+            }, enabled = user.isNotBlank() && pass.isNotEmpty() && (!needsCode || code.isNotBlank())) { Text(t("Sign In")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -220,7 +221,7 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
                 val st = withContext(Dispatchers.IO) { marquee.auth.pollQuickConnect(start.secret) }
                 when (st.status) {
                     QuickConnectState.Status.APPROVED -> { st.auth?.let { marquee.finish(it) }; return@runCatching }
-                    QuickConnectState.Status.EXPIRED -> { error = "The code expired. Start again."; return@runCatching }
+                    QuickConnectState.Status.EXPIRED -> { error = t("The code expired. Start again."); return@runCatching }
                     else -> {}
                 }
             }
@@ -228,14 +229,14 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Quick Connect") },
+        title = { Text(t("Quick Connect")) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("On a signed-in phone or the web, open Settings → Link a TV and enter:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("On a signed-in phone or the web, open Settings → Link a TV and enter:"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(code ?: "…", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(vertical = 16.dp))
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }

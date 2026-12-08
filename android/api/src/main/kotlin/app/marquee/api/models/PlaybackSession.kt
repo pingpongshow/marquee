@@ -58,6 +58,8 @@ import kotlinx.serialization.Contextual
  * @param peak Music: peak sample level (1.0 = full scale), to avoid clipping when boosting.
  * @param subtitleOffsetMs Subtitle offset applied (PLAY-17). subtitleUrl also takes ?offsetMs= to try another without restarting.
  * @param audioOffsetMs Audio offset applied (PLAY-17).
+ * @param vodMovieId Set when the film's copy on demand plays in place of the library's (LIVE-6): none of the library's files has audio in the person's language (audioLanguage, else English) and this copy does. Progress, history and watch state still count for itemId. fileId, audioStreamId and markers are absent; asking for a file or an audio track plays the library's copy. Only for films, with no audio track remembered for the film, when the person may watch films on demand.
+ * @param vodAudioLanguage With vodMovieId: the language of the audio track playing (ISO 639-2).
  */
 @Serializable
 
@@ -145,7 +147,15 @@ data class PlaybackSession (
 
     /* Audio offset applied (PLAY-17). */
     @SerialName(value = "audioOffsetMs")
-    val audioOffsetMs: kotlin.Int? = null
+    val audioOffsetMs: kotlin.Int? = null,
+
+    /* Set when the film's copy on demand plays in place of the library's (LIVE-6): none of the library's files has audio in the person's language (audioLanguage, else English) and this copy does. Progress, history and watch state still count for itemId. fileId, audioStreamId and markers are absent; asking for a file or an audio track plays the library's copy. Only for films, with no audio track remembered for the film, when the person may watch films on demand. */
+    @SerialName(value = "vodMovieId")
+    val vodMovieId: kotlin.Long? = null,
+
+    /* With vodMovieId: the language of the audio track playing (ISO 639-2). */
+    @SerialName(value = "vodAudioLanguage")
+    val vodAudioLanguage: kotlin.String? = null
 
 ) {
 

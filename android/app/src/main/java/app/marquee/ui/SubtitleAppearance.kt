@@ -47,12 +47,14 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import app.marquee.api.models.MeUpdate
 import app.marquee.api.models.SubtitleStyle
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Subtitle colours offered (PLAY-20). */
-private val subtitleColours = listOf("White" to "#FFFFFF", "Yellow" to "#FFFF00", "Cyan" to "#00FFFF", "Green" to "#00FF00")
+private val subtitleColours = listOf(tk("White") to "#FFFFFF", tk("Yellow") to "#FFFF00", tk("Cyan") to "#00FFFF", tk("Green") to "#00FF00")
 
 /** How much bigger than ExoPlayer's default each size is. */
 private fun sizeScale(s: SubtitleStyle.PropertySize?) = when (s) {
@@ -113,13 +115,13 @@ fun SubtitleAppearanceScreen() {
         marquee.updated(u.copy(preferences = u.preferences.copy(subtitleStyle = full))) // shows at once
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.auth.updateMe(MeUpdate(preferences = u.preferences.copy(subtitleStyle = full))) } }
-                .onSuccess { marquee.updated(it); status = "Saved" }
-                .onFailure { marquee.updated(u); status = "Couldn't save: ${serverMessage(it)}" }
+                .onSuccess { marquee.updated(it); status = t("Saved") }
+                .onFailure { marquee.updated(u); status = t("Couldn't save: {error}", "error" to serverMessage(it)) }
         }
     }
 
     @Composable
-    fun Label(t: String) = Text(t, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Gold)
+    fun Label(text: String) = Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Gold)
 
     @Composable
     fun <T> Choices(options: List<Pair<String, T>>, current: T, focusFirst: Boolean = false, onPick: (T) -> Unit) =
@@ -131,42 +133,42 @@ fun SubtitleAppearanceScreen() {
         }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sidePadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Subtitle appearance", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("How subtitles look in every Marquee app. Styled subtitles (ASS) keep their own look.",
+        Text(t("Subtitle appearance"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("How subtitles look in every Marquee app. Styled subtitles (ASS) keep their own look."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Live preview: ExoPlayer's own subtitle view over a dark "scene".
         Box(
             Modifier.fillMaxWidth().height(if (marquee.isTv) 220.dp else 190.dp).clip(RoundedCornerShape(12.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF3A5A7A), Color(0xFF8A9AA8), Color(0xFFDADADA))))
-                .semantics { contentDescription = "Subtitle preview"; stateDescription = "${size.value}, $colour, ${bg.value}, ${pos.value}" }
+                .semantics { contentDescription = t("Subtitle preview"); stateDescription = "${size.value}, $colour, ${bg.value}, ${pos.value}" }
                 .testTag("subtitlePreview"),
         ) {
             AndroidView({ ctx ->
-                SubtitleView(ctx).apply { setCues(listOf(Cue.Builder().setText("This is how your subtitles will look.").build())) }
+                SubtitleView(ctx).apply { setCues(listOf(Cue.Builder().setText(t("This is how your subtitles will look.")).build())) }
             }, Modifier.fillMaxSize(), update = { applySubtitleStyle(it, SubtitleStyle(size, colour, bg, pos)) })
         }
-        Label("Size")
-        Choices(listOf("Small" to SubtitleStyle.PropertySize.SMALL, "Medium" to SubtitleStyle.PropertySize.MEDIUM,
-            "Large" to SubtitleStyle.PropertySize.LARGE, "Huge" to SubtitleStyle.PropertySize.HUGE), size, focusFirst = true) { save(style.copy(propertySize = it)) }
-        Label("Colour")
+        Label(t("Size"))
+        Choices(listOf(t("Small") to SubtitleStyle.PropertySize.SMALL, t("Medium") to SubtitleStyle.PropertySize.MEDIUM,
+            t("Large") to SubtitleStyle.PropertySize.LARGE, t("Huge") to SubtitleStyle.PropertySize.HUGE), size, focusFirst = true) { save(style.copy(propertySize = it)) }
+        Label(t("Colour"))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             subtitleColours.forEach { (name, hex) ->
                 val on = hex == colour
                 Box(
                     Modifier.size(40.dp).focusRing(CircleShape).clip(CircleShape).background(Color(parseColour(hex)))
                         .border(if (on) 3.dp else 1.dp, if (on) Gold else Color.White.copy(alpha = 0.3f), CircleShape)
-                        .semantics { contentDescription = name; selected = on }
+                        .semantics { contentDescription = t(name); selected = on }
                         .clickable { save(style.copy(color = hex)) },
                 )
             }
         }
-        Label("Background")
-        Choices(listOf("None" to SubtitleStyle.Background.NONE, "Outline" to SubtitleStyle.Background.OUTLINE,
-            "Translucent" to SubtitleStyle.Background.TRANSLUCENT, "Opaque" to SubtitleStyle.Background.OPAQUE), bg) { save(style.copy(background = it)) }
-        Label("Position")
-        Choices(listOf("Bottom" to SubtitleStyle.Position.BOTTOM, "Raised" to SubtitleStyle.Position.RAISED), pos) { save(style.copy(position = it)) }
+        Label(t("Background"))
+        Choices(listOf(t("None") to SubtitleStyle.Background.NONE, t("Outline") to SubtitleStyle.Background.OUTLINE,
+            t("Translucent") to SubtitleStyle.Background.TRANSLUCENT, t("Opaque") to SubtitleStyle.Background.OPAQUE), bg) { save(style.copy(background = it)) }
+        Label(t("Position"))
+        Choices(listOf(t("Bottom") to SubtitleStyle.Position.BOTTOM, t("Raised") to SubtitleStyle.Position.RAISED), pos) { save(style.copy(position = it)) }
         OutlinedButton({ save(SubtitleStyle(SubtitleStyle.PropertySize.MEDIUM, "#FFFFFF", SubtitleStyle.Background.OUTLINE, SubtitleStyle.Position.BOTTOM)) },
-            Modifier.padding(top = 8.dp).focusRing()) { Text("Reset to default") }
-        status?.let { Text(it, color = if (it == "Saved") Gold else MaterialTheme.colorScheme.error) }
+            Modifier.padding(top = 8.dp).focusRing()) { Text(t("Reset to default")) }
+        status?.let { Text(it, color = if (it == t("Saved")) Gold else MaterialTheme.colorScheme.error) }
     }
 }

@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.marquee.api.models.ItemSummary
 import app.marquee.api.models.ItemType
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import coil3.compose.AsyncImage
 
 enum class Shape(val ratio: Float) { Poster(2f / 3f), Square(1f), Wide(16f / 9f) }
@@ -158,17 +161,17 @@ fun Artwork(url: String?, title: String, shape: Shape, modifier: Modifier = Modi
 }
 
 fun subtitleFor(item: ItemSummary): String = when (item.type) {
-    ItemType.SHOW -> if (item.childCount == 1) "1 season" else "${item.childCount} seasons"
-    ItemType.SEASON -> if (item.leafCount == 1) "1 episode" else "${item.leafCount} episodes"
-    ItemType.ARTIST -> if (item.childCount == 1) "1 album" else "${item.childCount} albums"
-    ItemType.EPISODE -> listOfNotNull(item.grandparentTitle, item.index?.let { "E$it" }).joinToString(" · ")
+    ItemType.SHOW -> tn("{count} season", "{count} seasons", item.childCount)
+    ItemType.SEASON -> tn("{count} episode", "{count} episodes", item.leafCount)
+    ItemType.ARTIST -> tn("{count} album", "{count} albums", item.childCount)
+    ItemType.EPISODE -> listOfNotNull(item.grandparentTitle, item.index?.let { t("E{episode}", "episode" to it) }).joinToString(" · ")
     ItemType.TRACK -> item.artistCredit ?: item.grandparentTitle ?: ""
-    ItemType.COLLECTION -> "${item.childCount} titles"
+    ItemType.COLLECTION -> tn("{count} title", "{count} titles", item.childCount)
     else -> item.year?.toString() ?: ""
 }
 
 /** "4.5" for 9, "4" for 8: a 0–10 rating as stars. */
-fun starsLabel(rating: Double): String = "%.1f".format(rating / 2).removeSuffix(".0")
+fun starsLabel(rating: Double): String = java.text.NumberFormat.getInstance(appLocale()).apply { maximumFractionDigits = 1 }.format(rating / 2)
 
 /**
  * The person's rating as five small read-only stars (halves included), for track rows and
@@ -178,7 +181,7 @@ fun starsLabel(rating: Double): String = "%.1f".format(rating / 2).removeSuffix(
 fun RatingBadge(rating: Double?, modifier: Modifier = Modifier, size: Dp = 12.dp) {
     if (rating == null || rating <= 0) return
     val stars = rating / 2
-    Row(modifier.semantics { contentDescription = "Rated ${starsLabel(rating)} stars" }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.semantics { contentDescription = tn("Rated {count} star", "Rated {count} stars", Math.round(rating * 5) / 10.0) }, verticalAlignment = Alignment.CenterVertically) {
         for (star in 1..5) {
             val icon = when {
                 stars >= star -> Icons.Filled.Star
@@ -224,7 +227,7 @@ fun PosterCard(item: ItemSummary, imageUrl: String?, width: Dp, onClick: () -> U
                 .focusCard(onClick, onLongClick = if (actions.isEmpty()) null else ({ menu = true }))
                 .semantics {
                     contentDescription = item.title
-                    if (watched) stateDescription = "Watched"
+                    if (watched) stateDescription = t("Watched")
                     if (actions.isNotEmpty()) customActions = actions.map { a -> CustomAccessibilityAction(a.label) { a.run(); true } }
                 })
             if (watched) Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp)
@@ -256,7 +259,7 @@ fun PosterCard(item: ItemSummary, imageUrl: String?, width: Dp, onClick: () -> U
 @Composable
 private fun CardRating(item: ItemSummary, modifier: Modifier = Modifier) {
     val marks by LocalMarquee.current.dislikes.marks.collectAsState()
-    if (marks.disliked(item.id, item.disliked)) Icon(Icons.Filled.ThumbDown, "Thumbs down", modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (marks.disliked(item.id, item.disliked)) Icon(Icons.Filled.ThumbDown, t("Thumbs down"), modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     else RatingBadge(marks.rating(item.id, item.userRating), modifier)
 }
 
@@ -275,8 +278,8 @@ fun <T> Shelf(title: String, items: List<T>, sidePadding: Dp, onTitle: (() -> Un
         // A title that opens the whole list (a pinned collection or playlist) reads "Title ›".
         if (onSeeAll != null && !tile) Row(Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding - 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            androidx.compose.material3.TextButton(onSeeAll, Modifier.focusRing().semantics { contentDescription = "See all: $title" }) {
-                Text("See all", maxLines = 1)
+            androidx.compose.material3.TextButton(onSeeAll, Modifier.focusRing().semantics { contentDescription = t("See all: {title}", "title" to title) }) {
+                Text(t("See all"), maxLines = 1)
                 Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp))
             }
         }
@@ -296,9 +299,9 @@ fun <T> Shelf(title: String, items: List<T>, sidePadding: Dp, onTitle: (() -> Un
 @Composable
 fun SeeAllTile(title: String, height: Dp, detail: String? = null, autoFocus: Boolean = false, onClick: () -> Unit) {
     Column(Modifier.width(height * 0.8f).height(height).initialFocus(autoFocus).focusCard(onClick).background(MaterialTheme.colorScheme.surfaceVariant)
-        .semantics(mergeDescendants = true) { contentDescription = "See all: $title" },
+        .semantics(mergeDescendants = true) { contentDescription = t("See all: {title}", "title" to title) },
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("See all", fontWeight = FontWeight.SemiBold)
+        Text(t("See all"), fontWeight = FontWeight.SemiBold)
         detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Icon(Icons.Filled.ChevronRight, null)
     }
@@ -360,6 +363,6 @@ fun Modifier.inRowFirst(f: InRowFocus) = focusRequester(f.first).focusProperties
 @Composable
 fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick, modifier.padding(4.dp).background(MaterialTheme.colorScheme.background.copy(alpha = 0.75f), androidx.compose.foundation.shape.CircleShape)) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
     }
 }

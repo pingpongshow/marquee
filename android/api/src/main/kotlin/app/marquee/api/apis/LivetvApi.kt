@@ -4219,6 +4219,7 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * @param movieId 
      * @param upgrade Replace the library&#39;s copy when this one is better (VodLibraryMatch.verdict better). (optional, default to false)
      * @param destination A save folder from vodSave.destinations (its id); omitted &#x3D; the default movies folder. Films use destinations of kind movies or both. A wrong kind or an unknown id is 400. An upgrade always replaces the library&#39;s copy in its current folder, whatever the destination. (optional)
+     * @param language Save this copy beside the library&#39;s as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy&#39;s folder), whatever the two copies&#39; quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy&#39;s audio isn&#39;t known to include the language. Ignores upgrade and destination. (optional)
      * @return VodSaveResult
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -4228,8 +4229,8 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun saveVodMovie(movieId: kotlin.Long, upgrade: kotlin.Boolean? = false, destination: kotlin.String? = null) : VodSaveResult {
-        val localVarResponse = saveVodMovieWithHttpInfo(movieId = movieId, upgrade = upgrade, destination = destination)
+    fun saveVodMovie(movieId: kotlin.Long, upgrade: kotlin.Boolean? = false, destination: kotlin.String? = null, language: kotlin.String? = null) : VodSaveResult {
+        val localVarResponse = saveVodMovieWithHttpInfo(movieId = movieId, upgrade = upgrade, destination = destination, language = language)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as VodSaveResult
@@ -4253,14 +4254,15 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * @param movieId 
      * @param upgrade Replace the library&#39;s copy when this one is better (VodLibraryMatch.verdict better). (optional, default to false)
      * @param destination A save folder from vodSave.destinations (its id); omitted &#x3D; the default movies folder. Films use destinations of kind movies or both. A wrong kind or an unknown id is 400. An upgrade always replaces the library&#39;s copy in its current folder, whatever the destination. (optional)
+     * @param language Save this copy beside the library&#39;s as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy&#39;s folder), whatever the two copies&#39; quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy&#39;s audio isn&#39;t known to include the language. Ignores upgrade and destination. (optional)
      * @return ApiResponse<VodSaveResult?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun saveVodMovieWithHttpInfo(movieId: kotlin.Long, upgrade: kotlin.Boolean?, destination: kotlin.String?) : ApiResponse<VodSaveResult?> {
-        val localVariableConfig = saveVodMovieRequestConfig(movieId = movieId, upgrade = upgrade, destination = destination)
+    fun saveVodMovieWithHttpInfo(movieId: kotlin.Long, upgrade: kotlin.Boolean?, destination: kotlin.String?, language: kotlin.String?) : ApiResponse<VodSaveResult?> {
+        val localVariableConfig = saveVodMovieRequestConfig(movieId = movieId, upgrade = upgrade, destination = destination, language = language)
 
         return request<Unit, VodSaveResult>(
             localVariableConfig
@@ -4273,9 +4275,10 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * @param movieId 
      * @param upgrade Replace the library&#39;s copy when this one is better (VodLibraryMatch.verdict better). (optional, default to false)
      * @param destination A save folder from vodSave.destinations (its id); omitted &#x3D; the default movies folder. Films use destinations of kind movies or both. A wrong kind or an unknown id is 400. An upgrade always replaces the library&#39;s copy in its current folder, whatever the destination. (optional)
+     * @param language Save this copy beside the library&#39;s as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy&#39;s folder), whatever the two copies&#39; quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy&#39;s audio isn&#39;t known to include the language. Ignores upgrade and destination. (optional)
      * @return RequestConfig
      */
-    fun saveVodMovieRequestConfig(movieId: kotlin.Long, upgrade: kotlin.Boolean?, destination: kotlin.String?) : RequestConfig<Unit> {
+    fun saveVodMovieRequestConfig(movieId: kotlin.Long, upgrade: kotlin.Boolean?, destination: kotlin.String?, language: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -4284,6 +4287,9 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
                 }
                 if (destination != null) {
                     put("destination", listOf(destination.toString()))
+                }
+                if (language != null) {
+                    put("language", listOf(language.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()

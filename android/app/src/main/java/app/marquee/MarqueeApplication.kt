@@ -15,6 +15,7 @@ class MarqueeApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        app.marquee.i18n.I18n.start(this) // the language last used here, else the device's (USER-24)
         marquee = Marquee(this)
         app.marquee.core.AndroidProfile.init(this)
         app.marquee.music.TrackGains.init(this)

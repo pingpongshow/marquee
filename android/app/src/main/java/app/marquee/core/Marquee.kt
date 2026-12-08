@@ -24,6 +24,7 @@ import app.marquee.api.models.User
 import app.marquee.api.models.NetworkClass
 import app.marquee.api.models.PinLoginRequest
 import app.marquee.api.models.SystemInfo
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import app.marquee.i18n.I18n
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -121,6 +123,8 @@ class Marquee(context: Context) {
             }
         }
         .addInterceptor(signingIn)
+        // Text the server writes (errors, row titles) comes back in the app's language.
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Accept-Language", I18n.language).build()) }
         .build()
 
     /** For asking whether an address answers: quicker to give up, and a failure here starts no further checks. */
@@ -296,7 +300,7 @@ class Marquee(context: Context) {
         networkGone?.cancel()
         networkGone = scope.launch {
             delay(NETWORK_GRACE_MS)
-            lastError = "No network connection."
+            lastError = t("No network connection.")
             baseUrl = null
         }
     }
@@ -362,7 +366,7 @@ class Marquee(context: Context) {
         var a = address.trim().trimEnd('/')
         if (!a.startsWith("http://") && !a.startsWith("https://")) a = "http://$a"
         if (!Regex(":\\d+$").containsMatchIn(a.substringAfter("://"))) a += ":32500"
-        val i = probe(a) ?: throw IllegalStateException("Couldn't reach a Marquee server at that address.")
+        val i = probe(a) ?: throw IllegalStateException(t("Couldn't reach a Marquee server at that address."))
         val known = store.servers.firstOrNull { it.id == i.serverId }
         val record = ServerRecord(i.serverId, i.serverName,
             lanUrl = if (i.networkClass == NetworkClass.LOCAL) a else known?.lanUrl ?: i.lanUrl,
@@ -405,7 +409,7 @@ class Marquee(context: Context) {
             chosen = reachable()
         }
         if (chosen == null) {
-            lastError = "Can't reach ${record.name}. Check that you're on the home network or connected to Tailscale."
+            lastError = t("Can't reach {server}. Check that you're on the home network or connected to Tailscale.", "server" to record.name)
             baseUrl = null // offline: downloads still play
             _state.value = if (token == null) State.SignedOut else State.SignedIn
             return

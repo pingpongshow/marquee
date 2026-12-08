@@ -47,6 +47,9 @@ import app.marquee.api.models.Recording
 import app.marquee.api.models.RecordingRule
 import app.marquee.api.models.ScheduleRecordingRequest
 import app.marquee.api.models.StopRecordingRequest
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,36 +86,39 @@ fun RecordActions(p: LiveProgramme, c: LiveChannel, onDone: () -> Unit) {
     // Someone else's recording: say who, and leave it to them (or an admin) to cancel.
     val theirs = e != null && e.canDelete == false
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (p.series == true) Text("A series recording covers this title.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (theirs) Text((if (e?.status == Recording.Status.RECORDING) "Being recorded" else "Will be recorded") + (e?.ownerName?.let { " by $it" } ?: "") + ".",
+        if (p.series == true) Text(t("A series recording covers this title."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (theirs) Text(e?.ownerName.let { name ->
+            if (e?.status == Recording.Status.RECORDING) { if (name != null) t("Being recorded by {name}.", "name" to name) else t("Being recorded.") }
+            else if (name != null) t("Will be recorded by {name}.", "name" to name) else t("Will be recorded.")
+        },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Recording now: Stop and keep / Stop and delete, for whoever may.
         if (!theirs && e != null && e.status == Recording.Status.RECORDING) StopButtons(e, onDone) { error = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (theirs || e?.status == Recording.Status.RECORDING) Unit
             else if (e != null) {
-                OutlinedButton({ act { marquee.livetv.cancelRecording(e.id) } }, Modifier.focusRing()) { Text("Don't record") }
+                OutlinedButton({ act { marquee.livetv.cancelRecording(e.id) } }, Modifier.focusRing()) { Text(t("Don't record")) }
             } else {
-                OutlinedButton({ act { marquee.livetv.scheduleRecording(ScheduleRecordingRequest(c.id, p.start)) } }, Modifier.focusRing()) { Text("Record") }
+                OutlinedButton({ act { marquee.livetv.scheduleRecording(ScheduleRecordingRequest(c.id, p.start)) } }, Modifier.focusRing()) { Text(t("Record")) }
             }
             if (p.series != true) OutlinedButton({ act { marquee.livetv.scheduleRecording(ScheduleRecordingRequest(c.id, p.start, series = true, anyChannel = true)) } },
-                Modifier.focusRing()) { Text("Record series") }
+                Modifier.focusRing()) { Text(t("Record series")) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
-private val whenFormat = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a")
-private val clockFormat = DateTimeFormatter.ofPattern("h:mm a")
+private fun whenFormat() = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", appLocale())
+private fun clockFormat() = DateTimeFormatter.ofPattern("h:mm a", appLocale())
 
 /** "Recorded by Alex", or null for the signed-in user's own. */
 fun recordedBy(ownerId: Long?, ownerName: String?, me: Long?): String? =
-    ownerName?.takeIf { it.isNotBlank() && (ownerId == null || ownerId != me) }?.let { "Recorded by $it" }
+    ownerName?.takeIf { it.isNotBlank() && (ownerId == null || ownerId != me) }?.let { t("Recorded by {name}", "name" to it) }
 
 /** Bytes as GB for the usage line: "12.4", or "50" when whole. */
 private fun gb(bytes: Long): String {
     val v = bytes / 1e9
-    return if (v >= 100 || kotlin.math.abs(v - Math.round(v)) < 0.05) Math.round(v).toString() else String.format(java.util.Locale.US, "%.1f", v)
+    return if (v >= 100 || kotlin.math.abs(v - Math.round(v)) < 0.05) Math.round(v).toString() else String.format(appLocale(), "%.1f", v)
 }
 
 /** The signed-in person's recording space: "12.4 of 50 GB used" with a thin bar, and the over-quota note. */
@@ -120,7 +126,7 @@ private fun gb(bytes: Long): String {
 private fun UsageLine(u: DvrUsage) {
     val quota = u.quotaBytes
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (quota > 0) "${gb(u.usedBytes)} of ${gb(quota)} GB used" else "${gb(u.usedBytes)} GB used",
+        Text(if (quota > 0) t("{used} of {quota} GB used", "used" to gb(u.usedBytes), "quota" to gb(quota)) else t("{used} GB used", "used" to gb(u.usedBytes)),
             style = MaterialTheme.typography.bodyMedium, color = if (u.overQuota) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         if (quota > 0) {
             val frac = (u.usedBytes.toFloat() / quota).coerceIn(0f, 1f)
@@ -130,23 +136,24 @@ private fun UsageLine(u: DvrUsage) {
             }
         }
         if (u.overQuota) Text(
-            if (u.quotaAction == DvrUsage.QuotaAction.DELETE_OLDEST) "You're over your recording space; your oldest watched recordings will be removed to make room."
-            else "You're over your recording space; new recordings won't start until you delete some.",
+            if (u.quotaAction == DvrUsage.QuotaAction.DELETE_OLDEST) t("You're over your recording space; your oldest watched recordings will be removed to make room.")
+            else t("You're over your recording space; new recordings won't start until you delete some."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 
 /** "Stop recording X and delete what has been recorded so far?" */
-private fun stopDeleteConfirm(title: String) = "Stop recording $title and delete what has been recorded so far?"
+private fun stopDeleteConfirm(title: String) = t("Stop recording {title} and delete what has been recorded so far?", "title" to title)
 
 /** "12 min in · 48 min left" for a recording in progress. */
 fun recordingProgress(r: Recording, now: OffsetDateTime = OffsetDateTime.now()): String {
     fun fmt(d: Duration): String {
         val m = Math.round(d.toMillis() / 60_000.0).coerceAtLeast(0)
-        return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+        return if (m >= 60) t("{hours} h {minutes} min", "hours" to m / 60, "minutes" to m % 60) else t("{minutes} min", "minutes" to m)
     }
     val left = Duration.between(now, r.end)
-    return "${fmt(Duration.between(r.start, now))} in · " + if (!left.isNegative && !left.isZero) "${fmt(left)} left" else "finishing"
+    return if (!left.isNegative && !left.isZero) t("{elapsed} in · {left} left", "elapsed" to fmt(Duration.between(r.start, now)), "left" to fmt(left))
+    else t("{elapsed} in · finishing", "elapsed" to fmt(Duration.between(r.start, now)))
 }
 
 /**
@@ -169,15 +176,15 @@ fun StopButtons(r: Recording, onDone: () -> Unit, onError: (String) -> Unit) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ stop(true) }, Modifier.focusRing(), enabled = !busy) { Text("Stop and keep") }
-        OutlinedButton({ confirming = true }, Modifier.focusRing(), enabled = !busy) { Text("Stop and delete", color = MaterialTheme.colorScheme.error) }
+        OutlinedButton({ stop(true) }, Modifier.focusRing(), enabled = !busy) { Text(t("Stop and keep")) }
+        OutlinedButton({ confirming = true }, Modifier.focusRing(), enabled = !busy) { Text(t("Stop and delete"), color = MaterialTheme.colorScheme.error) }
     }
     if (confirming) AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Stop and delete?") },
+        title = { Text(t("Stop and delete?")) },
         text = { Text(stopDeleteConfirm(r.title)) },
-        confirmButton = { TextButton({ confirming = false; stop(false) }, Modifier.focusRing()) { Text("Stop and delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ confirming = false }, Modifier.focusRing()) { Text("Cancel") } },
+        confirmButton = { TextButton({ confirming = false; stop(false) }, Modifier.focusRing()) { Text(t("Stop and delete"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ confirming = false }, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
 }
 
@@ -203,11 +210,11 @@ fun RecordingNowStrip(reload: Int, onActive: (Int) -> Unit = {}, onChanged: () -
     if (active.isEmpty()) return
     Column(Modifier.padding(horizontal = sidePadding).fillMaxWidth().clip(RoundedCornerShape(10.dp))
         .border(1.dp, Color(0xFFE53935).copy(alpha = 0.4f), RoundedCornerShape(10.dp)).background(Surface2).padding(12.dp)
-        .semantics { contentDescription = "Recording now" },
+        .semantics { contentDescription = t("Recording now") },
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(end = 8.dp).size(9.dp).clip(CircleShape).background(Color(0xFFE53935)))
-            Text("Recording now", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(t("Recording now"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
         active.forEach { r ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -223,9 +230,9 @@ fun RecordingNowStrip(reload: Int, onActive: (Int) -> Unit = {}, onChanged: () -
 
 /** "1:02:03" or "4:05". */
 private fun clockTime(ms: Long): String {
-    val t = ms / 1000
-    return if (t >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
-    else String.format(java.util.Locale.US, "%d:%02d", t / 60, t % 60)
+    val s = ms / 1000
+    return if (s >= 3600) String.format(appLocale(), "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    else String.format(appLocale(), "%d:%02d", s / 60, s % 60)
 }
 
 /** A finished recording's progress: a bar while part-watched, or "Watched". */
@@ -234,11 +241,11 @@ private fun WatchProgress(r: Recording) {
     val offset = r.viewOffsetMs ?: 0
     val total = r.durationMs ?: 0
     if (offset > 0 && total > 0) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).semantics { contentDescription = "Watched so far" }) {
+        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).semantics { contentDescription = t("Watched so far") }) {
             Box(Modifier.fillMaxWidth((offset.toFloat() / total).coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(Gold))
         }
-        Text("${clockTime(offset)} of ${clockTime(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else if (r.watched == true) Text("Watched", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("{done} of {total}", "done" to clockTime(offset), "total" to clockTime(total)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else if (r.watched == true) Text(t("Watched"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** All recordings or only the signed-in person's, remembered on this device per profile. */
@@ -282,15 +289,15 @@ fun RecordingsList(nav: NavHostController, canRecord: Boolean, reloadKey: Int = 
     val list = recordings ?: return
     Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!onlyMine, { setOnlyMine(false) }, { Text("All recordings") }, Modifier.focusRing(RoundedCornerShape(8.dp)))
-            FilterChip(onlyMine, { setOnlyMine(true) }, { Text("Only mine") }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+            FilterChip(!onlyMine, { setOnlyMine(false) }, { Text(t("All recordings")) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+            FilterChip(onlyMine, { setOnlyMine(true) }, { Text(t("Only mine")) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
         }
         usage?.takeIf { canRecord }?.let { UsageLine(it) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (list.isEmpty() && rules.isEmpty()) Text(when {
-            onlyMine -> "You haven't recorded anything yet."
-            canRecord -> "Nothing recorded yet. Pick a programme in the guide and choose Record."
-            else -> "Nothing recorded yet."
+            onlyMine -> t("You haven't recorded anything yet.")
+            canRecord -> t("Nothing recorded yet. Pick a programme in the guide and choose Record.")
+            else -> t("Nothing recorded yet.")
         }, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         @Composable
@@ -306,13 +313,13 @@ fun RecordingsList(nav: NavHostController, canRecord: Boolean, reloadKey: Int = 
                             Text(r.title, fontWeight = FontWeight.Medium, color = if (open != null) Gold else Color.Unspecified,
                                 modifier = if (open != null) Modifier.focusCard(open) else Modifier)
                             val bits = listOfNotNull(r.episode, r.subtitle) + r.channelName +
-                                "${r.start.atZoneSameInstant(ZoneId.systemDefault()).format(whenFormat)}–${r.end.atZoneSameInstant(ZoneId.systemDefault()).format(clockFormat)}" +
+                                "${r.start.atZoneSameInstant(ZoneId.systemDefault()).format(whenFormat())}–${r.end.atZoneSameInstant(ZoneId.systemDefault()).format(clockFormat())}" +
                                 listOfNotNull(r.sizeBytes?.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
-                                    "Stopped early".takeIf { r.stoppedEarly == true })
+                                    t("Stopped early").takeIf { r.stoppedEarly == true })
                             Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             recordedBy(r.userId, r.ownerName, me)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             if (r.status == Recording.Status.RECORDING) Text(recordingProgress(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (r.status == Recording.Status.FAILED) Text("Failed: ${r.error ?: "unknown error"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (r.status == Recording.Status.FAILED) Text(t("Failed: {error}", "error" to (r.error ?: t("unknown error"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             if (r.status == Recording.Status.COMPLETED && r.itemId != null) WatchProgress(r)
                             below(r)
                         }
@@ -322,46 +329,46 @@ fun RecordingsList(nav: NavHostController, canRecord: Boolean, reloadKey: Int = 
             }
         }
 
-        section("Recording now", list.filter { it.status == Recording.Status.RECORDING }, below = { r ->
+        section(t("Recording now"), list.filter { it.status == Recording.Status.RECORDING }, below = { r ->
             if (mine(r.canDelete)) Box(Modifier.padding(top = 8.dp)) { StopButtons(r, onDone = { reload++; onChanged() }) { error = it } }
         }) { }
-        section("Upcoming", list.filter { it.status == Recording.Status.SCHEDULED }) { r ->
-            if (mine(r.canDelete)) TextButton({ act { marquee.livetv.cancelRecording(r.id) } }, Modifier.focusRing()) { Text("Cancel") }
+        section(t("Upcoming"), list.filter { it.status == Recording.Status.SCHEDULED }) { r ->
+            if (mine(r.canDelete)) TextButton({ act { marquee.livetv.cancelRecording(r.id) } }, Modifier.focusRing()) { Text(t("Cancel")) }
         }
         if (rules.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Series", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("Series"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             rules.forEach { s ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Surface2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(s.title, fontWeight = FontWeight.Medium)
-                        Text("${s.channelName ?: "Any channel"} · ${s.upcoming} upcoming", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${s.channelName ?: t("Any channel")} · ${tn("{count} upcoming", "{count} upcoming", s.upcoming)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         recordedBy(s.userId, s.ownerName, me)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        if (s.paused == true) Text("Paused: ${s.ownerName ?: "its owner"} may no longer record", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        if (s.paused == true) Text(s.ownerName?.let { t("Paused: {name} may no longer record", "name" to it) } ?: t("Paused: its owner may no longer record"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
-                    if (mine(s.canDelete)) TextButton({ act { marquee.livetv.deleteRecordingRule(s.id) } }, Modifier.focusRing()) { Text("Stop series") }
+                    if (mine(s.canDelete)) TextButton({ act { marquee.livetv.deleteRecordingRule(s.id) } }, Modifier.focusRing()) { Text(t("Stop series")) }
                 }
             }
         }
-        section("Recorded", list.filter { it.status == Recording.Status.COMPLETED || it.status == Recording.Status.FAILED }, below = { r ->
+        section(t("Recorded"), list.filter { it.status == Recording.Status.COMPLETED || it.status == Recording.Status.FAILED }, below = { r ->
             // The player picks up where this profile left off.
             val id = r.itemId
             if (r.status == Recording.Status.COMPLETED && id != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ nav.navigate("player/$id") }, Modifier.focusRing()) { Text(if ((r.viewOffsetMs ?: 0) > 0) "Resume" else "Play") }
-                if (mine(r.canDelete)) TextButton({ deleting = r }, Modifier.focusRing()) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                Button({ nav.navigate("player/$id") }, Modifier.focusRing()) { Text(if ((r.viewOffsetMs ?: 0) > 0) t("Resume") else t("Play")) }
+                if (mine(r.canDelete)) TextButton({ deleting = r }, Modifier.focusRing()) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) }
             }
         }) { r ->
             if (!mine(r.canDelete)) Unit
-            else if (r.status == Recording.Status.FAILED) TextButton({ act { marquee.livetv.cancelRecording(r.id) } }, Modifier.focusRing()) { Text("Dismiss") }
-            else if (r.itemId == null) TextButton({ deleting = r }, Modifier.focusRing()) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            else if (r.status == Recording.Status.FAILED) TextButton({ act { marquee.livetv.cancelRecording(r.id) } }, Modifier.focusRing()) { Text(t("Dismiss")) }
+            else if (r.itemId == null) TextButton({ deleting = r }, Modifier.focusRing()) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) }
         }
     }
     deleting?.let { r ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this recording?") },
-            text = { Text("${r.title} will be removed from the library.") },
-            confirmButton = { TextButton({ deleting = null; act { marquee.livetv.cancelRecording(r.id, deleteFile = true) } }, Modifier.focusRing()) { Text("Delete") } },
-            dismissButton = { TextButton({ deleting = null }, Modifier.focusRing()) { Text("Cancel") } },
+            title = { Text(t("Delete this recording?")) },
+            text = { Text(t("{title} will be removed from the library.", "title" to r.title)) },
+            confirmButton = { TextButton({ deleting = null; act { marquee.livetv.cancelRecording(r.id, deleteFile = true) } }, Modifier.focusRing()) { Text(t("Delete")) } },
+            dismissButton = { TextButton({ deleting = null }, Modifier.focusRing()) { Text(t("Cancel")) } },
         )
     }
 }

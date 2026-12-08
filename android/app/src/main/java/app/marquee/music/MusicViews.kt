@@ -1,6 +1,9 @@
 package app.marquee.music
 
 import androidx.compose.ui.text.style.TextOverflow
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import app.marquee.ui.serverMessage
 
 import androidx.compose.material3.TextButton
@@ -105,10 +108,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The moods offered as stations (same as the web and Apple apps). */
-val musicMoods = listOf("Chill", "Energetic", "Focus", "Melancholy", "Party", "Romantic", "Dreamy", "Aggressive")
+val musicMoods = listOf(tk("Chill"), tk("Energetic"), tk("Focus"), tk("Melancholy"), tk("Party"), tk("Romantic"), tk("Dreamy"), tk("Aggressive"))
 
 /** Example Muse prompts. */
-val museSuggestions = listOf("Rainy Sunday jazz", "Late-night drive synthwave", "Upbeat 80s pop for cleaning the house", "Acoustic songs for a quiet evening")
+val museSuggestions = listOf(tk("Rainy Sunday jazz"), tk("Late-night drive synthwave"), tk("Upbeat 80s pop for cleaning the house"), tk("Acoustic songs for a quiet evening"))
 
 /** What the music home and the Muse page need from the server: analysis status, mixes and the library's decades and styles. */
 class MusicDiscoverData(val status: MusicStatus?, val mixes: List<Station>, val decades: List<String>, val styles: List<String> = emptyList()) {
@@ -158,9 +161,12 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
     var savedMix by remember { mutableStateOf<app.marquee.api.models.Playlist?>(null) }
     val st = d.status
     if (st == null || !d.enabled) {
-        val what = if (museOn) "Muse and stations" else "Stations"
-        Text(if (st?.enabled == true) "$what start once Soundprint has analysed some of your music."
-            else "$what need the Soundprint analysis service, which isn't turned on.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(when {
+            st?.enabled == true && museOn -> t("Muse and stations start once Soundprint has analysed some of your music.")
+            st?.enabled == true -> t("Stations start once Soundprint has analysed some of your music.")
+            museOn -> t("Muse and stations need the Soundprint analysis service, which isn't turned on.")
+            else -> t("Stations need the Soundprint analysis service, which isn't turned on.")
+        }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
 
@@ -169,7 +175,7 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
         busy = true
         error = null
         scope.launch {
-            runCatching { work() }.onFailure { error = serverMessage(it, "Couldn't start that") }
+            runCatching { work() }.onFailure { error = serverMessage(it, t("Couldn't start that")) }
             busy = false
         }
     }
@@ -178,7 +184,7 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
         if (p.length < 2) return
         run {
             val station = withContext(Dispatchers.IO) { marquee.music.musicMuse(MusicMuseRequest(p, 40, libraryId)) }
-            if (station.items.isEmpty()) throw IllegalStateException("Muse found nothing for that.")
+            if (station.items.isEmpty()) throw IllegalStateException(t("Muse found nothing for that."))
             music.playStation(station)
             mix = station
             savedMix = null
@@ -198,21 +204,21 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     prompt, { prompt = it }, Modifier.weight(1f).initialFocus(marquee.isTv), singleLine = true,
-                    placeholder = { Text("Describe what you want to hear…") },
+                    placeholder = { Text(t("Describe what you want to hear…")) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { muse(prompt) }),
                 )
                 Button({ muse(prompt) }, Modifier.focusRing(), enabled = prompt.trim().length >= 2 && !busy) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Play")
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(t("Play"))
                 }
             }
-            ChipRow(museSuggestions.map { s -> Chip(s, null) { prompt = s; muse(s) } })
+            ChipRow(museSuggestions.map { s -> Chip(t(s), null) { prompt = t(s); muse(t(s)) } })
             mix?.let { m ->
                 val sv = savedMix
                 if (sv == null) OutlinedButton({ savingMix = true }, Modifier.focusRing()) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
-                    Text("Save “${m.title}” as playlist", Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else TextButton({ onOpenPlaylist?.invoke(sv.id) }, Modifier.focusRing(), enabled = onOpenPlaylist != null) { Text("Saved · Open “${sv.title}”") }
+                    Text(t("Save “{title}” as playlist", "title" to m.title), Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else TextButton({ onOpenPlaylist?.invoke(sv.id) }, Modifier.focusRing(), enabled = onOpenPlaylist != null) { Text(t("Saved · Open “{title}”", "title" to sv.title)) }
                 if (savingMix) SaveAsPlaylistDialog(defaultPlaylistTitle(m.title), m.items.map { it.id }) { pl ->
                     savingMix = false
                     if (pl != null) savedMix = pl
@@ -221,13 +227,13 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Stations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("Stations"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             ChipRow(
                 listOf(
-                    Chip("Library Radio", Icons.Filled.Radio) { radio(RadioRequest(RadioRequest.Seed.LIBRARY, libraryId = libraryId)) },
-                    Chip("Favourites Radio", Icons.Filled.Favorite) { radio(RadioRequest(RadioRequest.Seed.FAVOURITES, libraryId = libraryId)) },
-                ) + musicMoods.map { m -> Chip(m, Icons.Filled.Waves) { radio(RadioRequest(RadioRequest.Seed.MOOD, value = m.lowercase(), libraryId = libraryId)) } } +
-                    d.decades.map { dec -> Chip("${dec}s", Icons.Filled.Radio) { radio(RadioRequest(RadioRequest.Seed.DECADE, value = dec, libraryId = libraryId)) } },
+                    Chip(t("Library Radio"), Icons.Filled.Radio) { radio(RadioRequest(RadioRequest.Seed.LIBRARY, libraryId = libraryId)) },
+                    Chip(t("Favourites Radio"), Icons.Filled.Favorite) { radio(RadioRequest(RadioRequest.Seed.FAVOURITES, libraryId = libraryId)) },
+                ) + musicMoods.map { m -> Chip(t(m), Icons.Filled.Waves) { radio(RadioRequest(RadioRequest.Seed.MOOD, value = m.lowercase(), libraryId = libraryId)) } } +
+                    d.decades.map { dec -> Chip(t("{decade}s", "decade" to dec), Icons.Filled.Radio) { radio(RadioRequest(RadioRequest.Seed.DECADE, value = dec, libraryId = libraryId)) } },
             )
         }
     }
@@ -238,8 +244,9 @@ fun MusicDiscover(libraryId: Long, d: MusicDiscoverData, onOpenPlaylist: ((Long)
 fun AnalysisNote(st: MusicStatus) {
     val museOn by LocalMarquee.current.muse.collectAsState()
     if (st.analyzed < st.total) Text(
-        if (st.available) "Listening to your music: ${st.analyzed} of ${st.total} tracks analysed. Radios and mixes improve as it goes."
-        else "The Soundprint analysis service isn't running, so ${if (museOn) "radios and Muse are" else "radios are"} unavailable.",
+        if (st.available) t("Listening to your music: {done} of {total} tracks analysed. Radios and mixes improve as it goes.", "done" to st.analyzed, "total" to st.total)
+        else if (museOn) t("The Soundprint analysis service isn't running, so radios and Muse are unavailable.")
+        else t("The Soundprint analysis service isn't running, so radios are unavailable."),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -257,8 +264,8 @@ fun MixesRow(mixes: List<Station>, contentPadding: PaddingValues = PaddingValues
 @Composable
 fun MoodStyleTiles(styles: List<String>, contentPadding: PaddingValues, onBrowse: (kind: String, name: String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TileRow("Moods", musicMoods, contentPadding) { onBrowse("mood", it) }
-        if (styles.isNotEmpty()) TileRow("Styles", styles, contentPadding) { onBrowse("style", it) }
+        TileRow(t("Moods"), musicMoods, contentPadding, { t(it) }, { t("{name} mood", "name" to t(it)) }) { onBrowse("mood", it) }
+        if (styles.isNotEmpty()) TileRow(t("Styles"), styles, contentPadding, { it }, { t("{name} style", "name" to it) }) { onBrowse("style", it) }
     }
 }
 
@@ -288,7 +295,7 @@ private fun MixCard(station: Station, index: Int, onPlay: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).focusRing(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                 .background(Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.35f))))
-                .semantics { contentDescription = "Play ${station.title}" }
+                .semantics { contentDescription = t("Play {title}", "title" to station.title) }
                 .clickable(onClick = onPlay),
             contentAlignment = Alignment.BottomStart,
         ) {
@@ -307,10 +314,10 @@ private fun MixCard(station: Station, index: Int, onPlay: () -> Unit) {
 @Composable
 fun RatingStars(rating: Double?, onRate: (Double?) -> Unit, size: Int = 26) {
     val stars = (rating ?: 0.0) / 2
-    val state = if (rating == null) "Not rated" else "${"%.1f".format(stars).removeSuffix(".0")} of 5 stars"
+    val state = if (rating == null) t("Not rated") else t("{stars} of 5 stars", "stars" to stars)
     fun pick(v: Double) = onRate(if (v == rating || v <= 0) null else v.coerceAtMost(10.0))
     Row(
-        Modifier.semantics { contentDescription = "Rating"; stateDescription = state }
+        Modifier.semantics { contentDescription = t("Rating"); stateDescription = state }
             .focusRing(RoundedCornerShape(8.dp))
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -332,8 +339,8 @@ fun RatingStars(rating: Double?, onRate: (Double?) -> Unit, size: Int = 26) {
             Box(Modifier.size((size + 14).dp), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(size.dp), tint = if (stars >= star - 0.5) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.matchParentSize()) {
-                    Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "${star - 1}.5 stars" }.clickable { pick(star * 2.0 - 1) })
-                    Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "$star star${if (star == 1) "" else "s"}" }.clickable { pick(star * 2.0) })
+                    Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tn("{count} star", "{count} stars", star - 0.5) }.clickable { pick(star * 2.0 - 1) })
+                    Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tn("{count} star", "{count} stars", star) }.clickable { pick(star * 2.0) })
                 }
             }
         }
@@ -369,7 +376,7 @@ fun TrackRating(track: app.marquee.api.models.ItemSummary, modifier: Modifier = 
                 undo()
                 rating = before
                 music.ratingChanged(track.id, before)
-                android.widget.Toast.makeText(context, "Couldn't save the rating", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, t("Couldn't save the rating"), android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -380,7 +387,7 @@ fun TrackRating(track: app.marquee.api.models.ItemSummary, modifier: Modifier = 
 }
 
 /** The menu line for a song's thumbs down. */
-fun dislikeLabel(disliked: Boolean) = if (disliked) "Take back thumbs down" else "Thumbs down"
+fun dislikeLabel(disliked: Boolean) = if (disliked) t("Take back thumbs down") else t("Thumbs down")
 
 /**
  * A rating that takes little room: the stars (or an empty star to rate), opening a small popover
@@ -398,9 +405,9 @@ fun RatingPopover(rating: Double?, title: String, onRate: (Double?) -> Unit, mod
             Modifier.clip(RoundedCornerShape(6.dp)).focusRing(RoundedCornerShape(6.dp)).clickable { open = true }
                 .semantics(mergeDescendants = true) {
                     contentDescription = when {
-                        disliked -> "Thumbs down on $title"
-                        r != null -> "Rated ${app.marquee.ui.starsLabel(r)} stars"
-                        else -> "Rate $title"
+                        disliked -> t("Thumbs down on {title}", "title" to title)
+                        r != null -> tn("Rated {count} star", "Rated {count} stars", r / 2)
+                        else -> t("Rate {title}", "title" to title)
                     }
                     role = androidx.compose.ui.semantics.Role.Button
                 }
@@ -418,7 +425,7 @@ fun RatingPopover(rating: Double?, title: String, onRate: (Double?) -> Unit, mod
             }
         }
         DropdownMenu(open, { open = false }) {
-            Box(Modifier.padding(horizontal = 8.dp).semantics { contentDescription = "Rate $title" }) {
+            Box(Modifier.padding(horizontal = 8.dp).semantics { contentDescription = t("Rate {title}", "title" to title) }) {
                 RatingStars(r, { open = false; onRate(it) }, size = 24)
             }
             if (onDislike != null) DropdownMenuItem({ Text(dislikeLabel(disliked)) }, { open = false; onDislike(!disliked) },
@@ -443,10 +450,10 @@ fun TrackRadioButton(trackId: Long, modifier: Modifier = Modifier, tint: Color? 
     IconButton({
         scope.launch {
             runCatching { music.startRadio(RadioRequest(RadioRequest.Seed.ITEM, itemId = trackId)) }
-                .onFailure { android.widget.Toast.makeText(context, serverMessage(it, "Couldn't start a radio"), android.widget.Toast.LENGTH_LONG).show() }
+                .onFailure { android.widget.Toast.makeText(context, serverMessage(it, t("Couldn't start a radio")), android.widget.Toast.LENGTH_LONG).show() }
         }
     }, modifier.focusRing().size(36.dp)) {
-        Icon(Icons.Filled.MusicNote, "Track Radio", Modifier.size(18.dp), tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+        Icon(Icons.Filled.MusicNote, t("Track Radio"), Modifier.size(18.dp), tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -464,7 +471,7 @@ fun LyricsPanel(trackId: Long, positionMs: Long, onSeek: (Long) -> Unit, modifie
     when {
         l == null -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         l.getOrNull() == null -> Box(modifier, contentAlignment = Alignment.Center) {
-            Text("No lyrics for this track.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("No lyrics for this track."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         else -> {
             val ly = l.getOrNull()!!
@@ -497,14 +504,14 @@ fun SleepButton() {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }, Modifier.focusRing()) {
-            Icon(Icons.Filled.Bedtime, if (sleep == null) "Sleep timer" else "Sleep timer on", tint = if (sleep == null) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
+            Icon(Icons.Filled.Bedtime, if (sleep == null) t("Sleep timer") else t("Sleep timer on"), tint = if (sleep == null) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
         }
         DropdownMenu(open, { open = false }) {
             sleepMinutes.forEach { m ->
-                DropdownMenuItem({ Text("$m minutes") }, { music.setSleep(MusicController.Sleep.At(System.currentTimeMillis() + m * 60_000L)); open = false })
+                DropdownMenuItem({ Text(tn("{count} minute", "{count} minutes", m)) }, { music.setSleep(MusicController.Sleep.At(System.currentTimeMillis() + m * 60_000L)); open = false })
             }
-            DropdownMenuItem({ Text("End of track") }, { music.setSleep(MusicController.Sleep.EndOfTrack); open = false })
-            if (sleep != null) DropdownMenuItem({ Text("Turn off", color = MaterialTheme.colorScheme.error) }, { music.setSleep(null); open = false })
+            DropdownMenuItem({ Text(t("End of track")) }, { music.setSleep(MusicController.Sleep.EndOfTrack); open = false })
+            if (sleep != null) DropdownMenuItem({ Text(t("Turn off"), color = MaterialTheme.colorScheme.error) }, { music.setSleep(null); open = false })
         }
     }
 }
@@ -516,13 +523,13 @@ fun DJButton() {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }, Modifier.focusRing()) {
-            Icon(Icons.Filled.RecordVoiceOver, dj?.label ?: "DJ", tint = if (dj == null) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
+            Icon(Icons.Filled.RecordVoiceOver, dj?.label?.let { t(it) } ?: t("DJ"), tint = if (dj == null) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
         }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("DJ off") }, { music.setDJ(null); open = false })
+            DropdownMenuItem({ Text(t("DJ off")) }, { music.setDJ(null); open = false })
             MusicController.DJ.entries.forEach { d ->
                 DropdownMenuItem(
-                    { Column { Text(d.label, fontWeight = if (d == dj) FontWeight.Bold else FontWeight.Normal); Text(d.blurb, style = MaterialTheme.typography.bodySmall) } },
+                    { Column { Text(t(d.label), fontWeight = if (d == dj) FontWeight.Bold else FontWeight.Normal); Text(t(d.blurb), style = MaterialTheme.typography.bodySmall) } },
                     { music.setDJ(d); open = false },
                 )
             }
@@ -531,7 +538,7 @@ fun DJButton() {
 }
 
 @Composable
-private fun TileRow(title: String, names: List<String>, contentPadding: PaddingValues, onOpen: (String) -> Unit) {
+private fun TileRow(title: String, names: List<String>, contentPadding: PaddingValues, show: (String) -> String, describe: (String) -> String, onOpen: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, Modifier.padding(start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)),
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -542,9 +549,9 @@ private fun TileRow(title: String, names: List<String>, contentPadding: PaddingV
                 Box(
                     Modifier.size(width = 130.dp, height = 72.dp).focusRing(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
                         .background(Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.4f)))).clickable { onOpen(n) }
-                        .semantics { contentDescription = "$n ${title.lowercase().removeSuffix("s")}" }.padding(10.dp),
+                        .semantics { contentDescription = describe(n) }.padding(10.dp),
                     contentAlignment = Alignment.BottomStart,
-                ) { Text(n, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2) }
+                ) { Text(show(n), color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2) }
             }
         }
     }
@@ -558,11 +565,11 @@ fun CrossfadeButton() {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }, Modifier.focusRing()) {
-            Icon(Icons.Filled.SwapHoriz, if (secs == 0) "Crossfade off" else "Crossfade $secs seconds", tint = if (secs == 0) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
+            Icon(Icons.Filled.SwapHoriz, if (secs == 0) t("Crossfade off") else tn("Crossfade {count} second", "Crossfade {count} seconds", secs), tint = if (secs == 0) MaterialTheme.colorScheme.onSurfaceVariant else Gold)
         }
         DropdownMenu(open, { open = false }) {
             listOf(0, 2, 4, 6, 8, 12).forEach { s ->
-                DropdownMenuItem({ Text(if (s == 0) "Crossfade off" else "Crossfade $s s", fontWeight = if (s == secs) FontWeight.Bold else FontWeight.Normal) },
+                DropdownMenuItem({ Text(if (s == 0) t("Crossfade off") else t("Crossfade {seconds} s", "seconds" to s), fontWeight = if (s == secs) FontWeight.Bold else FontWeight.Normal) },
                     { music.setCrossfade(s); open = false })
             }
         }

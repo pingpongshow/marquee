@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.t
+import app.marquee.i18n.tn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
@@ -57,9 +59,9 @@ import kotlin.math.roundToInt
 
 /** The message for a PIN that didn't work: wrong, too many tries, or the server's own reason. */
 internal fun pinError(e: Throwable): String = when ((e as? app.marquee.api.infrastructure.ClientException)?.statusCode) {
-    401, 403 -> "Wrong PIN. Try again."
-    429 -> "Too many tries. Wait a minute and try again."
-    else -> serverMessage(e, "Couldn't sign in")
+    401, 403 -> t("Wrong PIN. Try again.")
+    429 -> t("Too many tries. Wait a minute and try again.")
+    else -> serverMessage(e, t("Couldn't sign in"))
 }
 
 /** A profile PIN's length (the server takes four digits). */
@@ -146,10 +148,10 @@ internal fun PinPadDialog(name: String, avatarUrl: String?, onDismiss: () -> Uni
             Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Avatar(name, avatarUrl, 48)
                 Text(name, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text("Enter PIN", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Enter PIN"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The dots: filled as digits go in; they shake when the PIN is wrong.
                 Row(Modifier.padding(vertical = 14.dp).offset { IntOffset(shake.value.roundToInt(), 0) }
-                    .semantics { contentDescription = "${pin.length} of $PIN_LENGTH digits entered" },
+                    .semantics { contentDescription = tn("{entered} of {count} digit entered", "{entered} of {count} digits entered", PIN_LENGTH, "entered" to pin.length) },
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     repeat(PIN_LENGTH) { i ->
                         val filled = i < pin.length
@@ -174,10 +176,10 @@ internal fun PinPadDialog(name: String, avatarUrl: String?, onDismiss: () -> Uni
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(keySize(tv)))
                         PinPadKey("0") { press(PinKey.Digit('0')) }
-                        PinPadKey("", description = "Delete", icon = true, enabled = pin.isNotEmpty()) { press(PinKey.Back) }
+                        PinPadKey("", description = t("Delete"), icon = true, enabled = pin.isNotEmpty()) { press(PinKey.Back) }
                     }
                 }
-                TextButton(onDismiss, Modifier.padding(top = 6.dp).focusRing()) { Text("Cancel") }
+                TextButton(onDismiss, Modifier.padding(top = 6.dp).focusRing()) { Text(t("Cancel")) }
             }
         }
     }

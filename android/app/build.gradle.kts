@@ -8,6 +8,9 @@ plugins {
 }
 
 android {
+    // The translations, shared with the web and Apple apps (USER-24): i18n/<tag>.json.
+    sourceSets["main"].assets.srcDir("../../i18n")
+    androidResources { ignoreAssetsPattern = "!keys.json:!README.md:!.*" }
     namespace = "app.marquee"
     compileSdk = 35
 

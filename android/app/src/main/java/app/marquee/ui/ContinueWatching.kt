@@ -1,5 +1,7 @@
 package app.marquee.ui
 
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +102,7 @@ fun removeVodContinue(marquee: Marquee, context: Context, kind: HubsApi.KindRemo
     marquee.scope.launch {
         withContext(Dispatchers.IO) { runCatching { marquee.hubs.removeVodFromContinueWatching(kind, id) } }
             .onSuccess { withContext(Dispatchers.Main) { onRemoved() }; marquee.watch.changed(); VodChanges.bump() }
-            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, "Couldn't remove “$title”: ${serverMessage(it, "")}") } }
+            .onFailure { withContext(Dispatchers.Main) { onFailed(); toast(context, t("Couldn't remove “{title}”: {error}", "title" to title, "error" to serverMessage(it, ""))) } }
     }
 }
 
@@ -125,15 +127,15 @@ fun setVodWatched(marquee: Marquee, context: Context, kind: HubsApi.KindRemoveVo
             }
         }
             .onSuccess { withContext(Dispatchers.Main) { onDone() }; marquee.watch.changed(); VodChanges.bump() }
-            .onFailure { withContext(Dispatchers.Main) { toast(context, "Couldn't update “$title”: ${serverMessage(it, "")}") } }
+            .onFailure { withContext(Dispatchers.Main) { toast(context, t("Couldn't update “{title}”: {error}", "title" to title, "error" to serverMessage(it, ""))) } }
     }
 }
 
 /** Mark as watched and/or unwatched for a film or episode on demand, as [choices] say; [onDone] once saved. */
 fun vodWatchActions(marquee: Marquee, context: Context, kind: HubsApi.KindRemoveVodFromContinueWatching, id: Long, choices: WatchChoices, title: String,
     onDone: () -> Unit = {}): List<TileAction> = if (marquee.offline.value) emptyList() else buildList {
-    if (choices.markWatched) add(TileAction("Mark as watched") { setVodWatched(marquee, context, kind, id, true, title, onDone) })
-    if (choices.markUnwatched) add(TileAction("Mark as unwatched") { setVodWatched(marquee, context, kind, id, false, title, onDone) })
+    if (choices.markWatched) add(TileAction(t("Mark as watched")) { setVodWatched(marquee, context, kind, id, true, title, onDone) })
+    if (choices.markUnwatched) add(TileAction(t("Mark as unwatched")) { setVodWatched(marquee, context, kind, id, false, title, onDone) })
 }
 
 /** Where opening an entry goes: library videos play (as Home always did), films and episodes on demand resume in their player. */
@@ -189,12 +191,12 @@ private fun VodContinueTile(nav: NavHostController, e: ContinueEntry, width: Dp,
     val actions = buildList {
         // Watched or unwatched: either way it leaves Continue Watching.
         vodRemoval(e)?.let { (kind, id) -> addAll(vodWatchActions(marquee, context, kind, id, vodWatchChoices(e), title) { onRemoved(e.key) }) }
-        if (!marquee.offline.value) add(TileAction("Remove from Continue Watching") {
+        if (!marquee.offline.value) add(TileAction(t("Remove from Continue Watching")) {
             val (kind, id) = vodRemoval(e) ?: return@TileAction
             removeVodContinue(marquee, context, kind, id, title, onRemoved = { onRemoved(e.key) })
         })
-        if (m != null) add(TileAction("Go to film") { nav.navigate("vod/${m.id}") })
-        if (ep != null) add(TileAction("Go to show") { nav.navigate("vodshow/${ep.seriesId}") })
+        if (m != null) add(TileAction(t("Go to film")) { nav.navigate("vod/${m.id}") })
+        if (ep != null) add(TileAction(t("Go to show")) { nav.navigate("vodshow/${ep.seriesId}") })
     }
     Column(Modifier.width(width)) {
         Box {
@@ -235,7 +237,7 @@ fun ContinueRow(nav: NavHostController, hub: Hub, removed: List<String>, width: 
     val shown = continueEntries(hub).filter { e -> e.key !in removed && e.item?.let { marquee.watch.markFor(it, marks) } == null }
     if (shown.isEmpty()) return
     Shelf(hub.title, shown, sidePadding, onSeeAll = { onSeeAll(); nav.navigate(CONTINUE_ROUTE) }, seeAllTileHeight = width / Shape.Wide.ratio,
-        seeAllDetail = hub.total?.takeIf { continueHasMore(hub) }?.let { "$it in all" }, seeAllFocus = seeAllFocus) { i, e ->
+        seeAllDetail = hub.total?.takeIf { continueHasMore(hub) }?.let { tn("{count} in all", "{count} in all", it) }, seeAllFocus = seeAllFocus) { i, e ->
         ContinueTile(nav, e, width, autoFocus = marquee.isTv && (if (openedKey != null) e.key == openedKey else focusFirst && i == 0),
             onOpen = { onOpen(e.key) }, onRemoved = onRemoved)
     }
@@ -276,7 +278,7 @@ fun ContinueWatchingScreen(nav: NavHostController) {
                         page.entries.addAll(p.propertyEntries.filter { it.key !in have }); page.total = p.total; page.error = null
                     }
                 }
-                .onFailure { if (gen == page.generation) page.error = serverMessage(it, "Couldn't load") }
+                .onFailure { if (gen == page.generation) page.error = serverMessage(it, t("Couldn't load")) }
             if (gen == page.generation) page.loading = false
         }
     }
@@ -289,24 +291,24 @@ fun ContinueWatchingScreen(nav: NavHostController) {
             .onSuccess { p ->
                 if (gen == page.generation) { page.entries.clear(); page.entries.addAll(p.propertyEntries); page.total = p.total; page.error = null; removed.clear() }
             }
-            .onFailure { if (gen == page.generation && page.total < 0) page.error = serverMessage(it, "Couldn't load") }
+            .onFailure { if (gen == page.generation && page.total < 0) page.error = serverMessage(it, t("Couldn't load")) }
         if (gen == page.generation) page.loading = false
     }
     val width = if (marquee.isTv) 240.dp else 168.dp
     val shown = page.entries.filter { e -> e.key !in removed && e.item?.let { marquee.watch.markFor(it, marks) } == null }
     val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    LazyVerticalGrid(GridCells.Adaptive(width), Modifier.fillMaxSize().semantics { contentDescription = "Continue Watching" },
+    LazyVerticalGrid(GridCells.Adaptive(width), Modifier.fillMaxSize().semantics { contentDescription = t("Continue Watching") },
         contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item(span = full, key = "header") {
             Column {
-                Text("Continue Watching", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                if (page.total > 0) Text("${page.total} in all", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Continue Watching"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (page.total > 0) Text(tn("{count} in all", "{count} in all", page.total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         page.error?.takeIf { shown.isEmpty() }?.let { e -> item(span = full, key = "error") { Text(e, color = MaterialTheme.colorScheme.error) } }
         if (page.total == 0 || (page.total > 0 && shown.isEmpty() && !page.loading)) item(span = full, key = "empty") {
-            Text("Nothing to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Nothing to continue."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         itemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
             if (i >= shown.size - 12) LaunchedEffect(i, shown.size) { loadMore() }

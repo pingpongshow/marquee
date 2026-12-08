@@ -40,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param codecs 
  * @param hdr 
  * @param optimized Only files already optimized (yes) or still to do (no: not optimized, not queued).
+ * @param skipped Only files the optimizer last skipped (yes), or none of them (no).
  */
 @Serializable
 
@@ -71,7 +72,11 @@ data class OptimizeFilter (
 
     /* Only files already optimized (yes) or still to do (no: not optimized, not queued). */
     @SerialName(value = "optimized")
-    val optimized: OptimizeFilter.Optimized? = null
+    val optimized: OptimizeFilter.Optimized? = null,
+
+    /* Only files the optimizer last skipped (yes), or none of them (no). */
+    @SerialName(value = "skipped")
+    val skipped: OptimizeFilter.Skipped? = null
 
 ) {
 
@@ -114,6 +119,16 @@ data class OptimizeFilter (
      */
     @Serializable
     enum class Optimized(val value: kotlin.String) {
+        @SerialName(value = "yes") YES("yes"),
+        @SerialName(value = "no") NO("no");
+    }
+    /**
+     * Only files the optimizer last skipped (yes), or none of them (no).
+     *
+     * Values: YES,NO
+     */
+    @Serializable
+    enum class Skipped(val value: kotlin.String) {
         @SerialName(value = "yes") YES("yes"),
         @SerialName(value = "no") NO("no");
     }

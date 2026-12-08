@@ -1,6 +1,10 @@
 package app.marquee.music
 
 import android.widget.Toast
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import app.marquee.ui.serverMessage
 import app.marquee.ui.inRowFirst
 import app.marquee.ui.rememberInRowFocus
@@ -110,21 +114,21 @@ import kotlinx.coroutines.withContext
 
 /** The music library's own pages, opened from the home's browse row. */
 enum class MusicBrowse(val route: String, val title: String) {
-    Artists("artists", "Artists"), Albums("albums", "Albums"), Songs("songs", "Songs"), Genres("genres", "Genres"),
-    Moods("moods", "Moods & Styles"), Decades("decades", "Decades"), Favorites("favorites", "Favourites");
+    Artists("artists", tk("Artists")), Albums("albums", tk("Albums")), Songs("songs", tk("Songs")), Genres("genres", tk("Genres")),
+    Moods("moods", tk("Moods & Styles")), Decades("decades", tk("Decades")), Favorites("favorites", tk("Favourites"));
 
     companion object { fun of(route: String) = entries.firstOrNull { it.route == route } ?: Artists }
 }
 
 /** A sort for a music browse page; the key goes in the route (?sort=…). */
 private enum class MusicSort(val key: String, val label: String, val api: SortListLibraryItems) {
-    Name("name", "Name", SortListLibraryItems.TITLE),
-    Added("added", "Recently added", SortListLibraryItems._ADDED),
-    Played("played", "Recently played", SortListLibraryItems._VIEWED),
-    Year("year", "Year", SortListLibraryItems._YEAR),
-    Random("random", "Random", SortListLibraryItems.RANDOM),
-    MyRating("rating", "My rating", SortListLibraryItems._MY_RATING),
-    Favorited("favorited", "Date favourited", SortListLibraryItems._FAVORITED),
+    Name("name", tk("Name"), SortListLibraryItems.TITLE),
+    Added("added", tk("Recently added"), SortListLibraryItems._ADDED),
+    Played("played", tk("Recently played"), SortListLibraryItems._VIEWED),
+    Year("year", tk("Year"), SortListLibraryItems._YEAR),
+    Random("random", tk("Random"), SortListLibraryItems.RANDOM),
+    MyRating("rating", tk("My rating"), SortListLibraryItems._MY_RATING),
+    Favorited("favorited", tk("Date favourited"), SortListLibraryItems._FAVORITED),
 }
 
 /** "Rated 4★+": what the person rated 4 stars or more (0–10 on the server). Favourites are the heart. */
@@ -193,10 +197,10 @@ fun MusicHome(nav: NavHostController, library: Library) {
         }
     }
     val counts = loadedCounts ?: emptyMap()
-    fun start(what: String, work: suspend () -> Unit) {
+    fun start(failed: String, work: suspend () -> Unit) {
         scope.launch {
             // The failure can arrive off the main thread (after withContext), where Toast.makeText throws.
-            runCatching { work() }.onFailure { if (it !is kotlinx.coroutines.CancellationException) app.marquee.ui.toast(context, serverMessage(it, "Couldn't start $what"), long = true) }
+            runCatching { work() }.onFailure { if (it !is kotlinx.coroutines.CancellationException) app.marquee.ui.toast(context, serverMessage(it, failed), long = true) }
         }
     }
     val card = if (marquee.isTv) 130.dp else 120.dp
@@ -204,14 +208,14 @@ fun MusicHome(nav: NavHostController, library: Library) {
     val state = rememberLazyListState()
     val enabled = discover?.enabled == true
 
-    LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = "Music home" }, state = state,
+    LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = t("Music home") }, state = state,
         contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding - 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(library.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 // Phones: a shortcut down to the Library list.
                 if (!marquee.isTv) TextButton({ scope.launch { state.animateScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } }, Modifier.focusRing()) {
-                    Text("Library", maxLines = 1)
+                    Text(t("Library"), maxLines = 1)
                     Icon(Icons.Filled.KeyboardArrowDown, null)
                 }
             }
@@ -220,19 +224,19 @@ fun MusicHome(nav: NavHostController, library: Library) {
         // Quick actions: round icons with small labels.
         item {
             val actions = buildList<Triple<String, ImageVector, () -> Unit>> {
-                if (enabled) add(Triple("Library Radio", Icons.Filled.Radio) { start("the radio") { music.startRadio(RadioRequest(RadioRequest.Seed.LIBRARY, libraryId = lib)) } })
-                add(Triple("Shuffle All", Icons.Filled.Shuffle) {
-                    start("shuffle") {
+                if (enabled) add(Triple(t("Library Radio"), Icons.Filled.Radio) { start(t("Couldn't start the radio")) { music.startRadio(RadioRequest(RadioRequest.Seed.LIBRARY, libraryId = lib)) } })
+                add(Triple(t("Shuffle All"), Icons.Filled.Shuffle) {
+                    start(t("Couldn't start shuffle")) {
                         val tracks = withContext(Dispatchers.IO) { marquee.items.listLibraryItems(lib, ItemType.TRACK, SortListLibraryItems.RANDOM, limit = 200).items }
-                        if (tracks.isEmpty()) throw IllegalStateException("No songs to shuffle")
-                        music.play(tracks, 0, source = "Shuffle All")
+                        if (tracks.isEmpty()) throw IllegalStateException(t("No songs to shuffle"))
+                        music.play(tracks, 0, source = t("Shuffle All"))
                     }
                 })
                 // Playlists are music only and open from here (USER-23), so they're up with the first things to reach.
-                add(Triple("Playlists", Icons.AutoMirrored.Filled.QueueMusic) { nav.navigate("playlists") })
+                add(Triple(t("Playlists"), Icons.AutoMirrored.Filled.QueueMusic) { nav.navigate("playlists") })
                 if (enabled && museOn) add(Triple("Muse", Icons.Filled.AutoAwesome) { nav.navigate("musicmuse/$lib") })
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding).semantics { contentDescription = "Quick actions" },
+            Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding).semantics { contentDescription = t("Quick actions") },
                 horizontalArrangement = Arrangement.spacedBy(if (marquee.isTv) 28.dp else 8.dp, if (marquee.isTv) Alignment.Start else Alignment.CenterHorizontally)) {
                 actions.forEachIndexed { i, (label, icon, go) -> QuickAction(label, icon, go,
                     // TV: each as wide as its label needs (a weight squeezed "Shuffle All" to "huffle Al").
@@ -245,40 +249,40 @@ fun MusicHome(nav: NavHostController, library: Library) {
         val s = shelves
         if (s == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         else if (s.recentlyPlayed.isNotEmpty()) item {
-            Section("Recently Played", { nav.navigate("musicbrowse/$lib/albums?sort=played") }) {
+            Section(t("Recently Played"), { nav.navigate("musicbrowse/$lib/albums?sort=played") }) {
                 CardRow(s.recentlyPlayed, pad) { PosterCard(it, marquee.imageUrl(it.images?.poster, 300), card, { openItem(nav, it) }) }
             }
         }
         discover?.mixes?.takeIf { it.isNotEmpty() }?.let { mixes ->
-            item { Section("Mixes for You", null) { MixesRow(mixes, pad) } }
+            item { Section(t("Mixes for You"), null) { MixesRow(mixes, pad) } }
         }
         // Your Year in Music (MUSIC-22), when there's a year to show.
         item { YearInMusicCard(nav, Modifier.padding(horizontal = sidePadding)) }
         if (s != null) {
             if (s.recentlyAdded.isNotEmpty()) item {
-                Section("Recently Added", { nav.navigate("musicbrowse/$lib/albums?sort=added") }) {
+                Section(t("Recently Added"), { nav.navigate("musicbrowse/$lib/albums?sort=added") }) {
                     CardRow(s.recentlyAdded, pad) { PosterCard(it, marquee.imageUrl(it.images?.poster, 300), card, { openItem(nav, it) }) }
                 }
             }
             if (s.playlists.isNotEmpty()) item {
-                Section("Your Playlists", { nav.navigate("playlists") }) {
+                Section(t("Your Playlists"), { nav.navigate("playlists") }) {
                     CardRow(s.playlists, pad) { PlaylistCard(it, card) { nav.navigate("playlist/${it.id}") } }
                 }
             }
             if (!s.favorites.isEmpty) item {
                 val f = s.favorites
-                Section("Favourites", { nav.navigate("musicbrowse/$lib/favorites") }) {
-                    LazyRow(Modifier.semantics { contentDescription = "Favourites shelf" }, contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Section(t("Favourites"), { nav.navigate("musicbrowse/$lib/favorites") }) {
+                    LazyRow(Modifier.semantics { contentDescription = t("Favourites shelf") }, contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(f.albums + f.artists, key = { it.id }) { PosterCard(it, marquee.imageUrl(it.images?.poster, 300), card, { openItem(nav, it) }, actions = app.marquee.ui.tileActions(it)) }
-                        itemsIndexed(f.tracks, key = { _, it -> it.id }) { i, t ->
-                            PosterCard(t, marquee.imageUrl(t.images?.poster, 300), card, { music.play(f.tracks, i, source = "Favourite songs") }, actions = app.marquee.ui.tileActions(t))
+                        itemsIndexed(f.tracks, key = { _, it -> it.id }) { i, track ->
+                            PosterCard(track, marquee.imageUrl(track.images?.poster, 300), card, { music.play(f.tracks, i, source = t("Favourite songs")) }, actions = app.marquee.ui.tileActions(track))
                         }
                     }
                 }
             }
             if (s.topArtists.isNotEmpty()) item {
-                Section("Top Artists", { nav.navigate("musicbrowse/$lib/artists") }) {
-                    CardRow(s.topArtists, pad, Modifier.semantics { contentDescription = "Top Artists shelf" }) {
+                Section(t("Top Artists"), { nav.navigate("musicbrowse/$lib/artists") }) {
+                    CardRow(s.topArtists, pad, Modifier.semantics { contentDescription = t("Top Artists shelf") }) {
                         PosterCard(it, marquee.imageUrl(it.images?.poster, 300), card, { openItem(nav, it) })
                     }
                 }
@@ -287,17 +291,17 @@ fun MusicHome(nav: NavHostController, library: Library) {
 
         // Library: every page of the library, Plexamp style.
         item {
-            Column(Modifier.fillMaxWidth().semantics { contentDescription = "Library" }) {
-                Text("Library", Modifier.padding(horizontal = sidePadding).padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                LibraryRow(Icons.Filled.Person, "Artists", counts[ItemType.ARTIST]) { nav.navigate("musicbrowse/$lib/artists") }
-                LibraryRow(Icons.Filled.Album, "Albums", counts[ItemType.ALBUM]) { nav.navigate("musicbrowse/$lib/albums") }
-                LibraryRow(Icons.Filled.MusicNote, "Songs", counts[ItemType.TRACK]) { nav.navigate("musicbrowse/$lib/songs") }
-                LibraryRow(Icons.Filled.Favorite, "Favourites", s?.favorites?.trackCount) { nav.navigate("musicbrowse/$lib/favorites") }
-                LibraryRow(Icons.AutoMirrored.Filled.QueueMusic, "Playlists", s?.playlists?.size) { nav.navigate("playlists") }
-                LibraryRow(Icons.Filled.Category, "Genres", null) { nav.navigate("musicbrowse/$lib/genres") }
-                if (enabled) LibraryRow(Icons.Filled.Waves, "Moods & Styles", null) { nav.navigate("musicbrowse/$lib/moods") }
-                if (enabled && discover?.decades?.isNotEmpty() == true) LibraryRow(Icons.Filled.CalendarMonth, "Decades", discover.decades.size) { nav.navigate("musicbrowse/$lib/decades") }
-                if (enabled) LibraryRow(Icons.Filled.AutoAwesome, if (museOn) "Muse & Stations" else "Stations", null) { nav.navigate("musicmuse/$lib") }
+            Column(Modifier.fillMaxWidth().semantics { contentDescription = t("Library") }) {
+                Text(t("Library"), Modifier.padding(horizontal = sidePadding).padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                LibraryRow(Icons.Filled.Person, t("Artists"), counts[ItemType.ARTIST]) { nav.navigate("musicbrowse/$lib/artists") }
+                LibraryRow(Icons.Filled.Album, t("Albums"), counts[ItemType.ALBUM]) { nav.navigate("musicbrowse/$lib/albums") }
+                LibraryRow(Icons.Filled.MusicNote, t("Songs"), counts[ItemType.TRACK]) { nav.navigate("musicbrowse/$lib/songs") }
+                LibraryRow(Icons.Filled.Favorite, t("Favourites"), s?.favorites?.trackCount) { nav.navigate("musicbrowse/$lib/favorites") }
+                LibraryRow(Icons.AutoMirrored.Filled.QueueMusic, t("Playlists"), s?.playlists?.size) { nav.navigate("playlists") }
+                LibraryRow(Icons.Filled.Category, t("Genres"), null) { nav.navigate("musicbrowse/$lib/genres") }
+                if (enabled) LibraryRow(Icons.Filled.Waves, t("Moods & Styles"), null) { nav.navigate("musicbrowse/$lib/moods") }
+                if (enabled && discover?.decades?.isNotEmpty() == true) LibraryRow(Icons.Filled.CalendarMonth, t("Decades"), discover.decades.size) { nav.navigate("musicbrowse/$lib/decades") }
+                if (enabled) LibraryRow(Icons.Filled.AutoAwesome, if (museOn) t("Muse & Stations") else t("Stations"), null) { nav.navigate("musicmuse/$lib") }
             }
         }
     }
@@ -330,7 +334,7 @@ private fun LibraryRow(icon: ImageVector, title: String, count: Int?, onClick: (
     ) {
         Icon(icon, null, tint = Gold)
         Text(title, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-        count?.let { Text("$it", Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        count?.let { Text(java.text.NumberFormat.getInstance(appLocale()).format(it), Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -341,7 +345,7 @@ private fun Section(title: String, onSeeAll: (() -> Unit)?, content: @Composable
     Column {
         Row(Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding - 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (onSeeAll != null) TextButton(onSeeAll, Modifier.focusRing().semantics { contentDescription = "See all: $title" }) { Text("See all", maxLines = 1) }
+            if (onSeeAll != null) TextButton(onSeeAll, Modifier.focusRing().semantics { contentDescription = t("See all: {title}", "title" to title) }) { Text(t("See all"), maxLines = 1) }
         }
         content()
     }
@@ -358,7 +362,7 @@ private fun PlaylistCard(p: Playlist, width: Dp, onClick: () -> Unit) {
     Column(Modifier.width(width)) {
         Artwork(marquee.playlistImageUrl(p, 300) ?: marquee.imageUrl(p.imageIds.firstOrNull(), 300), p.title, Shape.Square, Modifier.fillMaxWidth().focusCard(onClick).semantics { contentDescription = p.title })
         Text(p.title, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Text("${p.itemCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(tn("{count} track", "{count} tracks", p.itemCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -368,7 +372,7 @@ fun MusicMuseScreen(nav: NavHostController, libraryId: Long) {
     val d = rememberMusicDiscoverData(libraryId)
     val museOn by LocalMarquee.current.muse.collectAsState()
     LazyColumn(contentPadding = PaddingValues(sidePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Text(if (museOn) "Muse & Stations" else "Stations", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(if (museOn) t("Muse & Stations") else t("Stations"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
             if (d == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else MusicDiscover(libraryId, d, onOpenPlaylist = { nav.navigate("playlist/$it") })
@@ -394,7 +398,7 @@ fun MusicBrowseScreen(nav: NavHostController, libraryId: Long, kindRoute: String
         value = facetType?.let { t -> withContext(Dispatchers.IO) { runCatching { marquee.items.libraryFilters(libraryId, t) }.getOrNull() } }
     }
     Column {
-        Text(kind.title, Modifier.padding(start = sidePadding, end = sidePadding, top = 12.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t(kind.title), Modifier.padding(start = sidePadding, end = sidePadding, top = 12.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         when (kind) {
             MusicBrowse.Genres -> { GenreList(nav, libraryId); return@Column }
             MusicBrowse.Moods -> { MoodsPage(nav, libraryId); return@Column }
@@ -402,24 +406,24 @@ fun MusicBrowseScreen(nav: NavHostController, libraryId: Long, kindRoute: String
             MusicBrowse.Favorites -> { FavoritesPage(nav, libraryId); return@Column }
             else -> {}
         }
-        LazyRow(Modifier.semantics { contentDescription = "Sort" }, contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
+        LazyRow(Modifier.semantics { contentDescription = t("Sort") }, contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(sorts) { s ->
-                FilterChip(sort == s.key, { sort = s.key }, { Text(s.label, maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+                FilterChip(sort == s.key, { sort = s.key }, { Text(t(s.label), maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
             }
             item {
-                FilterChip(hearts, { hearts = !hearts }, { Text("Favourites", maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
+                FilterChip(hearts, { hearts = !hearts }, { Text(t("Favourites"), maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
                     leadingIcon = { Icon(Icons.Filled.Favorite, null, Modifier.size(18.dp), tint = Gold) })
             }
             item {
-                FilterChip(fav, { fav = !fav }, { Text("Rated 4★+", maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
+                FilterChip(fav, { fav = !fav }, { Text(t("Rated 4★+"), maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
                     leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = Gold) })
             }
             facets?.genres?.takeIf { it.isNotEmpty() }?.let { g ->
-                item { FacetChip("Genre", genre, g.map { it.value to "${it.value} (${it.count})" }) { genre = it } }
+                item { FacetChip(t("Genre"), t("Any genre"), genre, g.map { it.value to t("{genre} ({count})", "genre" to it.value, "count" to it.count) }) { genre = it } }
             }
             facets?.decades?.takeIf { it.isNotEmpty() }?.let { d ->
-                item { FacetChip("Decade", decade?.let { "${it}s" }, d.map { "${it.value}s" to "${it.value}s (${it.count})" }) { decade = it?.removeSuffix("s")?.toIntOrNull() } }
+                item { FacetChip(t("Decade"), t("Any decade"), decade?.let { t("{decade}s", "decade" to it.toString()) }, d.map { "${it.value}s" to t("{decade}s ({count})", "decade" to it.value, "count" to it.count) }) { decade = it?.removeSuffix("s")?.toIntOrNull() } }
             }
         }
         val current = sorts.first { it.key == sort }
@@ -454,29 +458,29 @@ private fun PagedMusic(nav: NavHostController, libraryId: Long, kind: MusicBrows
     }
     LaunchedEffect(Unit) { loadMore() }
     if (total == 0 && favorites && minRating == null && genre == null && decade == null) {
-        Text("No favourites here yet. Tap the heart on a song, album or artist to add it.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return
+        Text(t("No favourites here yet. Tap the heart on a song, album or artist to add it."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return
     }
-    if (total == 0 && (favorites || minRating != null || genre != null || decade != null)) { Text("Nothing matches these filters.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    if (total == 0 && minRating != null) { Text("Nothing rated 4★ or more yet.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    if (total == 0) { Text("Nothing here yet.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    if (total == 0 && (favorites || minRating != null || genre != null || decade != null)) { Text(t("Nothing matches these filters."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    if (total == 0 && minRating != null) { Text(t("Nothing rated 4★ or more yet."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    if (total == 0) { Text(t("Nothing here yet."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     if (kind == MusicBrowse.Songs) {
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, t ->
+            itemsIndexed(items, key = { _, it -> it.id }) { i, track ->
                 if (i >= items.size - 30) LaunchedEffect(i) { loadMore() }
                 val inRow = rememberInRowFocus()
                 ListItem(
-                    headlineContent = { Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(subtitleFor(t), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Artwork(marquee.imageUrl(t.images?.poster, 120), t.title, Shape.Square, Modifier.width(44.dp)) },
+                    headlineContent = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(subtitleFor(track), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = { Artwork(marquee.imageUrl(track.images?.poster, 120), track.title, Shape.Square, Modifier.width(44.dp)) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            app.marquee.ui.FavoriteButton(t, Modifier.inRowFirst(inRow), small = true)
-                            TrackRating(t)
-                            TrackRadioButton(t)
+                            app.marquee.ui.FavoriteButton(track, Modifier.inRowFirst(inRow), small = true)
+                            TrackRating(track)
+                            TrackRadioButton(track)
                         }
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                    modifier = Modifier.initialFocus(first(i, t.id)).rowFocus(inRow).focusCard({ opened = t.id; music.play(items.toList(), i, source = "Songs") }),
+                    modifier = Modifier.initialFocus(first(i, track.id)).rowFocus(inRow).focusCard({ opened = track.id; music.play(items.toList(), i, source = t("Songs")) }),
                 )
             }
         }
@@ -495,13 +499,13 @@ private fun PagedMusic(nav: NavHostController, libraryId: Long, kind: MusicBrows
 
 /** A filter chip ("Genre", "Decade") with a menu of the library's values; "Any" clears it. */
 @Composable
-private fun FacetChip(label: String, selected: String?, options: List<Pair<String, String>>, onPick: (String?) -> Unit) {
+private fun FacetChip(label: String, any: String, selected: String?, options: List<Pair<String, String>>, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilterChip(selected != null, { open = true }, { Text(selected ?: label, maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = "$label filter" },
+        FilterChip(selected != null, { open = true }, { Text(selected ?: label, maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = t("{label} filter", "label" to label) },
             trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp)) })
         androidx.compose.material3.DropdownMenu(open, { open = false }) {
-            androidx.compose.material3.DropdownMenuItem({ Text("Any ${label.lowercase()}") }, { onPick(null); open = false })
+            androidx.compose.material3.DropdownMenuItem({ Text(any) }, { onPick(null); open = false })
             options.forEach { (value, text) -> androidx.compose.material3.DropdownMenuItem({ Text(text) }, { onPick(value); open = false }) }
         }
     }
@@ -515,27 +519,27 @@ private fun FacetChip(label: String, selected: String?, options: List<Pair<Strin
 private fun FavoritesPage(nav: NavHostController, libraryId: Long) {
     var kind by rememberSaveable { mutableStateOf(ItemType.TRACK.value) }
     var rated by rememberSaveable { mutableStateOf(false) }
-    val kinds = listOf(ItemType.TRACK to "Songs", ItemType.ALBUM to "Albums", ItemType.ARTIST to "Artists")
-    LazyRow(Modifier.semantics { contentDescription = "Favourites type" }, contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
+    val kinds = listOf(ItemType.TRACK to t("Songs"), ItemType.ALBUM to t("Albums"), ItemType.ARTIST to t("Artists"))
+    LazyRow(Modifier.semantics { contentDescription = t("Favourites type") }, contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            FilterChip(!rated, { rated = false }, { Text("Favourites", maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
+            FilterChip(!rated, { rated = false }, { Text(t("Favourites"), maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
                 leadingIcon = { Icon(Icons.Filled.Favorite, null, Modifier.size(18.dp), tint = Gold) })
         }
         item {
-            FilterChip(rated, { rated = true }, { Text("Rated 4★+", maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
+            FilterChip(rated, { rated = true }, { Text(t("Rated 4★+"), maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)),
                 leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = Gold) })
         }
-        items(kinds) { (t, label) ->
-            FilterChip(kind == t.value, { kind = t.value }, { Text(label, maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+        items(kinds) { (type, label) ->
+            FilterChip(kind == type.value, { kind = type.value }, { Text(label, maxLines = 1) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
         }
     }
     val type = kinds.first { it.first.value == kind }.first
-    androidx.compose.runtime.key(kind, rated) { FavoritesList(nav, libraryId, type, kinds.first { it.first == type }.second, rated) }
+    androidx.compose.runtime.key(kind, rated) { FavoritesList(nav, libraryId, type, rated) }
 }
 
 @Composable
-private fun FavoritesList(nav: NavHostController, libraryId: Long, type: ItemType, label: String, rated: Boolean) {
+private fun FavoritesList(nav: NavHostController, libraryId: Long, type: ItemType, rated: Boolean) {
     val marquee = LocalMarquee.current
     val music = LocalMusic.current
     val list by produceState<Result<List<ItemSummary>>?>(null, libraryId, type, rated) {
@@ -546,40 +550,46 @@ private fun FavoritesList(nav: NavHostController, libraryId: Long, type: ItemTyp
             }
         }
     }
-    val source = if (rated) "Rated 4★+" else "Favourite songs"
+    val source = if (rated) t("Rated 4★+") else t("Favourite songs")
     val l = list ?: return Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-    val items = l.getOrElse { Text("Couldn't load favourites: ${serverMessage(it)}", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error); return }
+    val items = l.getOrElse { Text(t("Couldn't load favourites: {error}", "error" to serverMessage(it)), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.error); return }
     if (items.isEmpty()) {
-        Text(if (rated) "Nothing here yet. $label you rate 4 stars or more show up here; rate them with the stars on their page or in Now Playing."
-            else "Nothing here yet. $label you heart show up here; tap the heart on a page, a song or in Now Playing.",
+        Text(when {
+            rated && type == ItemType.TRACK -> t("Nothing here yet. Songs you rate 4 stars or more show up here; rate them with the stars on their page or in Now Playing.")
+            rated && type == ItemType.ALBUM -> t("Nothing here yet. Albums you rate 4 stars or more show up here; rate them with the stars on their page or in Now Playing.")
+            rated -> t("Nothing here yet. Artists you rate 4 stars or more show up here; rate them with the stars on their page or in Now Playing.")
+            type == ItemType.TRACK -> t("Nothing here yet. Songs you heart show up here; tap the heart on a page, a song or in Now Playing.")
+            type == ItemType.ALBUM -> t("Nothing here yet. Albums you heart show up here; tap the heart on a page, a song or in Now Playing.")
+            else -> t("Nothing here yet. Artists you heart show up here; tap the heart on a page, a song or in Now Playing.")
+        },
             Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     if (type == ItemType.TRACK) {
-        LazyColumn(Modifier.semantics { contentDescription = "Favourite songs" }, contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.semantics { contentDescription = t("Favourite songs") }, contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
                 Row(Modifier.padding(horizontal = sidePadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button({ music.play(items, 0, source = source) }, Modifier.focusRing().initialFocus(marquee.isTv)) {
-                        Icon(Icons.Filled.PlayArrow, null); Text("Play", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.PlayArrow, null); Text(t("Play"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton({ music.play(items.shuffled(), 0, source = source) }, Modifier.focusRing()) {
-                        Icon(Icons.Filled.Shuffle, null); Text("Shuffle", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Shuffle, null); Text(t("Shuffle"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                 }
             }
-            itemsIndexed(items, key = { _, it -> it.id }) { i, t ->
+            itemsIndexed(items, key = { _, it -> it.id }) { i, track ->
                 val inRow = rememberInRowFocus()
                 ListItem(
-                    headlineContent = { Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(subtitleFor(t), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Artwork(marquee.imageUrl(t.images?.poster, 120), t.title, Shape.Square, Modifier.width(44.dp)) },
+                    headlineContent = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(subtitleFor(track), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = { Artwork(marquee.imageUrl(track.images?.poster, 120), track.title, Shape.Square, Modifier.width(44.dp)) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // A narrow phone keeps its room for the title.
-                            if (marquee.isTv || LocalConfiguration.current.screenWidthDp >= 400) app.marquee.ui.CommunityScore(t.communityRating, Modifier.padding(end = 4.dp))
-                            app.marquee.ui.FavoriteButton(t, Modifier.inRowFirst(inRow), small = true)
-                            TrackRating(t)
-                            TrackRadioButton(t)
+                            if (marquee.isTv || LocalConfiguration.current.screenWidthDp >= 400) app.marquee.ui.CommunityScore(track.communityRating, Modifier.padding(end = 4.dp))
+                            app.marquee.ui.FavoriteButton(track, Modifier.inRowFirst(inRow), small = true)
+                            TrackRating(track)
+                            TrackRadioButton(track)
                         }
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
@@ -608,16 +618,16 @@ private fun GenreList(nav: NavHostController, libraryId: Long) {
     }
     val g = genres ?: return Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     Row(Modifier.padding(horizontal = sidePadding, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!byCount, { byCount = false }, { Text("Name") }, Modifier.focusRing(RoundedCornerShape(8.dp)))
-        FilterChip(byCount, { byCount = true }, { Text("Most albums") }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+        FilterChip(!byCount, { byCount = false }, { Text(t("Name")) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
+        FilterChip(byCount, { byCount = true }, { Text(t("Most albums")) }, Modifier.focusRing(RoundedCornerShape(8.dp)))
     }
-    if (g.isEmpty()) { Text("No genres yet.", Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    if (g.isEmpty()) { Text(t("No genres yet."), Modifier.padding(sidePadding), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     val sorted = if (byCount) g.sortedByDescending { it.count } else g.sortedBy { it.value.lowercase() }
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
         itemsIndexed(sorted, key = { _, it -> it.value }) { i, f ->
             ListItem(
                 headlineContent = { Text(f.value) },
-                supportingContent = { Text("${f.count} album${if (f.count == 1) "" else "s"}") },
+                supportingContent = { Text(tn("{count} album", "{count} albums", f.count)) },
                 trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                 modifier = Modifier.initialFocus(marquee.isTv && i == 0).focusCard({ nav.navigate("browse/$libraryId/style/${android.net.Uri.encode(f.value)}") }),
@@ -647,14 +657,14 @@ private fun DecadesPage(libraryId: Long) {
     LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(d.decades) { i, dec ->
             ListItem(
-                headlineContent = { Text("${dec}s") },
-                supportingContent = { Text("Radio") },
+                headlineContent = { Text(t("{decade}s", "decade" to dec)) },
+                supportingContent = { Text(t("Radio")) },
                 leadingContent = { Icon(Icons.Filled.Radio, null, tint = Gold) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                 modifier = Modifier.initialFocus(marquee.isTv && i == 0).focusCard({
                     scope.launch {
                         runCatching { music.startRadio(RadioRequest(RadioRequest.Seed.DECADE, value = dec, libraryId = libraryId)) }
-                            .onFailure { app.marquee.ui.toast(context, serverMessage(it, "Couldn't start the radio"), long = true) }
+                            .onFailure { app.marquee.ui.toast(context, serverMessage(it, t("Couldn't start the radio")), long = true) }
                     }
                 }),
             )

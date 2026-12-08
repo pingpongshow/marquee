@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
 import app.marquee.ui.Gold
 import app.marquee.ui.LocalMusic
 import app.marquee.ui.focusRing
@@ -50,7 +53,7 @@ data class EqSettings(val on: Boolean = false, val preset: String = "Flat", val 
     companion object {
         val frequencies = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
         const val MAX_DB = 12f
-        const val CUSTOM = "Custom"
+        val CUSTOM = tk("Custom")
 
         fun load(prefs: SharedPreferences): EqSettings {
             val gains = prefs.getString("eq.gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == frequencies.size }
@@ -60,17 +63,17 @@ data class EqSettings(val on: Boolean = false, val preset: String = "Flat", val 
 }
 
 enum class EqPreset(val label: String, val gains: List<Float>) {
-    Flat("Flat", listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
-    BassBoost("Bass Boost", listOf(6f, 5f, 4f, 2.5f, 1f, 0f, 0f, 0f, 0f, 0f)),
-    BassReducer("Bass Reducer", listOf(-6f, -5f, -4f, -2.5f, -1f, 0f, 0f, 0f, 0f, 0f)),
-    TrebleBoost("Treble Boost", listOf(0f, 0f, 0f, 0f, 0f, 1f, 2.5f, 4f, 5f, 6f)),
-    Vocal("Vocal", listOf(-2f, -2f, -1f, 1f, 3f, 4f, 3.5f, 2f, 0f, -1f)),
-    Rock("Rock", listOf(4.5f, 3.5f, 2f, 0f, -1f, -1f, 0.5f, 2f, 3f, 4f)),
-    Pop("Pop", listOf(-1f, 0f, 1.5f, 3f, 4f, 3f, 1.5f, 0f, -0.5f, -1f)),
-    Jazz("Jazz", listOf(3f, 2f, 1f, 2f, -1f, -1f, 0f, 1f, 2f, 3f)),
-    Classical("Classical", listOf(4f, 3f, 2f, 1f, -1f, -1f, 0f, 2f, 3f, 4f)),
-    Electronic("Electronic", listOf(5f, 4f, 1f, 0f, -2f, 1.5f, 0.5f, 1f, 4f, 5f)),
-    Loudness("Loudness", listOf(6f, 4f, 0f, 0f, -2f, 0f, -1f, -3f, 3f, 1f)),
+    Flat(tk("Flat"), listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
+    BassBoost(tk("Bass Boost"), listOf(6f, 5f, 4f, 2.5f, 1f, 0f, 0f, 0f, 0f, 0f)),
+    BassReducer(tk("Bass Reducer"), listOf(-6f, -5f, -4f, -2.5f, -1f, 0f, 0f, 0f, 0f, 0f)),
+    TrebleBoost(tk("Treble Boost"), listOf(0f, 0f, 0f, 0f, 0f, 1f, 2.5f, 4f, 5f, 6f)),
+    Vocal(tk("Vocal"), listOf(-2f, -2f, -1f, 1f, 3f, 4f, 3.5f, 2f, 0f, -1f)),
+    Rock(tk("Rock"), listOf(4.5f, 3.5f, 2f, 0f, -1f, -1f, 0.5f, 2f, 3f, 4f)),
+    Pop(tk("Pop"), listOf(-1f, 0f, 1.5f, 3f, 4f, 3f, 1.5f, 0f, -0.5f, -1f)),
+    Jazz(tk("Jazz"), listOf(3f, 2f, 1f, 2f, -1f, -1f, 0f, 1f, 2f, 3f)),
+    Classical(tk("Classical"), listOf(4f, 3f, 2f, 1f, -1f, -1f, 0f, 2f, 3f, 4f)),
+    Electronic(tk("Electronic"), listOf(5f, 4f, 1f, 0f, -2f, 1.5f, 0.5f, 1f, 4f, 5f)),
+    Loudness(tk("Loudness"), listOf(6f, 4f, 0f, 0f, -2f, 0f, -1f, -3f, 3f, 1f)),
 }
 
 /**
@@ -119,21 +122,21 @@ fun EqSheet(onClose: () -> Unit) {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 560.dp)) {
             Column(Modifier.heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Equaliser", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Switch(eq.on, { music.setEq(eq.copy(on = it)) }, Modifier.focusRing().semantics { contentDescription = "Equaliser on" })
+                    Text(t("Equaliser"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Switch(eq.on, { music.setEq(eq.copy(on = it)) }, Modifier.focusRing().semantics { contentDescription = t("Equaliser on") })
                 }
                 when {
-                    MusicService.equalizerBands == 0 -> Text("This device doesn't offer an equaliser, so these settings can't be applied here.",
+                    MusicService.equalizerBands == 0 -> Text(t("This device doesn't offer an equaliser, so these settings can't be applied here."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    else -> Text("Applies to music playing on this device (not on Cast devices).",
+                    else -> Text(t("Applies to music playing on this device (not on Cast devices)."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EqPreset.entries.forEach { p ->
-                        FilterChip(eq.preset == p.label, { music.setEq(EqSettings(on = true, preset = p.label, gains = p.gains)) }, { Text(p.label) },
+                        FilterChip(eq.preset == p.label, { music.setEq(EqSettings(on = true, preset = p.label, gains = p.gains)) }, { Text(t(p.label)) },
                             Modifier.focusRing(RoundedCornerShape(8.dp)))
                     }
-                    if (eq.preset == EqSettings.CUSTOM) FilterChip(true, {}, { Text(EqSettings.CUSTOM) })
+                    if (eq.preset == EqSettings.CUSTOM) FilterChip(true, {}, { Text(t(EqSettings.CUSTOM)) })
                 }
                 EqSettings.frequencies.forEachIndexed { i, hz ->
                     val g = eq.gains[i]
@@ -142,16 +145,16 @@ fun EqSheet(onClose: () -> Unit) {
                         Text(label, Modifier.width(60.dp), style = MaterialTheme.typography.labelMedium)
                         Slider(
                             g, { v -> music.setEq(eq.copy(on = true, preset = EqSettings.CUSTOM, gains = eq.gains.toMutableList().also { it[i] = v.roundToInt().toFloat() })) },
-                            Modifier.weight(1f).focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = "$label gain" },
+                            Modifier.weight(1f).focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = t("{band} gain", "band" to label) },
                             valueRange = -EqSettings.MAX_DB..EqSettings.MAX_DB, steps = 23,
                             colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold),
                         )
-                        Text((if (g > 0) "+" else "") + "%.0f dB".format(g), Modifier.width(56.dp).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                        Text((if (g > 0) "+" else "") + "%.0f dB".format(appLocale(), g), Modifier.width(56.dp).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 Row {
-                    TextButton({ music.setEq(EqSettings(on = eq.on)) }, Modifier.focusRing()) { Text("Reset") }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { TextButton(onClose, Modifier.focusRing()) { Text("Done") } }
+                    TextButton({ music.setEq(EqSettings(on = eq.on)) }, Modifier.focusRing()) { Text(t("Reset")) }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { TextButton(onClose, Modifier.focusRing()) { Text(t("Done")) } }
                 }
             }
         }

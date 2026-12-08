@@ -20,6 +20,7 @@ import app.marquee.api.models.RadioRequest
 import app.marquee.api.models.Station
 import app.marquee.core.Marquee
 import app.marquee.core.allPlaylistEntries
+import app.marquee.i18n.t
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
@@ -92,14 +93,14 @@ class MusicLibrary(private val marquee: Marquee, private val ownPackage: String,
     private fun children(parentId: String): List<MediaItem> {
         val parts = parentId.split(":")
         return when (parts[0]) {
-            ROOT -> listOf(folder(FOR_YOU, "For You"), folder(PLAYLISTS, "Playlists"), folder(ARTISTS, "Artists"), folder(ALBUMS, "Recently Added"))
+            ROOT -> listOf(folder(FOR_YOU, t("For You")), folder(PLAYLISTS, t("Playlists")), folder(ARTISTS, t("Artists")), folder(ALBUMS, t("Recently Added")))
             FOR_YOU -> {
                 val lib = musicLibraries().firstOrNull()?.id
                 val ms = runCatching { marquee.music.musicMixes(lib) }.getOrDefault(emptyList())
                 ms.forEachIndexed { i, m -> mixes["mix:$i"] = m }
                 ms.mapIndexed { i, m -> playable("mix:$i", m.title, m.description, m.items.firstOrNull()?.images?.poster, MediaMetadata.MEDIA_TYPE_PLAYLIST) } +
-                    listOf(playable("radio:library", "Library Radio"), playable("radio:favourites", "Favourites Radio")) +
-                    musicMoods.map { playable("radio:mood:${it.lowercase()}", "$it Radio") }
+                    listOf(playable("radio:library", t("Library Radio")), playable("radio:favourites", t("Favourites Radio"))) +
+                    musicMoods.map { playable("radio:mood:${it.lowercase()}", t("{name} Radio", "name" to t(it))) }
             }
             PLAYLISTS -> marquee.playlists.listPlaylists(PlaylistKind.AUDIO).map {
                 folder("playlist:${it.id}", it.title, playable = true, art = it.imageIds.firstOrNull(), type = MediaMetadata.MEDIA_TYPE_PLAYLIST,

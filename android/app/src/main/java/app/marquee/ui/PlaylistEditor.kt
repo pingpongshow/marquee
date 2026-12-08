@@ -64,6 +64,9 @@ import app.marquee.api.models.PlaylistKind
 import app.marquee.api.models.PlaylistMerge
 import app.marquee.api.models.SetPlaylistItemsRequest
 import app.marquee.core.allPlaylistEntries
+import app.marquee.i18n.t
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /** Ways the editor sorts a playlist. */
 internal enum class PlaylistSort(val label: String) {
-    Title("Title"), Artist("Artist"), Album("Album"), Added("Date added"), Shuffle("Shuffle"), Reverse("Reverse order")
+    Title(tk("Title")), Artist(tk("Artist")), Album(tk("Album")), Added(tk("Date added")), Shuffle(tk("Shuffle")), Reverse(tk("Reverse order"))
 }
 
 /** The editor's changes to a list of entries, apart from the screen so they can be tested. */
@@ -143,7 +146,7 @@ fun PlaylistEditScreen(nav: NavHostController, playlistId: Long) {
     LaunchedEffect(playlistId) {
         runCatching { allEntries(marquee, playlistId) }
             .onSuccess { entries.clear(); entries.addAll(it); original = it.map { e -> e.entryId } }
-            .onFailure { error = "Couldn't load it: ${serverMessage(it)}" }
+            .onFailure { error = t("Couldn't load it: {error}", "error" to serverMessage(it)) }
     }
     val changed = original != null && original != entries.map { it.entryId }
     fun set(list: List<PlaylistEntry>) { entries.clear(); entries.addAll(list) }
@@ -152,7 +155,7 @@ fun PlaylistEditScreen(nav: NavHostController, playlistId: Long) {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { marquee.playlists.setPlaylistItems(playlistId, SetPlaylistItemsRequest(entries.map { it.entryId })) } }
                 .onSuccess { nav.popBackStack() }
-                .onFailure { toast(context, "Couldn't save the ${if (music) "playlist" else "collection"}: ${serverMessage(it)}") }
+                .onFailure { toast(context, if (music) t("Couldn't save the playlist: {error}", "error" to serverMessage(it)) else t("Couldn't save the collection: {error}", "error" to serverMessage(it))) }
             saving = false
         }
     }
@@ -164,45 +167,45 @@ fun PlaylistEditScreen(nav: NavHostController, playlistId: Long) {
             Column(Modifier.padding(horizontal = sidePadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (music) "Edit playlist" else "Edit collection", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (music) t("Edit playlist") else t("Edit collection"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(playlist?.title ?: "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
                     }
-                    TextButton({ if (changed) leaving = true else nav.popBackStack() }, Modifier.focusRing()) { Text("Cancel") }
-                    Button(::save, Modifier.focusRing().initialFocus(marquee.isTv), enabled = changed && !saving) { Text(if (saving) "Saving…" else "Save") }
+                    TextButton({ if (changed) leaving = true else nav.popBackStack() }, Modifier.focusRing()) { Text(t("Cancel")) }
+                    Button(::save, Modifier.focusRing().initialFocus(marquee.isTv), enabled = changed && !saving) { Text(if (saving) t("Saving…") else t("Save")) }
                 }
                 Text(buildString {
-                    append(if (!music) titlesCount(entries.size) else if (entries.size == 1) "1 song" else "${entries.size} songs")
-                    if (selected.isNotEmpty()) append(" · ${selected.size} selected")
-                    if (changed) append(" · not saved yet")
+                    append(if (!music) titlesCount(entries.size) else tn("{count} song", "{count} songs", entries.size))
+                    if (selected.isNotEmpty()) append(" · " + t("{count} selected", "count" to selected.size))
+                    if (changed) append(" · " + t("not saved yet"))
                 }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ if (selected.size == entries.size) selected.clear() else { selected.clear(); selected.addAll(entries.map { it.entryId }) } },
                         Modifier.focusRing(), enabled = entries.isNotEmpty()) {
-                        Text(if (selected.size == entries.size && entries.isNotEmpty()) "Select none" else "Select all", maxLines = 1, softWrap = false)
+                        Text(if (selected.size == entries.size && entries.isNotEmpty()) t("Select none") else t("Select all"), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton({ set(entries.filter { it.entryId !in selected }); selected.clear() }, Modifier.focusRing(), enabled = selected.isNotEmpty()) {
-                        Icon(Icons.Filled.Delete, null); Text("Remove", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.Delete, null); Text(t("Remove"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton({ set(PlaylistEdits.moved(entries, selected.toSet(), top = true)) }, Modifier.focusRing(), enabled = selected.isNotEmpty()) {
-                        Icon(Icons.Filled.VerticalAlignTop, null); Text("To top", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.VerticalAlignTop, null); Text(t("To top"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton({ set(PlaylistEdits.moved(entries, selected.toSet(), top = false)) }, Modifier.focusRing(), enabled = selected.isNotEmpty()) {
-                        Icon(Icons.Filled.VerticalAlignBottom, null); Text("To bottom", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Icon(Icons.Filled.VerticalAlignBottom, null); Text(t("To bottom"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                     Box {
                         OutlinedButton({ sorting = true }, Modifier.focusRing(), enabled = entries.size > 1) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, null); Text("Sort", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                            Icon(Icons.AutoMirrored.Filled.Sort, null); Text(t("Sort"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
                         DropdownMenu(sorting, { sorting = false }) {
                             PlaylistSort.entries.filter { music || (it != PlaylistSort.Artist && it != PlaylistSort.Album) }.forEach { s ->
-                                DropdownMenuItem({ Text(s.label) }, { sorting = false; set(PlaylistEdits.sorted(entries, s)) })
+                                DropdownMenuItem({ Text(t(s.label)) }, { sorting = false; set(PlaylistEdits.sorted(entries, s)) })
                             }
                         }
                     }
                     if (music) OutlinedButton({ set(PlaylistEdits.withoutDuplicates(entries)); selected.retainAll(entries.map { it.entryId }.toSet()) },
                         Modifier.focusRing(), enabled = dupes > 0) {
                         Icon(Icons.Filled.ContentCopy, null)
-                        Text(if (dupes > 0) "Remove $dupes duplicate${if (dupes == 1) "" else "s"}" else "No duplicates", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        Text(if (dupes > 0) tn("Remove {count} duplicate", "Remove {count} duplicates", dupes) else t("No duplicates"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -214,26 +217,26 @@ fun PlaylistEditScreen(nav: NavHostController, playlistId: Long) {
             fun toggle() { if (on) selected.remove(e.entryId) else selected.add(e.entryId) }
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePadding - 8.dp)
                 .background(if (on) Gold.copy(alpha = 0.10f) else MaterialTheme.colorScheme.background)
-                .semantics { stateDescription = if (on) "Selected" else "Not selected" },
+                .semantics { stateDescription = if (on) t("Selected") else t("Not selected") },
                 verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(on, { toggle() }, Modifier.focusRing().semantics { contentDescription = "Select ${e.item.title}" })
+                Checkbox(on, { toggle() }, Modifier.focusRing().semantics { contentDescription = t("Select {title}", "title" to e.item.title) })
                 Column(Modifier.weight(1f).focusCard(::toggle).padding(vertical = 10.dp, horizontal = 4.dp)) {
                     Text(e.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitleFor(e.item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
-                IconButton({ set(PlaylistEdits.nudged(entries, i, -1)) }, Modifier.focusRing(), enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Move ${e.item.title} up") }
+                IconButton({ set(PlaylistEdits.nudged(entries, i, -1)) }, Modifier.focusRing(), enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, t("Move {title} up", "title" to e.item.title)) }
                 IconButton({ set(PlaylistEdits.nudged(entries, i, 1)) }, Modifier.focusRing(), enabled = i < entries.size - 1) {
-                    Icon(Icons.Filled.KeyboardArrowDown, "Move ${e.item.title} down")
+                    Icon(Icons.Filled.KeyboardArrowDown, t("Move {title} down", "title" to e.item.title))
                 }
             }
         }
     }
     if (leaving) AlertDialog(onDismissRequest = { leaving = false },
-        title = { Text("Discard your changes?") },
-        text = { Text(if (music) "The playlist stays as it was." else "The collection stays as it was.") },
-        confirmButton = { TextButton({ leaving = false; nav.popBackStack() }, Modifier.focusRing()) { Text("Discard", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ leaving = false }, Modifier.focusRing().initialFocus(marquee.isTv)) { Text("Keep editing") } })
+        title = { Text(t("Discard your changes?")) },
+        text = { Text(if (music) t("The playlist stays as it was.") else t("The collection stays as it was.")) },
+        confirmButton = { TextButton({ leaving = false; nav.popBackStack() }, Modifier.focusRing()) { Text(t("Discard"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ leaving = false }, Modifier.focusRing().initialFocus(marquee.isTv)) { Text(t("Keep editing")) } })
 }
 
 /**
@@ -267,16 +270,16 @@ fun CombinePlaylistsDialog(playlists: List<Playlist>, onDone: (Playlist?) -> Uni
                 skipDuplicates = skipDuplicates, deleteSources = deleteSources)
             withContext(Dispatchers.IO) { runCatching { marquee.playlists.mergePlaylists(body) } }
                 .onSuccess { onDone(it) }
-                .onFailure { error = serverMessage(it, "Couldn't combine them") }
+                .onFailure { error = serverMessage(it, t("Couldn't combine them")) }
             busy = false
         }
     }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text("Combine playlists") },
+        title = { Text(t("Combine playlists")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Pick the playlists to combine, in the order they should go in.", style = MaterialTheme.typography.bodySmall,
+                Text(t("Pick the playlists to combine, in the order they should go in."), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                     playlists.forEach { p ->
@@ -286,8 +289,8 @@ fun CombinePlaylistsDialog(playlists: List<Playlist>, onDone: (Playlist?) -> Uni
                             Checkbox(on, null)
                             Column(Modifier.weight(1f)) {
                                 Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOfNotNull("${p.itemCount} songs", playlistSharing(p),
-                                    if (p.rules != null) "Smart" else null).joinToString(" · "),
+                                Text(listOfNotNull(tn("{count} song", "{count} songs", p.itemCount), playlistSharing(p),
+                                    if (p.rules != null) t("Smart") else null).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (on) Text("${picked.indexOf(p.id) + 1}", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
@@ -295,12 +298,12 @@ fun CombinePlaylistsDialog(playlists: List<Playlist>, onDone: (Playlist?) -> Uni
                     }
                 }
                 Row(Modifier.fillMaxWidth().focusCard({ intoNew = true }), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(intoNew, null); Text("Into a new playlist")
+                    RadioButton(intoNew, null); Text(t("Into a new playlist"))
                 }
-                if (intoNew) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") },
-                    placeholder = { Text(sources.firstOrNull()?.title ?: "Combined") })
+                if (intoNew) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Name")) },
+                    placeholder = { Text(sources.firstOrNull()?.title ?: t("Combined")) })
                 Row(Modifier.fillMaxWidth().focusCard({ intoNew = false }), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(!intoNew, null, enabled = targets.isNotEmpty()); Text("Onto the end of one of yours")
+                    RadioButton(!intoNew, null, enabled = targets.isNotEmpty()); Text(t("Onto the end of one of yours"))
                 }
                 if (!intoNew) targets.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(start = 24.dp).focusCard({ into = p.id }), verticalAlignment = Alignment.CenterVertically) {
@@ -308,20 +311,20 @@ fun CombinePlaylistsDialog(playlists: List<Playlist>, onDone: (Playlist?) -> Uni
                     }
                 }
                 Row(Modifier.fillMaxWidth().focusCard({ skipDuplicates = !skipDuplicates }), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(skipDuplicates, null); Text("Leave out duplicates")
+                    Checkbox(skipDuplicates, null); Text(t("Leave out duplicates"))
                 }
                 Row(Modifier.fillMaxWidth().focusCard({ deleteSources = !deleteSources }), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(deleteSources, null)
-                    Text("Delete the originals afterwards" + if (sources.any { it.readOnly == true }) " (yours only)" else "")
+                    Text(if (sources.any { it.readOnly == true }) t("Delete the originals afterwards (yours only)") else t("Delete the originals afterwards"))
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             Button(::combine, Modifier.focusRing(), enabled = ready && !busy) {
-                if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Combine")
+                if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(t("Combine"))
             }
         },
-        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text("Cancel") } },
+        dismissButton = { TextButton({ onDone(null) }, Modifier.focusRing()) { Text(t("Cancel")) } },
     )
 }

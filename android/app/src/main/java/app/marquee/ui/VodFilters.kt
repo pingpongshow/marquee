@@ -30,6 +30,7 @@ import app.marquee.api.infrastructure.ClientException
 import app.marquee.api.infrastructure.ServerException
 import app.marquee.api.models.VodCategory
 import app.marquee.api.models.VodStatusSourcesInner
+import app.marquee.i18n.t
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -80,12 +81,12 @@ internal data class VodFilters(
         }
 
         fun watchedLabel(w: String, shows: Boolean) = when (w) {
-            "unwatched" -> if (shows) "Unwatched episodes" else "Unwatched"
-            "inProgress" -> "In progress"
-            else -> "Watched"
+            "unwatched" -> if (shows) t("Unwatched episodes") else t("Unwatched")
+            "inProgress" -> t("In progress")
+            else -> t("Watched")
         }
 
-        fun inLibraryLabel(v: Boolean) = if (v) "In my library" else "Not in my library"
+        fun inLibraryLabel(v: Boolean) = if (v) t("In my library") else t("Not in my library")
     }
 }
 
@@ -113,7 +114,7 @@ internal fun Modifier.inLibraryBorder(inLibrary: Boolean?, shape: RoundedCornerS
 
 /** What a VOD tile's state reads as: watched and/or in the library. */
 internal fun vodTileState(watched: Boolean, inLibrary: Boolean?): String? =
-    listOfNotNull(if (watched) "Watched" else null, if (inLibrary == true) "In your library" else null).joinToString(", ").ifEmpty { null }
+    listOfNotNull(if (watched) t("Watched") else null, if (inLibrary == true) t("In your library") else null).joinToString(", ").ifEmpty { null }
 
 /** The small "In your library" label by a VOD film's or show's title. */
 @Composable
@@ -121,7 +122,7 @@ internal fun InLibraryLabel() {
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(Icons.Filled.LibraryAddCheck, null, Modifier.size(16.dp), tint = InLibraryGreen)
-        Text("In your library", color = InLibraryGreen, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(t("In your library"), color = InLibraryGreen, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -129,12 +130,13 @@ internal fun InLibraryLabel() {
  * Playing a film or episode failed to start: the source's failure (502) and a busy source (503)
  * get a plain explanation; anything else says what went wrong.
  */
-internal fun vodStartError(e: Throwable, what: String): String {
+internal fun vodStartError(e: Throwable, episode: Boolean): String {
     val code = (e as? ServerException)?.statusCode ?: (e as? ClientException)?.statusCode
     return when (code) {
-        502 -> "The source couldn't play this $what just now. Try again in a moment."
-        503 -> "The source is busy (it allows only so many streams at once). Try again shortly."
-        else -> serverMessage(e, "Couldn't start the $what")
+        502 -> if (episode) t("The source couldn't play this episode just now. Try again in a moment.")
+            else t("The source couldn't play this movie just now. Try again in a moment.")
+        503 -> t("The source is busy (it allows only so many streams at once). Try again shortly.")
+        else -> serverMessage(e, if (episode) t("Couldn't start the episode") else t("Couldn't start the movie"))
     }
 }
 
@@ -146,17 +148,17 @@ internal fun VodActiveFilters(filters: VodFilters, shows: Boolean, sources: List
     val chips = listOfNotNull(
         filters.watched?.let { VodFilters.watchedLabel(it, shows) to filters.copy(watched = null) },
         filters.genre?.let { it to filters.copy(genre = null) },
-        filters.decade?.let { "${it}s" to filters.copy(decade = null) },
-        filters.minRating?.let { "Rated $it+" to filters.copy(minRating = null) },
-        filters.sourceId?.let { id -> (sources.firstOrNull { it.id == id }?.name ?: "Source") to filters.copy(sourceId = null) },
+        filters.decade?.let { t("{decade}s", "decade" to it.toString()) to filters.copy(decade = null) },
+        filters.minRating?.let { t("Rated {rating}+", "rating" to it) to filters.copy(minRating = null) },
+        filters.sourceId?.let { id -> (sources.firstOrNull { it.id == id }?.name ?: t("Source")) to filters.copy(sourceId = null) },
         filters.inLibrary?.let { VodFilters.inLibraryLabel(it) to filters.copy(inLibrary = null) },
     )
-    FlowRow(Modifier.semantics { contentDescription = "Active filters" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.semantics { contentDescription = t("Active filters") }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { (label, without) ->
-            InputChip(true, { onChange(without) }, { Text(label) }, Modifier.focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = "Remove filter $label" },
+            InputChip(true, { onChange(without) }, { Text(label) }, Modifier.focusRing(RoundedCornerShape(8.dp)).semantics { contentDescription = t("Remove filter {label}", "label" to label) },
                 trailingIcon = { Icon(Icons.Filled.Close, null, Modifier.size(16.dp)) })
         }
-        TextButton({ onChange(VodFilters()) }, Modifier.focusRing()) { Text("Clear all") }
+        TextButton({ onChange(VodFilters()) }, Modifier.focusRing()) { Text(t("Clear all")) }
     }
 }
 
@@ -177,47 +179,47 @@ internal fun VodFilterDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Filter ${if (shows) "shows" else "movies"}") },
+        title = { Text(if (shows) t("Filter shows") else t("Filter movies")) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).semantics { contentDescription = "Filters" }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Section("Watched") {
-                    FilterChip(filters.watched == null, { onChange(filters.copy(watched = null)) }, { Text("Any") }, chip.initialFocus(true))
+            Column(Modifier.verticalScroll(rememberScrollState()).semantics { contentDescription = t("Filters") }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Section(t("Watched")) {
+                    FilterChip(filters.watched == null, { onChange(filters.copy(watched = null)) }, { Text(t("Any")) }, chip.initialFocus(true))
                     VodFilters.WATCHED.forEach { w ->
                         FilterChip(filters.watched == w, { onChange(filters.copy(watched = w)) }, { Text(VodFilters.watchedLabel(w, shows)) }, chip)
                     }
                 }
-                Section("In my library") {
-                    FilterChip(filters.inLibrary == null, { onChange(filters.copy(inLibrary = null)) }, { Text("Any") }, chip)
-                    FilterChip(filters.inLibrary == true, { onChange(filters.copy(inLibrary = true)) }, { Text("Yes") }, chip)
-                    FilterChip(filters.inLibrary == false, { onChange(filters.copy(inLibrary = false)) }, { Text("No") }, chip)
+                Section(t("In my library")) {
+                    FilterChip(filters.inLibrary == null, { onChange(filters.copy(inLibrary = null)) }, { Text(t("Any")) }, chip)
+                    FilterChip(filters.inLibrary == true, { onChange(filters.copy(inLibrary = true)) }, { Text(t("Yes")) }, chip)
+                    FilterChip(filters.inLibrary == false, { onChange(filters.copy(inLibrary = false)) }, { Text(t("No")) }, chip)
                 }
-                Section("Genre") {
-                    FilterChip(filters.genre == null, { onChange(filters.copy(genre = null)) }, { Text("All genres") }, chip)
+                Section(t("Genre")) {
+                    FilterChip(filters.genre == null, { onChange(filters.copy(genre = null)) }, { Text(t("All genres")) }, chip)
                     (genres ?: emptyList()).forEach { g ->
-                        FilterChip(filters.genre == g.name, { onChange(filters.copy(genre = g.name)) }, { Text("${g.name} (${g.count})") }, chip)
+                        FilterChip(filters.genre == g.name, { onChange(filters.copy(genre = g.name)) }, { Text(t("{name} ({count})", "name" to g.name, "count" to g.count)) }, chip)
                     }
                 }
-                Section("Decade") {
-                    FilterChip(filters.decade == null, { onChange(filters.copy(decade = null)) }, { Text("Any decade") }, chip)
+                Section(t("Decade")) {
+                    FilterChip(filters.decade == null, { onChange(filters.copy(decade = null)) }, { Text(t("Any decade")) }, chip)
                     VodFilters.DECADES.forEach { d ->
-                        FilterChip(filters.decade == d, { onChange(filters.copy(decade = d)) }, { Text("${d}s") }, chip)
+                        FilterChip(filters.decade == d, { onChange(filters.copy(decade = d)) }, { Text(t("{decade}s", "decade" to d.toString())) }, chip)
                     }
                 }
-                Section("Rating") {
-                    FilterChip(filters.minRating == null, { onChange(filters.copy(minRating = null)) }, { Text("Any rating") }, chip)
+                Section(t("Rating")) {
+                    FilterChip(filters.minRating == null, { onChange(filters.copy(minRating = null)) }, { Text(t("Any rating")) }, chip)
                     VodFilters.RATINGS.forEach { r ->
-                        FilterChip(filters.minRating == r, { onChange(filters.copy(minRating = r)) }, { Text("Rated $r+") }, chip)
+                        FilterChip(filters.minRating == r, { onChange(filters.copy(minRating = r)) }, { Text(t("Rated {rating}+", "rating" to r)) }, chip)
                     }
                 }
-                if (sources.size > 1) Section("Source") {
-                    FilterChip(filters.sourceId == null, { onChange(filters.copy(sourceId = null)) }, { Text("All sources") }, chip)
+                if (sources.size > 1) Section(t("Source")) {
+                    FilterChip(filters.sourceId == null, { onChange(filters.copy(sourceId = null)) }, { Text(t("All sources")) }, chip)
                     sources.forEach { s ->
                         FilterChip(filters.sourceId == s.id, { onChange(filters.copy(sourceId = s.id)) }, { Text(s.name) }, chip)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss, Modifier.focusRing()) { Text("Done") } },
-        dismissButton = if (filters.active) { { TextButton({ onChange(VodFilters()) }, Modifier.focusRing()) { Text("Clear all") } } } else null,
+        confirmButton = { TextButton(onDismiss, Modifier.focusRing()) { Text(t("Done")) } },
+        dismissButton = if (filters.active) { { TextButton({ onChange(VodFilters()) }, Modifier.focusRing()) { Text(t("Clear all")) } } } else null,
     )
 }

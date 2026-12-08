@@ -1,5 +1,9 @@
 package app.marquee.ui
 
+import app.marquee.i18n.appLocale
+import app.marquee.i18n.tk
+import app.marquee.i18n.tn
+import app.marquee.i18n.t
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.PlayArrow
@@ -75,35 +79,35 @@ import kotlinx.coroutines.withContext
 val Availability.label: String
     get() = when (this) {
         Availability.NONE -> ""
-        Availability.PENDING -> "Waiting for approval"
-        Availability.REQUESTED -> "Requested"
-        Availability.PROCESSING -> "On its way"
-        Availability.PARTIAL -> "Partly available"
-        Availability.AVAILABLE -> "In library"
+        Availability.PENDING -> t("Waiting for approval")
+        Availability.REQUESTED -> t("Requested")
+        Availability.PROCESSING -> t("On its way")
+        Availability.PARTIAL -> t("Partly available")
+        Availability.AVAILABLE -> t("In library")
     }
 
 val RequestState.label: String
     get() = when (this) {
-        RequestState.PENDING -> "Waiting for approval"
-        RequestState.APPROVED -> "Approved"
-        RequestState.DECLINED -> "Declined"
-        RequestState.FAILED -> "Failed"
-        RequestState.AVAILABLE -> "Available"
+        RequestState.PENDING -> t("Waiting for approval")
+        RequestState.APPROVED -> t("Approved")
+        RequestState.DECLINED -> t("Declined")
+        RequestState.FAILED -> t("Failed")
+        RequestState.AVAILABLE -> t("Available")
     }
 
 private val categories = listOf(
-    RequestsApi.CategoryDiscoverRequestable.TRENDING to "Trending",
-    RequestsApi.CategoryDiscoverRequestable.MOVIES to "Movies",
-    RequestsApi.CategoryDiscoverRequestable.TV to "TV Shows",
-    RequestsApi.CategoryDiscoverRequestable.UPCOMING to "Upcoming movies",
-    RequestsApi.CategoryDiscoverRequestable.UPCOMING_TV to "Upcoming shows",
+    RequestsApi.CategoryDiscoverRequestable.TRENDING to tk("Trending"),
+    RequestsApi.CategoryDiscoverRequestable.MOVIES to tk("Movies"),
+    RequestsApi.CategoryDiscoverRequestable.TV to tk("TV Shows"),
+    RequestsApi.CategoryDiscoverRequestable.UPCOMING to tk("Upcoming movies"),
+    RequestsApi.CategoryDiscoverRequestable.UPCOMING_TV to tk("Upcoming shows"),
 )
 
 private val sorts = listOf(
-    RequestsApi.SortDiscoverRequestable.POPULAR to "Popular",
-    RequestsApi.SortDiscoverRequestable.RATING to "Top rated",
-    RequestsApi.SortDiscoverRequestable.NEWEST to "Newest",
-    RequestsApi.SortDiscoverRequestable.TITLE to "A–Z",
+    RequestsApi.SortDiscoverRequestable.POPULAR to tk("Popular"),
+    RequestsApi.SortDiscoverRequestable.RATING to tk("Top rated"),
+    RequestsApi.SortDiscoverRequestable.NEWEST to tk("Newest"),
+    RequestsApi.SortDiscoverRequestable.TITLE to tk("A–Z"),
 )
 
 /** A chip that opens a list to pick from (null = all). */
@@ -184,8 +188,8 @@ fun DiscoverScreen(nav: NavHostController) {
     val s = status
     when {
         s == null -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        !s.enabled -> Message("Requests aren't set up", "An admin can connect Seerr in the web app's Settings → Requests.")
-        !s.canRequest -> Message("Ask an admin", "An admin can let you request movies and shows.")
+        !s.enabled -> Message(t("Requests aren't set up"), t("An admin can connect Seerr in the web app's Settings → Requests."))
+        !s.canRequest -> Message(t("Ask an admin"), t("An admin can let you request movies and shows."))
         else -> LazyVerticalGrid(
             GridCells.Adaptive(if (marquee.isTv) 130.dp else 110.dp),
             contentPadding = PaddingValues(sidePadding),
@@ -194,26 +198,26 @@ fun DiscoverScreen(nav: NavHostController) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Discover", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Find a movie or show to request") })
+                    Text(t("Discover"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(t("Find a movie or show to request")) })
                     if (query.isBlank()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(categories) { (c, label) ->
                             FilterChip(category == c, { category = c; network = null; studio = null; genre = null; sort = RequestsApi.SortDiscoverRequestable.POPULAR },
-                                { Text(label) }, Modifier.focusRing(RoundedCornerShape(8.dp)).initialFocus(marquee.isTv && c == category))
+                                { Text(t(label)) }, Modifier.focusRing(RoundedCornerShape(8.dp)).initialFocus(marquee.isTv && c == category))
                         }
                     }
                     if (query.isBlank() && browsing) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val f = filters
                         item {
                             if (category == RequestsApi.CategoryDiscoverRequestable.TV)
-                                PickChip("Network", listOf<Pair<Long?, String>>(null to "All networks") + f?.networks.orEmpty().map { it.id to it.name }, network) { network = it }
-                            else PickChip("Studio", listOf<Pair<Long?, String>>(null to "All studios") + f?.studios.orEmpty().map { it.id to it.name }, studio) { studio = it }
+                                PickChip(t("Network"), listOf<Pair<Long?, String>>(null to t("All networks")) + f?.networks.orEmpty().map { it.id to it.name }, network) { network = it }
+                            else PickChip(t("Studio"), listOf<Pair<Long?, String>>(null to t("All studios")) + f?.studios.orEmpty().map { it.id to it.name }, studio) { studio = it }
                         }
                         item {
                             val g = if (category == RequestsApi.CategoryDiscoverRequestable.TV) f?.tvGenres else f?.movieGenres
-                            PickChip("Genre", listOf<Pair<Long?, String>>(null to "All genres") + g.orEmpty().map { it.id to it.name }, genre) { genre = it }
+                            PickChip(t("Genre"), listOf<Pair<Long?, String>>(null to t("All genres")) + g.orEmpty().map { it.id to it.name }, genre) { genre = it }
                         }
-                        item { PickChip("Sort", sorts, sort) { sort = it } }
+                        item { PickChip(t("Sort"), sorts.map { (v, label) -> v to t(label) }, sort) { sort = it } }
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -252,7 +256,10 @@ private fun DiscoverCard(it: DiscoverItem, onVod: (app.marquee.api.models.VodRef
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusCard(onClick)
-                .semantics { contentDescription = (if (it.requestable()) "Request ${it.title}" else listOf(it.title, it.availability.label).filter { s -> s.isNotBlank() }.joinToString(", ")) + if (it.vod != null) ", on VOD" else "" },
+                .semantics {
+                    val name = if (it.requestable()) t("Request {title}", "title" to it.title) else listOf(it.title, it.availability.label).filter { s -> s.isNotBlank() }.joinToString(", ")
+                    contentDescription = if (it.vod != null) t("{title}, on VOD", "title" to name) else name
+                },
         ) {
             Box(Modifier.matchParentSize().background(Surface2)) {
                 Text(it.title, Modifier.align(Alignment.BottomStart).padding(8.dp), style = MaterialTheme.typography.labelMedium)
@@ -266,17 +273,17 @@ private fun DiscoverCard(it: DiscoverItem, onVod: (app.marquee.api.models.VodRef
             )
         }
         Text(it.title, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Text(listOfNotNull(it.year?.toString(), if (it.mediaType == DiscoverItem.MediaType.TV) "Series" else "Movie").joinToString(" · "),
+        Text(listOfNotNull(it.year?.toString(), if (it.mediaType == DiscoverItem.MediaType.TV) t("Series") else t("Movie")).joinToString(" · "),
             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val vod = it.vod
         val request = it.requestable()
         if (vod != null || request) Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (vod != null) TileButton("Watch ${it.title} on VOD", filled = true, onClick = { onVod(vod) }) {
+            if (vod != null) TileButton(t("Watch {title} on VOD", "title" to it.title), filled = true, onClick = { onVod(vod) }) {
                 Icon(Icons.Filled.PlayArrow, null, Modifier.size(14.dp))
                 Text("VOD", Modifier.padding(start = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
-            if (request) TileButton("Request ${it.title}", filled = vod == null, onClick = onRequest) {
-                Text("Request", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            if (request) TileButton(t("Request {title}", "title" to it.title), filled = vod == null, onClick = onRequest) {
+                Text(t("Request"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -326,33 +333,33 @@ private fun RequestDialog(item: DiscoverItem, onVod: (app.marquee.api.models.Vod
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { onDone(false) },
-        title = { Text(if (can) "Request ${item.title}" else item.title) },
+        title = { Text(if (can) t("Request {title}", "title" to item.title) else item.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AsyncImage(item.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.width(80.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(listOfNotNull(item.year?.toString(), if (isShow) "Series" else "Movie", item.availability.label.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        Text(listOfNotNull(item.year?.toString(), if (isShow) t("Series") else t("Movie"), item.availability.label.takeIf { it.isNotBlank() }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Critic and audience ratings, where known.
                         val chips = listOfNotNull(
-                            ratings?.rottenTomatoes?.criticsScore?.let { "Critics $it%" },
-                            ratings?.rottenTomatoes?.audienceScore?.let { "Audience $it%" },
-                            ratings?.imdb?.rating?.let { "IMDb %.1f".format(it) },
-                            item.tmdbRating?.let { "TMDB %.1f".format(it) },
+                            ratings?.rottenTomatoes?.criticsScore?.let { t("Critics {percent}%", "percent" to it) },
+                            ratings?.rottenTomatoes?.audienceScore?.let { t("Audience {percent}%", "percent" to it) },
+                            ratings?.imdb?.rating?.let { String.format(appLocale(), "IMDb %.1f", it) },
+                            item.tmdbRating?.let { String.format(appLocale(), "TMDB %.1f", it) },
                         )
                         if (chips.isNotEmpty()) Text(chips.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        Text(item.overview ?: "No description available.", maxLines = 14, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        Text(item.overview ?: t("No description available."), maxLines = 14, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 // Watch now on VOD: the same title on demand (LIVE-6), beside Request.
                 item.vod?.let { v ->
                     Button({ onVod(v) }, Modifier.focusRing().initialFocus(marquee.isTv && !can)) {
                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                        Text("Watch now on VOD", Modifier.padding(start = 6.dp))
+                        Text(t("Watch now on VOD"), Modifier.padding(start = 6.dp))
                     }
                 }
-                if (can) Text("An admin approves requests before they're downloaded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (can) Text(t("An admin approves requests before they're downloaded."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (isShow && can) {
                     val sh = show
                     if (sh == null) CircularProgressIndicator(Modifier.size(24.dp))
@@ -361,8 +368,8 @@ private fun RequestDialog(item: DiscoverItem, onVod: (app.marquee.api.models.Vod
                         Row(Modifier.fillMaxWidth().clickable(enabled = can) { chosen = if (s.number in seasons) seasons - s.number else seasons + s.number },
                             verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(can && s.number in seasons, { on -> chosen = if (on) seasons + s.number else seasons - s.number }, enabled = can)
-                            Text(s.name ?: "Season ${s.number}", Modifier.weight(1f))
-                            Text(if (can) "${s.episodeCount ?: "?"} episodes" else s.availability.label, style = MaterialTheme.typography.bodySmall,
+                            Text(s.name ?: t("Season {number}", "number" to s.number), Modifier.weight(1f))
+                            Text(if (can) s.episodeCount?.let { n -> tn("{count} episode", "{count} episodes", n) } ?: t("? episodes") else s.availability.label, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -384,9 +391,9 @@ private fun RequestDialog(item: DiscoverItem, onVod: (app.marquee.api.models.Vod
                 },
                 Modifier.focusRing().initialFocus(marquee.isTv),
                 enabled = !busy && (!isShow || seasons.isNotEmpty()),
-            ) { Text("Request") }
+            ) { Text(t("Request")) }
         },
-        dismissButton = { TextButton({ onDone(false) }, Modifier.focusRing()) { Text(if (can) "Cancel" else "Close") } },
+        dismissButton = { TextButton({ onDone(false) }, Modifier.focusRing()) { Text(if (can) t("Cancel") else t("Close")) } },
     )
 }
 
@@ -406,20 +413,20 @@ fun ApprovalsScreen() {
         reload++
     }
     androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(sidePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item { Text("Requests", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { Text(t("Requests"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
         val all = list ?: emptyList()
         val pending = all.filter { it.status == RequestState.PENDING }
-        item { Text("Waiting for approval", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-        if (list != null && pending.isEmpty()) item { Text("Nothing to approve.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text(t("Waiting for approval"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+        if (list != null && pending.isEmpty()) item { Text(t("Nothing to approve."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(pending, key = { it.id }) { r ->
-            RequestRow(r, action = "Approve", secondary = "Decline",
+            RequestRow(r, action = t("Approve"), secondary = t("Decline"),
                 onSecondary = { act { marquee.requests.declineRequest(r.id, DeclineRequestRequest()) } },
                 onAction = { act { marquee.requests.approveRequest(r.id) } })
         }
         val done = all.filter { it.status != RequestState.PENDING }.take(30)
         if (done.isNotEmpty()) {
-            item { Text("Recent", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            item { Text(t("Recent"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             items(done, key = { it.id }) { r -> RequestRow(r, action = null) {} }
         }
     }

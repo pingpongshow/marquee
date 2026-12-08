@@ -30,6 +30,7 @@ import app.marquee.api.models.Playlist
 import app.marquee.api.models.PlaylistFolder
 import app.marquee.api.models.PlaylistFolderUpdate
 import app.marquee.core.Marquee
+import app.marquee.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,7 +61,7 @@ fun PlaylistFolderMenu(p: Playlist, expanded: Boolean, onDismiss: () -> Unit, on
         marquee.scope.launch {
             moveToFolder(marquee, p, folderId)
                 .onSuccess { onChanged() }
-                .onFailure { toast(context, "Couldn't move “${p.title}”: ${serverMessage(it)}") }
+                .onFailure { toast(context, t("Couldn't move “{title}”: {error}", "title" to p.title, "error" to serverMessage(it))) }
         }
     }
     DropdownMenu(expanded, onDismiss) {
@@ -68,13 +69,13 @@ fun PlaylistFolderMenu(p: Playlist, expanded: Boolean, onDismiss: () -> Unit, on
             DropdownMenuItem({ Text(f.name) }, { move(f.id) },
                 leadingIcon = { Icon(if (f.id == p.folderId) Icons.Filled.Check else Icons.Filled.Folder, null) })
         }
-        DropdownMenuItem({ Text("New folder…") }, { onDismiss(); naming = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) })
+        DropdownMenuItem({ Text(t("New folder…")) }, { onDismiss(); naming = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) })
         if (p.folderId != null) {
             HorizontalDivider()
-            DropdownMenuItem({ Text("Remove from folder") }, { move(null) }, leadingIcon = { Icon(Icons.Filled.FolderOff, null) })
+            DropdownMenuItem({ Text(t("Remove from folder")) }, { move(null) }, leadingIcon = { Icon(Icons.Filled.FolderOff, null) })
         }
     }
-    if (naming) FolderNameDialog("New folder", "", "Create", { naming = false }) { name ->
+    if (naming) FolderNameDialog(t("New folder"), "", t("Create"), { naming = false }) { name ->
         withContext(Dispatchers.IO) { runCatching { marquee.playlists.createPlaylistFolder(PlaylistFolderUpdate(name)) } }
             .mapCatching { f -> moveToFolder(marquee, p, f.id).getOrThrow() }
             .onSuccess { onChanged() }
@@ -88,7 +89,7 @@ fun PlaylistFolderButton(p: Playlist, folderName: String?, onChanged: () -> Unit
     Box {
         OutlinedButton({ open = true }, Modifier.focusRing()) {
             Icon(if (p.folderId == null) Icons.Filled.Folder else Icons.Filled.FolderOpen, null)
-            Text(folderName ?: "Folder", Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+            Text(folderName ?: t("Folder"), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
         }
         PlaylistFolderMenu(p, open, { open = false }, onChanged)
     }
@@ -103,17 +104,17 @@ fun FolderNameDialog(title: String, initial: String, confirm: String, onDismiss:
     var busy by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("Electronic") }, singleLine = true) },
+        text = { OutlinedTextField(name, { name = it }, label = { Text(t("Name")) }, placeholder = { Text(t("Electronic")) }, singleLine = true) },
         confirmButton = {
             TextButton({
                 busy = true
                 marquee.scope.launch {
                     save(name.trim())
                         .onSuccess { onDismiss() }
-                        .onFailure { toast(context, "Couldn't save the folder: ${serverMessage(it)}") }
+                        .onFailure { toast(context, t("Couldn't save the folder: {error}", "error" to serverMessage(it))) }
                     busy = false
                 }
             }, Modifier.focusRing(), enabled = !busy && name.isNotBlank() && name.trim() != initial) { Text(confirm) }
         },
-        dismissButton = { TextButton(onDismiss, Modifier.focusRing()) { Text("Cancel") } })
+        dismissButton = { TextButton(onDismiss, Modifier.focusRing()) { Text(t("Cancel")) } })
 }

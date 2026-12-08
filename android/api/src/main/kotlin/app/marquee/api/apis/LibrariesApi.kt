@@ -1014,6 +1014,23 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      }
 
     /**
+     * enum for parameter skipped
+     */
+     enum class SkippedListLargeFiles(val value: kotlin.String) {
+         @SerialName(value = "yes") YES("yes"),
+         @SerialName(value = "no") NO("no");
+
+        /**
+         * Override [toString()] to avoid using the enum variable name as the value, and instead use
+         * the actual value defined in the API spec file.
+         *
+         * This solves a problem when the variable name and its value are different, and ensures that
+         * the client sends the correct enum values to the server always.
+         */
+        override fun toString(): kotlin.String = "$value"
+     }
+
+    /**
      * enum for parameter sort
      */
      enum class SortListLargeFiles(val value: kotlin.String) {
@@ -1046,6 +1063,7 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * @param codecs Only these video codecs, comma-separated FFprobe names (h264, hevc, mpeg2video, vc1, mpeg4, av1, vp9). (optional)
      * @param hdr Only HDR (yes) or only SDR (no) files. (optional)
      * @param optimized Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted. (optional)
+     * @param skipped Only files the optimizer last skipped as not worth it (yes), or none of them (no). (optional)
      * @param presetId The preset the estimates are for (default: the default preset). (optional)
      * @param sort perHour: the most GB per hour of running time first. (optional, default to Sort.SIZE)
      * @param offset  (optional, default to 0)
@@ -1059,8 +1077,8 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listLargeFiles(libraryId: kotlin.Long? = null, type: TypeListLargeFiles? = null, minSizeGb: kotlin.Double? = null, minBitrateMbps: kotlin.Double? = null, minGbPerHour: kotlin.Double? = null, resolution: ResolutionListLargeFiles? = null, codecs: kotlin.String? = null, hdr: HdrListLargeFiles? = null, optimized: OptimizedListLargeFiles? = null, presetId: kotlin.String? = null, sort: SortListLargeFiles? = SortListLargeFiles.SIZE, offset: kotlin.Int? = 0, limit: kotlin.Int? = 100) : LargeFilePage {
-        val localVarResponse = listLargeFilesWithHttpInfo(libraryId = libraryId, type = type, minSizeGb = minSizeGb, minBitrateMbps = minBitrateMbps, minGbPerHour = minGbPerHour, resolution = resolution, codecs = codecs, hdr = hdr, optimized = optimized, presetId = presetId, sort = sort, offset = offset, limit = limit)
+    fun listLargeFiles(libraryId: kotlin.Long? = null, type: TypeListLargeFiles? = null, minSizeGb: kotlin.Double? = null, minBitrateMbps: kotlin.Double? = null, minGbPerHour: kotlin.Double? = null, resolution: ResolutionListLargeFiles? = null, codecs: kotlin.String? = null, hdr: HdrListLargeFiles? = null, optimized: OptimizedListLargeFiles? = null, skipped: SkippedListLargeFiles? = null, presetId: kotlin.String? = null, sort: SortListLargeFiles? = SortListLargeFiles.SIZE, offset: kotlin.Int? = 0, limit: kotlin.Int? = 100) : LargeFilePage {
+        val localVarResponse = listLargeFilesWithHttpInfo(libraryId = libraryId, type = type, minSizeGb = minSizeGb, minBitrateMbps = minBitrateMbps, minGbPerHour = minGbPerHour, resolution = resolution, codecs = codecs, hdr = hdr, optimized = optimized, skipped = skipped, presetId = presetId, sort = sort, offset = offset, limit = limit)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as LargeFilePage
@@ -1090,6 +1108,7 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * @param codecs Only these video codecs, comma-separated FFprobe names (h264, hevc, mpeg2video, vc1, mpeg4, av1, vp9). (optional)
      * @param hdr Only HDR (yes) or only SDR (no) files. (optional)
      * @param optimized Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted. (optional)
+     * @param skipped Only files the optimizer last skipped as not worth it (yes), or none of them (no). (optional)
      * @param presetId The preset the estimates are for (default: the default preset). (optional)
      * @param sort perHour: the most GB per hour of running time first. (optional, default to Sort.SIZE)
      * @param offset  (optional, default to 0)
@@ -1100,8 +1119,8 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listLargeFilesWithHttpInfo(libraryId: kotlin.Long?, type: TypeListLargeFiles?, minSizeGb: kotlin.Double?, minBitrateMbps: kotlin.Double?, minGbPerHour: kotlin.Double?, resolution: ResolutionListLargeFiles?, codecs: kotlin.String?, hdr: HdrListLargeFiles?, optimized: OptimizedListLargeFiles?, presetId: kotlin.String?, sort: SortListLargeFiles?, offset: kotlin.Int?, limit: kotlin.Int?) : ApiResponse<LargeFilePage?> {
-        val localVariableConfig = listLargeFilesRequestConfig(libraryId = libraryId, type = type, minSizeGb = minSizeGb, minBitrateMbps = minBitrateMbps, minGbPerHour = minGbPerHour, resolution = resolution, codecs = codecs, hdr = hdr, optimized = optimized, presetId = presetId, sort = sort, offset = offset, limit = limit)
+    fun listLargeFilesWithHttpInfo(libraryId: kotlin.Long?, type: TypeListLargeFiles?, minSizeGb: kotlin.Double?, minBitrateMbps: kotlin.Double?, minGbPerHour: kotlin.Double?, resolution: ResolutionListLargeFiles?, codecs: kotlin.String?, hdr: HdrListLargeFiles?, optimized: OptimizedListLargeFiles?, skipped: SkippedListLargeFiles?, presetId: kotlin.String?, sort: SortListLargeFiles?, offset: kotlin.Int?, limit: kotlin.Int?) : ApiResponse<LargeFilePage?> {
+        val localVariableConfig = listLargeFilesRequestConfig(libraryId = libraryId, type = type, minSizeGb = minSizeGb, minBitrateMbps = minBitrateMbps, minGbPerHour = minGbPerHour, resolution = resolution, codecs = codecs, hdr = hdr, optimized = optimized, skipped = skipped, presetId = presetId, sort = sort, offset = offset, limit = limit)
 
         return request<Unit, LargeFilePage>(
             localVariableConfig
@@ -1120,13 +1139,14 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * @param codecs Only these video codecs, comma-separated FFprobe names (h264, hevc, mpeg2video, vc1, mpeg4, av1, vp9). (optional)
      * @param hdr Only HDR (yes) or only SDR (no) files. (optional)
      * @param optimized Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted. (optional)
+     * @param skipped Only files the optimizer last skipped as not worth it (yes), or none of them (no). (optional)
      * @param presetId The preset the estimates are for (default: the default preset). (optional)
      * @param sort perHour: the most GB per hour of running time first. (optional, default to Sort.SIZE)
      * @param offset  (optional, default to 0)
      * @param limit  (optional, default to 100)
      * @return RequestConfig
      */
-    fun listLargeFilesRequestConfig(libraryId: kotlin.Long?, type: TypeListLargeFiles?, minSizeGb: kotlin.Double?, minBitrateMbps: kotlin.Double?, minGbPerHour: kotlin.Double?, resolution: ResolutionListLargeFiles?, codecs: kotlin.String?, hdr: HdrListLargeFiles?, optimized: OptimizedListLargeFiles?, presetId: kotlin.String?, sort: SortListLargeFiles?, offset: kotlin.Int?, limit: kotlin.Int?) : RequestConfig<Unit> {
+    fun listLargeFilesRequestConfig(libraryId: kotlin.Long?, type: TypeListLargeFiles?, minSizeGb: kotlin.Double?, minBitrateMbps: kotlin.Double?, minGbPerHour: kotlin.Double?, resolution: ResolutionListLargeFiles?, codecs: kotlin.String?, hdr: HdrListLargeFiles?, optimized: OptimizedListLargeFiles?, skipped: SkippedListLargeFiles?, presetId: kotlin.String?, sort: SortListLargeFiles?, offset: kotlin.Int?, limit: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -1156,6 +1176,9 @@ open class LibrariesApi(basePath: kotlin.String = defaultBasePath, client: Call.
                 }
                 if (optimized != null) {
                     put("optimized", listOf(optimized.value))
+                }
+                if (skipped != null) {
+                    put("skipped", listOf(skipped.value))
                 }
                 if (presetId != null) {
                     put("presetId", listOf(presetId.toString()))
