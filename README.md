@@ -14,6 +14,7 @@
 Marquee organises the films, shows, music and recordings already on your disks and streams them to your devices, at home and away. It runs on your own hardware, needs no cloud account, and keeps your viewing private: accounts are local, metadata comes from public sources, and the heavy lifting (transcoding, music analysis, natural-language search) happens on your server.
 
 - **One server, every screen:** a web app built into the server, plus native apps for Mac, iPhone, iPad, Apple TV, Android phones, tablets and Android TV.
+- **In your language:** English, German, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Russian, Ukrainian, Japanese, Korean and Tagalog (Filipino), chosen per person, which also sets their audio and subtitle language.
 - **Plays anything:** direct play when the device can, otherwise a remux or a hardware-accelerated transcode (NVIDIA, Intel Quick Sync or CPU) sized to the connection.
 - **A music player worth using:** gapless playback, loudness levelling, crossfade, synced lyrics, radios and mixes built from how your music actually sounds.
 - **Live TV, DVR and on-demand films and shows** from any M3U/XMLTV source or Dispatcharr, with commercials cut from recordings and films on demand saved straight into your library.
