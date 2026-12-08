@@ -23,7 +23,7 @@ public typealias VodRef = Components.Schemas.VodRef
 public extension AppSession {
     private var vodAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -65,9 +65,9 @@ public extension AppSession {
     func vodMovie(_ id: Int64) async throws -> VodMovieDetail {
         switch try await vodAPI.getVodMovie(path: .init(movieId: id)) {
         case let .ok(ok): return try ok.body.json
-        case .notFound: throw MarqueeError("That movie isn't available any more")
-        case .forbidden: throw MarqueeError("This movie isn't available on this profile")
-        default: throw MarqueeError("Couldn't load the movie")
+        case .notFound: throw MarqueeError(t("That movie isn't available any more"))
+        case .forbidden: throw MarqueeError(t("This movie isn't available on this profile"))
+        default: throw MarqueeError(t("Couldn't load the movie"))
         }
     }
 
@@ -103,15 +103,15 @@ public extension AppSession {
         switch try await vodAPI.playVodMovie(path: .init(movieId: id), body: .json(body)) {
         case let .ok(ok):
             let s = try ok.body.json
-            guard let url = absolute(s.url) else { throw MarqueeError("Not connected") }
+            guard let url = absolute(s.url) else { throw MarqueeError(t("Not connected")) }
             return (s.id, url, s.startMs ?? 0)
         case let .forbidden(e):
             if let reached = TimeLimitReached.from(try? e.body.json) { throw reached }
-            throw MarqueeError((try? e.body.json.message) ?? "This movie isn't available on this profile")
-        case .notFound: throw MarqueeError("That movie isn't available any more")
-        case let .badGateway(e): throw MarqueeError(Self.vodFailed((try? e.body.json.message), what: "movie"))
+            throw MarqueeError((try? e.body.json.message) ?? t("This movie isn't available on this profile"))
+        case .notFound: throw MarqueeError(t("That movie isn't available any more"))
+        case let .badGateway(e): throw MarqueeError(Self.vodFailed((try? e.body.json.message), t("The source couldn't play this movie right now. Try again later.")))
         case .serviceUnavailable: throw MarqueeError(Self.vodBusy)
-        default: throw MarqueeError("Couldn't start the movie")
+        default: throw MarqueeError(t("Couldn't start the movie"))
         }
     }
 
@@ -123,22 +123,21 @@ public extension AppSession {
         switch try await vodAPI.playVodEpisode(path: .init(episodeId: id), body: .json(body)) {
         case let .ok(ok):
             let s = try ok.body.json
-            guard let url = absolute(s.url) else { throw MarqueeError("Not connected") }
+            guard let url = absolute(s.url) else { throw MarqueeError(t("Not connected")) }
             return (s.id, url, s.startMs ?? 0)
         case let .forbidden(e):
             if let reached = TimeLimitReached.from(try? e.body.json) { throw reached }
-            throw MarqueeError((try? e.body.json.message) ?? "This show isn't available on this profile")
-        case .notFound: throw MarqueeError("That episode isn't available any more")
-        case let .badGateway(e): throw MarqueeError(Self.vodFailed((try? e.body.json.message), what: "episode"))
+            throw MarqueeError((try? e.body.json.message) ?? t("This show isn't available on this profile"))
+        case .notFound: throw MarqueeError(t("That episode isn't available any more"))
+        case let .badGateway(e): throw MarqueeError(Self.vodFailed((try? e.body.json.message), t("The source couldn't play this episode right now. Try again later.")))
         case .serviceUnavailable: throw MarqueeError(Self.vodBusy)
-        default: throw MarqueeError("Couldn't start the episode")
+        default: throw MarqueeError(t("Couldn't start the episode"))
         }
     }
 
-    private static let vodBusy = "The server is busy with other streams right now. Try again in a moment."
+    private static var vodBusy: String { t("The server is busy with other streams right now. Try again in a moment.") }
 
-    private static func vodFailed(_ message: String?, what: String) -> String {
-        let base = "The source couldn't play this \(what) right now. Try again later."
+    private static func vodFailed(_ message: String?, _ base: String) -> String {
         guard let message, !message.isEmpty else { return base }
         return "\(base) (\(message))"
     }
@@ -188,8 +187,8 @@ public extension AppSession {
     func refreshVod() async throws -> VodStatus {
         switch try await vodAPI.refreshVod() {
         case let .ok(ok): return try ok.body.json
-        case .forbidden: throw MarqueeError("Only an admin can refresh movies")
-        default: throw MarqueeError("Couldn't refresh the movies")
+        case .forbidden: throw MarqueeError(t("Only an admin can refresh movies"))
+        default: throw MarqueeError(t("Couldn't refresh the movies"))
         }
     }
 
@@ -227,9 +226,9 @@ public extension AppSession {
     func vodSeries(_ id: Int64, refresh: Bool = false) async throws -> VodSeriesDetail {
         switch try await vodAPI.getVodSeries(path: .init(seriesId: id), query: .init(refresh: refresh ? true : nil)) {
         case let .ok(ok): return try ok.body.json
-        case .notFound: throw MarqueeError("That show isn't available any more")
-        case .forbidden: throw MarqueeError("This show isn't available on this profile")
-        default: throw MarqueeError("Couldn't load the show")
+        case .notFound: throw MarqueeError(t("That show isn't available any more"))
+        case .forbidden: throw MarqueeError(t("This show isn't available on this profile"))
+        default: throw MarqueeError(t("Couldn't load the show"))
         }
     }
 
@@ -294,7 +293,7 @@ public extension AppSession {
         guard let id = s.vodId else { return }
         switch try await vodAPI.hideVodSuggestion(path: .init(kind: s.kind == .series ? .series : .movie, vodId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't hide that suggestion")
+        default: throw MarqueeError(t("Couldn't hide that suggestion"))
         }
     }
 
@@ -348,13 +347,13 @@ public struct VodFilters: Codable, Hashable, Sendable {
         (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
-    public static func inLibraryLabel(_ v: Bool) -> String { v ? "In my library" : "Not in my library" }
+    public static func inLibraryLabel(_ v: Bool) -> String { v ? t("In my library") : t("Not in my library") }
 
     public static func label(_ w: Watched, shows: Bool) -> String {
         switch w {
-        case .unwatched: shows ? "Unwatched episodes" : "Unwatched"
-        case .inProgress: "In progress"
-        case .watched: "Watched"
+        case .unwatched: shows ? t("Unwatched episodes") : t("Unwatched")
+        case .inProgress: t("In progress")
+        case .watched: t("Watched")
         }
     }
 }
@@ -373,7 +372,7 @@ public extension VodSeries {
 
 public extension VodEpisode {
     /// "S1 · E2", as on the web.
-    var label: String { "S\(season) · E\(episode)" }
+    var label: String { t("S{season} · E{episode}", ["season": Int(season), "episode": Int(episode)]) }
 }
 
 public extension VodMovieDetail {

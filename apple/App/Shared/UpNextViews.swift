@@ -1,3 +1,4 @@
+import MarqueeKit
 import SwiftUI
 
 /// One title on the Up Next screen: a library episode or video, or an episode on demand.
@@ -15,9 +16,16 @@ struct UpNextEntry {
     /// "SEASON 5 - EPISODE 4" from a season's number or name ("Specials") and an episode's.
     static func episodeLine(season: Int?, seasonTitle: String?, episode: Int?) -> String {
         var s = season
-        if s == nil, let t = seasonTitle, t.hasPrefix("Season "), let n = Int(t.dropFirst("Season ".count)) { s = n }
-        let first = s.map { "Season \($0)" } ?? seasonTitle
-        return [first, episode.map { "Episode \($0)" }].compactMap { $0 }.joined(separator: " - ").uppercased()
+        if s == nil, let title = seasonTitle, title.hasPrefix("Season "), let n = Int(title.dropFirst("Season ".count)) { s = n }
+        let line: String?
+        switch (s, seasonTitle, episode) {
+        case let (s?, _, e?): line = t("Season {season} - Episode {episode}", ["season": s, "episode": e])
+        case let (s?, _, nil): line = t("Season {number}", ["number": s])
+        case let (nil, name?, e?): line = t("{season} - Episode {episode}", ["season": name, "episode": e])
+        case let (nil, nil, e?): line = t("Episode {number}", ["number": e])
+        case let (nil, name, nil): line = name
+        }
+        return (line ?? "").uppercased()
     }
 }
 
@@ -149,7 +157,7 @@ struct UpNextScreen<Accessory: View>: View {
         HStack {
             #if os(tvOS)
             // Menu on the remote does the same; this one can be reached with focus.
-            Button("Cancel", systemImage: "xmark", action: cancel)
+            Button(t("Cancel"), systemImage: "xmark", action: cancel)
                 .accessibilityIdentifier("upNext.cancel")
             #else
             Button(action: cancel) {
@@ -160,7 +168,7 @@ struct UpNextScreen<Accessory: View>: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
-            .accessibilityLabel("Close player")
+            .accessibilityLabel(t("Close player"))
             .accessibilityIdentifier("upNext.cancel")
             #endif
             Spacer()
@@ -170,7 +178,7 @@ struct UpNextScreen<Accessory: View>: View {
     /// The one that ended, smaller, with a replay mark; selecting it plays it again.
     private func previousCard(_ p: UpNextEntry, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: isTV ? 16 : 8) {
-            caption("Previous")
+            caption(t("Previous"))
             Button(action: replay) {
                 #if os(tvOS)
                 still(p.image, width: width) { replayMark }
@@ -186,7 +194,7 @@ struct UpNextScreen<Accessory: View>: View {
             #else
             .buttonStyle(.plain)
             #endif
-            .accessibilityLabel("Play again: \(spoken(p))")
+            .accessibilityLabel(t("Play again: {title}", ["title": spoken(p)]))
             .accessibilityIdentifier("upNext.previous")
             #if os(tvOS)
             titles(p)
@@ -199,7 +207,7 @@ struct UpNextScreen<Accessory: View>: View {
     /// The next one, larger, with the countdown on it; selecting it plays it now.
     private func nextCard(width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: isTV ? 16 : 8) {
-            caption("Playing next")
+            caption(t("Playing next"))
             Button(action: playNext) {
                 still(content.next.image, width: width) {
                     CountdownRing(seconds: seconds, total: UpNextContent.countdown, paused: paused, size: min(width * 0.32, isTV ? 150 : 96))
@@ -212,8 +220,8 @@ struct UpNextScreen<Accessory: View>: View {
             #else
             .buttonStyle(.plain)
             #endif
-            .accessibilityLabel("Play next: \(spoken(content.next))")
-            .accessibilityValue(paused ? "Waiting" : "Plays in \(seconds) seconds")
+            .accessibilityLabel(t("Play next: {title}", ["title": spoken(content.next)]))
+            .accessibilityValue(paused ? t("Waiting") : tn("Plays in {count} second", "Plays in {count} seconds", seconds))
             .accessibilityIdentifier("upNext.next")
         }
         .frame(width: width, alignment: .leading)

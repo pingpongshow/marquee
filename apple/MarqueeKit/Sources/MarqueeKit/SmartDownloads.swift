@@ -21,7 +21,7 @@ public enum SmartBudget: Codable, Hashable, Sendable {
     public var label: String {
         switch self {
         case let .gigabytes(g): "\(g) GB"
-        case let .percentOfFree(p): "Up to \(p)% of free space"
+        case let .percentOfFree(p): t("Up to {percent}% of free space", ["percent": p])
         }
     }
 
@@ -240,11 +240,11 @@ public final class SmartDownloads {
         // Switched off: what it downloaded goes.
         for kind in Kind.allCases where !enabled(kind) { removeOwn(kind, keeping: [], app: app) }
         guard settings.showsEnabled || settings.musicEnabled else { note = nil; return }
-        guard app.client != nil, !app.isOffline, let me = app.me else { note = "Waiting for the server."; return }
+        guard app.client != nil, !app.isOffline, let me = app.me else { note = t("Waiting for the server."); return }
         // Plays made offline reach the server first, so what was watched is known.
         await OfflineSync.shared.flush()
         let mayDownload = !settings.wifiOnly || onWiFi
-        note = mayDownload ? nil : "Waiting for Wi-Fi to download."
+        note = mayDownload ? nil : t("Waiting for Wi-Fi to download.")
         if settings.showsEnabled { await runShows(app, mayDownload: mayDownload) }
         if settings.musicEnabled { await runMusic(app, me: me, mayDownload: mayDownload) }
     }
@@ -283,7 +283,7 @@ public final class SmartDownloads {
                 try await downloads.download(item)
                 downloads.markSmart(item.id, kind: kind.rawValue, owner: me)
             } catch {
-                note = "Couldn't download \(item.title): \(error.localizedDescription)"
+                note = t("Couldn't download {title}: {error}", ["title": item.title, "error": error.localizedDescription])
             }
         }
     }

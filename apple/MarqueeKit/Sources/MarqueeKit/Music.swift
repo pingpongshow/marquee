@@ -11,7 +11,7 @@ public typealias MusicStatus = Components.Schemas.MusicStatus
 public extension AppSession {
     private var musicAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -23,10 +23,10 @@ public extension AppSession {
         switch try await musicAPI.musicRadio(body: .json(req)) {
         case let .ok(ok): return try ok.body.json
         // not_analyzed: Soundprint hasn't analysed the tracks the station needs (yet).
-        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? "These tracks haven't been analysed yet")
-        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? "The Soundprint analysis service isn't running")
-        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? "Couldn't start the station")
-        default: throw MarqueeError("Couldn't start the station")
+        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? t("These tracks haven't been analysed yet"))
+        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? t("The Soundprint analysis service isn't running"))
+        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? t("Couldn't start the station"))
+        default: throw MarqueeError(t("Couldn't start the station"))
         }
     }
 
@@ -34,9 +34,9 @@ public extension AppSession {
     func muse(_ prompt: String, library: Int64? = nil, limit: Int = 40) async throws -> Station {
         switch try await musicAPI.musicMuse(body: .json(.init(prompt: prompt, limit: limit, libraryId: library))) {
         case let .ok(r): return try r.body.json
-        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? "Muse didn't understand that.")
-        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? "Muse isn't available right now.")
-        default: throw MarqueeError("Muse didn't answer.")
+        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? t("Muse didn't understand that."))
+        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? t("Muse isn't available right now."))
+        default: throw MarqueeError(t("Muse didn't answer."))
         }
     }
 
@@ -60,7 +60,7 @@ public extension AppSession {
         switch try await musicAPI.getLyrics(path: .init(itemId: id)) {
         case let .ok(ok): return try ok.body.json
         case .notFound: return nil
-        default: throw MarqueeError("Couldn't load lyrics")
+        default: throw MarqueeError(t("Couldn't load lyrics"))
         }
     }
 
@@ -68,9 +68,9 @@ public extension AppSession {
     func searchSubtitles(_ id: Int64, languages: String) async throws -> [Schemas.SubtitleResult] {
         switch try await musicAPI.searchSubtitles(path: .init(itemId: id), query: .init(languages: languages)) {
         case let .ok(ok): return try ok.body.json
-        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? "Subtitle search isn't set up")
-        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? "OpenSubtitles didn't answer")
-        default: throw MarqueeError("Couldn't search for subtitles")
+        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? t("Subtitle search isn't set up"))
+        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? t("OpenSubtitles didn't answer"))
+        default: throw MarqueeError(t("Couldn't search for subtitles"))
         }
     }
 
@@ -78,8 +78,8 @@ public extension AppSession {
     func downloadSubtitle(_ id: Int64, result r: Schemas.SubtitleResult) async throws -> Int64 {
         switch try await musicAPI.downloadSubtitle(path: .init(itemId: id), body: .json(.init(fileId: r.fileId, language: r.language, release: r.release, hearingImpaired: r.hearingImpaired))) {
         case let .created(c): return try c.body.json.streamId
-        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? "OpenSubtitles didn't answer")
-        default: throw MarqueeError("Couldn't download the subtitle")
+        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? t("OpenSubtitles didn't answer"))
+        default: throw MarqueeError(t("Couldn't download the subtitle"))
         }
     }
 
@@ -158,11 +158,12 @@ public struct RadioSteering: Sendable, Equatable {
     }
 }
 
-/// The moods offered as stations (same as the web client).
-public let musicMoods = ["Chill", "Energetic", "Focus", "Melancholy", "Party", "Romantic", "Dreamy", "Aggressive"]
+/// The moods offered as stations (same as the web client). The English name, lowercased, is
+/// the mood sent to the server; show it with t(mood).
+public let musicMoods = [tk("Chill"), tk("Energetic"), tk("Focus"), tk("Melancholy"), tk("Party"), tk("Romantic"), tk("Dreamy"), tk("Aggressive")]
 
-/// Example Muse prompts.
-public let museSuggestions = ["Rainy Sunday jazz", "Late-night drive synthwave", "Upbeat 80s pop for cleaning the house", "Acoustic songs for a quiet evening"]
+/// Example Muse prompts; show them with t(prompt).
+public let museSuggestions = [tk("Rainy Sunday jazz"), tk("Late-night drive synthwave"), tk("Upbeat 80s pop for cleaning the house"), tk("Acoustic songs for a quiet evening")]
 
 /// One line of lyrics with its time in seconds (nil when unsynced).
 public struct LyricLineView: Identifiable, Sendable {

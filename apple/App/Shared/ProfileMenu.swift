@@ -50,9 +50,9 @@ struct ProfilesPage: View {
     }
 
     @ViewBuilder private var picker: some View {
-        Text("Who's watching?").font(isTV ? .title2.bold() : .title3.bold())
+        Text(t("Who's watching?")).font(isTV ? .title2.bold() : .title3.bold())
         if loaded && profiles.isEmpty {
-            Text("There are no other profiles to switch to.").foregroundStyle(.secondary)
+            Text(t("There are no other profiles to switch to.")).foregroundStyle(.secondary)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: avatarSize + 40), spacing: isTV ? 40 : 20)], spacing: isTV ? 40 : 20) {
             ForEach(profiles, id: \.id) { p in
@@ -69,13 +69,13 @@ struct ProfilesPage: View {
                                 }
                             }
                         Text(p.displayName).lineLimit(1)
-                        Text(current ? "Current" : " ").font(.caption2).foregroundStyle(Color.marqueeGold)
+                        Text(current ? t("Current") : " ").font(.caption2).foregroundStyle(Color.marqueeGold)
                     }
                     .padding(isTV ? 12 : 0)
                 }
                 .buttonStyle(.plain)
                 .disabled(busy || current)
-                .accessibilityLabel(current ? "\(p.displayName), current profile" : p.displayName)
+                .accessibilityLabel(current ? t("{name}, current profile", ["name": p.displayName]) : p.displayName)
                 .accessibilityIdentifier("profile.\(p.id)")
             }
         }
@@ -86,7 +86,7 @@ struct ProfilesPage: View {
         VStack(spacing: isTV ? 20 : 12) {
             if let onAccountSettings {
                 Button { onAccountSettings() } label: {
-                    Label("Account Settings", systemImage: "gearshape").frame(maxWidth: buttonWidth)
+                    Label(t("Account Settings"), systemImage: "gearshape").frame(maxWidth: buttonWidth)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("profiles.accountSettings")
@@ -94,7 +94,7 @@ struct ProfilesPage: View {
             if showsSignOut {
                 // The TV draws a destructive bordered button red on red: red text on the usual platter.
                 Button(role: isTV ? nil : .destructive) { Task { await app.signOut() } } label: {
-                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: buttonWidth)
+                    Label(t("Sign Out"), systemImage: "rectangle.portrait.and.arrow.right").frame(maxWidth: buttonWidth)
                         .foregroundStyle(isTV ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
                 }
                 .buttonStyle(.bordered)
@@ -107,8 +107,8 @@ struct ProfilesPage: View {
     @ViewBuilder private func entry(_ p: Schemas.Profile) -> some View {
         AvatarView(name: p.displayName, url: p.avatarUrl, size: 80)
         if p.requires == .password {
-            Text("Enter \(p.displayName)'s password").font(.headline)
-            SecureField("Password", text: $password)
+            Text(t("Enter {name}'s password", ["name": p.displayName])).font(.headline)
+            SecureField(t("Password"), text: $password)
                 .textContentType(.password)
                 #if !os(tvOS)
                 .textFieldStyle(.roundedBorder)
@@ -116,17 +116,17 @@ struct ProfilesPage: View {
                 .frame(maxWidth: 420)
                 .onSubmit { submitPassword(p) }
                 .accessibilityIdentifier("profiles.password")
-            Button("Switch") { submitPassword(p) }
+            Button(t("Switch")) { submitPassword(p) }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy || password.isEmpty)
         } else {
-            Text("Enter \(p.displayName)'s PIN").font(.headline)
+            Text(t("Enter {name}'s PIN", ["name": p.displayName])).font(.headline)
             PinPad(disabled: busy, error: error, failures: pinFailures) { pin in
                 error = nil
                 switchTo(p, pin: pin)
             }
         }
-        Button("Cancel") {
+        Button(t("Cancel")) {
             target = nil
             password = ""
             error = nil
@@ -265,7 +265,7 @@ struct ProfileToolbarButton: View {
         Button(action: open) {
             AvatarView(name: app.me?.displayName ?? "?", url: app.me?.avatarUrl, size: 30)
         }
-        .accessibilityLabel("Profile: \(app.me?.displayName ?? "")")
+        .accessibilityLabel(t("Profile: {name}", ["name": app.me?.displayName ?? ""]))
         .accessibilityIdentifier("profileButton")
     }
 }

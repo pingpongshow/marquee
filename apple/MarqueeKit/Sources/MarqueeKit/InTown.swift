@@ -13,7 +13,7 @@ public typealias ItemShows = Components.Schemas.ItemShows
 public extension AppSession {
     private var inTownAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -21,7 +21,7 @@ public extension AppSession {
     /// Your artists on tour and the shows near you. May ask Ticketmaster, and the server waits up
     /// to 20 s for it the first time: on the client that doesn't give up at 20 s itself.
     func inTown() async throws -> InTownPage {
-        guard let longPollClient else { throw MarqueeError("Not connected") }
+        guard let longPollClient else { throw MarqueeError(t("Not connected")) }
         return try await longPollClient.getInTown().ok.body.json
     }
 
@@ -38,15 +38,15 @@ public extension AppSession {
     func setMyLocation(_ location: InTownLocation) async throws -> InTownLocation {
         switch try await inTownAPI.setMyLocation(body: .json(location)) {
         case let .ok(ok): return try ok.body.json
-        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? "Couldn't save your location.")
-        default: throw MarqueeError("Couldn't save your location.")
+        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? t("Couldn't save your location."))
+        default: throw MarqueeError(t("Couldn't save your location."))
         }
     }
 
     func removeMyLocation() async throws {
         switch try await inTownAPI.deleteMyLocation() {
         case .noContent: return
-        default: throw MarqueeError("Couldn't remove your location.")
+        default: throw MarqueeError(t("Couldn't remove your location."))
         }
     }
 }
@@ -64,7 +64,7 @@ public enum InTownFormat {
     }
 
     /// A venue-local date, as "Sat, Nov 7", with the year when it isn't this one.
-    public static func date(_ localDate: String, today: Date = Date(), locale: Locale = .current) -> String {
+    public static func date(_ localDate: String, today: Date = Date(), locale: Locale = appLocale()) -> String {
         let p = localDate.split(separator: "-").map { Int($0) }
         guard p.count == 3, let y = p[0], let m = p[1], let d = p[2] else { return localDate }
         let parts = DateComponents(calendar: calendar, year: y, month: m, day: d)
@@ -75,7 +75,7 @@ public enum InTownFormat {
     }
 
     /// A venue-local "HH:mm" in the person's own time format; nil without one.
-    public static func time(_ localTime: String?, locale: Locale = .current) -> String? {
+    public static func time(_ localTime: String?, locale: Locale = appLocale()) -> String? {
         guard let localTime, !localTime.isEmpty else { return nil }
         let p = localTime.split(separator: ":").map { Int($0) }
         guard p.count >= 2, let h = p[0], let m = p[1] else { return localTime }
@@ -85,7 +85,7 @@ public enum InTownFormat {
     }
 
     /// "Sat, Nov 7, 7:30 PM", or only the date when the time isn't known.
-    public static func when(_ show: InTownShow, today: Date = Date(), locale: Locale = .current) -> String {
+    public static func when(_ show: InTownShow, today: Date = Date(), locale: Locale = appLocale()) -> String {
         [date(show.localDate, today: today, locale: locale), time(show.localTime, locale: locale)].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -96,37 +96,40 @@ public enum InTownFormat {
 
     /// "4 upcoming shows".
     public static func showCount(_ count: Int) -> String {
-        "\(count) upcoming \(count == 1 ? "show" : "shows")"
+        tn("{count} upcoming show", "{count} upcoming shows", count)
     }
 
     /// "<Artist> has 3 upcoming shows".
     public static func headline(artist: String, count: Int) -> String {
-        "\(artist) has \(showCount(count))"
+        tn("{artist} has {count} upcoming show", "{artist} has {count} upcoming shows", count, ["artist": artist])
     }
 
     /// How many of someone's shows are near them; nil for none.
     public static func nearLine(_ nearCount: Int) -> String? {
         if nearCount == 0 { return nil }
-        return nearCount == 1 ? "One near you" : "\(nearCount) near you"
+        return tn("One near you", "{count} near you", nearCount)
     }
 
     /// The rest of the artist banner after its headline: "Next: Sat, Nov 7, San Francisco · 2 near you".
-    public static func nextLine(_ next: InTownShow, nearCount: Int, today: Date = Date(), locale: Locale = .current) -> String {
-        let line = "Next: \(date(next.localDate, today: today, locale: locale)), \(next.city)"
+    public static func nextLine(_ next: InTownShow, nearCount: Int, today: Date = Date(), locale: Locale = appLocale()) -> String {
+        let line = t("Next: {date}, {city}", ["date": date(next.localDate, today: today, locale: locale), "city": next.city])
         return nearLine(nearCount).map { "\(line) · \($0)" } ?? line
     }
 
     /// The distance a show is away, in the person's unit.
     public static func distance(_ distance: Double?, unit: String?) -> String? {
         guard let distance, let unit else { return nil }
-        let rounded = distance < 10 ? String(format: "%.1f", distance) : String(Int(distance.rounded()))
-        return unit == "km" ? "\(rounded) km away" : "\(rounded) \(rounded == "1.0" ? "mile" : "miles") away"
+        let value = distance < 10 ? (distance * 10).rounded() / 10 : distance.rounded()
+        let rounded = value.formatted(.number.precision(.fractionLength(distance < 10 ? 1 : 0)).locale(appLocale()))
+        // A fraction takes the plural ("1.5 miles"); tn() counts whole numbers.
+        return unit == "km" ? t("{distance} km away", ["distance": rounded])
+            : tn("{distance} mile away", "{distance} miles away", Int(exactly: value) ?? 2, ["distance": rounded])
     }
 
     /// The lower area's title: "Near Oakland", from the city or else the postcode.
     public static func nearTitle(_ location: InTownLocation?) -> String {
         let city = location?.city ?? "", place = city.isEmpty ? location?.postalCode ?? "" : city
-        return place.isEmpty ? "Near you" : "Near \(place)"
+        return place.isEmpty ? t("Near you") : t("Near {place}", ["place": place])
     }
 
     /// The countries offered for a location, those Ticketmaster covers most.

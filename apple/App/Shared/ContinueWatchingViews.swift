@@ -64,9 +64,9 @@ struct VodContinueCard: View {
             }
             if let onRemove { RemoveFromContinueButton(action: onRemove) }
             if let m = entry.vodMovie {
-                NavigationLink(value: Route.vodMovie(m.id)) { Label("Go to Film", systemImage: "film") }
+                NavigationLink(value: Route.vodMovie(m.id)) { Label(t("Go to Film"), systemImage: "film") }
             } else if let e = entry.vodEpisode {
-                NavigationLink(value: Route.vodSeries(e.seriesId)) { Label("Go to Show", systemImage: "tv") }
+                NavigationLink(value: Route.vodSeries(e.seriesId)) { Label(t("Go to Show"), systemImage: "tv") }
             }
         }
     }
@@ -78,8 +78,8 @@ struct VodMarkWatchedButtons: View {
     let save: @MainActor (Bool) async throws -> Void
 
     var body: some View {
-        Button { ActionError.run { try await save(true) } } label: { Label("Mark Watched", systemImage: "checkmark.circle") }
-        Button { ActionError.run { try await save(false) } } label: { Label("Mark Unwatched", systemImage: "circle") }
+        Button { ActionError.run { try await save(true) } } label: { Label(t("Mark Watched"), systemImage: "checkmark.circle") }
+        Button { ActionError.run { try await save(false) } } label: { Label(t("Mark Unwatched"), systemImage: "circle") }
     }
 }
 
@@ -92,8 +92,8 @@ struct ContinueViewMoreTile: View {
     var body: some View {
         NavigationLink(value: Route.continueWatching) {
             VStack(spacing: 6) {
-                Text("View more").font(.headline)
-                Text("\(total) in all").font(.caption).foregroundStyle(.secondary)
+                Text(t("View more")).font(.headline)
+                Text(tn("{count} in all", "{count} in all", total)).font(.caption).foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.headline)
             }
             .frame(width: width, height: ContinueCard.width * 9 / 16)
@@ -105,7 +105,7 @@ struct ContinueViewMoreTile: View {
         .buttonStyle(.plain)
         #endif
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("View more")
+        .accessibilityLabel(t("View more"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("continue.viewMore")
     }
@@ -164,18 +164,18 @@ struct ContinueWatchingView: View {
             VStack(alignment: .leading, spacing: 16) {
                 #if os(tvOS)
                 // (The TV shows no navigation title.)
-                Text("Continue Watching").font(.title2.bold()).padding(.top, 40)
+                Text(t("Continue Watching")).font(.title2.bold()).padding(.top, 40)
                 #endif
                 if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorBanner(message: error)
-                        Button("Try Again") { Task { await reload() } }.buttonStyle(.bordered)
+                        Button(t("Try Again")) { Task { await reload() } }.buttonStyle(.bordered)
                     }
                 }
                 if entries.isEmpty {
                     if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if error == nil && total != nil {
-                        ContentUnavailableView("Nothing to continue", systemImage: "play.rectangle", description: Text("Movies and episodes you've started show here."))
+                        ContentUnavailableView(t("Nothing to continue"), systemImage: "play.rectangle", description: Text(t("Movies and episodes you've started show here.")))
                     }
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: ContinueCard.width, maximum: ContinueCard.width), spacing: spacing, alignment: .top)],
@@ -193,7 +193,7 @@ struct ContinueWatchingView: View {
             .padding(.horizontal, sidePadding)
             .padding(.vertical)
         }
-        .navigationTitle("Continue Watching")
+        .navigationTitle(t("Continue Watching"))
         .refreshable { await reload() }
         .task { if total == nil { await reload() } }
         // Back from a library title's player, or an on demand one's: where they are changed.

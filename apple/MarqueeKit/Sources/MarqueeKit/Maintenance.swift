@@ -20,7 +20,7 @@ public typealias FileRepair = Components.Schemas.FileRepair
 public extension AppSession {
     private var adminAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -30,8 +30,8 @@ public extension AppSession {
     func bazarrStatus(_ itemID: Int64) async throws -> BazarrStatus {
         switch try await adminAPI.bazarrStatus(path: .init(itemId: itemID)) {
         case .ok(let ok): return try ok.body.json
-        case .notFound: throw MarqueeError("That item isn't here any more.")
-        default: throw MarqueeError("Couldn't ask Bazarr.")
+        case .notFound: throw MarqueeError(t("That item isn't here any more."))
+        default: throw MarqueeError(t("Couldn't ask Bazarr."))
         }
     }
 
@@ -39,10 +39,10 @@ public extension AppSession {
     func bazarrDownload(_ itemID: Int64, language: String, forced: Bool = false, hi: Bool = false) async throws {
         switch try await adminAPI.bazarrDownload(path: .init(itemId: itemID), body: .json(.init(language: language, forced: forced, hi: hi))) {
         case .accepted: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Bazarr can't do that.")
-        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? "Bazarr didn't answer.")
-        case .notFound: throw MarqueeError("Bazarr doesn't know this title.")
-        default: throw MarqueeError("Couldn't ask Bazarr.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Bazarr can't do that."))
+        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? t("Bazarr didn't answer."))
+        case .notFound: throw MarqueeError(t("Bazarr doesn't know this title."))
+        default: throw MarqueeError(t("Couldn't ask Bazarr."))
         }
     }
 
@@ -50,9 +50,9 @@ public extension AppSession {
     func bazarrSearch(_ itemID: Int64) async throws -> [BazarrCandidate] {
         switch try await adminAPI.bazarrSearch(path: .init(itemId: itemID)) {
         case .ok(let ok): return try ok.body.json
-        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? "Bazarr didn't answer.")
-        case .notFound: throw MarqueeError("Bazarr doesn't know this title.")
-        default: throw MarqueeError("Couldn't search.")
+        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? t("Bazarr didn't answer."))
+        case .notFound: throw MarqueeError(t("Bazarr doesn't know this title."))
+        default: throw MarqueeError(t("Couldn't search."))
         }
     }
 
@@ -60,9 +60,9 @@ public extension AppSession {
         let body = Components.Schemas.BazarrPick(provider: c.provider, subtitle: c.subtitle, hi: c.hi, forced: c.forced, originalFormat: c.originalFormat)
         switch try await adminAPI.bazarrPick(path: .init(itemId: itemID), body: .json(body)) {
         case .accepted: return
-        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? "Bazarr didn't answer.")
-        case .notFound: throw MarqueeError("Bazarr doesn't know this title.")
-        default: throw MarqueeError("Couldn't download the subtitle.")
+        case .badGateway(let r): throw MarqueeError((try? r.body.json.message) ?? t("Bazarr didn't answer."))
+        case .notFound: throw MarqueeError(t("Bazarr doesn't know this title."))
+        default: throw MarqueeError(t("Couldn't download the subtitle."))
         }
     }
 
@@ -71,17 +71,17 @@ public extension AppSession {
     func libraryHealth() async throws -> [HealthCheck] {
         switch try await adminAPI.libraryHealth() {
         case .ok(let ok): return try ok.body.json
-        case .forbidden: throw MarqueeError("Only admins can see library health.")
-        default: throw MarqueeError("Couldn't load library health.")
+        case .forbidden: throw MarqueeError(t("Only admins can see library health."))
+        default: throw MarqueeError(t("Couldn't load library health."))
         }
     }
 
     func healthIssues(_ check: String, offset: Int, limit: Int = 50) async throws -> Schemas.HealthIssuePage {
         switch try await adminAPI.libraryHealthIssues(path: .init(checkId: check), query: .init(offset: offset, limit: limit)) {
         case .ok(let ok): return try ok.body.json
-        case .notFound: throw MarqueeError("There's no such check.")
-        case .forbidden: throw MarqueeError("Only admins can see library health.")
-        default: throw MarqueeError("Couldn't load the issues.")
+        case .notFound: throw MarqueeError(t("There's no such check."))
+        case .forbidden: throw MarqueeError(t("Only admins can see library health."))
+        default: throw MarqueeError(t("Couldn't load the issues."))
         }
     }
 
@@ -89,11 +89,11 @@ public extension AppSession {
     func setHealthIgnored(_ check: String, itemID: Int64, _ ignored: Bool) async throws {
         if ignored {
             guard case .noContent = try await adminAPI.ignoreHealthIssue(path: .init(checkId: check, itemId: itemID)) else {
-                throw MarqueeError("Couldn't ignore it.")
+                throw MarqueeError(t("Couldn't ignore it."))
             }
         } else {
             guard case .noContent = try await adminAPI.unignoreHealthIssue(path: .init(checkId: check, itemId: itemID)) else {
-                throw MarqueeError("Couldn't undo.")
+                throw MarqueeError(t("Couldn't undo."))
             }
         }
     }
@@ -104,16 +104,16 @@ public extension AppSession {
         let body = Components.Schemas.FrameTimingRepairRequest(fileIds: fileIDs, all: fileIDs == nil ? true : nil)
         switch try await adminAPI.repairFrameTiming(body: .json(body)) {
         case .accepted(let a): return try a.body.json.queued
-        case .notFound: throw MarqueeError("That file can't be repaired.")
-        case .forbidden: throw MarqueeError("Only admins can repair files.")
-        default: throw MarqueeError("Couldn't queue the repair.")
+        case .notFound: throw MarqueeError(t("That file can't be repaired."))
+        case .forbidden: throw MarqueeError(t("Only admins can repair files."))
+        default: throw MarqueeError(t("Couldn't queue the repair."))
         }
     }
 
     /// Takes a waiting or failed repair off the list.
     func cancelFrameTimingRepair(_ fileID: Int64) async throws {
         guard case .noContent = try await adminAPI.cancelFrameTimingRepair(path: .init(fileId: fileID)) else {
-            throw MarqueeError("Couldn't cancel the repair.")
+            throw MarqueeError(t("Couldn't cancel the repair."))
         }
     }
 
@@ -127,9 +127,9 @@ public extension AppSession {
     func setMediaDeletionAllowed(_ on: Bool) async throws {
         switch try await adminAPI.updateSettings(body: .json(.init(library: .init(allowMediaDeletion: on)))) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save the setting.")
-        case .forbidden: throw MarqueeError("Only admins can change this.")
-        default: throw MarqueeError("Couldn't save the setting.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save the setting."))
+        case .forbidden: throw MarqueeError(t("Only admins can change this."))
+        default: throw MarqueeError(t("Couldn't save the setting."))
         }
     }
 
@@ -137,10 +137,10 @@ public extension AppSession {
     func deleteMediaFile(_ fileID: Int64) async throws {
         switch try await adminAPI.deleteMediaFile(path: .init(fileId: fileID)) {
         case .noContent: return
-        case .forbidden(let r): throw MarqueeError((try? r.body.json.message) ?? "Deleting media files is turned off.")
-        case .conflict(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't move the file to the trash.")
-        case .notFound: throw MarqueeError("That file isn't in the library any more.")
-        default: throw MarqueeError("Couldn't delete the file.")
+        case .forbidden(let r): throw MarqueeError((try? r.body.json.message) ?? t("Deleting media files is turned off."))
+        case .conflict(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't move the file to the trash."))
+        case .notFound: throw MarqueeError(t("That file isn't in the library any more."))
+        default: throw MarqueeError(t("Couldn't delete the file."))
         }
     }
 
@@ -150,9 +150,9 @@ public extension AppSession {
     func refreshMetadata(_ itemID: Int64) async throws {
         switch try await adminAPI.refreshItem(path: .init(itemId: itemID)) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "This title can't be refreshed.")
-        case .forbidden: throw MarqueeError("Only admins can refresh metadata.")
-        default: throw MarqueeError("Couldn't refresh the metadata.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("This title can't be refreshed."))
+        case .forbidden: throw MarqueeError(t("Only admins can refresh metadata."))
+        default: throw MarqueeError(t("Couldn't refresh the metadata."))
         }
     }
 
@@ -160,17 +160,17 @@ public extension AppSession {
     func matchCandidates(_ itemID: Int64, title: String? = nil, year: Int? = nil) async throws -> [MatchCandidate] {
         switch try await adminAPI.searchMatches(path: .init(itemId: itemID), query: .init(title: title, year: year)) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "This title can't be matched.")
-        case .forbidden: throw MarqueeError("Only admins can fix matches.")
-        default: throw MarqueeError("Couldn't search for matches.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("This title can't be matched."))
+        case .forbidden: throw MarqueeError(t("Only admins can fix matches."))
+        default: throw MarqueeError(t("Couldn't search for matches."))
         }
     }
 
     func applyMatch(_ itemID: Int64, _ c: MatchCandidate) async throws {
         switch try await adminAPI.applyMatch(path: .init(itemId: itemID), body: .json(.init(provider: .tmdb, id: c.id))) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't use that match.")
-        default: throw MarqueeError("Couldn't fix the match.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't use that match."))
+        default: throw MarqueeError(t("Couldn't fix the match."))
         }
     }
 
@@ -182,10 +182,10 @@ public extension AppSession {
         let a = artist?.trimmingCharacters(in: .whitespaces)
         switch try await adminAPI.searchMusicMatches(path: .init(itemId: itemID), query: .init(q: q?.isEmpty == false ? q : nil, artist: a?.isEmpty == false ? a : nil)) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "This can't be matched.")
-        case .forbidden: throw MarqueeError("Only admins can fix matches.")
-        case .notFound: throw MarqueeError("That item isn't here any more.")
-        default: throw MarqueeError("Couldn't search MusicBrainz.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("This can't be matched."))
+        case .forbidden: throw MarqueeError(t("Only admins can fix matches."))
+        case .notFound: throw MarqueeError(t("That item isn't here any more."))
+        default: throw MarqueeError(t("Couldn't search MusicBrainz."))
         }
     }
 
@@ -194,10 +194,10 @@ public extension AppSession {
     func applyMusicMatch(_ itemID: Int64, mbid: String) async throws -> ItemDetail {
         switch try await adminAPI.applyMusicMatch(path: .init(itemId: itemID), body: .json(.init(mbid: mbid))) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't use that match.")
-        case .forbidden: throw MarqueeError("Only admins can fix matches.")
-        case .notFound: throw MarqueeError("That item isn't here any more.")
-        default: throw MarqueeError("Couldn't fix the match.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't use that match."))
+        case .forbidden: throw MarqueeError(t("Only admins can fix matches."))
+        case .notFound: throw MarqueeError(t("That item isn't here any more."))
+        default: throw MarqueeError(t("Couldn't fix the match."))
         }
     }
 
@@ -216,10 +216,10 @@ public extension AppSession {
     private func placeTrack(_ trackID: Int64, _ body: Components.Schemas.TrackPlacementRequest) async throws -> ItemDetail {
         switch try await adminAPI.setTrackPlacement(path: .init(itemId: trackID), body: .json(body)) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't move the track there.")
-        case .forbidden: throw MarqueeError("Only admins can move tracks.")
-        case .notFound: throw MarqueeError("That track or album isn't here any more.")
-        default: throw MarqueeError("Couldn't move the track.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't move the track there."))
+        case .forbidden: throw MarqueeError(t("Only admins can move tracks."))
+        case .notFound: throw MarqueeError(t("That track or album isn't here any more."))
+        default: throw MarqueeError(t("Couldn't move the track."))
         }
     }
 
@@ -228,10 +228,10 @@ public extension AppSession {
     func clearTrackPlacement(_ trackID: Int64) async throws -> ItemDetail {
         switch try await adminAPI.clearTrackPlacement(path: .init(itemId: trackID)) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't put the track back.")
-        case .forbidden: throw MarqueeError("Only admins can move tracks.")
-        case .notFound: throw MarqueeError("That track isn't here any more.")
-        default: throw MarqueeError("Couldn't put the track back.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't put the track back."))
+        case .forbidden: throw MarqueeError(t("Only admins can move tracks."))
+        case .notFound: throw MarqueeError(t("That track isn't here any more."))
+        default: throw MarqueeError(t("Couldn't put the track back."))
         }
     }
 
@@ -240,7 +240,7 @@ public extension AppSession {
         switch try await adminAPI.getItem(path: .init(itemId: id)) {
         case .ok(let ok): return try ok.body.json
         case .notFound: return nil
-        default: throw MarqueeError("Couldn't load this page.")
+        default: throw MarqueeError(t("Couldn't load this page."))
         }
     }
 
@@ -255,16 +255,15 @@ public extension AppSession {
         let body = Components.Schemas.IntegrationSettingsUpdate(seerrUrl: seerrURL, seerrApiKey: seerrKey, bazarrUrl: bazarrURL, bazarrApiKey: bazarrKey)
         switch try await adminAPI.updateSettings(body: .json(.init(integrations: body))) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Couldn't save the settings.")
-        case .forbidden: throw MarqueeError("Only admins can change this.")
-        default: throw MarqueeError("Couldn't save the settings.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Couldn't save the settings."))
+        case .forbidden: throw MarqueeError(t("Only admins can change this."))
+        default: throw MarqueeError(t("Couldn't save the settings."))
         }
     }
 }
 
 /// Common subtitle languages (ISO 639-1) for "Download another language".
-public let commonSubtitleLanguages: [(code: String, name: String)] = [
-    ("en", "English"), ("es", "Spanish"), ("fr", "French"), ("de", "German"), ("it", "Italian"), ("pt", "Portuguese"),
-    ("nl", "Dutch"), ("sv", "Swedish"), ("da", "Danish"), ("no", "Norwegian"), ("fi", "Finnish"), ("pl", "Polish"),
-    ("ru", "Russian"), ("ja", "Japanese"), ("ko", "Korean"), ("zh", "Chinese"), ("ar", "Arabic"), ("hi", "Hindi"),
-]
+public var commonSubtitleLanguages: [(code: String, name: String)] {
+    ["en", "es", "fr", "de", "it", "pt", "nl", "sv", "da", "no", "fi", "pl", "ru", "ja", "ko", "zh", "ar", "hi"]
+        .map { ($0, languageName($0)) }
+}

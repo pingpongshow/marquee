@@ -28,8 +28,8 @@ struct DiscoverView: View {
 
     var body: some View {
         content
-            .navigationTitle("Discover")
-            .searchable(text: $query, prompt: "Find a movie or show to request")
+            .navigationTitle(t("Discover"))
+            .searchable(text: $query, prompt: t("Find a movie or show to request"))
             .task {
                 status = try? await app.requestsStatus()
                 filters = try? await app.discoverFilters()
@@ -47,9 +47,9 @@ struct DiscoverView: View {
 
     @ViewBuilder private var content: some View {
         if let status, !status.enabled {
-            ContentUnavailableView("Requests aren't set up", systemImage: "tray", description: Text("An admin can connect Seerr in the web app's Settings → Requests."))
+            ContentUnavailableView(t("Requests aren't set up"), systemImage: "tray", description: Text(t("An admin can connect Seerr in the web app's Settings → Requests.")))
         } else if let status, !status.canRequest {
-            ContentUnavailableView("Ask an admin", systemImage: "lock", description: Text("An admin can let you request movies and shows."))
+            ContentUnavailableView(t("Ask an admin"), systemImage: "lock", description: Text(t("An admin can let you request movies and shows.")))
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -93,7 +93,7 @@ struct DiscoverView: View {
                 }
             }
             Text(it.title).font(.caption.weight(.medium)).lineLimit(1)
-            Text([it.year.map(String.init), it.mediaType == .tv ? "Series" : "Movie"].compactMap { $0 }.joined(separator: " · "))
+            Text([it.year.map(String.init), it.mediaType == .tv ? t("Series") : t("Movie")].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         VStack(alignment: .leading, spacing: isTV ? 12 : 6) {
@@ -102,7 +102,7 @@ struct DiscoverView: View {
             } else {
                 Button { picked = it } label: { label } // its details, with Request when it can be
                     .buttonStyle(cardStyle)
-                    .accessibilityLabel(requestable(it) ? "Request \(it.title)" : "\(it.title), \(it.availability.label)")
+                    .accessibilityLabel(requestable(it) ? t("Request {title}", ["title": it.title]) : "\(it.title), \(it.availability.label)")
             }
             // Under the year line, never beside it: on demand already (watch it there now rather
             // than wait), and Request (a show the library has part of can still be requested).
@@ -115,7 +115,7 @@ struct DiscoverView: View {
     }
 
     private static let categories: [(DiscoverCategory, String)] = [
-        (.trending, "Trending"), (.movies, "Movies"), (.tv, "TV Shows"), (.upcoming, "Upcoming Movies"), (.upcomingTv, "Upcoming Shows"),
+        (.trending, tk("Trending")), (.movies, tk("Movies")), (.tv, tk("TV Shows")), (.upcoming, tk("Upcoming Movies")), (.upcomingTv, tk("Upcoming Shows")),
     ]
 
     private var categoryChips: some View {
@@ -126,7 +126,7 @@ struct DiscoverView: View {
                         category = c
                         browse = DiscoverBrowse()
                     } label: {
-                        Text(label).font(.subheadline.weight(category == c ? .semibold : .regular))
+                        Text(t(label)).font(.subheadline.weight(category == c ? .semibold : .regular))
                             .padding(.horizontal, 14).padding(.vertical, 7)
                             .background(category == c ? Color.marqueeGold : Color.secondary.opacity(0.18), in: Capsule())
                             .foregroundStyle(category == c ? Color.black : Color.primary)
@@ -144,20 +144,20 @@ struct DiscoverView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 if category == .tv {
-                    filterMenu("Network", all: "All Networks", options: filters?.networks ?? [], value: $browse.network)
+                    filterMenu(t("Network"), all: t("All Networks"), options: filters?.networks ?? [], value: $browse.network)
                 } else {
-                    filterMenu("Studio", all: "All Studios", options: filters?.studios ?? [], value: $browse.studio)
+                    filterMenu(t("Studio"), all: t("All Studios"), options: filters?.studios ?? [], value: $browse.studio)
                 }
-                filterMenu("Genre", all: "All Genres", options: (category == .tv ? filters?.tvGenres : filters?.movieGenres) ?? [], value: $browse.genre)
+                filterMenu(t("Genre"), all: t("All Genres"), options: (category == .tv ? filters?.tvGenres : filters?.movieGenres) ?? [], value: $browse.genre)
                 Menu {
-                    Picker("Sort", selection: $browse.sort) {
-                        Text("Popular").tag(DiscoverSort.popular)
-                        Text("Top Rated").tag(DiscoverSort.rating)
-                        Text("Newest").tag(DiscoverSort.newest)
-                        Text("A–Z").tag(DiscoverSort.title)
+                    Picker(t("Sort"), selection: $browse.sort) {
+                        Text(t("Popular")).tag(DiscoverSort.popular)
+                        Text(t("Top Rated")).tag(DiscoverSort.rating)
+                        Text(t("Newest")).tag(DiscoverSort.newest)
+                        Text(t("A–Z")).tag(DiscoverSort.title)
                     }
                 } label: {
-                    menuLabel(["popular": "Popular", "rating": "Top Rated", "newest": "Newest", "title": "A–Z"][browse.sort.rawValue] ?? "Sort")
+                    menuLabel(["popular": t("Popular"), "rating": t("Top Rated"), "newest": t("Newest"), "title": t("A–Z")][browse.sort.rawValue] ?? t("Sort"))
                 }
             }
             .padding(.horizontal, sidePadding)
@@ -250,15 +250,15 @@ struct DiscoverTileButtons: View {
                         tileLabel("VOD", systemImage: "play.fill", prominent: true)
                     }
                     .modifier(TileButtonStyle(prominent: true))
-                    .accessibilityLabel("Watch \(title) now on VOD")
+                    .accessibilityLabel(t("Watch {title} now on VOD", ["title": title]))
                     .accessibilityIdentifier("discover.watchOnVod")
                 }
                 if requestable {
                     Button(action: request) {
-                        tileLabel("Request", systemImage: nil, prominent: vod == nil)
+                        tileLabel(t("Request"), systemImage: nil, prominent: vod == nil)
                     }
                     .modifier(TileButtonStyle(prominent: vod == nil))
-                    .accessibilityLabel("Request \(title)")
+                    .accessibilityLabel(t("Request {title}", ["title": title]))
                     .accessibilityIdentifier("discover.request")
                 }
             }
@@ -331,26 +331,26 @@ struct RequestSheet: View {
                             dismiss()
                             onWatchVod(v)
                         } label: {
-                            Label("Watch now on VOD", systemImage: "play.fill")
+                            Label(t("Watch now on VOD"), systemImage: "play.fill")
                         }
                         .accessibilityIdentifier("request.watchOnVod")
                     } footer: {
-                        Text("It's on demand already, so you can watch it now.")
+                        Text(t("It's on demand already, so you can watch it now."))
                     }
                 }
                 if canRequest && item.mediaType == .tv { seasonsSection }
                 if let error { Text(error).foregroundStyle(.red) }
-                if done { Label("Requested", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                if done { Label(t("Requested"), systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             }
-            .navigationTitle(canRequest ? "Request" : "Details")
+            .navigationTitle(canRequest ? t("Request") : t("Details"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(canRequest ? "Cancel" : "Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(canRequest ? t("Cancel") : t("Done")) { dismiss() } }
                 if canRequest {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Request") { submit() }
+                        Button(t("Request")) { submit() }
                             .disabled(busy || done || (item.mediaType == .tv && seasons.isEmpty))
                     }
                 }
@@ -378,11 +378,11 @@ struct RequestSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
-                    Text(item.overview ?? "No description available.").font(.caption)
+                    Text(item.overview ?? t("No description available.")).font(.caption)
                 }
             }
         } footer: {
-            if canRequest { Text("An admin approves requests before they're downloaded.") }
+            if canRequest { Text(t("An admin approves requests before they're downloaded.")) }
         }
     }
 
@@ -393,13 +393,13 @@ struct RequestSheet: View {
     private var subtitle: String {
         var parts: [String] = []
         if let y = item.year { parts.append(String(y)) }
-        parts.append(item.mediaType == .tv ? "Series" : "Movie")
+        parts.append(item.mediaType == .tv ? t("Series") : t("Movie"))
         if item.availability != Availability.none { parts.append(item.availability.label) }
         return parts.joined(separator: " · ")
     }
 
     private var seasonsSection: some View {
-        Section("Seasons") {
+        Section(t("Seasons")) {
             if let show {
                 ForEach(show.seasons, id: \.number) { s in seasonRow(s) }
             } else {
@@ -414,10 +414,10 @@ struct RequestSheet: View {
             get: { open && seasons.contains(s.number) },
             set: { on in if on { seasons.insert(s.number) } else { seasons.remove(s.number) } }
         )
-        let detail = open ? "\(s.episodeCount ?? 0) episodes" : s.availability.label
+        let detail = open ? tn("{count} episode", "{count} episodes", s.episodeCount ?? 0) : s.availability.label
         return Toggle(isOn: binding) {
             VStack(alignment: .leading) {
-                Text(s.name ?? "Season \(s.number)")
+                Text(s.name ?? t("Season {number}", ["number": s.number]))
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -459,9 +459,9 @@ struct RequestApprovalsView: View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
             let pending = list.filter { $0.status == .pending }
-            Section("Waiting for approval") {
+            Section(t("Waiting for approval")) {
                 if pending.isEmpty {
-                    Text("Nothing to approve.").foregroundStyle(.secondary)
+                    Text(t("Nothing to approve.")).foregroundStyle(.secondary)
                         #if os(tvOS)
                         .focusable() // something to focus, so Back leaves the page
                         #endif
@@ -469,18 +469,18 @@ struct RequestApprovalsView: View {
                 ForEach(pending, id: \.id) { r in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(r.year.map { "\(r.title) (\($0))" } ?? r.title).font(.headline)
-                        Text("\(r.userName) · \(r.mediaType == .tv ? (r.seasons.isEmpty ? "All seasons" : "Seasons \(r.seasons.map(String.init).joined(separator: ", "))") : "Movie")")
+                        Text(verbatim: "\(r.userName) · \(r.mediaType == .tv ? (r.seasons.isEmpty ? t("All seasons") : tn("Season {seasons}", "Seasons {seasons}", r.seasons.count, ["seasons": r.seasons.map(String.init).joined(separator: ", ")])) : t("Movie"))")
                             .font(.caption).foregroundStyle(.secondary)
                         HStack {
-                            Button("Approve") { act { _ = try await app.approveRequest(r.id) } }.buttonStyle(.borderedProminent)
-                            Button("Decline", role: .destructive) { reason = ""; declining = r }.buttonStyle(.bordered)
+                            Button(t("Approve")) { act { _ = try await app.approveRequest(r.id) } }.buttonStyle(.borderedProminent)
+                            Button(t("Decline"), role: .destructive) { reason = ""; declining = r }.buttonStyle(.bordered)
                         }
                     }
                 }
             }
             let done = list.filter { $0.status != .pending }.prefix(30)
             if !done.isEmpty {
-                Section("Recent") {
+                Section(t("Recent")) {
                     ForEach(Array(done), id: \.id) { r in
                         LabeledContent(r.title, value: "\(r.userName) · \(r.status.label)")
                             #if os(tvOS)
@@ -490,14 +490,14 @@ struct RequestApprovalsView: View {
                 }
             }
         }
-        .navigationTitle("Requests")
+        .navigationTitle(t("Requests"))
         .task { await load() }
-        .alert("Decline \(declining?.title ?? "")?", isPresented: Binding(get: { declining != nil }, set: { if !$0 { declining = nil } })) {
-            TextField("Reason (optional)", text: $reason)
-            Button("Decline", role: .destructive) {
+        .alert(t("Decline {title}?", ["title": declining?.title ?? ""]), isPresented: Binding(get: { declining != nil }, set: { if !$0 { declining = nil } })) {
+            TextField(t("Reason (optional)"), text: $reason)
+            Button(t("Decline"), role: .destructive) {
                 if let r = declining { act { _ = try await app.declineRequest(r.id, reason: reason.isEmpty ? nil : reason) } }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(t("Cancel"), role: .cancel) {}
         }
     }
 

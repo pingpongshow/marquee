@@ -54,12 +54,12 @@ final class MacUpdates: NSObject, UNUserNotificationCenterDelegate {
         req.setValue("Marquee-Mac/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: req),
               (response as? HTTPURLResponse)?.statusCode == 200 else {
-            if askedByPerson { status = "Couldn't check for updates." }
+            if askedByPerson { status = t("Couldn't check for updates.") }
             return available
         }
         let found = AppUpdate.from(releases: data, current: current)
         available = found
-        if askedByPerson { status = found == nil ? "Marquee \(current) is the latest version." : nil }
+        if askedByPerson { status = found == nil ? t("Marquee {version} is the latest version.", ["version": current]) : nil }
         if let found { notifyOnce(found) }
         return found
     }
@@ -69,13 +69,13 @@ final class MacUpdates: NSObject, UNUserNotificationCenterDelegate {
         let found = await check(current: Self.currentVersion, askedByPerson: true)
         let alert = NSAlert()
         if let found {
-            alert.messageText = "Marquee \(found.version) is available"
-            alert.informativeText = "You have Marquee \(Self.currentVersion)."
-            alert.addButton(withTitle: "Download…")
-            alert.addButton(withTitle: "Later")
+            alert.messageText = t("Marquee {version} is available", ["version": found.version])
+            alert.informativeText = t("You have Marquee {version}.", ["version": Self.currentVersion])
+            alert.addButton(withTitle: t("Download…"))
+            alert.addButton(withTitle: t("Later"))
             if alert.runModal() == .alertFirstButtonReturn { openRelease() }
         } else {
-            alert.messageText = status ?? "Couldn't check for updates."
+            alert.messageText = status ?? t("Couldn't check for updates.")
             alert.runModal()
         }
     }
@@ -91,8 +91,8 @@ final class MacUpdates: NSObject, UNUserNotificationCenterDelegate {
             let center = UNUserNotificationCenter.current()
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Marquee \(update.version) is available"
-            content.body = "Click to download it."
+            content.title = t("Marquee {version} is available", ["version": update.version])
+            content.body = t("Click to download it.")
             content.userInfo = ["url": update.url.absoluteString]
             let request = UNNotificationRequest(identifier: "update-\(update.version)", content: content, trigger: nil)
             if (try? await center.add(request)) != nil { defaults.set(update.version, forKey: Self.notifiedKey) }
@@ -120,14 +120,14 @@ struct MacUpdateSection: View {
 
     var body: some View {
         Section {
-            Toggle("Tell me about new versions", isOn: $updates.enabled)
+            Toggle(t("Tell me about new versions"), isOn: $updates.enabled)
                 .accessibilityIdentifier("settings.updateCheck")
             if let update = updates.available {
-                Button("Download Marquee \(update.version)…") { updates.openRelease() }
+                Button(t("Download Marquee {version}…", ["version": update.version])) { updates.openRelease() }
                     .accessibilityIdentifier("settings.updateDownload")
             }
             HStack {
-                Button("Check Now") {
+                Button(t("Check Now")) {
                     Task { await updates.check(current: MacUpdates.currentVersion, askedByPerson: true) }
                 }
                 .disabled(updates.checking)
@@ -136,9 +136,9 @@ struct MacUpdateSection: View {
                 if let status = updates.status { Text(status).font(.caption).foregroundStyle(.secondary) }
             }
         } header: {
-            Text("Updates")
+            Text(t("Updates"))
         } footer: {
-            Text("You have Marquee \(MacUpdates.currentVersion). It asks GitHub once a day whether there's a newer one, and only ever opens its page; nothing installs by itself.")
+            Text(t("You have Marquee {version}. It asks GitHub once a day whether there's a newer one, and only ever opens its page; nothing installs by itself.", ["version": MacUpdates.currentVersion]))
         }
     }
 }

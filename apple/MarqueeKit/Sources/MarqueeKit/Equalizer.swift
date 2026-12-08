@@ -14,27 +14,28 @@ public final class Equalizer {
     public static let maxGain = 12.0
 
     public struct Preset: Identifiable, Sendable {
+        /// Kept in English (it's saved and compared); show it with t(name).
         public let name: String
         public let gains: [Double]
         public var id: String { name }
     }
 
     public static let presets: [Preset] = [
-        .init(name: "Flat", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-        .init(name: "Bass Boost", gains: [6, 5, 4, 2, 0.5, 0, 0, 0, 0, 0]),
-        .init(name: "Bass Reducer", gains: [-6, -5, -4, -2, -0.5, 0, 0, 0, 0, 0]),
-        .init(name: "Treble Boost", gains: [0, 0, 0, 0, 0, 0.5, 2, 4, 5, 6]),
-        .init(name: "Vocal", gains: [-2, -2, -1, 1, 3, 4, 3, 1, 0, -1]),
-        .init(name: "Rock", gains: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5]),
-        .init(name: "Pop", gains: [-1, 0, 2, 3, 4, 3, 1, 0, -1, -1]),
-        .init(name: "Jazz", gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3]),
-        .init(name: "Classical", gains: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4]),
-        .init(name: "Electronic", gains: [5, 4, 1, 0, -2, 1, 0, 1, 4, 5]),
-        .init(name: "Loudness", gains: [6, 4, 0, 0, -2, 0, -1, -2, 4, 2]),
+        .init(name: tk("Flat"), gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        .init(name: tk("Bass Boost"), gains: [6, 5, 4, 2, 0.5, 0, 0, 0, 0, 0]),
+        .init(name: tk("Bass Reducer"), gains: [-6, -5, -4, -2, -0.5, 0, 0, 0, 0, 0]),
+        .init(name: tk("Treble Boost"), gains: [0, 0, 0, 0, 0, 0.5, 2, 4, 5, 6]),
+        .init(name: tk("Vocal"), gains: [-2, -2, -1, 1, 3, 4, 3, 1, 0, -1]),
+        .init(name: tk("Rock"), gains: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5]),
+        .init(name: tk("Pop"), gains: [-1, 0, 2, 3, 4, 3, 1, 0, -1, -1]),
+        .init(name: tk("Jazz"), gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3]),
+        .init(name: tk("Classical"), gains: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4]),
+        .init(name: tk("Electronic"), gains: [5, 4, 1, 0, -2, 1, 0, 1, 4, 5]),
+        .init(name: tk("Loudness"), gains: [6, 4, 0, 0, -2, 0, -1, -2, 4, 2]),
     ]
 
     /// The name shown when the bands don't match a preset.
-    public static let custom = "Custom"
+    public static let custom = tk("Custom")
 
     public var enabled: Bool {
         didSet {

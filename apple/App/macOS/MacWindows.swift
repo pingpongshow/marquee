@@ -161,7 +161,7 @@ final class MacWindows: NSObject {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
-        panel.title = "Marquee Mini Player"
+        panel.title = t("Marquee Mini Player")
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: MacMiniBar().macEnvironment().preferredColorScheme(.dark))
         panel.setFrameAutosaveName("MarqueeMiniBar")
@@ -180,7 +180,7 @@ final class MacWindows: NSObject {
         panel.contentAspectRatio = CGSize(width: 16, height: 9)
         panel.contentMinSize = CGSize(width: 320, height: 180)
         panel.backgroundColor = .black
-        panel.title = "Marquee Mini Video"
+        panel.title = t("Marquee Mini Video")
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.contentView = NSHostingView(rootView: MacMiniVideo().macEnvironment().preferredColorScheme(.dark))

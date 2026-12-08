@@ -22,8 +22,9 @@ struct MuseStationsView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if status.analyzed < status.total {
                         Label(status.available
-                              ? "Listening to your music: \(status.analyzed.formatted()) of \(status.total.formatted()) tracks analysed. Radios and mixes improve as it goes."
-                              : "The Soundprint analysis service isn't running, so \(app.museOn ? "radios and Muse are" : "radios are") unavailable.",
+                              ? t("Listening to your music: {done} of {total} tracks analysed. Radios and mixes improve as it goes.", ["done": status.analyzed, "total": status.total])
+                              : app.museOn ? t("The Soundprint analysis service isn't running, so radios and Muse are unavailable.")
+                              : t("The Soundprint analysis service isn't running, so radios are unavailable."),
                               systemImage: "sparkles")
                             .font(.footnote).foregroundStyle(.secondary)
                             .padding(.horizontal, sidePadding)
@@ -36,13 +37,14 @@ struct MuseStationsView: View {
                 .disabled(busy)
                 .savePlaylistFlow($saveRequest)
             } else if loaded {
-                ContentUnavailableView(app.museOn ? "Muse is off" : "Stations are off", systemImage: "wand.and.stars",
-                                       description: Text("\(app.museOn ? "Muse and stations need" : "Stations need") the server's Soundprint analysis."))
+                ContentUnavailableView(app.museOn ? t("Muse is off") : t("Stations are off"), systemImage: "wand.and.stars",
+                                       description: Text(app.museOn ? t("Muse and stations need the server's Soundprint analysis.")
+                                                         : t("Stations need the server's Soundprint analysis.")))
             } else {
                 ProgressView().padding(.top, 80)
             }
         }
-        .navigationTitle(app.museOn ? "Muse & Stations" : "Stations")
+        .navigationTitle(app.museOn ? t("Muse & Stations") : t("Stations"))
         .task { await load() }
     }
 
@@ -58,14 +60,14 @@ struct MuseStationsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Muse", systemImage: "wand.and.stars").font(.title3.bold())
             HStack {
-                TextField("Describe what you want to hear…", text: $prompt)
+                TextField(t("Describe what you want to hear…"), text: $prompt)
                     .onSubmit { runMuse(prompt) }
                     #if !os(tvOS)
                     .textFieldStyle(.roundedBorder)
                     .submitLabel(.go)
                     #endif
                 Button { runMuse(prompt) } label: {
-                    if busy { ProgressView() } else { Label("Play", systemImage: "play.fill") }
+                    if busy { ProgressView() } else { Label(t("Play"), systemImage: "play.fill") }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(prompt.trimmingCharacters(in: .whitespaces).count < 2)
@@ -76,7 +78,7 @@ struct MuseStationsView: View {
                     let ids = m.items.map(\.id).filter { seen.insert($0).inserted }.prefix(500)
                     saveRequest = SavePlaylistRequest(title: m.title, itemIDs: Array(ids))
                 } label: {
-                    Label("Save “\(m.title)” as Playlist", systemImage: "text.badge.plus").lineLimit(1)
+                    Label(t("Save “{title}” as Playlist", ["title": m.title]), systemImage: "text.badge.plus").lineLimit(1)
                 }
                 .buttonStyle(.bordered)
                 .font(.footnote)
@@ -85,7 +87,7 @@ struct MuseStationsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: chipSpacing) {
                     ForEach(museSuggestions, id: \.self) { s in
-                        Button(s) { prompt = s; runMuse(s) }.buttonStyle(.bordered).font(.footnote)
+                        Button(t(s)) { prompt = s; runMuse(s) }.buttonStyle(.bordered).font(.footnote)
                     }
                 }
                 #if os(tvOS)
@@ -101,13 +103,13 @@ struct MuseStationsView: View {
 
     private var stations: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Stations").font(.title3.bold()).padding(.horizontal, sidePadding)
+            Text(t("Stations")).font(.title3.bold()).padding(.horizontal, sidePadding)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: chipSpacing) {
-                    chip("Library Radio", "dot.radiowaves.left.and.right", .init(seed: .library, libraryId: libraryID))
-                    chip("Favourites Radio", "heart", .init(seed: .favourites, libraryId: libraryID))
-                    ForEach(musicMoods, id: \.self) { m in chip(m, "waveform", .init(seed: .mood, value: m.lowercased(), libraryId: libraryID)) }
-                    ForEach(decades, id: \.self) { d in chip("\(d)s", "radio", .init(seed: .decade, value: d, libraryId: libraryID)) }
+                    chip(t("Library Radio"), "dot.radiowaves.left.and.right", .init(seed: .library, libraryId: libraryID))
+                    chip(t("Favourites Radio"), "heart", .init(seed: .favourites, libraryId: libraryID))
+                    ForEach(musicMoods, id: \.self) { m in chip(t(m), "waveform", .init(seed: .mood, value: m.lowercased(), libraryId: libraryID)) }
+                    ForEach(decades, id: \.self) { d in chip(t("{decade}s", ["decade": d]), "radio", .init(seed: .decade, value: d, libraryId: libraryID)) }
                 }
                 .padding(.horizontal, sidePadding)
                 #if os(tvOS)
@@ -183,7 +185,7 @@ struct MixCard: View {
             #else
             .buttonStyle(.plain)
             #endif
-            .accessibilityLabel("Play \(station.title)")
+            .accessibilityLabel(t("Play {title}", ["title": station.title]))
             Text(station.title).font(.subheadline.weight(.semibold)).lineLimit(1)
             if let d = station.description { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
         }
@@ -208,12 +210,12 @@ struct RatingStars: View {
     let itemID: Int64
     /// The rating the server sent; this session's changes (here or on a row) win.
     let rating: Double?
-    /// Put before each star's spoken name ("Rate 3 stars" on item pages).
-    var labelPrefix = ""
+    /// Each star's spoken name says "Rate 3 stars" rather than "3 stars" (item pages).
+    var rateLabels = false
 
     var body: some View {
         let current = RatingStore.shared.rating(itemID, rating)
-        StarPicker(current: current, labelPrefix: labelPrefix) { next in
+        StarPicker(current: current, rateLabels: rateLabels) { next in
             RatingStore.shared.rate(itemID, next, was: current, app: app)
         }
     }
@@ -223,7 +225,7 @@ struct RatingStars: View {
 /// (nil clears the rating).
 struct StarPicker: View {
     let current: Double?
-    var labelPrefix = ""
+    var rateLabels = false
     let pick: (Double?) -> Void
 
     var body: some View {
@@ -232,7 +234,7 @@ struct StarPicker: View {
                 #if os(tvOS)
                 Button { set(star) } label: { image(star) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(labelPrefix)\(star) star\(star == 1 ? "" : "s")")
+                    .accessibilityLabel(starLabel(star))
                 #else
                 // The left half of a star gives a half star.
                 image(star)
@@ -246,18 +248,22 @@ struct StarPicker: View {
                         }
                     }
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("\(labelPrefix)\(star) star\(star == 1 ? "" : "s")")
+                    .accessibilityLabel(starLabel(star))
                     .accessibilityAction { choose(Double(star * 2)) }
                 #endif
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Rating")
-        .accessibilityValue(current.map { String(format: "%.1f stars", $0 / 2) } ?? "Not rated")
+        .accessibilityLabel(t("Rating"))
+        .accessibilityValue(current.map { t("{stars} stars", ["stars": $0 / 2]) } ?? t("Not rated"))
         .accessibilityAdjustableAction { dir in
             let r = current ?? 0
             choose(min(10, max(0, r + (dir == .increment ? 1 : -1))))
         }
+    }
+
+    private func starLabel(_ star: Int) -> String {
+        rateLabels ? tn("Rate {count} star", "Rate {count} stars", star) : tn("{count} star", "{count} stars", star)
     }
 
     private func image(_ star: Int) -> some View {
@@ -337,7 +343,7 @@ struct LyricsView: View {
                 }
                 .background { ActiveLyricLine(lyrics: lyrics, active: $active) }
             } else if loaded {
-                ContentUnavailableView("No lyrics", systemImage: "quote.bubble", description: Text("This track has no lyrics in its file or a .lrc file next to it."))
+                ContentUnavailableView(t("No lyrics"), systemImage: "quote.bubble", description: Text(t("This track has no lyrics in its file or a .lrc file next to it.")))
             } else {
                 ProgressView()
             }
@@ -355,9 +361,9 @@ struct LyricsView: View {
 
     private func sourceLabel(_ s: Lyrics.SourcePayload) -> String {
         switch s {
-        case .embedded: "Lyrics: from the file"
-        case .sidecar: "Lyrics: .lrc file"
-        case .lrclib: "Lyrics: LRCLIB"
+        case .embedded: t("Lyrics: from the file")
+        case .sidecar: t("Lyrics: .lrc file")
+        case .lrclib: t("Lyrics: {source}", ["source": "LRCLIB"])
         }
     }
 
@@ -377,10 +383,10 @@ struct SleepMenu: View {
     var body: some View {
         Menu {
             ForEach([15, 30, 45, 60, 90], id: \.self) { m in
-                Button("\(m) minutes") { music.sleep = .at(Date().addingTimeInterval(Double(m) * 60)) }
+                Button(tn("{count} minute", "{count} minutes", m)) { music.sleep = .at(Date().addingTimeInterval(Double(m) * 60)) }
             }
-            Button("End of track") { music.sleep = .endOfTrack }
-            if music.sleep != nil { Button("Turn off", role: .destructive) { music.sleep = nil } }
+            Button(t("End of track")) { music.sleep = .endOfTrack }
+            if music.sleep != nil { Button(t("Turn off"), role: .destructive) { music.sleep = nil } }
         } label: {
             Label(label, systemImage: music.sleep == nil ? "moon.zzz" : "moon.zzz.fill")
         }
@@ -389,9 +395,9 @@ struct SleepMenu: View {
 
     private var label: String {
         switch music.sleep {
-        case nil: "Sleep timer"
-        case .endOfTrack: "Stops after this track"
-        case let .at(d): "Stops at \(d.formatted(date: .omitted, time: .shortened))"
+        case nil: t("Sleep timer")
+        case .endOfTrack: t("Stops after this track")
+        case let .at(d): t("Stops at {time}", ["time": d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale()))])
         }
     }
 }
@@ -403,17 +409,17 @@ struct DJMenu: View {
     var body: some View {
         @Bindable var music = music
         Menu {
-            Picker("DJ", selection: $music.dj) {
-                Text("Off").tag(MusicPlayer.DJ?.none)
+            Picker(t("DJ"), selection: $music.dj) {
+                Text(t("Off")).tag(MusicPlayer.DJ?.none)
                 ForEach(MusicPlayer.DJ.allCases, id: \.self) { d in
                     Text(d.label).tag(MusicPlayer.DJ?.some(d))
                 }
             }
         } label: {
-            Label(music.dj.map { "DJ: \($0.label)" } ?? "DJ", systemImage: music.dj == nil ? "person.wave.2" : "person.wave.2.fill")
+            Label(music.dj.map { t("DJ: {name}", ["name": $0.label]) } ?? t("DJ"), systemImage: music.dj == nil ? "person.wave.2" : "person.wave.2.fill")
                 .labelStyle(.iconOnly)
         }
-        .accessibilityLabel(music.dj.map { "DJ: \($0.label)" } ?? "DJ: off")
+        .accessibilityLabel(music.dj.map { t("DJ: {name}", ["name": $0.label]) } ?? t("DJ: off"))
     }
 }
 
@@ -424,8 +430,8 @@ struct MoodsAndStyles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            section("Moods", musicMoods, kind: .mood)
-            if !styles.isEmpty { section("Styles", styles, kind: .style) }
+            section(t("Moods"), musicMoods, kind: .mood)
+            if !styles.isEmpty { section(t("Styles"), styles, kind: .style) }
         }
     }
 
@@ -436,7 +442,7 @@ struct MoodsAndStyles: View {
                 HStack(spacing: tileSpacing) {
                     ForEach(names, id: \.self) { n in
                         NavigationLink(value: Route.moodStyle(library: libraryID, mood: kind == .mood, name: n)) {
-                            Text(n).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            Text(kind == .mood ? t(n) : n).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                                 .frame(width: tileWidth, height: tileWidth * 0.55, alignment: .bottomLeading)
                                 .padding(10)
                                 .background(LinearGradient(colors: [tint(n), tint(n).opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -447,7 +453,7 @@ struct MoodsAndStyles: View {
                         #else
                         .buttonStyle(.plain)
                         #endif
-                        .accessibilityLabel("\(n) \(kind == .mood ? "mood" : "style")")
+                        .accessibilityLabel(kind == .mood ? t("{name} mood", ["name": t(n)]) : t("{name} style", ["name": n]))
                     }
                 }
                 .padding(.horizontal, sidePadding)
@@ -490,6 +496,9 @@ struct MoodStyleView: View {
     @State private var error: String?
     @State private var loaded = false
 
+    /// The name as shown: a mood in the app's language (the request keeps the English one).
+    private var shown: String { kind == .mood ? t(name) : name }
+
     private var request: RadioRequest {
         kind == .mood ? .init(seed: .mood, value: name.lowercased(), libraryId: libraryID, limit: 30)
             : .init(seed: .genre, value: name, libraryId: libraryID, limit: 30)
@@ -498,23 +507,23 @@ struct MoodStyleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(kind == .mood ? "MOOD" : "STYLE").font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold)
+                Text((kind == .mood ? t("Mood") : t("Style")).uppercased(with: appLocale())).font(.caption.weight(.semibold)).foregroundStyle(Color.marqueeGold)
                     .padding(.horizontal, sidePadding)
-                Button { startRadio() } label: { Label("Play \(name) Radio", systemImage: "dot.radiowaves.left.and.right") }
+                Button { startRadio() } label: { Label(t("Play {name} Radio", ["name": shown]), systemImage: "dot.radiowaves.left.and.right") }
                     .buttonStyle(.borderedProminent)
                     .padding(.horizontal, sidePadding)
                 if let error { Text(error).foregroundStyle(.red).padding(.horizontal, sidePadding) }
                 if !albums.isEmpty {
-                    ShelfRow(title: kind == .mood ? "Albums with This Feel" : "Albums") {
+                    ShelfRow(title: kind == .mood ? t("Albums with This Feel") : t("Albums")) {
                         ForEach(albums, id: \.id) { PosterCard(item: $0) }
                     }
                 }
                 if !tracks.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Tracks").font(.title3.bold()).padding(.bottom, 8)
+                        Text(t("Tracks")).font(.title3.bold()).padding(.bottom, 8)
                         ForEach(Array(tracks.enumerated()), id: \.element.id) { i, t in
                             HStack(spacing: 4) {
-                                Button { music.play(tracks, start: i, source: name, context: tracksContext) } label: {
+                                Button { music.play(tracks, start: i, source: shown, context: tracksContext) } label: {
                                     HStack {
                                         Text("\(i + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 24, alignment: .trailing)
                                         VStack(alignment: .leading) {
@@ -537,17 +546,17 @@ struct MoodStyleView: View {
                 } else if !loaded {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 } else if albums.isEmpty, error == nil {
-                    ContentUnavailableView("Nothing here yet", systemImage: kind == .mood ? "theatermasks" : "guitars",
-                                           description: Text(kind == .mood ? "No tracks have this feel yet. Analysis may still be running."
-                                                                           : "No tracks have this style."))
+                    ContentUnavailableView(t("Nothing here yet"), systemImage: kind == .mood ? "theatermasks" : "guitars",
+                                           description: Text(kind == .mood ? t("No tracks have this feel yet. Analysis may still be running.")
+                                                                           : t("No tracks have this style.")))
                 }
                 if loaded, error != nil {
-                    Button("Try Again") { Task { await load() } }.buttonStyle(.bordered).padding(.horizontal, sidePadding)
+                    Button(t("Try Again")) { Task { await load() } }.buttonStyle(.bordered).padding(.horizontal, sidePadding)
                 }
             }
             .padding(.vertical)
         }
-        .navigationTitle(name)
+        .navigationTitle(shown)
         // Once: coming back from an album doesn't reshuffle the station.
         .task { if !loaded { await load() } }
     }
@@ -602,15 +611,15 @@ struct CrossfadeMenu: View {
     var body: some View {
         @Bindable var music = music
         Menu {
-            Picker("Crossfade", selection: $music.crossfade) {
-                Text("Off").tag(0)
-                ForEach([2, 4, 6, 8, 12], id: \.self) { Text("\($0) seconds").tag($0) }
+            Picker(t("Crossfade"), selection: $music.crossfade) {
+                Text(t("Off")).tag(0)
+                ForEach([2, 4, 6, 8, 12], id: \.self) { Text(tn("{count} second", "{count} seconds", $0)).tag($0) }
             }
         } label: {
-            Label(music.crossfade == 0 ? "Crossfade off" : "Crossfade \(music.crossfade) seconds", systemImage: "arrow.left.arrow.right")
+            Label(music.crossfade == 0 ? t("Crossfade off") : tn("Crossfade {count} second", "Crossfade {count} seconds", music.crossfade), systemImage: "arrow.left.arrow.right")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(music.crossfade == 0 ? Color.secondary : Color.marqueeGold)
         }
-        .accessibilityLabel(music.crossfade == 0 ? "Crossfade off" : "Crossfade \(music.crossfade) seconds")
+        .accessibilityLabel(music.crossfade == 0 ? t("Crossfade off") : tn("Crossfade {count} second", "Crossfade {count} seconds", music.crossfade))
     }
 }

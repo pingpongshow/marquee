@@ -19,19 +19,19 @@ struct CinemaSettingsView: View {
         Form {
             if let error { ErrorBanner(message: error) }
             Section {
-                Picker("Trailers before movies", selection: $trailers) {
-                    Text("Off").tag(0)
+                Picker(t("Trailers before movies"), selection: $trailers) {
+                    Text(t("Off")).tag(0)
                     ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
                 }
             } footer: {
-                Text("Trailers of other movies in your libraries play before a movie started from the beginning. People can turn them off in their own settings.")
+                Text(t("Trailers of other movies in your libraries play before a movie started from the beginning. People can turn them off in their own settings."))
             }
             Section {
                 if prerollID > 0 {
-                    LabeledContent("Pre-roll", value: prerollTitle ?? "Item \(prerollID)")
-                    Button("Clear Pre-roll", role: .destructive) { prerollID = 0; prerollTitle = nil }
+                    LabeledContent(t("Pre-roll"), value: prerollTitle ?? t("Item {id}", ["id": String(prerollID)]))
+                    Button(t("Clear Pre-roll"), role: .destructive) { prerollID = 0; prerollTitle = nil }
                 }
-                TextField("Search for a video", text: $query)
+                TextField(t("Search for a video"), text: $query)
                     .autocorrectionDisabled()
                 ForEach(results, id: \.id) { r in
                     Button {
@@ -46,23 +46,23 @@ struct CinemaSettingsView: View {
                     }
                 }
                 HStack {
-                    TextField("Or enter an item id", text: $idText)
+                    TextField(t("Or enter an item id"), text: $idText)
                         #if !os(tvOS)
                         .keyboardType(.numberPad)
                         #endif
-                    Button("Use") { useID() }.disabled(Int64(idText) == nil)
+                    Button(t("Use")) { useID() }.disabled(Int64(idText) == nil)
                 }
             } header: {
-                Text("Pre-roll video")
+                Text(t("Pre-roll video"))
             } footer: {
-                Text("A video such as a cinema intro, played after the trailers and before the movie.")
+                Text(t("A video such as a cinema intro, played after the trailers and before the movie."))
             }
             Section {
-                Button("Save") { save() }.disabled(!loaded)
+                Button(t("Save")) { save() }.disabled(!loaded)
                 if let message { Text(message).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Cinema Trailers")
+        .navigationTitle(t("Cinema Trailers"))
         .task { await load() }
         .task(id: query) {
             let q = query.trimmingCharacters(in: .whitespaces)
@@ -95,7 +95,7 @@ struct CinemaSettingsView: View {
                 idText = ""
                 error = nil
             } catch {
-                self.error = "There's no item \(id)."
+                self.error = t("There's no item {id}.", ["id": String(id)])
             }
         }
     }
@@ -105,7 +105,7 @@ struct CinemaSettingsView: View {
         Task {
             do {
                 try await app.saveCinemaSettings(trailers: trailers, prerollItemID: prerollID)
-                message = "Saved."
+                message = t("Saved.")
                 error = nil
             } catch {
                 self.error = error.localizedDescription
@@ -125,26 +125,26 @@ struct UsersView: View {
     var body: some View {
         Form {
             if let error { ErrorBanner(message: error) }
-            Section("Household") {
+            Section(t("Household")) {
                 ForEach(users.filter { $0.restrictions.friend != true }, id: \.id) { userRow($0) }
             }
             Section {
                 let friends = users.filter { $0.restrictions.friend == true }
-                if friends.isEmpty { Text("No friends yet.").foregroundStyle(.secondary) }
+                if friends.isEmpty { Text(t("No friends yet.")).foregroundStyle(.secondary) }
                 ForEach(friends, id: \.id) { userRow($0) }
-                Button { inviting = true } label: { Label("Invite a Friend", systemImage: "person.badge.plus") }
+                Button { inviting = true } label: { Label(t("Invite a Friend"), systemImage: "person.badge.plus") }
             } header: {
-                Text("Friends")
+                Text(t("Friends"))
             } footer: {
-                Text("Friends join with a link, sign in with their own username and password, and don't appear on this server's profile picker.")
+                Text(t("Friends join with a link, sign in with their own username and password, and don't appear on this server's profile picker."))
             }
             if !invites.isEmpty {
-                Section("Invites") {
+                Section(t("Invites")) {
                     ForEach(invites, id: \.id) { inviteRow($0) }
                 }
             }
         }
-        .navigationTitle("Users")
+        .navigationTitle(t("Users"))
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $inviting, onDismiss: { Task { await load() } }) { InviteSheet() }
@@ -155,21 +155,21 @@ struct UsersView: View {
             AvatarView(name: u.displayName, url: u.avatarUrl, size: 36)
             VStack(alignment: .leading) {
                 Text(u.displayName)
-                Text(u.isAdmin ? "Admin" : u.isManaged ? "Managed profile" : "@\(u.username)").font(.caption).foregroundStyle(.secondary)
+                Text(u.isAdmin ? t("Admin") : u.isManaged ? t("Managed profile") : "@\(u.username)").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
     private func inviteRow(_ i: Invite) -> some View {
-        let note = (i.note?.isEmpty == false ? i.note : nil) ?? "Invite"
+        let note = (i.note?.isEmpty == false ? i.note : nil) ?? t("Invite")
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(note)
                 Group {
                     switch i.status {
-                    case .pending: Text(i.expiresAt.map { "Pending · expires \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "Pending")
-                    case .used(let who): Text("Used by \(who)")
-                    case .expired: Text("Expired")
+                    case .pending: Text(i.expiresAt.map { t("Pending · expires {date}", ["date": $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(appLocale()))]) } ?? t("Pending"))
+                    case .used(let who): Text(t("Used by {name}", ["name": who]))
+                    case .expired: Text(t("Expired"))
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
@@ -179,7 +179,7 @@ struct UsersView: View {
                 #if !os(tvOS)
                 .buttonStyle(.borderless)
                 #endif
-                .accessibilityLabel("Delete invite \(note)")
+                .accessibilityLabel(t("Delete invite {name}", ["name": note]))
         }
     }
 
@@ -231,12 +231,12 @@ struct InviteSheet: View {
                     form
                 }
             }
-            .navigationTitle("Invite a Friend")
+            .navigationTitle(t("Invite a Friend"))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(link == nil ? "Cancel" : "Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(link == nil ? t("Cancel") : t("Done")) { dismiss() } }
             }
             .task { libraries = (try? await app.libraries()) ?? [] }
         }
@@ -244,17 +244,17 @@ struct InviteSheet: View {
 
     @ViewBuilder private var form: some View {
         Section {
-            TextField("Note (who it's for)", text: $note)
+            TextField(t("Note (who it's for)"), text: $note)
             #if !os(tvOS)
-            Stepper("Link expires in \(days) day\(days == 1 ? "" : "s")", value: $days, in: 1...90)
+            Stepper(tn("Link expires in {count} day", "Link expires in {count} days", days), value: $days, in: 1...90)
             #else
-            Picker("Link expires in", selection: $days) {
-                ForEach([1, 3, 7, 14, 30, 90], id: \.self) { Text("\($0) day\($0 == 1 ? "" : "s")").tag($0) }
+            Picker(t("Link expires in"), selection: $days) {
+                ForEach([1, 3, 7, 14, 30, 90], id: \.self) { Text(tn("{count} day", "{count} days", $0)).tag($0) }
             }
             #endif
         }
-        Section("Libraries") {
-            Toggle("All libraries", isOn: $allLibraries)
+        Section(t("Libraries")) {
+            Toggle(t("All libraries"), isOn: $allLibraries)
             if !allLibraries {
                 ForEach(libraries, id: \.id) { lib in
                     Toggle(lib.name, isOn: Binding(get: { chosen.contains(lib.id) },
@@ -263,18 +263,18 @@ struct InviteSheet: View {
             }
         }
         Section {
-            Picker("Maximum rating", selection: $maxRating) {
-                Text("No limit").tag(UserRestrictions.MaxContentRatingPayload?.none)
+            Picker(t("Maximum rating"), selection: $maxRating) {
+                Text(t("No limit")).tag(UserRestrictions.MaxContentRatingPayload?.none)
                 ForEach(UserRestrictions.MaxContentRatingPayload.allCases.filter { $0 != ._empty_ }, id: \.self) {
                     Text($0.rawValue).tag(UserRestrictions.MaxContentRatingPayload?.some($0))
                 }
             }
-            Toggle("Allow streaming away from home", isOn: $allowRemote)
-            Toggle("Can request titles", isOn: $canRequest)
+            Toggle(t("Allow streaming away from home"), isOn: $allowRemote)
+            Toggle(t("Can request titles"), isOn: $canRequest)
         }
         Section {
             Button { create() } label: {
-                if busy { ProgressView() } else { Text("Create Invite") }
+                if busy { ProgressView() } else { Text(t("Create Invite")) }
             }
             .disabled(busy || (!allLibraries && chosen.isEmpty))
         }
@@ -288,15 +288,15 @@ struct InviteSheet: View {
                 #endif
                 .accessibilityIdentifier("inviteLink")
             #if !os(tvOS)
-            ShareLink(item: link, subject: Text("Join me on \(app.server?.name ?? "Marquee")"),
-                      message: Text("Here's an invite to my Marquee server.")) {
-                Label("Share Link", systemImage: "square.and.arrow.up")
+            ShareLink(item: link, subject: Text(t("Join me on {server}", ["server": app.server?.name ?? "Marquee"])),
+                      message: Text(t("Here's an invite to my Marquee server."))) {
+                Label(t("Share Link"), systemImage: "square.and.arrow.up")
             }
             #endif
         } header: {
-            Text("Send this link")
+            Text(t("Send this link"))
         } footer: {
-            Text("The link must use an address your friend can reach (for example your Tailscale or public address). It works once.")
+            Text(t("The link must use an address your friend can reach (for example your Tailscale or public address). It works once."))
         }
     }
 

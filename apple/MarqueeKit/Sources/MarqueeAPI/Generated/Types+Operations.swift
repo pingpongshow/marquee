@@ -27732,6 +27732,15 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/optimize/files/GET/query/optimized`.
                 public var optimized: Operations.ListLargeFiles.Input.Query.OptimizedPayload?
+                /// - Remark: Generated from `#/paths/optimize/files/GET/query/skipped`.
+                @frozen public enum SkippedPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case yes = "yes"
+                    case no = "no"
+                }
+                /// Only files the optimizer last skipped as not worth it (yes), or none of them (no).
+                ///
+                /// - Remark: Generated from `#/paths/optimize/files/GET/query/skipped`.
+                public var skipped: Operations.ListLargeFiles.Input.Query.SkippedPayload?
                 /// The preset the estimates are for (default: the default preset).
                 ///
                 /// - Remark: Generated from `#/paths/optimize/files/GET/query/presetId`.
@@ -27764,6 +27773,7 @@ public enum Operations {
                 ///   - codecs: Only these video codecs, comma-separated FFprobe names (h264, hevc, mpeg2video, vc1, mpeg4, av1, vp9).
                 ///   - hdr: Only HDR (yes) or only SDR (no) files.
                 ///   - optimized: Only files the optimizer has already replaced (yes, to optimize them again) or only ones still to do (no): not optimized and not already queued or being converted.
+                ///   - skipped: Only files the optimizer last skipped as not worth it (yes), or none of them (no).
                 ///   - presetId: The preset the estimates are for (default: the default preset).
                 ///   - sort: perHour: the most GB per hour of running time first.
                 ///   - offset:
@@ -27778,6 +27788,7 @@ public enum Operations {
                     codecs: Swift.String? = nil,
                     hdr: Operations.ListLargeFiles.Input.Query.HdrPayload? = nil,
                     optimized: Operations.ListLargeFiles.Input.Query.OptimizedPayload? = nil,
+                    skipped: Operations.ListLargeFiles.Input.Query.SkippedPayload? = nil,
                     presetId: Swift.String? = nil,
                     sort: Operations.ListLargeFiles.Input.Query.SortPayload? = nil,
                     offset: Components.Parameters.Offset? = nil,
@@ -27792,6 +27803,7 @@ public enum Operations {
                     self.codecs = codecs
                     self.hdr = hdr
                     self.optimized = optimized
+                    self.skipped = skipped
                     self.presetId = presetId
                     self.sort = sort
                     self.offset = offset
@@ -45499,17 +45511,24 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/save/POST/query/destination`.
                 public var destination: Swift.String?
+                /// Save this copy beside the library's as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy's folder), whatever the two copies' quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy's audio isn't known to include the language. Ignores upgrade and destination.
+                ///
+                /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/save/POST/query/language`.
+                public var language: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - upgrade: Replace the library's copy when this one is better (VodLibraryMatch.verdict better).
                 ///   - destination: A save folder from vodSave.destinations (its id); omitted = the default movies folder. Films use destinations of kind movies or both. A wrong kind or an unknown id is 400. An upgrade always replaces the library's copy in its current folder, whatever the destination.
+                ///   - language: Save this copy beside the library's as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy's folder), whatever the two copies' quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy's audio isn't known to include the language. Ignores upgrade and destination.
                 public init(
                     upgrade: Swift.Bool? = nil,
-                    destination: Swift.String? = nil
+                    destination: Swift.String? = nil,
+                    language: Swift.String? = nil
                 ) {
                     self.upgrade = upgrade
                     self.destination = destination
+                    self.language = language
                 }
             }
             public var query: Operations.SaveVodMovie.Input.Query

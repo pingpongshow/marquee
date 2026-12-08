@@ -20,7 +20,7 @@ struct PersonView: View {
                         .frame(width: 120, height: 120).clipShape(Circle())
                         VStack(alignment: .leading) {
                             Text(p.name).font(.largeTitle.bold())
-                            Text("\(p.credits.count) titles in your libraries").foregroundStyle(.secondary)
+                            Text(tn("{count} title in your libraries", "{count} titles in your libraries", p.credits.count)).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.horizontal, sidePadding)
@@ -32,11 +32,11 @@ struct PersonView: View {
                 .padding(.vertical)
             } else if let error {
                 ContentUnavailableView {
-                    Label("Couldn't load this person", systemImage: "person.crop.circle.badge.exclamationmark")
+                    Label(t("Couldn't load this person"), systemImage: "person.crop.circle.badge.exclamationmark")
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    Button(t("Try Again")) { Task { await load() } }
                 }
             } else {
                 ProgressView().padding(.top, 80)

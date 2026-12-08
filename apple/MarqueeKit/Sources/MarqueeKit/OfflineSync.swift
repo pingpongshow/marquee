@@ -322,7 +322,7 @@ public final class OfflineSync {
             enqueue(change)
             return false
         case .drop:
-            throw MarqueeError(message ?? (status == 404 ? "This item is gone." : "The server refused the change."))
+            throw MarqueeError(message ?? (status == 404 ? t("This item is gone.") : t("The server refused the change.")))
         }
     }
 
@@ -507,7 +507,7 @@ public final class OfflineSync {
             switch try await client.deleteReview(path: .init(itemId: c.itemID, userId: c.reviewUser ?? c.user ?? 0), query: .init(at: c.at)) {
             case .noContent: return (204, nil)
             case .unauthorized: return (401, nil)
-            case .forbidden: return (403, "Only an administrator can remove someone else's comment.")
+            case .forbidden: return (403, t("Only an administrator can remove someone else's comment."))
             case .notFound: return (404, nil)
             case let .undocumented(code, _): return (code, nil)
             }

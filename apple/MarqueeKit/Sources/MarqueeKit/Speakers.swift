@@ -404,11 +404,11 @@ public final class SonosSession: RemoteQueuePlayback {
             pollFailures = 0
             if run == generation, room?.id == id { apply(s) }
         } catch SpeakerError.gone {
-            if run == generation { lost(reason: "\(room?.name ?? "The room") isn't available any more.") }
+            if run == generation { lost(reason: room.map { t("{name} isn't available any more.", ["name": $0.name]) } ?? t("The room isn't available any more.")) }
         } catch {
             guard run == generation else { return }
             pollFailures += 1
-            if pollFailures >= Self.maxPollFailures { lost(reason: "Lost contact with \(room?.name ?? "the room").") }
+            if pollFailures >= Self.maxPollFailures { lost(reason: room.map { t("Lost contact with {name}.", ["name": $0.name]) } ?? t("Lost contact with the room.")) }
         }
     }
 
@@ -453,7 +453,7 @@ public final class SonosSession: RemoteQueuePlayback {
             } catch {
                 guard play == playRun else { return }
                 starting = false
-                lost(reason: "Couldn't play in \(room?.name ?? "that room").")
+                lost(reason: room.map { t("Couldn't play in {name}.", ["name": $0.name]) } ?? t("Couldn't play in that room."))
             }
         }
     }
@@ -511,7 +511,7 @@ public final class SonosSession: RemoteQueuePlayback {
         room = s
         volume = s.volume
         guard s.marquee else {
-            if Self.wasAtTheEnd(before) { reachedTheEnd() } else { lost(reason: "\(s.name) isn't playing Marquee any more.") }
+            if Self.wasAtTheEnd(before) { reachedTheEnd() } else { lost(reason: t("{name} isn't playing Marquee any more.", ["name": s.name])) }
             return
         }
         follow(s, host: host)
@@ -567,9 +567,9 @@ public final class SonosSession: RemoteQueuePlayback {
         moreTask = Task { [weak self] in
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled, let self, run == self.playRun else { return }
-            let name = self.room?.name ?? "the room"
+            let name = self.room?.name
             self.endRoom()
-            self.say("Nothing more to play in \(name).")
+            self.say(name.map { t("Nothing more to play in {name}.", ["name": $0]) } ?? t("Nothing more to play in the room."))
             self.host?.stopWaitingForMore()
             self.host?.detachSpeaker()
         }
@@ -579,12 +579,12 @@ public final class SonosSession: RemoteQueuePlayback {
     /// one command, and a 5xx can be a moment's trouble. A fresh look at the room decides.
     private func commandFailed(_ error: any Error) async {
         if case SpeakerError.gone = error {
-            lost(reason: "\(room?.name ?? "The room") isn't available any more.")
+            lost(reason: room.map { t("{name} isn't available any more.", ["name": $0.name]) } ?? t("The room isn't available any more."))
             return
         }
         guard let name = room?.name else { return }
         await poll()
-        if state != .idle { say("\(name) didn't accept that.") }
+        if state != .idle { say(t("{name} didn't accept that.", ["name": name])) }
     }
 
     /// The room isn't ours any more: nothing plays, and the queue stays here, paused, where it was.

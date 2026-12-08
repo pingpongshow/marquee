@@ -43,7 +43,7 @@ struct SignInView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Servers") { app.forgetServer() }
+                    Button(t("Servers")) { app.forgetServer() }
                 }
             }
         }
@@ -60,9 +60,9 @@ struct SignInView: View {
 
     @ViewBuilder private var profilePicker: some View {
         if profiles.isEmpty {
-            Text("Profiles can't be picked from this network. Sign in with your password or Quick Connect.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(t("Profiles can't be picked from this network. Sign in with your password or Quick Connect.")).foregroundStyle(.secondary).multilineTextAlignment(.center)
         } else {
-            Text("Who's watching?").font(.title.bold())
+            Text(t("Who's watching?")).font(.title.bold())
             LazyVGrid(columns: [GridItem(.adaptive(minimum: avatarSize + 30), spacing: 24)], spacing: 24) {
                 ForEach(profiles, id: \.id) { p in
                     Button {
@@ -87,9 +87,9 @@ struct SignInView: View {
 
     private var modeButtons: some View {
         VStack(spacing: 12) {
-            if mode != .profiles && !profiles.isEmpty { Button("Choose a profile") { mode = .profiles } }
-            if mode != .password { Button("Sign in with username and password") { mode = .password } }
-            if mode != .quickConnect { Button("Use Quick Connect") { mode = .quickConnect } }
+            if mode != .profiles && !profiles.isEmpty { Button(t("Choose a profile")) { mode = .profiles } }
+            if mode != .password { Button(t("Sign in with username and password")) { mode = .password } }
+            if mode != .quickConnect { Button(t("Use Quick Connect")) { mode = .quickConnect } }
         }
         .font(.callout)
     }
@@ -161,7 +161,7 @@ struct PinEntry: View {
                 Text(profile.displayName).font(isTV ? .title2.bold() : .headline).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Enter \(profile.displayName)'s PIN")
+            .accessibilityLabel(t("Enter {name}'s PIN", ["name": profile.displayName]))
             PinPad(disabled: busy, error: error, failures: failures) { pin in
                 busy = true
                 error = nil
@@ -176,7 +176,7 @@ struct PinEntry: View {
             }
             #if os(macOS)
             // A Mac's sheet has no swipe to close it (the TV's Back closes it).
-            Button("Cancel", role: .cancel) { dismiss() }
+            Button(t("Cancel"), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             #endif
         }
@@ -201,15 +201,15 @@ private struct PasswordForm: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            TextField("Username", text: $username)
+            TextField(t("Username"), text: $username)
                 .textContentType(.username)
                 #if !os(tvOS)
                 .textInputAutocapitalization(.never)
                 #endif
                 .autocorrectionDisabled()
-            SecureField("Password", text: $password).textContentType(.password)
+            SecureField(t("Password"), text: $password).textContentType(.password)
             if needsCode {
-                TextField("Authenticator code", text: $code)
+                TextField(t("Authenticator code"), text: $code)
                     .textContentType(.oneTimeCode)
                     #if !os(tvOS)
                     .keyboardType(.numberPad)
@@ -229,12 +229,12 @@ private struct PasswordForm: View {
                         }
                     } catch is TwoFactorRequired {
                         needsCode = true
-                        onError("Enter the code from your authenticator app, or a recovery code.")
+                        onError(t("Enter the code from your authenticator app, or a recovery code."))
                     } catch { onError(error.localizedDescription) }
                     busy = false
                 }
             } label: {
-                if busy { ProgressView() } else { Text("Sign In").frame(maxWidth: .infinity) }
+                if busy { ProgressView() } else { Text(t("Sign In")).frame(maxWidth: .infinity) }
             }
             .buttonStyle(.borderedProminent)
             .disabled(username.isEmpty || password.isEmpty || (needsCode && code.isEmpty) || busy)
@@ -255,13 +255,13 @@ struct QuickConnectView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Quick Connect").font(.title.bold())
+            Text(t("Quick Connect")).font(.title.bold())
             if let start {
                 Text(start.code.map { String($0) }.joined(separator: " "))
                     .font(.system(size: codeSize, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 30).padding(.vertical, 14)
                     .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
-                Text("On your phone or computer, open Marquee → Account → Link a device (or go to \(linkAddress)) and enter this code.")
+                Text(t("On your phone or computer, open Marquee → Account → Link a device (or go to {address}) and enter this code.", ["address": linkAddress]))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 640)
             } else {
                 ProgressView()

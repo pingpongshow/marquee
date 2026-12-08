@@ -10,7 +10,7 @@ public typealias MuseVideoResult = Components.Schemas.MuseVideoResult
 public extension AppSession {
     private var recapAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -28,8 +28,8 @@ public extension AppSession {
     func saveRecapPlaylist(year: Int) async throws -> Playlist {
         switch try await recapAPI.recapPlaylist(query: .init(year: year)) {
         case .created(let c): return try c.body.json
-        case .notFound: throw MarqueeError("There's no music to save for \(year).")
-        default: throw MarqueeError("Couldn't save the playlist.")
+        case .notFound: throw MarqueeError(t("There's no music to save for {year}.", ["year": String(year)]))
+        default: throw MarqueeError(t("Couldn't save the playlist."))
         }
     }
 
@@ -39,13 +39,13 @@ public extension AppSession {
         switch try await recapAPI.museVideo(body: .json(.init(prompt: prompt, libraryId: library, limit: limit,
                                                               includeVod: includeVod ? true : nil))) {
         case .ok(let ok): return try ok.body.json
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Muse didn't understand that.")
-        case .serviceUnavailable(let r): throw MarqueeError((try? r.body.json.message) ?? "Muse isn't available right now.")
-        default: throw MarqueeError("Muse didn't answer.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Muse didn't understand that."))
+        case .serviceUnavailable(let r): throw MarqueeError((try? r.body.json.message) ?? t("Muse isn't available right now."))
+        default: throw MarqueeError(t("Muse didn't answer."))
         }
     }
 }
 
-/// Example Muse prompts for movies and shows.
-public let videoMuseSuggestions = ["90s sci-fi with time travel", "feel-good comedy under 90 minutes",
-                                   "acclaimed war films I haven't seen", "family animation"]
+/// Example Muse prompts for movies and shows; show them with t(prompt).
+public let videoMuseSuggestions = [tk("90s sci-fi with time travel"), tk("feel-good comedy under 90 minutes"),
+                                   tk("acclaimed war films I haven't seen"), tk("family animation")]

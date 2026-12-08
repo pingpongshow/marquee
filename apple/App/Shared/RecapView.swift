@@ -15,10 +15,10 @@ struct RecapCard: View {
                 Button { showing = year } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "sparkles").font(iconFont).foregroundStyle(accent)
-                        Text("Your \(String(year)) in Music").font(titleFont).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(t("Your {year} in Music", ["year": String(year)])).font(titleFont).lineLimit(1).minimumScaleFactor(0.85)
                         Spacer(minLength: 4)
                         #if os(tvOS)
-                        Text("View").font(.callout).foregroundStyle(.secondary)
+                        Text(t("View")).font(.callout).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(.secondary)
                         #endif
                     }
@@ -29,11 +29,11 @@ struct RecapCard: View {
                 #else
                 .buttonStyle(.plain)
                 #endif
-                .accessibilityLabel("Your \(String(year)) in Music")
+                .accessibilityLabel(t("Your {year} in Music", ["year": String(year)]))
                 .accessibilityIdentifier("recapCard")
                 if years.count > 1 {
                     Menu {
-                        Picker("Year", selection: Binding(get: { year }, set: { self.year = $0 })) {
+                        Picker(t("Year"), selection: Binding(get: { year }, set: { self.year = $0 })) {
                             ForEach(years, id: \.self) { Text(String($0)).tag($0) }
                         }
                     } label: {
@@ -45,13 +45,13 @@ struct RecapCard: View {
                         .lineLimit(1)
                         .fixedSize()
                     }
-                    .accessibilityLabel("Choose the year, \(String(year))")
+                    .accessibilityLabel(t("Choose the year, {year}", ["year": String(year)]))
                     .accessibilityIdentifier("recapYear")
                 }
                 #if !os(tvOS)
                 Button { showing = year } label: {
                     HStack(spacing: 2) {
-                        Text("View")
+                        Text(t("View"))
                         Image(systemName: "chevron.right").font(.caption.bold())
                     }
                     .font(.footnote.weight(.semibold))
@@ -60,7 +60,7 @@ struct RecapCard: View {
                     .fixedSize()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("View your \(String(year)) in Music")
+                .accessibilityLabel(t("View your {year} in Music", ["year": String(year)]))
                 #endif
             }
             #if !os(tvOS)
@@ -138,7 +138,7 @@ struct RecapView: View {
             } else if let error {
                 VStack(spacing: 16) {
                     ErrorBanner(message: error)
-                    Button("Close") { dismiss() }
+                    Button(t("Close")) { dismiss() }
                 }
                 .padding()
             } else {
@@ -157,7 +157,7 @@ struct RecapView: View {
             NavigationStack {
                 PlaylistView(id: p.id)
                     .marqueeDestinations()
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { openPlaylist = nil } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { openPlaylist = nil } } }
             }
             .macSheetFrame(640, 640)
         }
@@ -178,11 +178,11 @@ struct RecapView: View {
                 VStack(spacing: 10) {
                     savedBanner
                     HStack(spacing: 16) {
-                        Button { go(-1) } label: { Label("Previous", systemImage: "chevron.left") }
+                        Button { go(-1) } label: { Label(t("Previous"), systemImage: "chevron.left") }
                             .keyboardShortcut(.leftArrow, modifiers: [])
                             .disabled(page == 0)
-                        Text("\(page + 1) of \(all.count)").font(.callout).foregroundStyle(.white.opacity(0.7))
-                        Button { go(1) } label: { Label("Next", systemImage: "chevron.right") }
+                        Text(t("{page} of {count}", ["page": page + 1, "count": all.count])).font(.callout).foregroundStyle(.white.opacity(0.7))
+                        Button { go(1) } label: { Label(t("Next"), systemImage: "chevron.right") }
                             .keyboardShortcut(.rightArrow, modifiers: [])
                             .disabled(page >= all.count - 1)
                     }
@@ -217,10 +217,10 @@ struct RecapView: View {
                 .id(page)
                 .transition(.opacity)
             HStack(spacing: 30) {
-                Button { go(-1) } label: { Label("Previous", systemImage: "chevron.left") }.disabled(page == 0)
-                Text("\(page + 1) of \(all.count)").font(.callout).foregroundStyle(.white.opacity(0.7))
-                Button { go(1) } label: { Label("Next", systemImage: "chevron.right") }.disabled(page >= all.count - 1)
-                Button("Close") { dismiss() }
+                Button { go(-1) } label: { Label(t("Previous"), systemImage: "chevron.left") }.disabled(page == 0)
+                Text(t("{page} of {count}", ["page": page + 1, "count": all.count])).font(.callout).foregroundStyle(.white.opacity(0.7))
+                Button { go(1) } label: { Label(t("Next"), systemImage: "chevron.right") }.disabled(page >= all.count - 1)
+                Button(t("Close")) { dismiss() }
             }
             .padding(.bottom, 50)
             .focusSection()
@@ -247,7 +247,7 @@ struct RecapView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.headline).foregroundStyle(.white).padding(10).background(.black.opacity(0.25), in: Circle())
             }
-            .accessibilityLabel("Close recap")
+            .accessibilityLabel(t("Close recap"))
         }
         .padding(.horizontal)
         .padding(.top, 8)
@@ -256,13 +256,13 @@ struct RecapView: View {
     @ViewBuilder private var savedBanner: some View {
         if let saved {
             HStack {
-                Label("Saved “\(saved.title)”", systemImage: "checkmark.circle.fill").lineLimit(1)
+                Label(t("Saved “{title}”", ["title": saved.title]), systemImage: "checkmark.circle.fill").lineLimit(1)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Saved “\(saved.title)”")
+                    .accessibilityLabel(t("Saved “{title}”", ["title": saved.title]))
                     .accessibilityIdentifier("recapSaved")
                 Spacer()
                 #if !os(tvOS)
-                Button("Open") { openPlaylist = saved }.bold()
+                Button(t("Open")) { openPlaylist = saved }.bold()
                 #endif
             }
             .foregroundStyle(.white)
@@ -319,10 +319,10 @@ struct RecapView: View {
         case .minutes:
             VStack(alignment: .leading, spacing: 18) {
                 Spacer()
-                kicker("In \(String(r.year)) you listened for")
-                Text(r.minutes.formatted()).font(.system(size: isTV ? 200 : 96, weight: .black)).minimumScaleFactor(0.4).lineLimit(1)
-                Text(r.minutes == 1 ? "minute" : "minutes").font(isTV ? .largeTitle.bold() : .title.bold())
-                Text("\(r.plays.formatted()) plays · \(r.tracks.formatted()) songs · \(r.artists.formatted()) artists")
+                kicker(t("In {year} you listened for", ["year": String(r.year)]))
+                Text(r.minutes.formatted(.number.locale(appLocale()))).font(.system(size: isTV ? 200 : 96, weight: .black)).minimumScaleFactor(0.4).lineLimit(1)
+                Text(tn("minute", "minutes", r.minutes)).font(isTV ? .largeTitle.bold() : .title.bold())
+                Text([tn("{count} play", "{count} plays", r.plays), tn("{count} song", "{count} songs", r.tracks), tn("{count} artist", "{count} artists", r.artists)].joined(separator: " · "))
                     .font(isTV ? .title3 : .headline).opacity(0.85)
                 Spacer()
             }
@@ -331,24 +331,24 @@ struct RecapView: View {
             if let top = r.topArtists.first {
                 VStack(spacing: 20) {
                     Spacer()
-                    kicker("Your top artist")
+                    kicker(t("Your top artist"))
                     ArtworkView(item: top.item, shape: .square, width: isTV ? 420 : 240)
                         .frame(width: isTV ? 420 : 240)
                         .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
                     Text(top.item.title).font(.system(size: isTV ? 76 : 40, weight: .black)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
-                    Text("\(top.plays.formatted()) plays · \(top.minutes.formatted()) minutes").font(isTV ? .title3 : .headline).opacity(0.85)
+                    Text([tn("{count} play", "{count} plays", top.plays), tn("{count} minute", "{count} minutes", top.minutes)].joined(separator: " · ")).font(isTV ? .title3 : .headline).opacity(0.85)
                     Spacer()
                 }
             }
         case .topArtists:
-            ranked("Your top artists", Array(r.topArtists.prefix(5)), square: true)
+            ranked(t("Your top artists"), Array(r.topArtists.prefix(5)), square: true)
         case .topSongs:
             VStack(alignment: .leading, spacing: isTV ? 14 : 10) {
                 Spacer(minLength: 0)
-                kicker("Your top songs")
+                kicker(t("Your top songs"))
                 ForEach(Array(r.topTracks.prefix(isTV ? 5 : 8).enumerated()), id: \.offset) { i, e in
                     HStack(spacing: 4) {
-                        Button { music.play(r.topTracks.map(\.item), start: i, source: "Your Top Songs \(String(r.year))") } label: {
+                        Button { music.play(r.topTracks.map(\.item), start: i, source: t("Your Top Songs {year}", ["year": String(r.year)])) } label: {
                             HStack(spacing: 14) {
                                 Text("\(i + 1)").font(.title3.weight(.black).monospacedDigit()).frame(width: 34, alignment: .trailing)
                                 ArtworkView(item: e.item, shape: .square, width: isTV ? 80 : 48).frame(width: isTV ? 80 : 48)
@@ -362,7 +362,7 @@ struct RecapView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Play \(e.item.title)")
+                        .accessibilityLabel(t("Play {title}", ["title": e.item.title]))
                         TrackRadioButton(track: e.item)
                     }
                 }
@@ -372,7 +372,7 @@ struct RecapView: View {
         case .topAlbums:
             VStack(alignment: .leading, spacing: 16) {
                 Spacer(minLength: 0)
-                kicker("Your top albums")
+                kicker(t("Your top albums"))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: isTV ? 5 : 2), spacing: 14) {
                     ForEach(Array(r.topAlbums.prefix(isTV ? 5 : 4).enumerated()), id: \.offset) { i, e in
                         VStack(alignment: .leading, spacing: 6) {
@@ -389,7 +389,7 @@ struct RecapView: View {
             let most = Double(top.map(\.plays).max() ?? 1)
             VStack(alignment: .leading, spacing: 14) {
                 Spacer()
-                kicker("Your genres")
+                kicker(t("Your genres"))
                 ForEach(Array(top.enumerated()), id: \.offset) { i, g in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(g.name).font(i == 0 ? .title.weight(.black) : .headline)
@@ -404,27 +404,27 @@ struct RecapView: View {
         case .when:
             VStack(alignment: .leading, spacing: 20) {
                 Spacer()
-                kicker("When you listen")
+                kicker(t("When you listen"))
                 if let peak = r.byHour.indices.max(by: { r.byHour[$0] < r.byHour[$1] }), r.byHour[peak] > 0 {
-                    Text("Mostly around \(hourLabel(peak))").font(.system(size: isTV ? 60 : 32, weight: .black))
+                    Text(t("Mostly around {time}", ["time": hourLabel(peak)])).font(.system(size: isTV ? 60 : 32, weight: .black))
                 }
-                bars(r.byHour.map(Double.init), labels: ["12a", "6a", "12p", "6p"], height: isTV ? 200 : 120)
-                Text("By month").font(.headline).padding(.top, 8)
-                bars(r.byMonth.map(Double.init), labels: ["Jan", "Apr", "Jul", "Oct"], height: isTV ? 160 : 90)
+                bars(r.byHour.map(Double.init), labels: [tc("hour of day", "12a"), tc("hour of day", "6a"), tc("hour of day", "12p"), tc("hour of day", "6p")], height: isTV ? 200 : 120)
+                Text(t("By month")).font(.headline).padding(.top, 8)
+                bars(r.byMonth.map(Double.init), labels: [t("Jan"), t("Apr"), t("Jul"), t("Oct")], height: isTV ? 160 : 90)
                 Spacer()
             }
         case .days:
             VStack(alignment: .leading, spacing: 26) {
                 Spacer()
-                kicker("Your biggest day")
+                kicker(t("Your biggest day"))
                 if let d = r.topDay {
                     Text(dayLabel(d.date)).font(.system(size: isTV ? 70 : 38, weight: .black)).minimumScaleFactor(0.5)
-                    Text("\(d.minutes.formatted()) minutes of music").font(.title3.bold()).opacity(0.9)
+                    Text(tn("{count} minute of music", "{count} minutes of music", d.minutes)).font(.title3.bold()).opacity(0.9)
                 } else {
-                    Text("Every day counts").font(.title.bold())
+                    Text(t("Every day counts")).font(.title.bold())
                 }
-                kicker("Longest streak").padding(.top, 20)
-                Text("\(r.longestStreakDays) \(r.longestStreakDays == 1 ? "day" : "days") in a row")
+                kicker(t("Longest streak")).padding(.top, 20)
+                Text(tn("{count} day in a row", "{count} days in a row", r.longestStreakDays))
                     .font(.system(size: isTV ? 70 : 38, weight: .black)).minimumScaleFactor(0.5)
                 Spacer()
             }
@@ -432,14 +432,14 @@ struct RecapView: View {
         case .discovered:
             VStack(alignment: .leading, spacing: 18) {
                 Spacer()
-                kicker("New discoveries")
-                Text(r.newArtists.formatted()).font(.system(size: isTV ? 200 : 96, weight: .black))
-                Text(r.newArtists == 1 ? "new artist found its way to you" : "new artists found their way to you").font(.title2.bold())
+                kicker(t("New discoveries"))
+                Text(r.newArtists.formatted(.number.locale(appLocale()))).font(.system(size: isTV ? 200 : 96, weight: .black))
+                Text(tn("new artist found its way to you", "new artists found their way to you", r.newArtists)).font(.title2.bold())
                 if let first = r.firstTrack {
                     HStack(spacing: 12) {
                         ArtworkView(item: first, shape: .square, width: 56).frame(width: 56)
                         VStack(alignment: .leading) {
-                            Text("Your first song of the year").font(.caption).opacity(0.8)
+                            Text(t("Your first song of the year")).font(.caption).opacity(0.8)
                             Text(first.title).font(.headline)
                             Text(first.artistCredit ?? first.grandparentTitle ?? "").font(.caption).opacity(0.8)
                         }
@@ -457,14 +457,14 @@ struct RecapView: View {
     private func summary(_ r: ListeningRecap) -> some View {
         VStack(spacing: 18) {
             Spacer(minLength: 0)
-            Text("Your \(String(r.year)) in Music").font(.system(size: isTV ? 64 : 34, weight: .black)).multilineTextAlignment(.center)
+            Text(t("Your {year} in Music", ["year": String(r.year)])).font(.system(size: isTV ? 64 : 34, weight: .black)).multilineTextAlignment(.center)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                stat("Minutes", r.minutes.formatted())
-                stat("Plays", r.plays.formatted())
-                stat("Top artist", r.topArtists.first?.item.title ?? "–")
-                stat("Top song", r.topTracks.first?.item.title ?? "–")
-                stat("Top genre", r.topGenres.first?.name ?? "–")
-                stat("Longest streak", "\(r.longestStreakDays) d")
+                stat(t("Minutes"), r.minutes.formatted(.number.locale(appLocale())))
+                stat(t("Plays"), r.plays.formatted(.number.locale(appLocale())))
+                stat(t("Top artist"), r.topArtists.first?.item.title ?? "–")
+                stat(t("Top song"), r.topTracks.first?.item.title ?? "–")
+                stat(t("Top genre"), r.topGenres.first?.name ?? "–")
+                stat(t("Longest streak"), t("{count} d", ["count": r.longestStreakDays]))
             }
             .padding()
             .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 18))
@@ -474,7 +474,7 @@ struct RecapView: View {
                     Button { save(r) } label: {
                         HStack {
                             if saving { ProgressView() }
-                            Label("Save as Playlist", systemImage: "text.badge.plus")
+                            Label(t("Save as Playlist"), systemImage: "text.badge.plus")
                         }
                         .frame(maxWidth: isTV ? nil : .infinity)
                     }
@@ -490,9 +490,9 @@ struct RecapView: View {
 
     private func playTopSongs(_ r: ListeningRecap) -> some View {
         Button {
-            music.play(r.topTracks.map(\.item), source: "Your Top Songs \(String(r.year))")
+            music.play(r.topTracks.map(\.item), source: t("Your Top Songs {year}", ["year": String(r.year)]))
         } label: {
-            Label("Play Your Top Songs", systemImage: "play.fill").frame(maxWidth: isTV ? nil : .infinity)
+            Label(t("Play Your Top Songs"), systemImage: "play.fill").frame(maxWidth: isTV ? nil : .infinity)
         }
         .buttonStyle(.borderedProminent)
         .tint(.white)
@@ -534,7 +534,7 @@ struct RecapView: View {
                     ArtworkView(item: e.item, shape: .square, width: isTV ? 100 : 56).frame(width: isTV ? 100 : 56)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.item.title).font(i == 0 ? .title2.weight(.black) : .headline).lineLimit(1)
-                        Text("\(e.plays.formatted()) plays").font(.caption).opacity(0.8)
+                        Text(tn("{count} play", "{count} plays", e.plays)).font(.caption).opacity(0.8)
                     }
                     Spacer()
                 }
@@ -564,12 +564,12 @@ struct RecapView: View {
         var c = DateComponents()
         c.hour = h
         guard let d = Calendar.current.date(from: c) else { return "\(h):00" }
-        return d.formatted(date: .omitted, time: .shortened)
+        return d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale()))
     }
 
     private func dayLabel(_ iso: String) -> String {
         guard let d = try? Date(iso, strategy: .iso8601.year().month().day()) else { return iso }
-        return d.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        return d.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(appLocale()))
     }
 }
 

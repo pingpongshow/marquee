@@ -122,8 +122,8 @@ struct MainView: View {
         }
         .sheet(item: $playlistPicker.item) { item in AddToPlaylistSheet(item: item).frame(minWidth: 420, minHeight: 440) }
         .sheet(item: $journey.from) { item in JourneySheet(from: item).frame(minWidth: 480, minHeight: 480) }
-        .alert("Something went wrong", isPresented: Binding(get: { actionError.message != nil }, set: { if !$0 { actionError.message = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(t("Something went wrong"), isPresented: Binding(get: { actionError.message != nil }, set: { if !$0 { actionError.message = nil } })) {
+            Button(t("OK"), role: .cancel) {}
         } message: {
             Text(actionError.message ?? "")
         }
@@ -134,7 +134,7 @@ struct MainView: View {
         .sheet(isPresented: $nav.showNowPlaying) {
             NowPlayingView()
                 .frame(width: 940, height: 620)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { nav.showNowPlaying = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Done")) { nav.showNowPlaying = false } } }
                 .macEnvironment()
         }
         .environment(\.openNowPlaying, OpenNowPlayingAction { nav.showNowPlaying = true })
@@ -146,43 +146,43 @@ struct MainView: View {
         List(selection: $nav.selection) {
             if app.isOffline {
                 Section {
-                    row("Offline Library", "arrow.down.circle", MacNavigation.downloads)
-                    row("Settings", "gearshape", MacNavigation.settings)
+                    row(t("Offline Library"), "arrow.down.circle", MacNavigation.downloads)
+                    row(t("Settings"), "gearshape", MacNavigation.settings)
                 }
             } else {
                 Section {
                     Label {
-                        Text(app.me?.displayName ?? "Profile")
+                        Text(app.me?.displayName ?? t("Profile"))
                     } icon: {
                         if let icon = profileIcon.image { Image(nsImage: icon) } else { Image(systemName: "person.crop.circle") }
                     }
                     .tag(MacNavigation.profile)
                     .accessibilityIdentifier("sidebar.profile")
-                    row("Home", "house", MacNavigation.home)
+                    row(t("Home"), "house", MacNavigation.home)
                 }
-                Section("Libraries") {
-                    row("Search", "magnifyingglass", MacNavigation.search)
+                Section(t("Libraries")) {
+                    row(t("Search"), "magnifyingglass", MacNavigation.search)
                     ForEach(LibraryEntry.list(libraries, liveTV: hasLiveTV, vodMovies: hasVodMovies, vodShows: hasVodShows)) { entry in
                         switch entry {
                         case .library(let lib):
                             row(lib.name, icon(lib._type), "library-\(lib.id)")
                             // Playlists are music's: under the (last) music library, as in Apple Music.
                             if lib.id == libraries.last(where: { $0._type == .music })?.id {
-                                row("Playlists", "music.note.list", MacNavigation.playlists).padding(.leading, 14)
+                                row(t("Playlists"), "music.note.list", MacNavigation.playlists).padding(.leading, 14)
                             }
-                        case .liveTV: row("Live TV", "antenna.radiowaves.left.and.right", "livetv")
-                        case .vodMovies: row("VOD Movies", "film.stack", "vodMovies")
-                        case .vodShows: row("VOD Shows", "play.tv", "vodShows")
+                        case .liveTV: row(t("Live TV"), "antenna.radiowaves.left.and.right", "livetv")
+                        case .vodMovies: row(t("VOD Movies"), "film.stack", "vodMovies")
+                        case .vodShows: row(t("VOD Shows"), "play.tv", "vodShows")
                         }
                     }
                     if libraries.isEmpty, librariesError != nil {
-                        row("Libraries", "exclamationmark.triangle", "librariesError")
+                        row(t("Libraries"), "exclamationmark.triangle", "librariesError")
                     }
                 }
                 Section {
-                    row("Downloads", "arrow.down.circle", MacNavigation.downloads)
-                    if canDiscover { row("Discover", "safari", MacNavigation.discover) }
-                    row("Settings", "gearshape", MacNavigation.settings)
+                    row(t("Downloads"), "arrow.down.circle", MacNavigation.downloads)
+                    if canDiscover { row(t("Discover"), "safari", MacNavigation.discover) }
+                    row(t("Settings"), "gearshape", MacNavigation.settings)
                 }
             }
         }
@@ -190,7 +190,7 @@ struct MainView: View {
         .safeAreaInset(edge: .bottom) {
             if let update = MacUpdates.shared.available {
                 Button { MacUpdates.shared.openRelease() } label: {
-                    Label("Marquee \(update.version) is available", systemImage: "arrow.down.circle.fill")
+                    Label(t("Marquee {version} is available", ["version": update.version]), systemImage: "arrow.down.circle.fill")
                         .font(.caption)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
@@ -234,14 +234,14 @@ struct MainView: View {
         switch row {
         case MacNavigation.profile:
             ProfilesPage(onAccountSettings: { nav.select(MacNavigation.settings) }, showsSignOut: true)
-                .navigationTitle(app.me?.displayName ?? "Profile")
+                .navigationTitle(app.me?.displayName ?? t("Profile"))
         case MacNavigation.home: HomeView()
         case "livetv": LiveTVView()
         case "vodMovies": VodPage()
         case "vodShows": VodPage(shows: true)
         case MacNavigation.playlists: PlaylistsView()
         case MacNavigation.downloads:
-            if app.isOffline { OfflineLibraryView().navigationTitle("Offline Library") } else { DownloadsView() }
+            if app.isOffline { OfflineLibraryView().navigationTitle(t("Offline Library")) } else { DownloadsView() }
         case MacNavigation.discover: DiscoverView()
         case MacNavigation.search: SearchView()
         case MacNavigation.settings: SettingsView()

@@ -27,7 +27,7 @@ public typealias ItemTrailer = Components.Schemas.ItemTrailer
 public extension AppSession {
     private var api: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -46,8 +46,8 @@ public extension AppSession {
     func hub(_ id: String, mixed: Bool = true, limit: Int = 100) async throws -> Hub {
         switch try await api.homeHub(path: .init(hubId: id), query: .init(mixed: mixed ? true : nil, limit: limit)) {
         case .ok(let ok): return try ok.body.json
-        case .notFound: throw MarqueeError("This row isn't on your Home any more.")
-        default: throw MarqueeError("The server didn't answer")
+        case .notFound: throw MarqueeError(t("This row isn't on your Home any more."))
+        default: throw MarqueeError(t("The server didn't answer"))
         }
     }
 
@@ -101,7 +101,7 @@ public extension AppSession {
         switch try await api.getItemTrailer(path: .init(itemId: id)) {
         case let .ok(ok): return try ok.body.json
         case .notFound: return nil
-        default: throw MarqueeError("Couldn't look up the trailer")
+        default: throw MarqueeError(t("Couldn't look up the trailer"))
         }
     }
 
@@ -128,8 +128,8 @@ public extension AppSession {
     func removeFromContinueWatching(_ id: Int64) async throws {
         switch try await api.removeFromContinueWatching(path: .init(itemId: id)) {
         case .noContent: return
-        case .notFound(let r): throw MarqueeError((try? r.body.json.message) ?? "This can't be removed from Continue Watching.")
-        default: throw MarqueeError("Couldn't remove it from Continue Watching.")
+        case .notFound(let r): throw MarqueeError((try? r.body.json.message) ?? t("This can't be removed from Continue Watching."))
+        default: throw MarqueeError(t("Couldn't remove it from Continue Watching."))
         }
     }
 
@@ -200,8 +200,8 @@ public extension AppSession {
     func playlist(_ id: Int64) async throws -> Playlist {
         switch try await api.getPlaylist(path: .init(playlistId: id)) {
         case let .ok(ok): return try ok.body.json
-        case .notFound: throw MarqueeError("It's gone: deleted, or no longer shared with you.")
-        default: throw MarqueeError("The server didn't answer as expected.")
+        case .notFound: throw MarqueeError(t("It's gone: deleted, or no longer shared with you."))
+        default: throw MarqueeError(t("The server didn't answer as expected."))
         }
     }
 
@@ -224,8 +224,8 @@ public extension AppSession {
     func addToPlaylist(_ playlist: Int64, items: [Int64]) async throws {
         switch try await api.addPlaylistItems(path: .init(playlistId: playlist), body: .json(.init(itemIds: items))) {
         case .ok: return
-        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? "Those items can't go in this playlist.")
-        default: throw MarqueeError("Couldn't add to the playlist.")
+        case .badRequest(let r): throw MarqueeError((try? r.body.json.message) ?? t("Those items can't go in this playlist."))
+        default: throw MarqueeError(t("Couldn't add to the playlist."))
         }
     }
 
@@ -235,17 +235,17 @@ public extension AppSession {
         let collection = kind == .video
         switch try await api.createPlaylist(body: .json(.init(title: title, kind: kind, itemIds: items, libraryId: libraryId))) {
         case let .created(r): return try r.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? (collection ? "This library doesn't take collections." : "Couldn't make the playlist."))
-        default: throw MarqueeError(collection ? "Couldn't make the collection." : "Couldn't make the playlist.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? (collection ? t("This library doesn't take collections.") : t("Couldn't make the playlist.")))
+        default: throw MarqueeError(collection ? t("Couldn't make the collection.") : t("Couldn't make the playlist."))
         }
     }
 
     func renamePlaylist(_ id: Int64, title: String) async throws -> Playlist {
         switch try await api.updatePlaylist(path: .init(playlistId: id), body: .json(.init(title: title))) {
         case let .ok(r): return try r.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? "That name can't be used.")
-        case .notFound: throw MarqueeError("It's gone.")
-        default: throw MarqueeError("Couldn't rename it.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? t("That name can't be used."))
+        case .notFound: throw MarqueeError(t("It's gone."))
+        default: throw MarqueeError(t("Couldn't rename it."))
         }
     }
 
@@ -256,9 +256,9 @@ public extension AppSession {
     func uploadPlaylistImage(_ id: Int64, data: Data) async throws -> Playlist {
         switch try await api.uploadPlaylistImage(path: .init(playlistId: id), body: .image_Ast_(HTTPBody(data))) {
         case let .ok(r): return try r.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? "That image can't be used.")
-        case .notFound: throw MarqueeError("Only its owner can change the picture.")
-        default: throw MarqueeError("Couldn't save the picture.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? t("That image can't be used."))
+        case .notFound: throw MarqueeError(t("Only its owner can change the picture."))
+        default: throw MarqueeError(t("Couldn't save the picture."))
         }
     }
 
@@ -266,9 +266,9 @@ public extension AppSession {
     func setPlaylistImageLink(_ id: Int64, url: String) async throws -> Playlist {
         switch try await api.setPlaylistImageLink(path: .init(playlistId: id), body: .json(.init(url: url))) {
         case let .ok(r): return try r.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? "That link can't be used.")
-        case .notFound: throw MarqueeError("Only its owner can change the picture.")
-        default: throw MarqueeError("Couldn't save the picture.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? t("That link can't be used."))
+        case .notFound: throw MarqueeError(t("Only its owner can change the picture."))
+        default: throw MarqueeError(t("Couldn't save the picture."))
         }
     }
 
@@ -276,8 +276,8 @@ public extension AppSession {
     func removePlaylistImage(_ id: Int64) async throws -> Playlist {
         switch try await api.removePlaylistImage(path: .init(playlistId: id)) {
         case let .ok(r): return try r.body.json
-        case .notFound: throw MarqueeError("Only its owner can change the picture.")
-        default: throw MarqueeError("Couldn't remove the picture.")
+        case .notFound: throw MarqueeError(t("Only its owner can change the picture."))
+        default: throw MarqueeError(t("Couldn't remove the picture."))
         }
     }
 
@@ -285,14 +285,14 @@ public extension AppSession {
     func removePlaylistItem(_ playlist: Int64, entryID: Int64) async throws {
         switch try await api.removePlaylistItem(path: .init(playlistId: playlist, entryId: entryID)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't remove it.")
+        default: throw MarqueeError(t("Couldn't remove it."))
         }
     }
 
     func deletePlaylist(_ id: Int64) async throws {
         switch try await api.deletePlaylist(path: .init(playlistId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't delete it.")
+        default: throw MarqueeError(t("Couldn't delete it."))
         }
     }
 
@@ -304,9 +304,9 @@ public extension AppSession {
     func setPlaylistItems(_ playlist: Int64, entryIDs: [Int64]) async throws -> Playlist {
         switch try await api.setPlaylistItems(path: .init(playlistId: playlist), body: .json(.init(entryIds: entryIDs))) {
         case let .ok(ok): return try ok.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? "This playlist can't be changed.")
-        case .notFound: throw MarqueeError("This playlist is gone.")
-        default: throw MarqueeError("Couldn't save the playlist.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? t("This playlist can't be changed."))
+        case .notFound: throw MarqueeError(t("This playlist is gone."))
+        default: throw MarqueeError(t("Couldn't save the playlist."))
         }
     }
 
@@ -316,9 +316,9 @@ public extension AppSession {
         let body = Schemas.PlaylistMerge(sourceIds: sources, intoId: into, title: title, skipDuplicates: skipDuplicates, deleteSources: deleteSources)
         switch try await api.mergePlaylists(body: .json(body)) {
         case let .ok(ok): return try ok.body.json
-        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? "Those playlists can't be combined.")
-        case .notFound: throw MarqueeError("One of those playlists is gone.")
-        default: throw MarqueeError("Couldn't combine the playlists.")
+        case let .badRequest(r): throw MarqueeError((try? r.body.json.message) ?? t("Those playlists can't be combined."))
+        case .notFound: throw MarqueeError(t("One of those playlists is gone."))
+        default: throw MarqueeError(t("Couldn't combine the playlists."))
         }
     }
 
@@ -334,9 +334,9 @@ public extension AppSession {
     func setPlaylistSharing(_ id: Int64, userIDs: [Int64], all: Bool?) async throws -> PlaylistSharing {
         switch try await api.setPlaylistSharing(path: .init(playlistId: id), body: .json(.init(userIds: userIDs, all: all))) {
         case let .ok(ok): return try ok.body.json
-        case let .forbidden(r): throw MarqueeError((try? r.body.json.message) ?? "Only an administrator can share a playlist with everyone.")
-        case .notFound: throw MarqueeError("This playlist is gone.")
-        default: throw MarqueeError("Couldn't save who it's shared with.")
+        case let .forbidden(r): throw MarqueeError((try? r.body.json.message) ?? t("Only an administrator can share a playlist with everyone."))
+        case .notFound: throw MarqueeError(t("This playlist is gone."))
+        default: throw MarqueeError(t("Couldn't save who it's shared with."))
         }
     }
 
@@ -354,8 +354,8 @@ public extension AppSession {
     func acceptPlaylistShare(_ id: Int64) async throws -> Playlist {
         switch try await api.acceptPlaylistShare(path: .init(playlistId: id)) {
         case let .ok(ok): return try ok.body.json
-        case .notFound: throw MarqueeError("This playlist is no longer shared with you.")
-        default: throw MarqueeError("Couldn't accept the playlist.")
+        case .notFound: throw MarqueeError(t("This playlist is no longer shared with you."))
+        default: throw MarqueeError(t("Couldn't accept the playlist."))
         }
     }
 
@@ -364,7 +364,7 @@ public extension AppSession {
     func removePlaylistShare(_ id: Int64) async throws {
         switch try await api.removePlaylistShare(path: .init(playlistId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't remove the playlist.")
+        default: throw MarqueeError(t("Couldn't remove the playlist."))
         }
     }
 
@@ -378,15 +378,15 @@ public extension AppSession {
     func createPlaylistFolder(name: String) async throws -> PlaylistFolder {
         switch try await api.createPlaylistFolder(body: .json(.init(name: name))) {
         case let .created(r): return try r.body.json
-        default: throw MarqueeError("Couldn't make the folder.")
+        default: throw MarqueeError(t("Couldn't make the folder."))
         }
     }
 
     func renamePlaylistFolder(_ id: Int64, name: String) async throws -> PlaylistFolder {
         switch try await api.renamePlaylistFolder(path: .init(folderId: id), body: .json(.init(name: name))) {
         case let .ok(r): return try r.body.json
-        case .notFound: throw MarqueeError("This folder is gone.")
-        default: throw MarqueeError("Couldn't rename the folder.")
+        case .notFound: throw MarqueeError(t("This folder is gone."))
+        default: throw MarqueeError(t("Couldn't rename the folder."))
         }
     }
 
@@ -394,7 +394,7 @@ public extension AppSession {
     func deletePlaylistFolder(_ id: Int64) async throws {
         switch try await api.deletePlaylistFolder(path: .init(folderId: id)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't delete the folder.")
+        default: throw MarqueeError(t("Couldn't delete the folder."))
         }
     }
 
@@ -402,8 +402,8 @@ public extension AppSession {
     func addPlaylistToFolder(_ folder: Int64, playlist: Int64) async throws {
         switch try await api.addPlaylistToFolder(path: .init(folderId: folder, playlistId: playlist)) {
         case .noContent: return
-        case .notFound: throw MarqueeError("That folder or playlist is gone.")
-        default: throw MarqueeError("Couldn't move the playlist.")
+        case .notFound: throw MarqueeError(t("That folder or playlist is gone."))
+        default: throw MarqueeError(t("Couldn't move the playlist."))
         }
     }
 
@@ -411,16 +411,16 @@ public extension AppSession {
     func removePlaylistFromFolder(_ folder: Int64, playlist: Int64) async throws {
         switch try await api.removePlaylistFromFolder(path: .init(folderId: folder, playlistId: playlist)) {
         case .noContent, .notFound: return
-        default: throw MarqueeError("Couldn't take the playlist out of the folder.")
+        default: throw MarqueeError(t("Couldn't take the playlist out of the folder."))
         }
     }
 
     func approveQuickConnect(code: String) async throws -> String {
         switch try await api.authorizeQuickConnect(body: .json(.init(code: code))) {
         case .ok(let ok): return try ok.body.json.deviceName
-        case .notFound(let r): throw MarqueeError((try? r.body.json.message) ?? "That code isn't valid.")
-        case .tooManyRequests: throw MarqueeError("Too many attempts. Wait a minute.")
-        default: throw MarqueeError("Couldn't link the device.")
+        case .notFound(let r): throw MarqueeError((try? r.body.json.message) ?? t("That code isn't valid."))
+        case .tooManyRequests: throw MarqueeError(t("Too many attempts. Wait a minute."))
+        default: throw MarqueeError(t("Couldn't link the device."))
         }
     }
 
@@ -466,11 +466,11 @@ public extension Components.Schemas.ItemSummary {
         switch _type {
         case .episode:
             let s = parentTitle.map { "\($0) · " } ?? ""
-            return "\(s)E\(index ?? 0)"
-        case .season: return leafCount == 1 ? "1 episode" : "\(leafCount) episodes"
-        case .show: return childCount == 1 ? "1 season" : "\(childCount) seasons"
+            return s + t("E{episode}", ["episode": index ?? 0])
+        case .season: return tn("{count} episode", "{count} episodes", leafCount)
+        case .show: return tn("{count} season", "{count} seasons", childCount)
         case .album: return [artistCredit ?? parentTitle, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
-        case .artist: return childCount == 1 ? "1 album" : "\(childCount) albums"
+        case .artist: return tn("{count} album", "{count} albums", childCount)
         case .track: return artistCredit ?? grandparentTitle ?? ""
         default: return year.map(String.init) ?? ""
         }
@@ -480,7 +480,7 @@ public extension Components.Schemas.ItemSummary {
 public func formatDuration(ms: Int64?) -> String {
     guard let ms, ms > 0 else { return "" }
     let m = Int(ms / 60000)
-    return m >= 60 ? "\(m / 60) hr \(m % 60) min" : "\(m) min"
+    return m >= 60 ? t("{hours} hr {minutes} min", ["hours": m / 60, "minutes": m % 60]) : t("{minutes} min", ["minutes": m])
 }
 
 public func formatTime(seconds: Double) -> String {

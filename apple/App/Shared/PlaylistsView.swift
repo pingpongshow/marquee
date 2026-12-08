@@ -91,14 +91,13 @@ extension Playlist {
 
     /// "12 tracks", or "3 titles" for a collection.
     var countText: String {
-        let (one, many) = isCollection ? ("title", "titles") : ("track", "tracks")
-        return "\(itemCount) \(itemCount == 1 ? one : many)"
+        isCollection ? tn("{count} title", "{count} titles", itemCount) : tn("{count} track", "{count} tracks", itemCount)
     }
 
     /// "Shared by <owner>", on a playlist someone else shared with this person.
     var sharedBy: String? {
         guard readOnly == true else { return nil }
-        return ownerName.map { "Shared by \($0)" } ?? "Shared with you"
+        return ownerName.map { t("Shared by {name}", ["name": $0]) } ?? t("Shared with you")
     }
 }
 
@@ -150,10 +149,10 @@ struct PlaylistInviteRow: View {
 
     private var buttons: some View {
         HStack(spacing: isTV ? 24 : 10) {
-            Button("Accept", action: accept)
+            Button(t("Accept"), action: accept)
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("playlistInvite.accept")
-            Button("Decline", action: decline)
+            Button(t("Decline"), action: decline)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("playlistInvite.decline")
         }
@@ -198,7 +197,7 @@ struct PlaylistsView: View {
             #endif
             if folderID == nil, !invites.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Shared with you").font(.title2.bold())
+                    Text(t("Shared with you")).font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
                     ForEach(invites, id: \.id) { p in
                         PlaylistInviteRow(playlist: p, accept: { accept(p) }, decline: { decline(p) })
@@ -214,7 +213,7 @@ struct PlaylistsView: View {
                             PlaylistFolderCard(folder: f, count: playlists.filter { $0.folderId == f.id }.count, size: cell)
                         }
                     } header: {
-                        Text("Folders").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(t("Folders")).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("playlists.folders")
                     }
@@ -224,22 +223,22 @@ struct PlaylistsView: View {
             .padding(sidePadding)
             if let error, playlists.isEmpty {
                 ContentUnavailableView {
-                    Label("Couldn't load playlists", systemImage: "exclamationmark.triangle")
+                    Label(t("Couldn't load playlists"), systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    Button(t("Try Again")) { Task { await load() } }
                 }
             } else if !loaded {
                 ProgressView().padding(.top, 60)
             } else if folderID != nil, shown.isEmpty {
-                ContentUnavailableView(folder == nil ? "This folder is gone" : "Nothing in this folder", systemImage: "folder",
-                                       description: Text(folder == nil ? "" : "Use Folder on a playlist to put it here."))
+                ContentUnavailableView(folder == nil ? t("This folder is gone") : t("Nothing in this folder"), systemImage: "folder",
+                                       description: Text(folder == nil ? "" : t("Use Folder on a playlist to put it here.")))
                     #if os(tvOS)
                     .focusable()
                     #endif
             } else if playlists.isEmpty, invites.isEmpty, folders.list.isEmpty {
-                ContentUnavailableView("No playlists", systemImage: "music.note.list", description: Text("Use “Add to Playlist” on any song, album or artist."))
+                ContentUnavailableView(t("No playlists"), systemImage: "music.note.list", description: Text(t("Use “Add to Playlist” on any song, album or artist.")))
                     #if os(tvOS)
                     // Something to hold focus: with nothing focusable the TV's sidebar closed
                     // onto an empty page, and Back then left the app instead of reopening it.
@@ -247,13 +246,13 @@ struct PlaylistsView: View {
                     #endif
             }
         }
-        .navigationTitle(folder?.name ?? "Playlists")
+        .navigationTitle(folder?.name ?? t("Playlists"))
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { folderButtons }
             if folderID == nil, playlists.count >= 2 {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { combining = true } label: { Label("Combine Playlists", systemImage: "arrow.triangle.merge") }
+                    Button { combining = true } label: { Label(t("Combine Playlists"), systemImage: "arrow.triangle.merge") }
                         .accessibilityIdentifier("playlists.combine")
                 }
             }
@@ -262,11 +261,11 @@ struct PlaylistsView: View {
         #endif
         .playlistFolderNamePrompt(isPresented: $naming, putting: filing)
         .playlistFolderRenamePrompt(isPresented: $renaming, folder: folder)
-        .alert("Delete “\(folder?.name ?? "")”?", isPresented: $confirmingDelete) {
-            Button("Delete Folder", role: .destructive) { deleteFolder() }
-            Button("Cancel", role: .cancel) {}
+        .alert(t("Delete “{title}”?", ["title": folder?.name ?? ""]), isPresented: $confirmingDelete) {
+            Button(t("Delete Folder"), role: .destructive) { deleteFolder() }
+            Button(t("Cancel"), role: .cancel) {}
         } message: {
-            Text("Its playlists aren't deleted: they go back to Playlists.")
+            Text(t("Its playlists aren't deleted: they go back to Playlists."))
         }
         .task {
             if !loaded {
@@ -283,15 +282,15 @@ struct PlaylistsView: View {
     @ViewBuilder private var folderButtons: some View {
         if let folder {
             Menu {
-                Button("Rename Folder…", systemImage: "pencil") { renaming = true }
-                Button("Delete Folder…", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                Button(t("Rename Folder…"), systemImage: "pencil") { renaming = true }
+                Button(t("Delete Folder…"), systemImage: "trash", role: .destructive) { confirmingDelete = true }
             } label: {
-                Label("Folder", systemImage: "folder")
+                Label(t("Folder"), systemImage: "folder")
             }
             .accessibilityIdentifier("folder.menu")
-            .accessibilityLabel("\(folder.name) folder")
+            .accessibilityLabel(t("{name} folder", ["name": folder.name]))
         } else if folderID == nil {
-            Button { filing = nil; naming = true } label: { Label("New Folder", systemImage: "folder.badge.plus") }
+            Button { filing = nil; naming = true } label: { Label(t("New Folder"), systemImage: "folder.badge.plus") }
                 .accessibilityIdentifier("playlists.newFolder")
         }
     }
@@ -346,14 +345,14 @@ struct PlaylistsView: View {
                             Menu {
                                 PlaylistFolderMenuItems(playlist: p) { filing = p; naming = true }
                             } label: {
-                                Label(p.folderId == nil ? "Add to Folder" : "Move to Folder", systemImage: "folder")
+                                Label(p.folderId == nil ? t("Add to Folder") : t("Move to Folder"), systemImage: "folder")
                             }
                         }
                 }
             } header: {
                 // Headed only when there are folders above.
                 if folderID == nil, !folders.list.isEmpty {
-                    Text("Playlists").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(t("Playlists")).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("playlists.audio")
                 }
@@ -423,11 +422,11 @@ struct PlaylistView: View {
         .overlay {
             if let error, playlist == nil {
                 ContentUnavailableView {
-                    Label("Couldn't load this", systemImage: "exclamationmark.triangle")
+                    Label(t("Couldn't load this"), systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    Button(t("Try Again")) { Task { await load() } }
                 }
             } else if !loaded {
                 ProgressView()
@@ -449,24 +448,26 @@ struct PlaylistView: View {
         }
         .sheet(isPresented: $combining) { CombinePlaylistsSheet(playlists: siblings).macSheetFrame() }
         #endif
-        .alert("Remove “\(playlist?.title ?? "")”?", isPresented: $confirmingRemove) {
-            Button("Remove", role: .destructive) { remove() }
-            Button("Cancel", role: .cancel) {}
+        .alert(t("Remove “{title}”?", ["title": playlist?.title ?? ""]), isPresented: $confirmingRemove) {
+            Button(t("Remove"), role: .destructive) { remove() }
+            Button(t("Cancel"), role: .cancel) {}
         } message: {
-            Text("It goes from your \(isCollection ? "collections" : "playlists"). You'd need \(playlist?.ownerName ?? "the owner") to share it again to get it back.")
+            Text(isCollection
+                 ? t("It goes from your collections. You'd need {name} to share it again to get it back.", ["name": playlist?.ownerName ?? t("the owner")])
+                 : t("It goes from your playlists. You'd need {name} to share it again to get it back.", ["name": playlist?.ownerName ?? t("the owner")]))
         }
         .playlistPicture(isPresented: $changingPicture, playlist: playlist) { playlist = $0 }
-        .alert("Rename Collection", isPresented: $renaming) {
-            TextField("Name", text: $newTitle)
+        .alert(t("Rename Collection"), isPresented: $renaming) {
+            TextField(t("Name"), text: $newTitle)
                 .accessibilityIdentifier("collection.name")
-            Button("Rename") { rename() }
-            Button("Cancel", role: .cancel) {}
+            Button(t("Rename")) { rename() }
+            Button(t("Cancel"), role: .cancel) {}
         }
-        .alert("Delete “\(playlist?.title ?? "")”?", isPresented: $confirmingDelete) {
-            Button("Delete Collection", role: .destructive) { delete() }
-            Button("Cancel", role: .cancel) {}
+        .alert(t("Delete “{title}”?", ["title": playlist?.title ?? ""]), isPresented: $confirmingDelete) {
+            Button(t("Delete Collection"), role: .destructive) { delete() }
+            Button(t("Cancel"), role: .cancel) {}
         } message: {
-            Text("Only the collection goes: its titles stay in the library.")
+            Text(t("Only the collection goes: its titles stay in the library."))
         }
     }
 
@@ -560,7 +561,7 @@ struct PlaylistView: View {
     private func titles(_ p: Playlist) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(p.title).font(.title2.bold()).lineLimit(3)
-            Text(p.isCollection ? p.countText : "\(p.itemCount) items · \(formatDuration(ms: p.durationMs))").foregroundStyle(.secondary).lineLimit(1)
+            Text(p.isCollection ? p.countText : tn("{count} item · {duration}", "{count} items · {duration}", p.itemCount, ["duration": formatDuration(ms: p.durationMs)])).foregroundStyle(.secondary).lineLimit(1)
             if let shared = p.sharedBy ?? sharedWith(p) {
                 Text(shared).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     .accessibilityIdentifier("playlist.sharedBy")
@@ -570,9 +571,9 @@ struct PlaylistView: View {
 
     /// Who your own playlist is shared with, when it is.
     private func sharedWith(_ p: Playlist) -> String? {
-        if p.sharedWithAll == true { return "Shared with everyone" }
+        if p.sharedWithAll == true { return t("Shared with everyone") }
         guard let n = p.shareCount, n > 0 else { return nil }
-        return "Shared with \(n) \(n == 1 ? "person" : "people")"
+        return tn("Shared with {count} person", "Shared with {count} people", n)
     }
 
     @ViewBuilder private func actions(_ p: Playlist, labelledOnly: Bool) -> some View {
@@ -582,8 +583,8 @@ struct PlaylistView: View {
     /// Play and Shuffle first; Download and Pin to Home turn icon-only when there's no room.
     private func playlistActions(labelledOnly: Bool) -> some View {
         HeaderActions(labelledOnly: labelledOnly) {
-            Button { play(0) } label: { Label("Play", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
-            Button { play(0, shuffle: true) } label: { Label("Shuffle", systemImage: "shuffle") }.buttonStyle(.bordered)
+            Button { play(0) } label: { Label(t("Play"), systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+            Button { play(0, shuffle: true) } label: { Label(t("Shuffle"), systemImage: "shuffle") }.buttonStyle(.bordered)
         } secondary: {
             #if !os(tvOS)
             PlaylistDownloadButton(id: id)
@@ -599,13 +600,13 @@ struct PlaylistView: View {
 
     #if !os(tvOS)
     private var editButton: some View {
-        Button { editing = true } label: { Label("Edit", systemImage: "pencil") }
+        Button { editing = true } label: { Label(t("Edit"), systemImage: "pencil") }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("playlist.edit")
     }
 
     private var shareButton: some View {
-        Button { sharing = true } label: { Label("Share", systemImage: "person.2") }
+        Button { sharing = true } label: { Label(t("Share"), systemImage: "person.2") }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("playlist.share")
     }
@@ -613,13 +614,13 @@ struct PlaylistView: View {
 
     /// Its owner's own picture for it (MUSIC-30).
     private var pictureButton: some View {
-        Button { changingPicture = true } label: { Label("Change Picture", systemImage: "photo") }
+        Button { changingPicture = true } label: { Label(t("Change Picture"), systemImage: "photo") }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("playlist.picture")
     }
 
     private var removeButton: some View {
-        Button { confirmingRemove = true } label: { Label("Remove", systemImage: "minus.circle") }
+        Button { confirmingRemove = true } label: { Label(t("Remove"), systemImage: "minus.circle") }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("playlist.remove")
     }
@@ -683,8 +684,8 @@ struct PlaylistView: View {
                 }
                 .accessibilityIdentifier("collectionGrid")
                 if loaded, entries.isEmpty {
-                    ContentUnavailableView("Nothing in this collection yet", systemImage: "rectangle.stack",
-                                           description: Text(p.readOnly == true ? "" : "Use “Add to My Collection” on a title in this library."))
+                    ContentUnavailableView(t("Nothing in this collection yet"), systemImage: "rectangle.stack",
+                                           description: Text(p.readOnly == true ? "" : t("Use “Add to My Collection” on a title in this library.")))
                 }
             }
             .padding(.horizontal, sidePadding)
@@ -704,7 +705,7 @@ struct PlaylistView: View {
                 if !entries.isEmpty { editButton }
                 shareButton
                 #endif
-                Button { newTitle = p.title; renaming = true } label: { Label("Rename", systemImage: "character.cursor.ibeam") }
+                Button { newTitle = p.title; renaming = true } label: { Label(t("Rename"), systemImage: "character.cursor.ibeam") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("collection.rename")
             }
@@ -713,11 +714,11 @@ struct PlaylistView: View {
             if p.readOnly != true {
                 pictureButton
                 #if !os(tvOS)
-                Button { combine(p) } label: { Label("Combine", systemImage: "arrow.triangle.merge") }
+                Button { combine(p) } label: { Label(t("Combine"), systemImage: "arrow.triangle.merge") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("collection.combine")
                 #endif
-                Button(role: .destructive) { confirmingDelete = true } label: { Label("Delete", systemImage: "trash") }
+                Button(role: .destructive) { confirmingDelete = true } label: { Label(t("Delete"), systemImage: "trash") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("collection.delete")
             }
@@ -754,7 +755,7 @@ struct PlaylistView: View {
     private func combine(_ p: Playlist) {
         ActionError.run {
             siblings = try await app.playlists(kind: .video, libraryId: p.libraryId)
-            guard siblings.count >= 2 else { throw MarqueeError("There's no other collection in this library to combine it with.") }
+            guard siblings.count >= 2 else { throw MarqueeError(t("There's no other collection in this library to combine it with.")) }
             combining = true
         }
     }
@@ -784,49 +785,49 @@ struct PlaylistShareSheet: View {
                 if let sharing {
                     if app.me?.isAdmin == true {
                         Section {
-                            Toggle("Everyone", isOn: Binding(get: { sharing.all }, set: { save(all: $0) }))
+                            Toggle(t("Everyone"), isOn: Binding(get: { sharing.all }, set: { save(all: $0) }))
                                 .accessibilityIdentifier("share.everyone")
                         } footer: {
-                            Text("Everyone on this server is offered it, including people added later.")
+                            Text(t("Everyone on this server is offered it, including people added later."))
                         }
                     }
                     Section {
                         ForEach(targets, id: \.id) { person(sharing, $0) }
-                        if targets.isEmpty { Text("There's nobody else on this server.").foregroundStyle(.secondary) }
+                        if targets.isEmpty { Text(t("There's nobody else on this server.")).foregroundStyle(.secondary) }
                     } header: {
-                        Text("People")
+                        Text(t("People"))
                     } footer: {
-                        Text(playlist.isCollection ? "They see it once they accept, and can browse it but not change it."
-                             : "They see it once they accept, and can play it but not change it.")
+                        Text(playlist.isCollection ? t("They see it once they accept, and can browse it but not change it.")
+                             : t("They see it once they accept, and can play it but not change it."))
                     }
                 } else if error == nil {
                     ProgressView()
                 }
             }
             .disabled(saving)
-            .navigationTitle("Share “\(playlist.title)”")
+            .navigationTitle(t("Share “{title}”", ["title": playlist.title]))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
             .task { await load() }
         }
     }
 
-    private func person(_ sharing: PlaylistSharing, _ t: PlaylistShareTarget) -> some View {
-        let share = sharing.shares.first { $0.userId == t.id }
+    private func person(_ sharing: PlaylistSharing, _ target: PlaylistShareTarget) -> some View {
+        let share = sharing.shares.first { $0.userId == target.id }
         let on = sharing.all || share != nil
-        return Toggle(isOn: Binding(get: { on }, set: { save(person: t.id, $0) })) {
+        return Toggle(isOn: Binding(get: { on }, set: { save(person: target.id, $0) })) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.name)
+                Text(target.name)
                 if on {
                     let accepted = share?.status == .accepted
-                    Text(accepted ? "Accepted" : "Pending").font(.caption).foregroundStyle(accepted ? Color.green : .secondary)
-                        .accessibilityIdentifier("share.status.\(t.id)")
+                    Text(accepted ? t("Accepted") : t("Pending")).font(.caption).foregroundStyle(accepted ? Color.green : .secondary)
+                        .accessibilityIdentifier("share.status.\(target.id)")
                 }
             }
         }
         // Everyone has it anyway while it's shared with everyone.
         .disabled(sharing.all)
-        .accessibilityIdentifier("share.person.\(t.id)")
+        .accessibilityIdentifier("share.person.\(target.id)")
     }
 
     private func load() async {
@@ -876,14 +877,14 @@ struct PlaylistDownloadButton: View {
         if downloads.isSynced(id) {
             let c = downloads.syncedCount(id)
             Menu {
-                Text(c.done == c.total ? "All \(c.total) on this device; changes download automatically." : "\(c.done) of \(c.total) downloaded")
-                Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.unsyncPlaylist(id) }
+                Text(c.done == c.total ? t("All {count} on this device; changes download automatically.", ["count": c.total]) : t("{done} of {total} downloaded", ["done": c.done, "total": c.total]))
+                Button(t("Remove Download"), systemImage: "trash", role: .destructive) { downloads.unsyncPlaylist(id) }
             } label: {
-                Label(c.done == c.total ? "Downloaded" : "\(c.done)/\(c.total)", systemImage: c.done == c.total ? "arrow.down.circle.fill" : "arrow.down.circle.dotted")
+                Label(c.done == c.total ? t("Downloaded") : "\(c.done)/\(c.total)", systemImage: c.done == c.total ? "arrow.down.circle.fill" : "arrow.down.circle.dotted")
             }
             .buttonStyle(.bordered)
         } else {
-            Button { Task { await downloads.syncPlaylist(id) } } label: { Label("Download", systemImage: "arrow.down.circle") }
+            Button { Task { await downloads.syncPlaylist(id) } } label: { Label(t("Download"), systemImage: "arrow.down.circle") }
                 .buttonStyle(.bordered)
         }
     }
@@ -940,14 +941,14 @@ struct PlaylistEditSheet: View {
             #if os(iOS)
             .environment(\.editMode, .constant(.active))
             #endif
-            .navigationTitle(playlist.isCollection ? "Edit Collection" : "Edit Playlist")
+            .navigationTitle(playlist.isCollection ? t("Edit Collection") : t("Edit Playlist"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button(t("Save")) { save() }
                         .disabled(!changed || saving)
                         .accessibilityIdentifier("playlistEdit.save")
                 }
@@ -958,8 +959,8 @@ struct PlaylistEditSheet: View {
                 #endif
             }
             .overlay { if saving { ProgressView().controlSize(.large) } }
-            .alert(playlist.isCollection ? "Couldn't save the collection" : "Couldn't save the playlist", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) {}
+            .alert(playlist.isCollection ? t("Couldn't save the collection") : t("Couldn't save the playlist"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button(t("OK"), role: .cancel) {}
             } message: {
                 Text(error ?? "")
             }
@@ -972,38 +973,38 @@ struct PlaylistEditSheet: View {
             entries.removeAll { selection.contains($0.entryId) }
             selection = []
         } label: {
-            Label(selection.isEmpty ? "Delete" : "Delete \(selection.count)", systemImage: "trash")
+            Label(selection.isEmpty ? t("Delete") : t("Delete {count}", ["count": selection.count]), systemImage: "trash")
                 .labelStyle(.titleAndIcon)
         }
         .disabled(selection.isEmpty)
         .accessibilityIdentifier("playlistEdit.delete")
         Spacer()
-        Button(selection.count == entries.count && !entries.isEmpty ? "Select None" : "Select All") {
+        Button(selection.count == entries.count && !entries.isEmpty ? t("Select None") : t("Select All")) {
             selection = selection.count == entries.count ? [] : Set(entries.map(\.entryId))
         }
         Spacer()
         Menu {
-            Section("Sort") {
-                Button("Title", systemImage: "textformat") { sort { $0.item.title } }
+            Section(t("Sort")) {
+                Button(t("Title"), systemImage: "textformat") { sort { $0.item.title } }
                 if !playlist.isCollection {
-                    Button("Artist", systemImage: "music.mic") { sort { $0.item.artistCredit ?? $0.item.grandparentTitle ?? "" } }
-                    Button("Album", systemImage: "square.stack") { sort { $0.item.parentTitle ?? "" } }
+                    Button(t("Artist"), systemImage: "music.mic") { sort { $0.item.artistCredit ?? $0.item.grandparentTitle ?? "" } }
+                    Button(t("Album"), systemImage: "square.stack") { sort { $0.item.parentTitle ?? "" } }
                 }
-                Button("Date Added, Oldest First", systemImage: "calendar") { entries.sort { $0.entryId < $1.entryId } }
-                Button("Date Added, Newest First", systemImage: "calendar") { entries.sort { $0.entryId > $1.entryId } }
-                Button("Reverse", systemImage: "arrow.up.arrow.down") { entries.reverse() }
-                if !playlist.isCollection { Button("Shuffle", systemImage: "shuffle") { entries.shuffle() } }
+                Button(t("Date Added, Oldest First"), systemImage: "calendar") { entries.sort { $0.entryId < $1.entryId } }
+                Button(t("Date Added, Newest First"), systemImage: "calendar") { entries.sort { $0.entryId > $1.entryId } }
+                Button(t("Reverse"), systemImage: "arrow.up.arrow.down") { entries.reverse() }
+                if !playlist.isCollection { Button(t("Shuffle"), systemImage: "shuffle") { entries.shuffle() } }
             }
             if !playlist.isCollection {
                 let dupes = duplicateIDs
-                Button("Remove \(dupes.count) Duplicate\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") {
+                Button(tn("Remove {count} Duplicate", "Remove {count} Duplicates", dupes.count), systemImage: "square.on.square.dashed") {
                     entries.removeAll { dupes.contains($0.entryId) }
                     selection.subtract(dupes)
                 }
                 .disabled(dupes.isEmpty)
             }
         } label: {
-            Label("Arrange", systemImage: "arrow.up.arrow.down.circle")
+            Label(t("Arrange"), systemImage: "arrow.up.arrow.down.circle")
         }
         .accessibilityIdentifier("playlistEdit.arrange")
     }
@@ -1066,7 +1067,6 @@ struct CombinePlaylistsSheet: View {
 
     /// Given one library's collections rather than music playlists.
     private var collections: Bool { playlists.first?.isCollection == true }
-    private var noun: String { collections ? "collection" : "playlist" }
 
     /// The person's own, non-smart ones: where they can go.
     private var destinations: [Playlist] {
@@ -1094,7 +1094,7 @@ struct CombinePlaylistsSheet: View {
                                     .font(.title3)
                                 VStack(alignment: .leading) {
                                     Text(p.title).lineLimit(1)
-                                    Text("\(p.countText)\(p.readOnly == true ? " · shared by \(p.ownerName ?? "someone")" : "")")
+                                    Text(p.readOnly == true ? t("{items} · shared by {name}", ["items": p.countText, "name": p.ownerName ?? t("someone")]) : p.countText)
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
@@ -1104,40 +1104,41 @@ struct CombinePlaylistsSheet: View {
                         .accessibilityAddTraits(at == nil ? [] : .isSelected)
                     }
                 } header: {
-                    Text(collections ? "Collections to combine, in order" : "Playlists to combine, in order")
+                    Text(collections ? t("Collections to combine, in order") : t("Playlists to combine, in order"))
                 }
-                Section("Into") {
-                    Picker("Into", selection: $into) {
-                        Text("A new \(noun)").tag(Int64?.none)
+                Section(t("Into")) {
+                    Picker(t("Into"), selection: $into) {
+                        Text(collections ? t("A new collection") : t("A new playlist")).tag(Int64?.none)
                         ForEach(destinations, id: \.id) { Text($0.title).tag(Optional($0.id)) }
                     }
                     if into == nil {
-                        TextField("New \(noun)'s title", text: $title)
+                        TextField(collections ? t("New collection's title") : t("New playlist's title"), text: $title)
                             .accessibilityIdentifier("combine.title")
                     }
                 }
                 Section {
-                    if !collections { Toggle("Leave out duplicates", isOn: $skipDuplicates) }
-                    Toggle("Delete the originals", isOn: $deleteSources)
+                    if !collections { Toggle(t("Leave out duplicates"), isOn: $skipDuplicates) }
+                    Toggle(t("Delete the originals"), isOn: $deleteSources)
                 } footer: {
-                    Text("Only your own \(noun)s are deleted: ones shared with you stay.")
+                    Text(collections ? t("Only your own collections are deleted: ones shared with you stay.")
+                         : t("Only your own playlists are deleted: ones shared with you stay."))
                 }
             }
-            .navigationTitle(collections ? "Combine Collections" : "Combine Playlists")
+            .navigationTitle(collections ? t("Combine Collections") : t("Combine Playlists"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Combine") { combine() }
+                    Button(t("Combine")) { combine() }
                         .disabled(!ready || working)
                         .accessibilityIdentifier("combine.go")
                 }
             }
             .overlay { if working { ProgressView().controlSize(.large) } }
-            .alert("Couldn't combine the \(noun)s", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) {}
+            .alert(collections ? t("Couldn't combine the collections") : t("Couldn't combine the playlists"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button(t("OK"), role: .cancel) {}
             } message: {
                 Text(error ?? "")
             }

@@ -31,7 +31,7 @@ public struct DiscoverBrowse: Hashable, Sendable {
 public extension AppSession {
     private var requestsAPI: Client {
         get throws {
-            guard let client else { throw MarqueeError("Not connected") }
+            guard let client else { throw MarqueeError(t("Not connected")) }
             return client
         }
     }
@@ -43,9 +43,9 @@ public extension AppSession {
     func searchRequestable(_ q: String, page: Int = 1) async throws -> DiscoverPage {
         switch try await requestsAPI.searchRequestable(query: .init(q: q, page: page)) {
         case let .ok(ok): return try ok.body.json
-        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? "Seerr didn't answer")
-        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? "Requests aren't set up")
-        default: throw MarqueeError("Couldn't search")
+        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? t("Seerr didn't answer"))
+        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? t("Requests aren't set up"))
+        default: throw MarqueeError(t("Couldn't search"))
         }
     }
 
@@ -57,9 +57,9 @@ public extension AppSession {
             network: browsing ? browse.network : nil, studio: browsing ? browse.studio : nil,
             genre: browsing ? browse.genre : nil, sort: browsing ? browse.sort : nil)) {
         case let .ok(ok): return try ok.body.json
-        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? "Seerr didn't answer")
-        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? "Requests aren't set up")
-        default: throw MarqueeError("Couldn't load Discover")
+        case let .badGateway(e): throw MarqueeError((try? e.body.json.message) ?? t("Seerr didn't answer"))
+        case let .serviceUnavailable(e): throw MarqueeError((try? e.body.json.message) ?? t("Requests aren't set up"))
+        default: throw MarqueeError(t("Couldn't load Discover"))
         }
     }
 
@@ -76,10 +76,10 @@ public extension AppSession {
     /// Ratings to show as short chips: Critics 83%, Audience 85%, IMDb 8.7, TMDB 7.9.
     func ratingChips(_ item: DiscoverItem, _ r: TitleRatings?) -> [(label: String, value: String)] {
         var out: [(String, String)] = []
-        if let s = r?.rottenTomatoes?.criticsScore { out.append(("Critics", "\(s)%")) }
-        if let s = r?.rottenTomatoes?.audienceScore { out.append(("Audience", "\(s)%")) }
-        if let s = r?.imdb?.rating { out.append(("IMDb", String(format: "%.1f", s))) }
-        if let s = item.tmdbRating { out.append(("TMDB", String(format: "%.1f", s))) }
+        if let s = r?.rottenTomatoes?.criticsScore { out.append((t("Critics"), "\(s)%")) }
+        if let s = r?.rottenTomatoes?.audienceScore { out.append((t("Audience"), "\(s)%")) }
+        if let s = r?.imdb?.rating { out.append(("IMDb", s.formatted(.number.precision(.fractionLength(1)).locale(appLocale())))) }
+        if let s = item.tmdbRating { out.append(("TMDB", s.formatted(.number.precision(.fractionLength(1)).locale(appLocale())))) }
         return out
     }
 
@@ -93,10 +93,10 @@ public extension AppSession {
                                                          seasons: item.mediaType == .tv ? seasons : nil)
         switch try await requestsAPI.createRequest(body: .json(body)) {
         case let .created(c): return try c.body.json
-        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? "Already requested")
-        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? "You can't request titles")
-        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? "Couldn't request that")
-        default: throw MarqueeError("Couldn't request that")
+        case let .conflict(e): throw MarqueeError((try? e.body.json.message) ?? t("Already requested"))
+        case let .forbidden(e): throw MarqueeError((try? e.body.json.message) ?? t("You can't request titles"))
+        case let .badRequest(e): throw MarqueeError((try? e.body.json.message) ?? t("Couldn't request that"))
+        default: throw MarqueeError(t("Couldn't request that"))
         }
     }
 
@@ -118,11 +118,11 @@ public extension Components.Schemas.Availability {
     var label: String {
         switch self {
         case .none: ""
-        case .pending: "Waiting for approval"
-        case .requested: "Requested"
-        case .processing: "On its way"
-        case .partial: "Partly available"
-        case .available: "In library"
+        case .pending: t("Waiting for approval")
+        case .requested: t("Requested")
+        case .processing: t("On its way")
+        case .partial: t("Partly available")
+        case .available: t("In library")
         }
     }
 }
@@ -130,11 +130,11 @@ public extension Components.Schemas.Availability {
 public extension Components.Schemas.RequestState {
     var label: String {
         switch self {
-        case .pending: "Waiting for approval"
-        case .approved: "Approved"
-        case .declined: "Declined"
-        case .failed: "Failed"
-        case .available: "Available"
+        case .pending: t("Waiting for approval")
+        case .approved: t("Approved")
+        case .declined: t("Declined")
+        case .failed: t("Failed")
+        case .available: t("Available")
         }
     }
 }

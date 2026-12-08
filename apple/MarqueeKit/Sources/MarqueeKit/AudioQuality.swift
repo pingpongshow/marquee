@@ -78,6 +78,6 @@ public struct StreamedAudio: Sendable, Equatable {
 
     /// "AAC 256 kbps".
     public var label: String {
-        [codec.map(AudioFormat.codecLabel) ?? "Transcoded", kbps.map { "\($0) kbps" }].compactMap { $0 }.joined(separator: " ")
+        [codec.map(AudioFormat.codecLabel) ?? t("Transcoded"), kbps.map { "\($0) kbps" }].compactMap { $0 }.joined(separator: " ")
     }
 }

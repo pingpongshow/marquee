@@ -5,7 +5,7 @@ import SwiftUI
 /// The bar along the top while the server can't be reached.
 struct OfflineBanner: View {
     var body: some View {
-        Label("Offline: showing downloads", systemImage: "wifi.slash")
+        Label(t("Offline: showing downloads"), systemImage: "wifi.slash")
             .font(.footnote.weight(.semibold))
             .lineLimit(1)
             .frame(maxWidth: .infinity)
@@ -42,7 +42,7 @@ private struct OfflineBannerLayout: ViewModifier {
 struct OfflineMainView: View {
     var body: some View {
         TabView {
-            Tab("Downloads", systemImage: "arrow.down.circle") {
+            Tab(t("Downloads"), systemImage: "arrow.down.circle") {
                 NavigationStack {
                     OfflineLibraryView()
                         .miniPlayerSpace()
@@ -52,7 +52,7 @@ struct OfflineMainView: View {
                 }
                 .overlay(alignment: .bottom) { MiniPlayerBar() }
             }
-            Tab("Settings", systemImage: "gearshape") {
+            Tab(t("Settings"), systemImage: "gearshape") {
                 NavigationStack {
                     SettingsView()
                         .miniPlayerSpace()
@@ -81,41 +81,41 @@ struct OfflineLibraryView: View {
         let library = downloads.offlineLibrary
         List {
             if !library.movies.isEmpty {
-                Section("Movies") {
+                Section(t("Movies")) {
                     ForEach(library.movies, id: \.id) { OfflineVideoRow(item: $0) }
                 }
             }
             if !library.shows.isEmpty {
-                Section("Shows") {
+                Section(t("Shows")) {
                     ForEach(library.shows) { show in
                         NavigationLink(value: OfflineRoute.show(show.id)) {
-                            OfflineGroupRow(group: show, shape: .poster, count: "\(show.items.count) \(show.items.count == 1 ? "episode" : "episodes")")
+                            OfflineGroupRow(group: show, shape: .poster, count: tn("{count} episode", "{count} episodes", show.items.count))
                         }
                     }
                 }
             }
             if !library.albums.isEmpty {
-                Section("Albums") {
+                Section(t("Albums")) {
                     ForEach(library.albums) { album in
                         NavigationLink(value: OfflineRoute.album(album.id)) {
-                            OfflineGroupRow(group: album, shape: .square, count: "\(album.items.count) \(album.items.count == 1 ? "song" : "songs")")
+                            OfflineGroupRow(group: album, shape: .square, count: tn("{count} song", "{count} songs", album.items.count))
                         }
                     }
                 }
             }
             if !library.songs.isEmpty {
-                Section("Songs") {
+                Section(t("Songs")) {
                     NavigationLink(value: OfflineRoute.songs) {
-                        LabeledContent("All Songs", value: "\(library.songs.count)")
+                        LabeledContent(t("All Songs"), value: library.songs.count.formatted(.number.locale(appLocale())))
                     }
                     .accessibilityIdentifier("offline.songs")
                 }
             }
             if !library.playlists.isEmpty {
-                Section("Playlists") {
+                Section(t("Playlists")) {
                     ForEach(library.playlists) { p in
                         NavigationLink(value: OfflineRoute.playlist(p.id)) {
-                            LabeledContent(p.title, value: "\(p.items.count)")
+                            LabeledContent(p.title, value: p.items.count.formatted(.number.locale(appLocale())))
                         }
                     }
                 }
@@ -123,11 +123,11 @@ struct OfflineLibraryView: View {
         }
         .overlay {
             if library.isEmpty {
-                ContentUnavailableView("Nothing downloaded", systemImage: "arrow.down.circle",
-                                       description: Text("Movies, episodes and music you download show here when the server can't be reached."))
+                ContentUnavailableView(t("Nothing downloaded"), systemImage: "arrow.down.circle",
+                                       description: Text(t("Movies, episodes and music you download show here when the server can't be reached.")))
             }
         }
-        .navigationTitle("Offline Library")
+        .navigationTitle(t("Offline Library"))
     }
 }
 
@@ -155,7 +155,7 @@ struct OfflineRouteView: View {
                 }
             }
         case .songs:
-            OfflineTracksView(title: "All Songs", tracks: library.songs)
+            OfflineTracksView(title: t("All Songs"), tracks: library.songs)
         }
     }
 }
@@ -218,7 +218,7 @@ private struct OfflineVideoRow: View {
         }
         .buttonStyle(.plain)
         .swipeActions {
-            Button("Delete", role: .destructive) { downloads.remove(item.id) }
+            Button(t("Delete"), role: .destructive) { downloads.remove(item.id) }
         }
         .accessibilityIdentifier("offline.video.\(item.id)")
     }
@@ -235,35 +235,35 @@ private struct OfflineTracksView: View {
     var body: some View {
         List {
             HStack(spacing: 10) {
-                Button { music.play(tracks, source: title) } label: { Label("Play", systemImage: "play.fill") }
+                Button { music.play(tracks, source: title) } label: { Label(t("Play"), systemImage: "play.fill") }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("offline.play")
-                Button { music.play(tracks, shuffle: true, source: title) } label: { Label("Shuffle", systemImage: "shuffle") }
+                Button { music.play(tracks, shuffle: true, source: title) } label: { Label(t("Shuffle"), systemImage: "shuffle") }
                     .buttonStyle(.bordered)
             }
             // In a list a label's icon takes the accent colour: gold on Play's gold.
             .labelStyle(AdaptiveLabelStyle(iconOnly: false))
             .listRowSeparator(.hidden)
-            ForEach(Array(tracks.enumerated()), id: \.element.id) { i, t in
+            ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
                 HStack(spacing: 4) {
                     Button { music.play(tracks, start: i, source: title) } label: {
                         HStack(spacing: 12) {
-                            ArtworkView(item: t, shape: .square, width: 44).frame(width: 44)
+                            ArtworkView(item: track, shape: .square, width: 44).frame(width: 44)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(t.title).lineLimit(1).foregroundStyle(music.current?.item.id == t.id ? Color.marqueeGold : .primary)
-                                Text(t.artistCredit ?? t.grandparentTitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(track.title).lineLimit(1).foregroundStyle(music.current?.item.id == track.id ? Color.marqueeGold : .primary)
+                                Text(track.artistCredit ?? track.grandparentTitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("offline.song.\(t.id)")
-                    RowFavorite(item: t)
-                    RowRating(item: t, gap: 4)
+                    .accessibilityIdentifier("offline.song.\(track.id)")
+                    RowFavorite(item: track)
+                    RowRating(item: track, gap: 4)
                 }
                 .swipeActions {
-                    Button("Delete", role: .destructive) { downloads.remove(t.id) }
+                    Button(t("Delete"), role: .destructive) { downloads.remove(track.id) }
                 }
             }
         }

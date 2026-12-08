@@ -39,7 +39,16 @@ struct LiveTVView: View {
     @State private var stoppedRecordings: Set<Int64> = []
     /// Why the channel just tapped can't be watched (its connections are in use).
     @State private var unavailableNotice: String?
-    enum Tab: String, CaseIterable { case guide = "Guide", now = "What's On", recordings = "Recordings" }
+    enum Tab: String, CaseIterable {
+        case guide = "Guide", now = "What's On", recordings = "Recordings"
+        var title: String {
+            switch self {
+            case .guide: t("Guide")
+            case .now: t("What's On")
+            case .recordings: t("Recordings")
+            }
+        }
+    }
     init(initialTab: Tab = .guide) {
         _tab = State(initialValue: initialTab)
     }
@@ -59,22 +68,22 @@ struct LiveTVView: View {
         Group {
             if let statusError, enabled == nil {
                 ContentUnavailableView {
-                    Label("Couldn't reach Live TV", systemImage: "exclamationmark.triangle")
+                    Label(t("Couldn't reach Live TV"), systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(statusError)
                 } actions: {
-                    Button("Try Again") { Task { await loadStatus() } }
+                    Button(t("Try Again")) { Task { await loadStatus() } }
                 }
             } else if enabled == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if enabled == false {
-                ContentUnavailableView("Live TV isn't set up", systemImage: "tv", description: Text("An admin can add Dispatcharr or an M3U playlist in the web app's Settings → Live TV."))
+                ContentUnavailableView(t("Live TV isn't set up"), systemImage: "tv", description: Text(t("An admin can add Dispatcharr or an M3U playlist in the web app's Settings → Live TV.")))
             } else {
                 content
             }
         }
         // (No title on the TV: MainView hides it there, as the sidebar names the page.)
-        .navigationTitle("Live TV")
+        .navigationTitle(t("Live TV"))
         // Checked again each time Live TV opens: channels may have been added or lost (LIVE-1).
         .task { await loadStatus() }
         .task(id: "\(filter)|\(start.timeIntervalSince1970)") { await load() }
@@ -85,8 +94,8 @@ struct LiveTVView: View {
                 await refreshChannels()
             }
         }
-        .alert("Channel unavailable", isPresented: Binding(get: { unavailableNotice != nil }, set: { if !$0 { unavailableNotice = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(t("Channel unavailable"), isPresented: Binding(get: { unavailableNotice != nil }, set: { if !$0 { unavailableNotice = nil } })) {
+            Button(t("OK"), role: .cancel) {}
         } message: {
             Text(unavailableNotice ?? "")
         }
@@ -147,9 +156,9 @@ struct LiveTVView: View {
         if tab == .recordings {
             RecordingsList(refresh: recordingsRefresh, canRecord: canRecord, stopped: stoppedRecordings) { recordingStopped($0) }.padding(.horizontal, sidePadding)
         } else if channels.isEmpty, enabled == true {
-            Text(filter == "favorites" ? "No favourites yet. Add some with the heart next to a channel."
-                : filter == "recent" ? "Channels you watch will appear here."
-                : filter == "hidden" ? "No hidden channels. Touch and hold a channel to hide it." : "No channels.")
+            Text(filter == "favorites" ? t("No favourites yet. Add some with the heart next to a channel.")
+                : filter == "recent" ? t("Channels you watch will appear here.")
+                : filter == "hidden" ? t("No hidden channels. Touch and hold a channel to hide it.") : t("No channels."))
                 .foregroundStyle(.secondary).padding(.horizontal, sidePadding)
         } else if tab == .guide {
             GuideGrid(channels: channels, guide: guide, start: start, selected: preview?.id,
@@ -198,8 +207,8 @@ struct LiveTVView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
             if tabs.count > 1 {
-                Picker("View", selection: $tab) {
-                    ForEach(tabs, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(t("View"), selection: $tab) {
+                    ForEach(tabs, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .macLabelsHidden()
@@ -212,15 +221,15 @@ struct LiveTVView: View {
     private var filterBar: some View {
         HStack(spacing: 12) {
             Menu {
-                Button("All Channels") { filter = "all" }
-                Button("Favorites") { filter = "favorites" }
-                Button("Recently Watched") { filter = "recent" }
-                Button("Hidden Channels") { filter = "hidden" }
+                Button(t("All Channels")) { filter = "all" }
+                Button(t("Favorites")) { filter = "favorites" }
+                Button(t("Recently Watched")) { filter = "recent" }
+                Button(t("Hidden Channels")) { filter = "hidden" }
                 if !groups.isEmpty {
-                    Section("Groups") { ForEach(groups, id: \.self) { g in Button(g) { filter = g } } }
+                    Section(t("Groups")) { ForEach(groups, id: \.self) { g in Button(g) { filter = g } } }
                 }
             } label: {
-                Label(["all": "All Channels", "favorites": "Favorites", "recent": "Recently Watched", "hidden": "Hidden Channels"][filter] ?? filter,
+                Label(["all": t("All Channels"), "favorites": t("Favorites"), "recent": t("Recently Watched"), "hidden": t("Hidden Channels")][filter] ?? filter,
                       systemImage: "line.3.horizontal.decrease.circle")
                     .lineLimit(1) // on a phone it wrapped to two lines beside the time
             }
@@ -228,12 +237,12 @@ struct LiveTVView: View {
             Spacer()
             if tab == .guide {
                 Button { start = start.addingTimeInterval(-90 * 60) } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Earlier")
+                    .accessibilityLabel(t("Earlier"))
                     .disabled(start < Date().addingTimeInterval(-3 * 3600))
                 Text(start, format: .dateTime.weekday(.abbreviated).hour().minute()).font(.callout).monospacedDigit().fixedSize()
                 Button { start = start.addingTimeInterval(90 * 60) } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Later")
-                Button("Now") { start = LiveTVView.defaultStart() }
+                    .accessibilityLabel(t("Later"))
+                Button(t("Now")) { start = LiveTVView.defaultStart() }
             }
         }
     }
@@ -249,14 +258,14 @@ struct LiveTVView: View {
                             ChannelLogo(channel: c).frame(width: 64, height: 40)
                             VStack(alignment: .leading) {
                                 Text(c.now?.title ?? c.name).font(.headline).lineLimit(1)
-                                Text(c.now.map { "\($0.minutesLeft)m left · \(c.name)" } ?? c.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(c.now.map { t("{minutes}m left · {channel}", ["minutes": $0.minutesLeft, "channel": c.name]) } ?? c.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
                         if let p = c.now { ProgressView(value: p.progress).tint(Color.marqueeGold) }
                         if !c.isAvailable {
                             Text(c.unavailableText).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                         } else if let n = c.next {
-                            Text("Next: \(n.title) at \(n.start.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(t("Next: {title} at {time}", ["title": n.title, "time": n.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale()))])).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .padding(12)
@@ -265,7 +274,7 @@ struct LiveTVView: View {
                     .opacity(c.isAvailable ? 1 : 0.45)
                 }
                 .buttonStyle(cardButtonStyle)
-                .accessibilityLabel(c.isAvailable ? "Watch \(c.name)" : "\(c.name), unavailable: \(c.unavailableText)")
+                .accessibilityLabel(c.isAvailable ? t("Watch {channel}", ["channel": c.name]) : t("{channel}, unavailable: {reason}", ["channel": c.name, "reason": c.unavailableText]))
             }
         }
         .padding(.horizontal, sidePadding)
@@ -411,20 +420,29 @@ struct GuideGrid: View {
             }
             .buttonStyle(.plain)
             .opacity(c.isAvailable ? 1 : 0.4)
-            .accessibilityLabel(c.isAvailable ? "\(selected == c.id ? "Watch" : "Preview") \(c.name)" : "\(c.name), unavailable: \(c.unavailableText)")
+            .accessibilityLabel(c.isAvailable ? (selected == c.id ? t("Watch {channel}", ["channel": c.name]) : t("Preview {channel}", ["channel": c.name]))
+                                : t("{channel}, unavailable: {reason}", ["channel": c.name, "reason": c.unavailableText]))
             Button { onFavorite(c) } label: {
                 Image(systemName: c.favorite ? "heart.fill" : "heart").foregroundStyle(c.favorite ? Color.marqueeGold : .secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(c.favorite ? "Remove \(c.name) from favourites" : "Add \(c.name) to favourites")
+            .accessibilityLabel(c.favorite ? t("Remove {channel} from favourites", ["channel": c.name]) : t("Add {channel} to favourites", ["channel": c.name]))
         }
         .padding(.horizontal, 4)
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected == c.id ? Color.marqueeGold : .clear))
         .contextMenu {
             if let onHide {
-                Button(c.hidden == true ? "Show in Guide" : "Hide Channel", systemImage: c.hidden == true ? "eye" : "eye.slash") { onHide(c) }
+                Button(c.hidden == true ? t("Show in Guide") : t("Hide Channel"), systemImage: c.hidden == true ? "eye" : "eye.slash") { onHide(c) }
             }
         }
+    }
+
+    /// "News, 12 minutes left, BBC One, will record".
+    private func programmeLabel(_ p: LiveProgramme, _ c: LiveChannel) -> String {
+        let when = p.isOn ? tn("{count} minute left", "{count} minutes left", p.minutesLeft)
+            : p.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale()))
+        let vars: [String: Any] = ["title": p.title, "when": when, "channel": c.name]
+        return p.recording != nil ? t("{title}, {when}, {channel}, will record", vars) : t("{title}, {when}, {channel}", vars)
     }
 
     private func programmes(_ c: LiveChannel, now: Date) -> some View {
@@ -438,11 +456,11 @@ struct GuideGrid: View {
                             HStack(spacing: 4) {
                                 if p.recording != nil {
                                     Circle().fill(.red).frame(width: 7, height: 7)
-                                        .accessibilityLabel(p.recording == .recording ? "Recording" : "Will record")
+                                        .accessibilityLabel(p.recording == .recording ? t("Recording") : t("Will record"))
                                 }
                                 Text(p.title).font(.subheadline.weight(.medium)).lineLimit(1)
                             }
-                            Text(p.isOn ? "\(p.minutesLeft)m left" : p.start.formatted(date: .omitted, time: .shortened))
+                            Text(p.isOn ? t("{minutes}m left", ["minutes": p.minutesLeft]) : p.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale())))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 8)
@@ -452,12 +470,12 @@ struct GuideGrid: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         if let onRecord, p.end > .now {
-                            if p.recording == nil { Button("Record", systemImage: "record.circle") { onRecord(p, c, false) } }
-                            if p.series != true { Button("Record Series", systemImage: "square.stack") { onRecord(p, c, true) } }
+                            if p.recording == nil { Button(t("Record"), systemImage: "record.circle") { onRecord(p, c, false) } }
+                            if p.series != true { Button(t("Record Series"), systemImage: "square.stack") { onRecord(p, c, true) } }
                         }
                     }
                     .offset(x: left + 2)
-                    .accessibilityLabel("\(p.title), \(p.isOn ? "\(p.minutesLeft) minutes left" : p.start.formatted(date: .omitted, time: .shortened)), \(c.name)\(p.recording != nil ? ", will record" : "")")
+                    .accessibilityLabel(programmeLabel(p, c))
                 }
             }
         }
@@ -502,7 +520,7 @@ struct LivePreview: View {
                 #endif
             HStack(spacing: 10) {
                 ChannelLogo(channel: channel).frame(width: 48, height: 28)
-                Text(error ?? (channel.isAvailable ? "Now On: \(channel.now?.title ?? channel.name)" : channel.unavailableText)).font(.footnote).lineLimit(1)
+                Text(error ?? (channel.isAvailable ? t("Now On: {title}", ["title": channel.now?.title ?? channel.name]) : channel.unavailableText)).font(.footnote).lineLimit(1)
                     .foregroundStyle(error == nil ? Color.white : Color.red)
                 Spacer()
             }
@@ -516,10 +534,10 @@ struct LivePreview: View {
                     player.isMuted = muted
                     if !muted { music.pause() }
                 } label: { Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill") }
-                    .accessibilityLabel(muted ? "Unmute" : "Mute")
+                    .accessibilityLabel(muted ? t("Unmute") : t("Mute"))
                 Spacer()
                 Button(action: onExpand) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .accessibilityLabel("Watch full screen")
+                    .accessibilityLabel(t("Watch full screen"))
             }
             .buttonStyle(.bordered).tint(.white)
             .padding(8)
@@ -555,7 +573,7 @@ struct LivePreview: View {
                 guard let reason = await liveStreamEnd(app, player: player, url: s.url) else { return }
                 session = nil // the server already ended it
                 player.replaceCurrentItem(with: nil)
-                if reason.hasPrefix("Stopped:") || retried { error = reason.isEmpty ? "The stream stopped." : reason; return }
+                if reason.hasPrefix("Stopped:") || retried { error = stoppedText(reason); return }
                 retried = true // ended for a reason tuning again fixes: once
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
@@ -623,14 +641,14 @@ struct LiveWatchView: View {
             Color.black.ignoresSafeArea()
             #if !os(tvOS)
             LivePicture(player: player).ignoresSafeArea()
-                .accessibilityLabel("Live TV")
+                .accessibilityLabel(t("Live TV"))
                 .accessibilityValue(channel?.name ?? "")
                 .accessibilityIdentifier("liveWatch.player")
             #else
             // Gone while the time limit is up: its transport bar kept the focus from Close.
             if timeLimit == nil {
                 VideoPlayer(player: player).ignoresSafeArea()
-                    .accessibilityLabel("Live TV")
+                    .accessibilityLabel(t("Live TV"))
                     .accessibilityValue(channel?.name ?? "")
                     .accessibilityIdentifier("liveWatch.player")
             }
@@ -650,12 +668,12 @@ struct LiveWatchView: View {
     #if !os(tvOS)
     private var header: some View {
         HStack(spacing: 12) {
-            Button { dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Close Live TV")
+            Button { dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel(t("Close Live TV"))
             if let c = channel {
                 ChannelLogo(channel: c).frame(width: 56, height: 32)
                 VStack(alignment: .leading) {
                     Text(c.now?.title ?? c.name).font(.headline).lineLimit(1)
-                    Text([c.name, c.next.map { "Next: \($0.title)" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text([c.name, c.next.map { t("Next: {title}", ["title": $0.title]) }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("liveWatch.nowPlaying")
@@ -702,12 +720,12 @@ struct LiveWatchView: View {
                 paused.toggle()
                 if paused { player.pause() } else { player.play() }
             } label: { Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 28, height: 28) }
-            .accessibilityLabel(paused ? "Play" : "Pause")
+            .accessibilityLabel(paused ? t("Play") : t("Pause"))
             Button {
                 muted.toggle()
                 player.isMuted = muted
             } label: { Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 28, height: 28) }
-            .accessibilityLabel(muted ? "Unmute" : "Mute")
+            .accessibilityLabel(muted ? t("Unmute") : t("Mute"))
             AirPlayButton().frame(width: 28, height: 28)
         }
         .font(.title3)
@@ -730,7 +748,7 @@ struct LiveWatchView: View {
         .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(c.name)
-        .accessibilityValue(c.number.map { "Channel \($0)" } ?? "")
+        .accessibilityValue(c.number.map { t("Channel {number}", ["number": $0]) } ?? "")
         .accessibilityIdentifier("liveWatch.channelOverlay")
         .allowsHitTesting(false)
         .transition(.opacity)
@@ -809,7 +827,7 @@ struct LiveWatchView: View {
                 guard let reason = await liveStreamEnd(app, player: player, url: s.url) else { return }
                 session = nil
                 player.replaceCurrentItem(with: nil)
-                if reason.hasPrefix("Stopped:") || retried { error = reason.isEmpty ? "The stream stopped." : reason; return }
+                if reason.hasPrefix("Stopped:") || retried { error = stoppedText(reason); return }
                 retried = true
             } catch let reached as TimeLimitReached {
                 if !Task.isCancelled {
@@ -871,36 +889,37 @@ struct ProgrammeSheet: View {
             List {
                 HStack { ChannelLogo(channel: channel).frame(width: 64, height: 36); Text(channel.name).foregroundStyle(.secondary) }
                 Text(programme.title).font(.title3.bold())
-                Text("\(programme.start.formatted(.dateTime.weekday(.wide).hour().minute())) – \(programme.end.formatted(date: .omitted, time: .shortened))")
+                Text(verbatim: "\(programme.start.formatted(.dateTime.weekday(.wide).hour().minute().locale(appLocale()))) – \(programme.end.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale())))")
                 if let e = programme.episode { Text([e, programme.subtitle].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary) }
                 if let d = programme.description { Text(d) }
                 if !channel.isAvailable { Label(channel.unavailableText, systemImage: "exclamationmark.circle").foregroundStyle(.secondary) }
                 if canRecord, programme.end > .now, loaded {
                     Section {
-                        if programme.series == true { Text("A series recording covers this title.").font(.footnote).foregroundStyle(.secondary) }
+                        if programme.series == true { Text(t("A series recording covers this title.")).font(.footnote).foregroundStyle(.secondary) }
                         if let recording, recording.canDelete == false {
                             // Someone else's: they (or an admin) decide, so no cancel here.
-                            Text("\(recording.status == .recording ? "Being recorded" : "Will be recorded")\(recording.ownerName.map { " by \($0)" } ?? "")")
+                            Text(recording.ownerName.map { recording.status == .recording ? t("Being recorded by {name}", ["name": $0]) : t("Will be recorded by {name}", ["name": $0]) }
+                                 ?? (recording.status == .recording ? t("Being recorded") : t("Will be recorded")))
                                 .font(.footnote).foregroundStyle(.secondary)
                         } else if let recording, recording.status == .recording {
-                            Text("Recording · \(recording.progressLabel())").font(.footnote).foregroundStyle(.secondary)
+                            Text(t("Recording · {progress}", ["progress": recording.progressLabel()])).font(.footnote).foregroundStyle(.secondary)
                             StopRecordingButtons(recording: recording, onDone: { onStopped(recording.id); dismiss() }, onError: { error = $0 })
                         } else if let recording {
-                            Button("Don't Record", role: .destructive) {
+                            Button(t("Don't Record"), role: .destructive) {
                                 act { try await app.cancelRecording(recording.id) }
                             }
                         } else {
-                            Button("Record", systemImage: "record.circle") { act { try await app.record(programme, on: channel.id) } }
+                            Button(t("Record"), systemImage: "record.circle") { act { try await app.record(programme, on: channel.id) } }
                         }
                         if programme.series != true {
-                            Button("Record Series", systemImage: "square.stack") { act { try await app.record(programme, on: channel.id, series: true) } }
+                            Button(t("Record Series"), systemImage: "square.stack") { act { try await app.record(programme, on: channel.id, series: true) } }
                         }
                         if let error { Text(error).foregroundStyle(.red) }
                     }
                     .disabled(busy)
                 }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done")) { dismiss() } } }
             .task {
                 guard canRecord else { return }
                 recording = try? await app.recordings().first {
@@ -938,12 +957,12 @@ struct StopRecordingButtons: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button("Stop and keep", systemImage: "stop.circle") { stop(keep: true) }
+            Button(t("Stop and keep"), systemImage: "stop.circle") { stop(keep: true) }
             #if os(tvOS)
             // A destructive bordered button is red on red on the TV; the confirmation says it.
-            Button("Stop and delete", systemImage: "trash") { confirmDelete = true }
+            Button(t("Stop and delete"), systemImage: "trash") { confirmDelete = true }
             #else
-            Button("Stop and delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+            Button(t("Stop and delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
             #endif
         }
         .buttonStyle(.bordered)
@@ -951,10 +970,10 @@ struct StopRecordingButtons: View {
         .controlSize(.small)
         #endif
         .disabled(busy)
-        .confirmationDialog("Stop recording \(recording.title) and delete what has been recorded so far?",
+        .confirmationDialog(t("Stop recording {title} and delete what has been recorded so far?", ["title": recording.title]),
                             isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Stop and delete", role: .destructive) { stop(keep: false) }
-            Button("Cancel", role: .cancel) {}
+            Button(t("Stop and delete"), role: .destructive) { stop(keep: false) }
+            Button(t("Cancel"), role: .cancel) {}
         }
     }
 
@@ -991,7 +1010,7 @@ struct RecordingNowStrip: View {
             if !active.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Label {
-                        Text("Recording now").font(.headline)
+                        Text(t("Recording now")).font(.headline)
                     } icon: {
                         Circle().fill(.red).frame(width: 10, height: 10)
                     }
@@ -1057,9 +1076,9 @@ struct RecordingsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Picker("Show", selection: $ownerSetting) {
-                Text("All recordings").tag(RecordingOwner.all.rawValue)
-                Text("Only mine").tag(RecordingOwner.me.rawValue)
+            Picker(t("Show"), selection: $ownerSetting) {
+                Text(t("All recordings")).tag(RecordingOwner.all.rawValue)
+                Text(t("Only mine")).tag(RecordingOwner.me.rawValue)
             }
             .pickerStyle(.segmented)
             .macLabelsHidden()
@@ -1068,54 +1087,54 @@ struct RecordingsList: View {
             if let usage, usage.quotaBytes > 0 || usage.usedBytes > 0 { usageMeter(usage) }
             if let error { Text(error).foregroundStyle(.red) }
             if loaded && recordings.isEmpty && rules.isEmpty {
-                Text(ownerFilter == .me ? "You haven't recorded anything yet. Pick a programme in the guide and choose Record."
-                    : "Nothing recorded yet. Pick a programme in the guide and choose Record.").foregroundStyle(.secondary)
+                Text(ownerFilter == .me ? t("You haven't recorded anything yet. Pick a programme in the guide and choose Record.")
+                    : t("Nothing recorded yet. Pick a programme in the guide and choose Record.")).foregroundStyle(.secondary)
             }
-            section("Recording Now", recordings.filter { $0.status == .recording && !stopped.contains($0.id) }, below: { r in
+            section(t("Recording Now"), recordings.filter { $0.status == .recording && !stopped.contains($0.id) }, below: { r in
                 if mine(r.canDelete) {
                     StopRecordingButtons(recording: r, onDone: { onStopped(r.id) }, onError: { error = $0 })
                 }
             }) { _ in EmptyView() }
-            section("Upcoming", recordings.filter { $0.status == .scheduled }) { r in
-                if mine(r.canDelete) { Button("Cancel") { act { try await app.cancelRecording(r.id) } } }
+            section(t("Upcoming"), recordings.filter { $0.status == .scheduled }) { r in
+                if mine(r.canDelete) { Button(t("Cancel")) { act { try await app.cancelRecording(r.id) } } }
             }
             if !rules.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Series").font(.headline)
+                    Text(t("Series")).font(.headline)
                     ForEach(rules, id: \.id) { s in
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(s.title).font(.body.weight(.medium))
-                                Text(([s.channelName ?? "Any channel", "\(s.upcoming) upcoming"] + [owner(s.ownerName, userId: s.userId)].compactMap { $0 })
+                                Text(([s.channelName ?? t("Any channel"), tn("{count} upcoming", "{count} upcoming", s.upcoming)] + [owner(s.ownerName, userId: s.userId)].compactMap { $0 })
                                     .joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                                 if s.paused == true {
-                                    Text("Paused: \(s.ownerName ?? "its owner") may no longer record").font(.caption).foregroundStyle(.orange)
+                                    Text(s.ownerName.map { t("Paused: {name} may no longer record", ["name": $0]) } ?? t("Paused: its owner may no longer record")).font(.caption).foregroundStyle(.orange)
                                 }
                             }
                             Spacer()
-                            if mine(s.canDelete) { Button("Stop Series") { act { try await app.stopSeries(s.id) } } }
+                            if mine(s.canDelete) { Button(t("Stop Series")) { act { try await app.stopSeries(s.id) } } }
                         }
                         .padding(12)
                         .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }
-            section("Recorded", recordings.filter { $0.status == .completed || $0.status == .failed }, below: { r in
+            section(t("Recorded"), recordings.filter { $0.status == .completed || $0.status == .failed }, below: { r in
                 if r.status == .completed, let item = r.itemId { playRow(r, item: item) }
             }) { r in
                 if !mine(r.canDelete) {
                     EmptyView()
                 } else if r.status == .failed {
-                    Button("Dismiss") { act { try await app.cancelRecording(r.id) } }
+                    Button(t("Dismiss")) { act { try await app.cancelRecording(r.id) } }
                 } else {
-                    Button("Delete", role: .destructive) { deleting = r }
+                    Button(t("Delete"), role: .destructive) { deleting = r }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: "\(refresh)|\(ownerSetting)") { await load() }
-        .confirmationDialog("Delete this recording?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { r in
-            Button("Delete \(r.title)", role: .destructive) { act { try await app.cancelRecording(r.id, deleteFile: true) } }
+        .confirmationDialog(t("Delete this recording?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { r in
+            Button(t("Delete {title}", ["title": r.title]), role: .destructive) { act { try await app.cancelRecording(r.id, deleteFile: true) } }
         }
     }
 
@@ -1136,8 +1155,8 @@ struct RecordingsList: View {
                                 Text(r.title).font(.body.weight(.medium))
                             }
                             Text(detail(r)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            if r.status == .failed { Text("Failed: \(r.error ?? "unknown error")").font(.caption).foregroundStyle(.red) }
-                            if r.stoppedEarly == true { Text("Stopped early").font(.caption.weight(.medium)).foregroundStyle(.orange) }
+                            if r.status == .failed { Text(t("Failed: {error}", ["error": r.error ?? t("unknown error")])).font(.caption).foregroundStyle(.red) }
+                            if r.stoppedEarly == true { Text(t("Stopped early")).font(.caption.weight(.medium)).foregroundStyle(.orange) }
                             below(r).padding(.top, 4)
                         }
                         Spacer()
@@ -1154,7 +1173,7 @@ struct RecordingsList: View {
     private func playRow(_ r: Recording, item: Int64) -> some View {
         let offset = r.viewOffsetMs ?? 0, total = r.durationMs ?? 0
         return HStack(spacing: 10) {
-            Button(offset > 0 ? "Resume" : "Play", systemImage: "play.fill") {
+            Button(offset > 0 ? t("Resume") : t("Play"), systemImage: "play.fill") {
                 video.play(item, startMs: offset > 0 ? offset : 0)
             }
             .buttonStyle(.borderedProminent)
@@ -1166,11 +1185,11 @@ struct RecordingsList: View {
                 ProgressView(value: min(1, Double(offset) / Double(total)))
                     .tint(Color.marqueeGold)
                     .frame(maxWidth: 160)
-                    .accessibilityLabel("Watched so far")
-                Text("\(formatTime(seconds: Double(offset) / 1000)) of \(formatTime(seconds: Double(total) / 1000))")
+                    .accessibilityLabel(t("Watched so far"))
+                Text(t("{position} of {duration}", ["position": formatTime(seconds: Double(offset) / 1000), "duration": formatTime(seconds: Double(total) / 1000)]))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             } else if r.watched == true {
-                Text("Watched").font(.caption).foregroundStyle(.secondary)
+                Text(t("Watched")).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -1181,9 +1200,9 @@ struct RecordingsList: View {
         if r.status == .recording {
             parts.append(r.progressLabel())
         } else {
-            parts.append("\(r.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))–\(r.end.formatted(date: .omitted, time: .shortened))")
+            parts.append("\(r.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute().locale(appLocale())))–\(r.end.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale())))")
         }
-        if let b = r.sizeBytes, b > 0 { parts.append(ByteCountFormatter.string(fromByteCount: b, countStyle: .file)) }
+        if let b = r.sizeBytes, b > 0 { parts.append(b.formatted(.byteCount(style: .file).locale(appLocale()))) }
         if let o = owner(r.ownerName, userId: r.userId) { parts.append(o) }
         return parts.joined(separator: " · ")
     }
@@ -1196,7 +1215,7 @@ struct RecordingsList: View {
         guard let name, !name.isEmpty else { return nil }
         if let userId, userId == app.me?.id { return nil }
         if userId == nil, name == app.me?.displayName { return nil }
-        return "Recorded by \(name)"
+        return t("Recorded by {name}", ["name": name])
     }
 
     /// "12.4 of 50 GB used" with a thin bar when there's a quota, and what being over it means.
@@ -1206,7 +1225,7 @@ struct RecordingsList: View {
             if u.quotaBytes > 0 {
                 ProgressView(value: u.fraction)
                     .tint(u.overQuota ? .red : u.fraction > 0.85 ? .orange : Color.marqueeGold)
-                    .accessibilityLabel("Recording space used")
+                    .accessibilityLabel(t("Recording space used"))
             }
             if let m = u.overQuotaMessage { Text(m).font(.caption).foregroundStyle(.red) }
         }
@@ -1235,3 +1254,11 @@ struct RecordingsList: View {
 }
 
 #endif
+
+/// A live stream's end reason to show: "Stopped:" is the server's marker, in English; the rest is
+/// already in the viewer's language.
+func stoppedText(_ reason: String) -> String {
+    guard reason.hasPrefix("Stopped:") else { return reason.isEmpty ? t("The stream stopped.") : reason }
+    let rest = reason.dropFirst("Stopped:".count).trimmingCharacters(in: .whitespaces)
+    return rest.isEmpty ? t("The stream stopped.") : t("Stopped: {reason}", ["reason": rest])
+}

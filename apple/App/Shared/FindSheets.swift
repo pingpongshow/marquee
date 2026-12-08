@@ -10,15 +10,21 @@ struct SubtitleSearchSheet: View {
     let onAdded: (Int64) -> Void
     /// A Bazarr subtitle has had time to arrive (META-12).
     var onBazarr: () -> Void = {}
-    @State private var language = "en"
+    // The app's language, as OpenSubtitles writes it, when it's one of the languages offered.
+    @State private var language = I18n.shared.language == "fil" ? "tl" : I18n.shared.language
     @State private var results: [Schemas.SubtitleResult]?
     @State private var error: String?
     @State private var busy: Int64?
 
-    private let languages: [(String, String)] = [
-        ("en", "English"), ("es", "Spanish"), ("fr", "French"), ("de", "German"), ("it", "Italian"), ("pt-BR", "Portuguese (Brazil)"),
-        ("nl", "Dutch"), ("sv", "Swedish"), ("pl", "Polish"), ("ru", "Russian"), ("ja", "Japanese"), ("ko", "Korean"), ("zh-CN", "Chinese"),
-    ]
+    private let languages = ["en", "es", "fr", "de", "it", "pt-BR", "nl", "sv", "pl", "ru", "uk", "ja", "ko", "tl", "zh-CN"]
+
+    /// A language's name in the app's language; Portuguese (Brazil) with its region.
+    private func name(_ code: String) -> String {
+        guard code == "pt-BR", let n = appLocale().localizedString(forIdentifier: code) else {
+            return languageName(String(code.prefix(2)))
+        }
+        return n.prefix(1).uppercased(with: appLocale()) + n.dropFirst()
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,25 +32,25 @@ struct SubtitleSearchSheet: View {
                 // Bazarr first, when it manages this title (META-12).
                 BazarrPanel(itemID: itemID, onArrived: onBazarr)
                 Section("OpenSubtitles") {
-                    Picker("Language", selection: $language) {
-                        ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
+                    Picker(t("Language"), selection: $language) {
+                        ForEach(languages, id: \.self) { Text(name($0)).tag($0) }
                     }
                     #if os(tvOS)
                     .pickerStyle(.navigationLink) // a segmented row can't hold 13 languages
                     #endif
                     if let error { Text(error).foregroundStyle(.red) }
                     if let results {
-                        if results.isEmpty { Text("No subtitles found in this language.").foregroundStyle(.secondary) }
+                        if results.isEmpty { Text(t("No subtitles found in this language.")).foregroundStyle(.secondary) }
                         ForEach(results, id: \.fileId) { r in
                             Button { download(r) } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(r.release.isEmpty ? (r.fileName ?? "Subtitle") : r.release).lineLimit(2)
+                                        Text(r.release.isEmpty ? (r.fileName ?? t("Subtitle")) : r.release).lineLimit(2)
                                         HStack(spacing: 10) {
-                                            Text("\(r.downloads.formatted()) downloads")
-                                            if r.hashMatch { Label("Made for this file", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
+                                            Text(tn("{count} download", "{count} downloads", r.downloads))
+                                            if r.hashMatch { Label(t("Made for this file"), systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
                                             if r.hearingImpaired { Text("SDH") }
-                                            if r.aiTranslated { Text("Machine translated").foregroundStyle(.orange) }
+                                            if r.aiTranslated { Text(t("Machine translated")).foregroundStyle(.orange) }
                                         }
                                         .font(.caption).foregroundStyle(.secondary)
                                     }
@@ -59,9 +65,9 @@ struct SubtitleSearchSheet: View {
                     }
                 }
             }
-            .navigationTitle("Find Subtitles")
+            .navigationTitle(t("Find Subtitles"))
             #if !os(tvOS)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { dismiss() } } }
             #endif
             .task(id: language) {
                 results = nil
@@ -106,7 +112,7 @@ struct JourneySheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("A path from “\(from.title)” to another track, through music that sounds in between.")
+                    Text(t("A path from “{title}” to another track, through music that sounds in between.", ["title": from.title]))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -120,9 +126,9 @@ struct JourneySheet: View {
                     .disabled(busy)
                 }
             }
-            .searchable(text: $query, prompt: "Search for the destination track")
-            .navigationTitle("Sound Journey")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .searchable(text: $query, prompt: t("Search for the destination track"))
+            .navigationTitle(t("Sound Journey"))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Close")) { dismiss() } } }
             .task(id: query) {
                 guard query.count >= 2 else { tracks = []; return }
                 try? await Task.sleep(for: .milliseconds(250))
