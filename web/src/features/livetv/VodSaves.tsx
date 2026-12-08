@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Download,
   HardDriveDownload,
+  Languages,
   Library,
   Loader2,
   Pause,
@@ -20,6 +21,7 @@ import { meQuery } from "@/api/queries";
 import { Menu, MenuItem } from "@/components/Menu";
 import { Alert, Badge, Button, Spinner } from "@/components/ui";
 import { toast } from "@/components/Toast";
+import { languageName } from "@/features/browse/format";
 import {
   saveActive,
   useSaveAction,
@@ -239,7 +241,35 @@ export function SaveMovieButton({
         {label}
       </Button>
       <SaveToMenu options={more} verb={action.upgrade ? "Upgrade" : "Save"} upgrade={action.upgrade} disabled={disabled} onPick={run} />
+      {library?.addsLanguage && <SaveLanguageButton movieId={movieId} language={library.addsLanguage} disabled={busy} />}
     </div>
+  );
+}
+
+/**
+ * Saves a film beside the library's copy as another version named for an audio language the
+ * library's copy lacks ("Save English version"), whatever the two copies' quality (LIVE-6).
+ */
+export function SaveLanguageButton({ movieId, language, disabled }: { movieId: number; language: string; disabled?: boolean }) {
+  const admin = useIsAdmin();
+  const m = useSaveVod();
+  const name = languageName(language);
+  return (
+    <Button
+      variant="ghost"
+      onClick={() =>
+        m.mutate(
+          { movieId, language },
+          { onSuccess: (r) => toastResult(r, admin), onError: (e) => toast(e.message, { tone: "error" }) },
+        )
+      }
+      loading={m.isPending}
+      disabled={disabled}
+      title={`The library's copy has no ${name} audio. Save this copy beside it as another version, which plays for people who listen in ${name}.`}
+    >
+      {!m.isPending && <Languages className="size-4" />}
+      Save {name} version
+    </Button>
   );
 }
 

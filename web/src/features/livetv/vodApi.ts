@@ -219,14 +219,15 @@ export const vodSavesQuery = queryOptions({
 /**
  * Queues a film, an episode, a season or a whole show. upgrade replaces the library's copy
  * of a film or episode that's better on demand; a season's or show's includeUpgrades also
- * queues its episodes that are better than the library's.
+ * queues its episodes that are better than the library's. A film's language saves it beside
+ * the library's copy as another version, for an audio language the library's lacks (LIVE-6).
  */
 export function useSaveVod() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (
       what:
-        | { movieId: number; upgrade?: boolean; destination?: string }
+        | { movieId: number; upgrade?: boolean; destination?: string; language?: string }
         | { episodeId: number; upgrade?: boolean; destination?: string }
         | { seriesId: number; season?: number; includeUpgrades?: boolean; destination?: string },
     ) => {
@@ -234,7 +235,10 @@ export function useSaveVod() {
       if ("movieId" in what)
         return unwrap(
           api.POST("/livetv/vod/movies/{movieId}/save", {
-            params: { path: { movieId: what.movieId }, query: { upgrade: what.upgrade || undefined, destination } },
+            params: {
+              path: { movieId: what.movieId },
+              query: { upgrade: what.upgrade || undefined, destination, language: what.language || undefined },
+            },
           }),
         );
       if ("episodeId" in what)

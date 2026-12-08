@@ -99,6 +99,12 @@ type Session struct {
 	// External is a remote file that isn't a library item (movies on demand): no history,
 	// watch state or webhooks here; its owner keeps progress.
 	External bool
+	// StandIn: an External session playing a film's copy on demand in place of the library
+	// item ItemID (whose files have no audio in the person's language). It counts as the
+	// item's: history, watch state and webhooks as for a library session.
+	StandIn bool
+	// VODMovieID is the film on demand a StandIn session plays.
+	VODMovieID int64
 
 	mu         sync.Mutex
 	suspended  bool                // External: idle, FFmpeg ended until the viewer comes back
@@ -520,8 +526,17 @@ func (m *Manager) load(ctx context.Context, s *Session, r Request) error {
 		q += ` AND f.id = ?`
 		args = append(args, r.FileID)
 	}
-	// Prefer an available file, then the highest quality, then the first part.
-	q += ` ORDER BY f.available DESC, COALESCE(f.height, 0) DESC, f.part_index LIMIT 1`
+	// Prefer an available file, then one with audio in the person's language (a version saved
+	// for its language), then the highest quality, then the first part.
+	q += ` ORDER BY f.available DESC`
+	if langs := languageForms(r.UserAudioLang); r.FileID == 0 && len(langs) > 0 && typ != "track" {
+		q += ` , EXISTS (SELECT 1 FROM streams st WHERE st.file_id = f.id AND st.kind = 'audio' AND LOWER(st.language) IN (?` +
+			strings.Repeat(", ?", len(langs)-1) + `)) DESC`
+		for _, l := range langs {
+			args = append(args, l)
+		}
+	}
+	q += `, COALESCE(f.height, 0) DESC, f.part_index LIMIT 1`
 	var hdr, probeJSON string
 	var available bool
 	err = m.DB.QueryRowContext(ctx, q, args...).Scan(&s.FileID, &s.Path, &s.Media.Container, &s.Media.BitrateKbps,
@@ -856,6 +871,25 @@ var langAliases = map[string]string{
 	"fa": "per", "fas": "per", "ms": "may", "msa": "may", "is": "ice", "isl": "ice", "sk": "slo", "slk": "slo",
 }
 
+// SameLanguage reports whether two language tags name the same language (en, eng; fre, fra).
+func SameLanguage(a, b string) bool { return sameLanguage(a, b) }
+
+// languageForms lists the tags a language may be stored as (eng, en; fre, fra, fr), lower case.
+func languageForms(l string) []string {
+	c := canonicalLang(l)
+	if c == "" || c == undLang {
+		return nil
+	}
+	out := []string{c}
+	for alias, canon := range langAliases {
+		if canon == c {
+			out = append(out, alias)
+		}
+	}
+	sort.Strings(out[1:])
+	return out
+}
+
 func canonicalLang(l string) string {
 	l = strings.ToLower(strings.TrimSpace(l))
 	if c, ok := langAliases[l]; ok {
@@ -955,7 +989,7 @@ func (m *Manager) Progress(ctx context.Context, id string, positionMS int64, sta
 	}
 	s.positionMS, s.state = positionMS, state
 	s.mu.Unlock()
-	if s.External {
+	if s.External && !s.StandIn {
 		return nil // its owner records progress (movies on demand)
 	}
 	if takeOver {

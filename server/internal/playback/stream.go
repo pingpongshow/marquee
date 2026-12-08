@@ -516,6 +516,9 @@ func serveSubtitlePlaylist(w http.ResponseWriter, s *Session, streamID int64) {
 		int(math.Ceil(dur)), dur, streamID)
 }
 
+// LanguageName names a language from its code (eng → English); an unknown code in capitals.
+func LanguageName(code string) string { return languageLabel(code) }
+
 // languageLabel names a subtitle track that has no title.
 func languageLabel(code string) string {
 	names := map[string]string{"eng": "English", "en": "English", "jpn": "Japanese", "ja": "Japanese", "spa": "Spanish", "es": "Spanish",

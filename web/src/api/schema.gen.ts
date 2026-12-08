@@ -6206,6 +6206,8 @@ export interface components {
             libraryItemId?: number;
             /** @description This copy's quality is being checked (the verdict is same until then); fetch again in a few seconds. */
             pending?: boolean;
+            /** @description Films: an audio language (ISO 639-2) this copy has and none of the library's files do: the asking admin's audioLanguage, else English (LIVE-6). The library plays this copy in its place for people with that language; saveVodMovie with language saves it beside the library's as another version. Absent when the library's copy has it, or this copy's audio languages aren't known yet (they're read when it's played or saved). */
+            addsLanguage?: string;
         };
         /** @description A season's or show's episodes by VodLibraryMatch verdict (admins only): Save missing saves none, Upgrade saves better. */
         VodLibraryRollup: {
@@ -7196,6 +7198,13 @@ export interface components {
             subtitleOffsetMs?: number;
             /** @description Audio offset applied (PLAY-17). */
             audioOffsetMs?: number;
+            /**
+             * Format: int64
+             * @description Set when the film's copy on demand plays in place of the library's (LIVE-6): none of the library's files has audio in the person's language (audioLanguage, else English) and this copy does. Progress, history and watch state still count for itemId. fileId, audioStreamId and markers are absent; asking for a file or an audio track plays the library's copy. Only for films, with no audio track remembered for the film, when the person may watch films on demand.
+             */
+            vodMovieId?: number;
+            /** @description With vodMovieId: the language of the audio track playing (ISO 639-2). */
+            vodAudioLanguage?: string;
         };
         PlaybackProgress: {
             /** Format: int64 */
@@ -15423,6 +15432,8 @@ export interface operations {
                 upgrade?: boolean;
                 /** @description A save folder from vodSave.destinations (its id); omitted = the default movies folder. Films use destinations of kind movies or both. A wrong kind or an unknown id is 400. An upgrade always replaces the library's copy in its current folder, whatever the destination. */
                 destination?: string;
+                /** @description Save this copy beside the library's as another version of the film, named for this audio language (ISO 639-2, e.g. eng: {Title (Year)} {edition-English} WEBDL-1080p.ext in the library copy's folder), whatever the two copies' quality (LIVE-6). For a library copy with no audio in that language (VodLibraryMatch.addsLanguage). 409 not_in_library when the library has no copy; 400 when this copy's audio isn't known to include the language. Ignores upgrade and destination. */
+                language?: string;
             };
             header?: never;
             path: {

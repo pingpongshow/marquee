@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"marquee/internal/playback"
 	"marquee/internal/vod"
 )
 
@@ -69,8 +70,25 @@ func (s *Service) SaveMovieTo(ctx context.Context, movieID, userID int64, upgrad
 	if !m.Savable() || (m.Verdict == VerdictBetter && !upgrade) {
 		return Result{}, &InLibraryError{m}
 	}
-	it := item{sourceID: r.sourceID, file: r.file, kind: "movie", sourceKey: strings.TrimPrefix(r.key, "xtream:"), vodID: movieID}
-	name, year := libraryTitle(r.title, r.year)
+	it, name, year := s.movieItem(ctx, movieID, r)
+	n := Naming{Kind: "movie", Root: root, Title: name, Year: year,
+		Ext: outputExt(filepath.Ext(it.file), c.Quality)}
+	if m.Verdict == VerdictBetter {
+		// An upgrade goes where the library's copy is, which it replaces.
+		n.Folder, it.replaceFileID = filepath.Dir(m.Library.Path), m.Library.FileID
+	} else {
+		n.Folder = findFolder(ctx, s.DB, "movie", root, name, year, it.tmdbID, dest == "")
+		it.destName, it.destFolder = d.Name, d.Folder
+	}
+	it.path = n.Path()
+	return s.enqueue(ctx, []item{it}, userID)
+}
+
+// movieItem is a film's save, without its path, and the title and year it's named with
+// (TMDB's when the film is matched).
+func (s *Service) movieItem(ctx context.Context, movieID int64, r movieRow) (it item, name string, year int) {
+	it = item{sourceID: r.sourceID, file: r.file, kind: "movie", sourceKey: strings.TrimPrefix(r.key, "xtream:"), vodID: movieID}
+	name, year = libraryTitle(r.title, r.year)
 	if r.tmdbID > 0 {
 		it.tmdbID = r.tmdbID
 		if s.Titles != nil {
@@ -90,15 +108,51 @@ func (s *Service) SaveMovieTo(ctx context.Context, movieID, userID int64, upgrad
 		it.expectedMS = r.runtime
 	}
 	it.title = titleWithYear(name, year)
-	n := Naming{Kind: "movie", Root: root, Title: name, Year: year,
-		Ext: outputExt(filepath.Ext(it.file), c.Quality)}
-	if m.Verdict == VerdictBetter {
-		// An upgrade goes where the library's copy is, which it replaces.
-		n.Folder, it.replaceFileID = filepath.Dir(m.Library.Path), m.Library.FileID
-	} else {
-		n.Folder = findFolder(ctx, s.DB, "movie", root, name, year, it.tmdbID, dest == "")
-		it.destName, it.destFolder = d.Name, d.Folder
+	return it, name, year
+}
+
+// ErrNotInLibrary: a film saved as another version has no copy in the library to go beside.
+var ErrNotInLibrary = errors.New("the library has no copy of this film to save it beside")
+
+// ErrLanguageUnknown: a film saved for its language isn't known to have audio in it.
+var ErrLanguageUnknown = errors.New("this copy isn't known to have audio in that language; play it once so its tracks are read")
+
+// SaveMovieVersion queues a film to go beside the library's copy as another version of it,
+// named for an audio language it has ({Title (Year)} {edition-English} WEBDL-1080p.mkv in the
+// library copy's folder), whatever the two copies' quality: for a library copy with no audio
+// in that language (LIVE-6). Nothing in the library is replaced.
+func (s *Service) SaveMovieVersion(ctx context.Context, movieID, userID int64, language string) (Result, error) {
+	s.init()
+	c := s.cfg()
+	r, err := s.movieRow(ctx, movieID)
+	if err != nil {
+		return Result{}, err
 	}
+	if !s.VOD.Savable(r.sourceID) || !strings.HasPrefix(r.key, "xtream:") {
+		return Result{}, ErrNotSavable
+	}
+	langs, known, err := s.VOD.MovieAudio(ctx, movieID)
+	if err != nil {
+		return Result{}, err
+	}
+	has := false
+	for _, l := range langs {
+		has = has || playback.SameLanguage(l, language)
+	}
+	if !known || !has {
+		return Result{}, ErrLanguageUnknown
+	}
+	name, year := libraryTitle(r.title, r.year)
+	lib, err := s.MovieCopy(ctx, r.tmdbID, name, year)
+	if err != nil {
+		return Result{}, err
+	}
+	if lib == nil {
+		return Result{}, ErrNotInLibrary
+	}
+	it, name, year := s.movieItem(ctx, movieID, r)
+	n := Naming{Kind: "movie", Folder: filepath.Dir(lib.Path), Title: name, Year: year, Edition: playback.LanguageName(language),
+		Ext: outputExt(filepath.Ext(it.file), c.Quality)}
 	it.path = n.Path()
 	return s.enqueue(ctx, []item{it}, userID)
 }

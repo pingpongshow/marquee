@@ -40,6 +40,47 @@ type ExternalRequest struct {
 	Quality  QualityInputs
 	// Redact cleans messages that may name URL (it may hold a password).
 	Redact func(string) string
+	// AudioLang picks the first audio track in this language, when there is one; otherwise
+	// the file's default track plays.
+	AudioLang string
+	// Probe is the file's probe when the caller already has it (else it's probed here).
+	// Probed, when set, hears the probe (e.g. to keep the file's audio languages).
+	Probe  *probe.Result
+	Probed func(*probe.Result)
+	// ItemID, when set, makes the session stand in for that library film (Session.StandIn):
+	// it counts as the item's, with history and watch state, and replaces what the device
+	// was playing. VODMovieID is the film on demand it plays.
+	ItemID, VODMovieID int64
+	Context            string
+}
+
+// AudioLanguages lists the languages of a probed file's audio tracks, in their order ("" for
+// a track that doesn't say).
+func AudioLanguages(res *probe.Result) []string {
+	var out []string
+	for _, st := range res.Streams {
+		if st.Kind == "audio" {
+			l := canonicalLang(st.Language)
+			if l == undLang {
+				l = ""
+			}
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// audioIn returns the first audio track of res in lang, or nil.
+func audioIn(res *probe.Result, lang string) *probe.Stream {
+	if lang == "" {
+		return nil
+	}
+	for i := range res.Streams {
+		if st := &res.Streams[i]; st.Kind == "audio" && sameLanguage(st.Language, lang) {
+			return st
+		}
+	}
+	return nil
 }
 
 // DefaultExternalProfile is assumed for a device that doesn't say what it plays: every
@@ -87,6 +128,15 @@ func ProbeRemote(ctx context.Context, ffprobe, url, userAgent string, redact fun
 	return probe.Parse(stdout.Bytes())
 }
 
+// ProbeRemoteFile probes a remote file with the ffprobe kept for remote files.
+func (m *Manager) ProbeRemoteFile(ctx context.Context, url, userAgent string, redact func(string) string) (*probe.Result, error) {
+	ffprobe := m.RemoteFFprobe
+	if ffprobe == "" {
+		ffprobe = m.FFprobe
+	}
+	return ProbeRemote(ctx, ffprobe, url, userAgent, redact)
+}
+
 // StartExternal probes a remote file and prepares its HLS session. FFmpeg starts with the
 // first request for the playlist's media.
 func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Session, error) {
@@ -98,13 +148,20 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	if ffprobe == "" {
 		ffprobe = m.FFprobe
 	}
-	res, err := ProbeRemote(ctx, ffprobe, r.URL, r.UserAgent, r.Redact)
-	if err != nil {
-		return nil, err
+	res := r.Probe
+	if res == nil {
+		var err error
+		if res, err = ProbeRemote(ctx, ffprobe, r.URL, r.UserAgent, r.Redact); err != nil {
+			return nil, err
+		}
+	}
+	if r.Probed != nil {
+		r.Probed(res)
 	}
 	s := &Session{ID: newID(), UserID: r.UserID, UserName: r.UserName, DeviceID: r.DeviceID, DeviceName: r.DeviceName,
 		ItemType: "movie", Title: r.Title, Path: r.URL, Remote: r.Remote, ClientIP: r.ClientIP, External: true,
-		StartedAt: time.Now(), lastActive: time.Now(), state: "playing", redact: r.Redact}
+		StartedAt: time.Now(), lastActive: time.Now(), state: "playing", redact: r.Redact,
+		ItemID: r.ItemID, StandIn: r.ItemID > 0, VODMovieID: r.VODMovieID}
 	s.Media = Media{Container: res.Container, BitrateKbps: res.BitrateKbps, DurationMS: res.DurationMS}
 	if v := res.Video(); v != nil {
 		s.Media.Video = &VideoStream{Index: v.Index, Codec: v.Codec, Tag: v.Tag, Width: v.Width, Height: v.Height,
@@ -113,7 +170,11 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 			s.Media.Video.BitDepth = 8
 		}
 	}
-	if a := res.Audio(); a != nil {
+	a := audioIn(res, r.AudioLang)
+	if a == nil {
+		a = res.Audio()
+	}
+	if a != nil {
 		s.Media.Audio = &AudioStream{Index: a.Index, Codec: a.Codec, Profile: a.Profile, Channels: a.Channels, BitrateKbps: a.BitrateKbps, Language: a.Language}
 	}
 	switch {
@@ -184,11 +245,22 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 		s.rungs = ladderFor(s.Decision, s.Media.Video.Height, cfg.Transcoder.RemoteLadder)
 	}
 
+	if s.StandIn {
+		// As a library session: it replaces what the device was playing, and goes in the history.
+		m.stopOthers(ctx, s)
+		res, err := m.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, device_id, item_title, started_at, position_ms,
+			network_class, decision, bitrate_kbps, context) VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?, ?, ?)`,
+			s.UserID, s.ItemID, s.DeviceID, s.Title, s.StartMS, map[bool]string{true: "remote", false: "local"}[s.Remote],
+			string(s.Decision.Method), s.BitrateKbps(), nullStr(r.Context))
+		if err == nil {
+			s.historyID, _ = res.LastInsertId()
+		}
+	}
 	m.mu.Lock()
 	m.init()
 	m.sessions[s.ID] = s
 	m.mu.Unlock()
-	slog.Info("playback started", "user", s.UserName, "title", s.Title, "method", s.Decision.Method, "external", true,
+	slog.Info("playback started", "user", s.UserName, "title", s.Title, "method", s.Decision.Method, "external", true, "standIn", s.StandIn,
 		"remote", s.Remote, "limitKbps", s.LimitKbps, "reasons", strings.Join(s.Decision.Reasons, "; "))
 	return s, nil
 }

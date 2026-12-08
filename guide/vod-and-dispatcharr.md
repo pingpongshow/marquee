@@ -103,6 +103,7 @@ Each page has:
 - A poster grid. Titles your library already has get a **green border** (*In your library*).
 - **The library's copy comes first.** On the page of a film your library has, the main button is **Play from library**, which plays your library's copy and picks up where you left off there. **Play on VOD** is next to it if you'd rather stream it. A show your library has offers **Open in library**, and each episode the library has plays from the library (marked *Plays from your library*); the others play on demand. This only counts libraries you can see.
 - **The stream on demand as a backup.** If the library's copy can't be played (its file has gone, or it fails to play on that device), the film or episode plays on VOD instead, with a note saying so. A library copy whose file has gone also stops counting within a couple of minutes, so the page then offers VOD first. This applies to films and episodes opened from Your Watchlist too.
+- **A copy in your language.** If none of the library's copies of a film has audio in your audio language (Settings → Playback, or English when it isn't set), but the film's copy on VOD does, **Play** on the library's page plays the VOD copy instead, with a note saying so. Your progress and watched state are kept on the library's film. Marquee reads a VOD copy's audio languages the first time it's played or checked, and checks again after 30 days. The library's copy plays as usual when no VOD copy has your language, when you pick another version or audio track, or when you've chosen an audio language for that film before.
 
 Your category, sort and filters are remembered for each page.
 
@@ -142,6 +143,7 @@ The buttons compare the VOD copy with your library's:
 - **Save to library:** the library doesn't have it.
 - **Upgrade (1080p HEVC → replaces 720p H.264):** the VOD copy is better. The new file replaces the library's copy in its current folder, and the old file goes to the media trash once the new one has passed its checks. The library item, with everyone's watch history, stays.
 - **In library (same quality)** or **In library (better quality):** nothing to save. Hover for both copies' details and why.
+- **Save English version** (or another language): the VOD copy has audio in a language none of the library's copies have. It's saved next to the library's copy, in the same folder, as another version named for the language (for example `Howl's Moving Castle (2004) {edition-English} WEBDL-1080p.mkv`), whatever the two copies' quality. The library's copy stays, and the film offers both versions. The note in the player when a VOD copy plays in place of the library's has the same button.
 
 For a show or season, **Save missing (N)** queues only the episodes the library doesn't have, and **Upgrade (M)** also replaces the ones the VOD copies beat.
 
