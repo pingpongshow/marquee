@@ -99,6 +99,19 @@ func (h *Handlers) StartPlayback(ctx context.Context, req StartPlaybackRequestOb
 		r.Quality.UserPrefKbps = u.Preferences.LocalQualityKbps
 	}
 
+	// A film whose files have no audio in the person's language plays its copy on demand that
+	// has it, when there is one (LIVE-6).
+	if ps := h.vodStandIn(ctx, *b, r); ps != nil {
+		out := PlaybackSession{Id: ps.ID, ItemId: ps.ItemID, StartMs: ps.StartMS, DurationMs: ps.Media.DurationMS,
+			Decision: toAPIDecision(ps.Decision), LimitKbps: nz(ps.LimitKbps), LimitReason: nz(ps.LimitReason),
+			NetworkClass: NetworkClass(ri.Class), Markers: []Marker{}, Url: playback.StreamPrefix + ps.ID + "/master.m3u8",
+			Protocol: Hls, ContentType: ptr("application/vnd.apple.mpegurl"), VodMovieId: ptr(ps.VODMovieID)}
+		if a := ps.Media.Audio; a != nil && a.Language != "" {
+			out.VodAudioLanguage = ptr(a.Language)
+		}
+		return StartPlayback200JSONResponse(out), nil
+	}
+
 	s, err := h.Playback.Start(ctx, r)
 	switch {
 	case errors.Is(err, playback.ErrNoMedia), errors.Is(err, playback.ErrUnavailable):

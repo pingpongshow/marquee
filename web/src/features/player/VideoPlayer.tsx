@@ -41,6 +41,7 @@ import { deviceProfile, prefersNativeHLS } from "./deviceProfile";
 import { SubtitleSearchDialog } from "./SubtitleSearch";
 import { RatingPromptCard, showRatingPrompt } from "./RatingPrompt";
 import { UpNextScreen } from "./UpNextScreen";
+import { useStandInNotice } from "./standInNotice";
 import { finishedWatching, wantsRatingPrompt } from "./ratingRules";
 
 type PlaybackSession = components["schemas"]["PlaybackSession"];
@@ -213,6 +214,7 @@ export function VideoPlayer({
   const sessionRef = useRef<PlaybackSession | null>(null);
   const together = useWatchTogether(videoRef, itemId, me.data?.id, groupId);
   const [sess, setSess] = useState<PlaybackSession | null>(null);
+  useStandInNotice(sess);
   const [error, setError] = useState<string | null>(null);
   // No quality here: which stored one applies (home or away) is known once the server says
   // where this browser is. Starting from the home one made it win away from home too.

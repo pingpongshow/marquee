@@ -131,3 +131,16 @@ func TestFindFolderAndNoOverwrite(t *testing.T) {
 		t.Errorf("mode %v", st.Mode())
 	}
 }
+
+// A film saved beside the library's copy for its language is named as an edition of it, so
+// the scan files it as another version of the same film (LIVE-6).
+func TestLanguageVersionNaming(t *testing.T) {
+	n := Naming{Kind: "movie", Folder: "/m/Movies/Howl's Moving Castle (2004)", Title: "Howl's Moving Castle", Year: 2004,
+		Edition: "English", Ext: "mkv"}
+	if got, want := n.Path(), "/m/Movies/Howl's Moving Castle (2004)/Howl's Moving Castle (2004) {edition-English}.mkv"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := withTag(n.Path(), 1920, 1080); got != "/m/Movies/Howl's Moving Castle (2004)/Howl's Moving Castle (2004) {edition-English} WEBDL-1080p.mkv" {
+		t.Errorf("with the quality: %q", got)
+	}
+}

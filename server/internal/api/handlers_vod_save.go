@@ -296,7 +296,20 @@ func (h *Handlers) SaveVodMovie(ctx context.Context, req SaveVodMovieRequestObje
 	case !ok:
 		return SaveVodMovie503JSONResponse{ServiceUnavailableJSONResponse(errVodSaveUnavailable)}, nil
 	}
-	r, err := h.VODSaves.SaveMovieTo(ctx, req.MovieId, s.User.ID, req.Params.Upgrade != nil && *req.Params.Upgrade, strings.TrimSpace(nzs(req.Params.Destination)))
+	var r vodsave.Result
+	var err error
+	if lang := strings.TrimSpace(nzs(req.Params.Language)); lang != "" {
+		// Beside the library's copy, as another version for its language (LIVE-6).
+		r, err = h.VODSaves.SaveMovieVersion(ctx, req.MovieId, s.User.ID, lang)
+		switch {
+		case errors.Is(err, vodsave.ErrNotInLibrary):
+			return SaveVodMovie409JSONResponse{ConflictJSONResponse(apiErr("not_in_library", err.Error()))}, nil
+		case errors.Is(err, vodsave.ErrLanguageUnknown):
+			return SaveVodMovie400JSONResponse{BadRequestJSONResponse(apiErr("language_unknown", err.Error()))}, nil
+		}
+	} else {
+		r, err = h.VODSaves.SaveMovieTo(ctx, req.MovieId, s.User.ID, req.Params.Upgrade != nil && *req.Params.Upgrade, strings.TrimSpace(nzs(req.Params.Destination)))
+	}
 	if e, ok := inLibrary(err); ok {
 		return SaveVodMovie409JSONResponse{ConflictJSONResponse(e)}, nil
 	}

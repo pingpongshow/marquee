@@ -40,6 +40,8 @@ type Naming struct {
 	// Width and Height are the saved video's (0 = unknown: no quality tag).
 	Width, Height int
 	Ext           string
+	// Edition labels a film saved as another version of one in the library ({edition-English}).
+	Edition string
 }
 
 // Path is where a film or episode is saved.
@@ -55,7 +57,11 @@ func (n Naming) Path() string {
 		if folder == "" {
 			folder = filepath.Join(n.Root, name)
 		}
-		return filepath.Join(folder, name+tag+ext)
+		file := name
+		if e := Sanitize(n.Edition, 40); strings.TrimSpace(n.Edition) != "" {
+			file = Sanitize(name+" {edition-"+e+"}", maxComponent)
+		}
+		return filepath.Join(folder, file+tag+ext)
 	}
 	folder := n.Folder
 	if folder == "" {

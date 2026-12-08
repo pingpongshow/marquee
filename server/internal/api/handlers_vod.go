@@ -12,6 +12,7 @@ import (
 	"marquee/internal/auth"
 	"marquee/internal/netclass"
 	"marquee/internal/playback"
+	"marquee/internal/probe"
 	"marquee/internal/settings"
 	"marquee/internal/vod"
 )
@@ -320,6 +321,15 @@ func (h *Handlers) GetVodMovie(ctx context.Context, req GetVodMovieRequestObject
 		if *out.CanSave {
 			if lm, err := h.VODSaves.MovieMatch(ctx, m.ID); err == nil {
 				out.Library = toAPIVodLibraryMatch(lm)
+				// A language this copy has and the library's doesn't (LIVE-6).
+				if lm.Library != nil {
+					lang := standInLanguage(s.User.Preferences.AudioLanguage)
+					if langs, known, err := h.VOD.MovieAudio(ctx, m.ID); err == nil && known && hasLanguage(langs, lang) {
+						if lacks, err := h.libraryLacksLanguage(ctx, lm.Library.ItemID, lang); err == nil && lacks {
+							out.Library.AddsLanguage = ptr(lang)
+						}
+					}
+				}
 			} else {
 				slog.WarnContext(ctx, "vod library match", "err", err)
 			}
@@ -446,6 +456,7 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 	if b := req.Body; b != nil {
 		opts = vodPlayOptions{Profile: b.Profile, MaxBitrateKbps: b.MaxBitrateKbps}
 	}
+	opts.AudioLang, opts.MovieID = s.User.Preferences.AudioLanguage, m.ID
 	ps, apiErr503, apiErr502, err := h.startVodFile(ctx, s, "film", m.Title, link, ua, start, m.SourceID, opts)
 	switch {
 	case apiErr503 != nil:
@@ -464,6 +475,13 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 type vodPlayOptions struct {
 	Profile        *DeviceProfile
 	MaxBitrateKbps *int
+	// AudioLang plays the first audio track in this language, when the file has one.
+	AudioLang string
+	// MovieID is the film on demand (its audio languages are kept from the probe); ItemID,
+	// when set, makes it stand in for that library film (playback.ExternalRequest).
+	MovieID, ItemID int64
+	Probe           *probe.Result
+	Context         string
 }
 
 // startVodFile makes a remote file (Xtream Codes film or episode) into HLS, like a library
@@ -493,6 +511,15 @@ func (h *Handlers) startVodFile(ctx context.Context, s auth.Session, noun, title
 	if o.Profile != nil {
 		p := toProfile(*o.Profile)
 		r.Profile = &p
+	}
+	r.AudioLang, r.Probe, r.ItemID, r.VODMovieID, r.Context = o.AudioLang, o.Probe, o.ItemID, o.MovieID, o.Context
+	if o.MovieID > 0 {
+		movieID := o.MovieID
+		r.Probed = func(res *probe.Result) {
+			if err := h.VOD.StoreMovieAudio(context.WithoutCancel(ctx), movieID, playback.AudioLanguages(res)); err != nil {
+				slog.Warn("keeping a film's audio languages", "movie", movieID, "err", err)
+			}
+		}
 	}
 	set(&r.Quality.RequestedKbps, o.MaxBitrateKbps)
 	if r.Remote {

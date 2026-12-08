@@ -100,6 +100,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 - DVR: one-off and series recordings, commercials cut out with Comskip, quotas per person and a shared or personal view of recordings.
 - **VOD Movies and VOD Shows** from Dispatcharr or any Xtream Codes source, matched to TMDB, with filters, Continue Watching and suggestions picked from each person's taste.
 - **Save to library** (admins): films and whole series from VOD downloaded, checked and named for your library, using the provider connections nobody is watching on.
+- **A copy in your language:** a film whose library copy has no audio in your language plays its VOD copy that does, and can be saved beside the library's as another version.
 
 ### People and administration
 - Local accounts with profiles and optional PINs, managed profiles for children (rating and library limits), two-factor sign-in, and Quick Connect for TVs. An admin can let a profile sign in at home with no PIN or password at all.
