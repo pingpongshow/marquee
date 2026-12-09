@@ -80,6 +80,68 @@ final class StretcherTests: XCTestCase {
         XCTAssertEqual(Double(crossings) / 2, 440, accuracy: 6)
         XCTAssertEqual(st.analysis, Double(n) * 1.1, accuracy: 1200)
     }
+    /// A held chord stretched by 6 %: its level stays steady (the joins don't warble).
+    func testStretchedChordHoldsItsLevel() {
+        let sr = 44100.0, len = Int(4 * sr)
+        let freqs = [220.0, 277.2, 329.6, 440, 523.3, 659.3]
+        let s = (0..<len).map { i in Float(freqs.reduce(0) { $0 + sin(2 * .pi * $1 * Double(i) / sr) } / 8) }
+        let a = TrackAudio(left: s, right: s, sampleRate: sr)
+        let st = Stretcher(sampleRate: sr)
+        st.reset(at: 0)
+        let n = Int(3 * sr)
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
+        defer { l.deallocate(); r.deallocate() }
+        st.render(a, rate: 1.06, l: l, r: r, count: n) { $0 }
+        let block = Int(sr * 0.05)
+        var levels: [Float] = []
+        var i = 8192
+        while i + block < n {
+            var e: Float = 0
+            for k in i..<(i + block) { e += l[k] * l[k] }
+            levels.append(sqrt(e / Float(block)))
+            i += block
+        }
+        let ratio = (levels.max() ?? 0) / max(levels.min() ?? 1, 1e-6)
+        XCTAssertLessThan(ratio, 1.35, "level wobbles by \(ratio)×")
+    }
+}
+
+final class LimiterTests: XCTestCase {
+    /// Two loud tracks' worth (a sine at 1.5): turned down smoothly to the ceiling, never
+    /// clipped, and held steady rather than pumping.
+    func testLimitsWithoutClipping() {
+        let sr = 48000.0, n = Int(sr)
+        let lim = Limiter(sampleRate: sr)
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
+        defer { l.deallocate(); r.deallocate() }
+        for i in 0..<n { l[i] = Float(1.5 * sin(2 * .pi * 100 * Double(i) / sr)); r[i] = l[i] }
+        var block = 0
+        while block < n { lim.process(l + block, r + block, min(512, n - block)); block += 512 }
+        var peak: Float = 0
+        for i in 0..<n { peak = max(peak, abs(l[i])) }
+        XCTAssertLessThanOrEqual(peak, 0.98)
+        // After it settles, each cycle peaks at the same level (no pumping).
+        var cyclePeaks: [Float] = []
+        for c in stride(from: n / 2, to: n - 480, by: 480) {
+            var p: Float = 0
+            for i in c..<(c + 480) { p = max(p, abs(l[i])) }
+            cyclePeaks.append(p)
+        }
+        XCTAssertLessThan((cyclePeaks.max() ?? 0) - (cyclePeaks.min() ?? 0), 0.02)
+        XCTAssertGreaterThan(cyclePeaks.min() ?? 0, 0.9)
+    }
+
+    func testQuietSignalPassesUntouched() {
+        let lim = Limiter(sampleRate: 48000)
+        let n = 4096
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
+        defer { l.deallocate(); r.deallocate() }
+        let input = (0..<n).map { Float(0.5 * sin(Double($0) * 0.05)) }
+        for i in 0..<n { l[i] = input[i]; r[i] = input[i] }
+        lim.process(l, r, n)
+        let delay = Int(48000 * 0.0015)
+        for i in delay..<n { XCTAssertEqual(l[i], input[i - delay], accuracy: 1e-6) }
+    }
 }
 
 final class DeckTests: XCTestCase {
@@ -101,6 +163,30 @@ final class DeckTests: XCTestCase {
         for k in 1..<20 { d.render(now: Int64(512 * k), l: l, r: r, n: 512) }
         XCTAssertGreaterThanOrEqual(d.position.value, 0.5)
         XCTAssertLessThan(d.position.value, 0.51)
+    }
+
+    /// Key lock leaves a tempo within a quarter of a percent untouched: the same sound as
+    /// without key lock, with no stretching.
+    func testKeyLockSkipsTinyTempoChanges() {
+        let sr = 44100.0
+        let s = (0..<44100).map { Float(sin(Double($0) * 0.07)) * 0.5 }
+        let a = TrackAudio(left: s, right: s, sampleRate: sr)
+        let locked = Deck(index: 0, sampleRate: sr), plain = Deck(index: 1, sampleRate: sr)
+        for (d, lock) in [(locked, true), (plain, false)] {
+            d.load(a)
+            d.setKeyLock(lock)
+            d.setRate(1.001)
+            d.schedulePlay(atSample: 0, from: 0)
+        }
+        let l1 = UnsafeMutablePointer<Float>.allocate(capacity: 512), r1 = UnsafeMutablePointer<Float>.allocate(capacity: 512)
+        let l2 = UnsafeMutablePointer<Float>.allocate(capacity: 512), r2 = UnsafeMutablePointer<Float>.allocate(capacity: 512)
+        defer { [l1, r1, l2, r2].forEach { $0.deallocate() } }
+        for k in 0..<8 {
+            locked.render(now: Int64(512 * k), l: l1, r: r1, n: 512)
+            plain.render(now: Int64(512 * k), l: l2, r: r2, n: 512)
+        }
+        for i in 0..<512 { XCTAssertEqual(l1[i], l2[i], accuracy: 1e-6) }
+        XCTAssertTrue(locked.keyLock)
     }
 
     func testScheduledStop() {
@@ -231,5 +317,92 @@ final class LaneTests: XCTestCase {
         XCTAssertEqual(l.value(at: 50), 0)
         XCTAssertEqual(l.value(at: 150)!, 0.5, accuracy: 1e-9)
         XCTAssertEqual(l.value(at: 250), 1)
+    }
+}
+
+final class TimePitchTests: XCTestCase {
+    /// With key lock (Apple's unit) a scheduled start still lands on its sample: a tone burst
+    /// half a second into the track comes out where it would without key lock.
+    func testKeyLockStartIsOnTime() throws {
+        let sr = 44100.0, len = Int(3 * sr)
+        var s = [Float](repeating: 0, count: len)
+        for i in Int(sr)..<Int(sr * 1.02) { s[i] = Float(sin(2 * .pi * 1000 * Double(i) / sr)) * 0.8 }
+        let a = TrackAudio(left: s, right: s, sampleRate: sr)
+        func centre(keyLock: Bool, rate: Double) -> Double {
+            let d = Deck(index: 0, sampleRate: sr)
+            d.load(a)
+            d.setKeyLock(keyLock)
+            d.setRate(rate)
+            d.schedulePlay(atSample: 0, from: 0.5)
+            let n = 512
+            let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
+            defer { l.deallocate(); r.deallocate() }
+            var sum = 0.0, weight = 0.0
+            for k in 0..<Int(1.5 * sr) / n {
+                d.render(now: Int64(k * n), l: l, r: r, n: n)
+                for i in 0..<n { let e = Double(l[i] * l[i]); sum += e * Double(k * n + i); weight += e }
+            }
+            return sum / max(weight, 1e-12) / sr
+        }
+        for rate in [1.0, 1.05, 0.95] {
+            let plain = centre(keyLock: false, rate: rate), locked = centre(keyLock: true, rate: rate)
+            XCTAssertEqual(plain, (1.01 - 0.5) / rate, accuracy: 0.002)
+            XCTAssertEqual(locked, plain, accuracy: 0.004, "rate \(rate): key lock puts the burst at \(locked) s, not \(plain) s")
+        }
+    }
+
+    /// Over a few minutes the unit reads the track exactly as fast as the playhead moves, so beat
+    /// sync doesn't drift.
+    func testNoDrift() throws {
+        let sr = 44100.0
+        let a = TrackAudio(left: [Float](repeating: 0.1, count: Int(400 * sr)), right: [Float](repeating: 0.1, count: Int(400 * sr)), sampleRate: sr)
+        for rate in [1.037, 0.963] {
+            let tp = try XCTUnwrap(TimePitch(sampleRate: sr))
+            tp.reset(a, at: 0, rate: rate, loop: nil)
+            let l = UnsafeMutablePointer<Float>.allocate(capacity: 512), r = UnsafeMutablePointer<Float>.allocate(capacity: 512)
+            defer { l.deallocate(); r.deallocate() }
+            let blocks = Int(180 * sr) / 512
+            for _ in 0..<blocks { _ = tp.render(a, rate: rate, loop: nil, l: l, r: r, count: 512) }
+            let heard = tp.feed - tp.latencyFrames * rate          // where the output is in the track
+            XCTAssertEqual(heard, Double(blocks * 512) * rate, accuracy: 0.003 * sr, "rate \(rate)")
+        }
+    }
+
+    /// Key lock keeps a chord clean when the tempo changes: what's added is tens of decibels down.
+    func testCleanStretch() throws {
+        let sr = 44100.0, len = Int(4 * sr)
+        let freqs = [220.0, 277.2, 329.6, 440, 523.3, 659.3]
+        let s = (0..<len).map { i in Float(freqs.reduce(0) { $0 + sin(2 * .pi * $1 * Double(i) / sr) } / 8) }
+        let a = TrackAudio(left: s, right: s, sampleRate: sr)
+        let tp = try XCTUnwrap(TimePitch(sampleRate: sr))
+        tp.reset(a, at: 0, rate: 1.03, loop: nil)
+        let n = Int(2 * sr)
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
+        defer { l.deallocate(); r.deallocate() }
+        var done = 0
+        while done < n {
+            let m = min(512, n - done)
+            XCTAssertTrue(tp.render(a, rate: 1.03, loop: nil, l: l + done, r: r + done, count: m))
+            done += m
+        }
+        // What's added (the energy the chord's partials don't explain, per 0.2 s block).
+        let N = Int(sr * 0.2)
+        var resid = 0.0, total = 0.0
+        var start = 8192
+        while start + N < n {
+            var fit = [Double](repeating: 0, count: N)
+            let w = (0..<N).map { 0.5 - 0.5 * cos(2 * .pi * Double($0) / Double(N)) }
+            for f in freqs {
+                var sa = 0.0, ca = 0.0, ss = 0.0, cc = 0.0
+                for k in 0..<N {
+                    let ph = 2 * .pi * f * Double(k) / sr, x = Double(l[start + k])
+                    sa += x * sin(ph) * w[k]; ca += x * cos(ph) * w[k]; ss += sin(ph) * sin(ph) * w[k]; cc += cos(ph) * cos(ph) * w[k]
+                }
+                for k in 0..<N { let ph = 2 * .pi * f * Double(k) / sr; fit[k] += sa / ss * sin(ph) + ca / cc * cos(ph) }
+            }
+            for k in 0..<N { let x = Double(l[start + k]); resid += (x - fit[k]) * (x - fit[k]) * w[k]; total += x * x * w[k] }
+            start += N
+        }
+        XCTAssertLessThan(10 * log10(resid / total), -40)
     }
 }

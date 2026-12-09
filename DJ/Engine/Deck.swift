@@ -20,7 +20,12 @@ public final class Deck: @unchecked Sendable {
     private var fadeIn = 0
     private var fadeOut = 0
     private var stretchNeedsReset = true
+    /// Whether the last block went through the stretcher (key lock with the tempo changed).
+    private var stretching = false
     private let stretcher: Stretcher
+    /// Apple's time-pitch unit for key lock (nil if it couldn't be set up, or failed: then the
+    /// stretcher above is used).
+    private var timePitch: TimePitch?
     private let fade = 256
 
     // Read by the interface without the lock.
@@ -32,11 +37,17 @@ public final class Deck: @unchecked Sendable {
     public let ended = AtomicInt(0)
     /// The engine time `position` was true at (the end of the last block rendered).
     public let stamp = AtomicInt(0)
+    // What the interface reads often, kept outside the lock: the audio thread skips a block it
+    // can't lock, so every read through the lock risks a gap in the sound.
+    private let loopStart = AtomicDouble(0), loopEnd = AtomicDouble(0)   // seconds; end 0 = no loop
+    private let keyLockFlag = AtomicInt(1)
+    private let startAtValue = AtomicInt(-1)                               // -1 = none
 
     init(index: Int, sampleRate: Double) {
         self.index = index
         self.sampleRate = sampleRate
         stretcher = Stretcher(sampleRate: sampleRate)
+        timePitch = TimePitch(sampleRate: sampleRate)
     }
 
     // MARK: Interface
@@ -56,6 +67,8 @@ public final class Deck: @unchecked Sendable {
             pos = seconds * sampleRate
             stretchNeedsReset = true
         }
+        loopEnd.value = 0
+        startAtValue.value = -1
         old = nil // released here, not on the audio thread
         _ = old
         position.value = seconds
@@ -80,6 +93,7 @@ public final class Deck: @unchecked Sendable {
             if playing { fadeOut = fade }
             startAt = nil
         }
+        startAtValue.value = -1
     }
 
     public func togglePlay() { isPlaying.value != 0 ? pause() : play() }
@@ -96,9 +110,14 @@ public final class Deck: @unchecked Sendable {
     /// Moves the playhead by a small amount (nudging into phase) without a declick.
     public func shift(_ seconds: Double) {
         lock.lock {
+            let before = pos
             pos = max(0, pos + seconds * sampleRate)
-            stretcher.reset(at: pos)
-            stretchNeedsReset = false
+            if let tp = timePitch, stretching, !stretchNeedsReset {
+                tp.shift(pos - before)
+            } else {
+                stretcher.reset(at: pos)
+                stretchNeedsReset = false
+            }
         }
     }
 
@@ -113,9 +132,10 @@ public final class Deck: @unchecked Sendable {
             if keyLockOn != on { stretchNeedsReset = true }
             keyLockOn = on
         }
+        keyLockFlag.value = on ? 1 : 0
     }
 
-    public var keyLock: Bool { lock.lock { keyLockOn } }
+    public var keyLock: Bool { keyLockFlag.value != 0 }
 
     /// A loop between two times (seconds); nil ends it.
     public func setLoop(_ range: ClosedRange<Double>?) {
@@ -126,10 +146,17 @@ public final class Deck: @unchecked Sendable {
                 loopRange = nil
             }
         }
+        if let range, range.upperBound - range.lowerBound > 0.01 {
+            loopStart.value = range.lowerBound
+            loopEnd.value = range.upperBound
+        } else {
+            loopEnd.value = 0
+        }
     }
 
     public var loop: ClosedRange<Double>? {
-        lock.lock { loopRange.map { ($0.start / sampleRate)...($0.end / sampleRate) } }
+        let e = loopEnd.value
+        return e > 0 ? loopStart.value...e : nil
     }
 
     /// Starts playing at an engine sample time, from `seconds` (beat-exact transitions).
@@ -140,14 +167,21 @@ public final class Deck: @unchecked Sendable {
             startAt = t
             stretchNeedsReset = true
         }
+        startAtValue.value = t
         position.value = seconds
     }
 
     public func scheduleStop(atSample t: Int64) { lock.lock { stopAt = t } }
 
-    public func cancelSchedule() { lock.lock { startAt = nil; stopAt = nil } }
+    public func cancelSchedule() {
+        lock.lock { startAt = nil; stopAt = nil }
+        startAtValue.value = -1
+    }
 
-    public var scheduledStart: Int64? { lock.lock { startAt } }
+    public var scheduledStart: Int64? {
+        let v = startAtValue.value
+        return v >= 0 ? v : nil
+    }
 
     // MARK: Rendering (audio thread)
 
@@ -160,14 +194,17 @@ public final class Deck: @unchecked Sendable {
     /// Renders `n` frames starting at engine time `now` into l/r (overwrites). Silent when the
     /// interface holds the lock.
     func render(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int) {
-        let done: Bool? = lock.tryLock {
-            renderLocked(now: now, l: l, r: r, n: n)
-            return true
+        // The interface holds the lock only for a few instructions, so try again for a moment
+        // (a few microseconds at most) before giving up on the block: a skipped block is a gap.
+        for _ in 0..<2000 {
+            let done: Bool? = lock.tryLock {
+                renderLocked(now: now, l: l, r: r, n: n)
+                return true
+            }
+            if done != nil { return }
         }
-        if done == nil {
-            l.update(repeating: 0, count: n)
-            r.update(repeating: 0, count: n)
-        }
+        l.update(repeating: 0, count: n)
+        r.update(repeating: 0, count: n)
     }
 
     private func renderLocked(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int) {
@@ -182,6 +219,7 @@ public final class Deck: @unchecked Sendable {
             playing = true
             fadeIn = 0 // a scheduled start lands on its beat: no declick ramp
             startAt = nil
+            startAtValue.value = -1
             stretchNeedsReset = true
             isPlaying.value = 1
         }
@@ -194,7 +232,24 @@ public final class Deck: @unchecked Sendable {
         }
         if let st = stopAfter, st < from + count { count = max(0, st - from) }
         let ol = l + from, or = r + from
-        if keyLockOn {
+        // Key lock stretches only when the tempo is really changed: within about a quarter of a
+        // percent (a pitch change of some 4 cents, which nobody hears) the track plays untouched,
+        // with no stretching artefacts at all. A little hysteresis keeps it from flipping, and a
+        // switch while playing gets a short declick.
+        let off = abs(rateValue - 1)
+        let stretch = keyLockOn && (stretching ? off > 0.0015 : off > 0.0025)
+        if stretch != stretching {
+            stretching = stretch
+            if from == 0 && fadeIn == 0 && fadeOut == 0 { fadeIn = 128 }
+        }
+        if stretch, let tp = timePitch {
+            if stretchNeedsReset { tp.reset(a, at: pos, rate: rateValue, loop: loopRange); stretchNeedsReset = false }
+            if !tp.render(a, rate: rateValue, loop: loopRange, l: ol, r: or, count: count) {
+                timePitch = nil // fall back to the stretcher from the next block
+                stretchNeedsReset = true
+            }
+            pos = wrap(pos + Double(count) * rateValue)
+        } else if stretch {
             if stretchNeedsReset { stretcher.reset(at: pos); stretchNeedsReset = false }
             stretcher.render(a, rate: rateValue, l: ol, r: or, count: count, wrap: wrap)
             // The playhead moves on at the rate; the stretcher reads a little ahead of it.

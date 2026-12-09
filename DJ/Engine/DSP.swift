@@ -132,13 +132,14 @@ struct Echo {
     }
 }
 
-/// Changes tempo without changing pitch (key lock) by overlap-adding short windows of the track
-/// at a different spacing than they were taken (WSOLA): each window is shifted a little to
-/// line up with the last, so the joins don't smear. A protocol keeps it replaceable by a
-/// higher-quality stretcher later.
+/// Changes tempo without changing pitch (key lock) by overlap-adding windows of the track at a
+/// different spacing than they were taken (WSOLA): each window is shifted a little to line up
+/// with the last, so the joins don't smear. Windows of about 46 ms overlapping by three
+/// quarters keep the joins smooth (shorter ones, half overlapped, warble and sound "compressed"
+/// on dense music); the alignment is found on a smoothed, halved copy of the sound.
 final class Stretcher {
     let n: Int          // window length
-    let hop: Int        // output hop (half a window)
+    let hop: Int        // output hop (a quarter of a window)
     let search: Int     // how far a window may shift to line up
     private let window: UnsafeMutablePointer<Float>
     private var accL: UnsafeMutablePointer<Float>
@@ -156,11 +157,12 @@ final class Stretcher {
     private let corr: UnsafeMutablePointer<Float>
 
     init(sampleRate: Double) {
-        n = sampleRate > 60000 ? 2048 : 1024
-        hop = n / 2
-        search = n * 3 / 8
+        n = sampleRate > 60000 ? 4096 : 2048
+        hop = n / 4
+        search = n / 4
         window = .allocate(capacity: n)
-        for i in 0..<n { window[i] = Float(0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(n))) }
+        // A Hann window; four overlapping ones add up to 2, hence the half.
+        for i in 0..<n { window[i] = Float(0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(n))) * 0.5 }
         accL = .allocate(capacity: n); accL.initialize(repeating: 0, count: n)
         accR = .allocate(capacity: n); accR.initialize(repeating: 0, count: n)
         outL = .allocate(capacity: n); outL.initialize(repeating: 0, count: n)
@@ -227,17 +229,18 @@ final class Stretcher {
         guard let prev else { return nominal }
         let natural = prev + hop
         if abs(natural - nominal) <= 1 { return natural }
-        let ovl = (n - hop) / 2      // compared length, decimated
+        let ovl = (n - hop) / 4      // compared length (half the overlap), decimated
         let lo = nominal - search
         let span = search           // candidates, decimated (2·search / 2)
         let regionLen = span + ovl
+        // Halved with a pair average (a little smoothing, so the halving doesn't alias).
         for k in 0..<regionLen {
             let i = lo + 2 * k
-            scratchA[k] = sample(a.left, i) + sample(a.right, i)
+            scratchA[k] = sample(a.left, i) + sample(a.right, i) + sample(a.left, i + 1) + sample(a.right, i + 1)
         }
         for k in 0..<ovl {
             let i = natural + 2 * k
-            scratchB[k] = sample(a.left, i) + sample(a.right, i)
+            scratchB[k] = sample(a.left, i) + sample(a.right, i) + sample(a.left, i + 1) + sample(a.right, i + 1)
         }
         vDSP_conv(scratchA, 1, scratchB, 1, corr, 1, vDSP_Length(span), vDSP_Length(ovl))
         // Normalise by each candidate's energy (a running sum).
@@ -253,5 +256,56 @@ final class Stretcher {
             if energy < 0 { energy = 0 }
         }
         return lo + 2 * best
+    }
+}
+
+/// The master limiter: looks 1.5 ms ahead, so it turns down smoothly before a peak arrives
+/// instead of clamping each sample (which distorts and pumps, and sounds "compressed" when two
+/// loud tracks overlap), and comes back up over about 150 ms. Anything left over is clipped
+/// at full scale as a last resort.
+final class Limiter {
+    let ceiling: Float = 0.97
+    private let size: Int
+    private let dl: UnsafeMutablePointer<Float>, dr: UnsafeMutablePointer<Float>, peaks: UnsafeMutablePointer<Float>
+    private var index = 0
+    private var windowMax: Float = 0
+    private(set) var gain: Float = 1
+    private let attack: Float, release: Float
+
+    init(sampleRate: Double) {
+        size = max(16, Int(sampleRate * 0.0015))
+        dl = .allocate(capacity: size); dl.initialize(repeating: 0, count: size)
+        dr = .allocate(capacity: size); dr.initialize(repeating: 0, count: size)
+        peaks = .allocate(capacity: size); peaks.initialize(repeating: 0, count: size)
+        attack = Float(1 - exp(-5 / Double(size)))           // most of the way within the look-ahead
+        release = Float(1 - exp(-1 / (0.15 * sampleRate)))
+    }
+
+    deinit { for p in [dl, dr, peaks] { p.deallocate() } }
+
+    /// Limits `n` frames in place (delayed by the look-ahead); returns the lowest gain used.
+    @discardableResult
+    func process(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) -> Float {
+        var lowest: Float = 1
+        for k in 0..<n {
+            let a = max(abs(l[k]), abs(r[k]))
+            let old = peaks[index]
+            peaks[index] = a
+            if a >= windowMax {
+                windowMax = a
+            } else if old >= windowMax {
+                windowMax = 0
+                for j in 0..<size { windowMax = max(windowMax, peaks[j]) }
+            }
+            let target = windowMax > ceiling ? ceiling / windowMax : 1
+            gain += (target - gain) * (target < gain ? attack : release)
+            let outL = dl[index] * gain, outR = dr[index] * gain
+            dl[index] = l[k]; dr[index] = r[k]
+            l[k] = min(1, max(-1, outL)); r[k] = min(1, max(-1, outR))
+            lowest = min(lowest, gain)
+            index += 1
+            if index == size { index = 0 }
+        }
+        return lowest
     }
 }
