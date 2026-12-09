@@ -6,7 +6,6 @@ import SwiftUI
 /// what's selected, an energy line across the set, and the browser to add tracks (DJ-8).
 struct SetView: View {
     @Environment(AppModel.self) private var app
-    @State private var building = false
 
     var body: some View {
         let set = app.setModel!
@@ -22,7 +21,6 @@ struct SetView: View {
             BrowserView(showSuggestions: true).frame(minHeight: 200, idealHeight: 260)
         }
         .padding(6)
-        .sheet(isPresented: $building) { BuildSetSheet() }
     }
 
     private func header(_ set: SetModel) -> some View {
@@ -38,7 +36,7 @@ struct SetView: View {
             Spacer()
             Button { set.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!set.canUndo).help("Undo")
             Button { set.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!set.canRedo).help("Redo")
-            Button("Build with AI…") { building = true }
+            Button("Build with AI…") { app.buildSet(from: nil) }
             Menu("Play") {
                 Button("As written") { play(.asWritten) }
                 Button("As a guide (you mix)") { play(.guide) }
@@ -141,6 +139,7 @@ struct SetList: View {
         }
         .contextMenu {
             if let t { Button("Load on a deck") { app.load(t) } }
+            if let t { Button("Build a set from this track…") { app.buildSet(from: t) } }
             Button("Move up") { set.move(from: i, to: i - 1) }.disabled(i == 0)
             Button("Move down") { set.move(from: i, to: i + 2) }.disabled(i == set.file.tracks.count - 1)
             Divider()
@@ -345,27 +344,33 @@ struct EnergyLine: View {
     }
 }
 
-/// Write a whole set from a preset or a request.
+/// Write a whole set from a preset or a request, optionally starting from a track.
 struct BuildSetSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var minutes = 60
-    @State private var preset: Preset? = .warmUp
+    @State private var preset: Preset?
     @State private var request = ""
+    @State private var seed: DJTrack?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Build a set with AI").font(.title2.weight(.semibold))
-            Text("Picks tracks from your library that flow into each other, following an energy arc. You can edit everything afterwards.")
+            Text(seed == nil
+                 ? "Picks tracks from your library that flow into each other, following an energy arc. You can edit everything afterwards."
+                 : "Starts with this track; each next one follows on from the one before in tempo, key and sound. You can edit everything afterwards.")
                 .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            startFrom
             Picker("Length", selection: $minutes) {
                 ForEach([30, 60, 90, 120, 180, 240], id: \.self) { Text("\($0) minutes").tag($0) }
             }
             Picker("Shape", selection: $preset) {
-                Text("From my request").tag(Preset?.none)
+                Text(seed == nil ? "From my request" : "Keep its energy").tag(Preset?.none)
                 ForEach(Preset.allCases) { Text($0.name).tag(Preset?.some($0)) }
             }
-            TextField("Tell the DJ, e.g. “90s house that gets deeper”", text: $request, axis: .vertical)
+            TextField(seed == nil ? "Tell the DJ, e.g. “90s house that gets deeper”" : "Optional: where to take it, e.g. “build up, then end on something mellow”",
+                      text: $request, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(2...4)
             if app.status?.aiAvailable == false {
@@ -377,15 +382,50 @@ struct BuildSetSheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Build") {
                     Task {
-                        await app.autopilot.buildSet(minutes: minutes, preset: preset, request: request)
+                        await app.autopilot.buildSet(minutes: minutes, preset: preset, request: request, from: seed)
                         dismiss()
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(app.autopilot.thinking || (preset == nil && request.isEmpty))
+                .disabled(app.autopilot.thinking || (seed == nil && preset == nil && request.isEmpty))
             }
         }
         .padding(22)
-        .frame(width: 460)
+        .frame(width: 480)
+        .onAppear {
+            seed = app.buildSeed
+            if seed == nil { preset = .warmUp }
+        }
+    }
+
+    @ViewBuilder private var startFrom: some View {
+        let selected = app.library.selectionHint.flatMap(app.knownTrack).flatMap { $0.playable ? $0 : nil }
+        let playing = app.liveDeck?.track
+        HStack(spacing: 8) {
+            Text("Start from").foregroundStyle(Theme.muted)
+            if let seed {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(seed.title).fontWeight(.semibold).lineLimit(1)
+                    Text(seed.artist).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+                Spacer()
+                Text(seed.displayBPM).monospacedDigit().font(.caption)
+                KeyChip(code: seed.camelot, estimated: seed.estimated == true)
+                Button { self.seed = nil; if preset == nil && request.isEmpty { preset = .warmUp } } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .help("Let the AI pick the first track")
+            } else {
+                Text("AI picks the first track").lineLimit(1)
+                Spacer()
+                if let playing, playing.playable {
+                    Button("Use the playing track") { seed = playing; preset = nil }
+                }
+                if let selected, selected.id != playing?.id {
+                    Button("Use the selected track") { seed = selected; preset = nil }
+                }
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panel2))
     }
 }

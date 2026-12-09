@@ -351,27 +351,43 @@ final class Autopilot {
         }
     }
 
-    /// Writes a whole set from a goal, for editing, saving and playing later.
-    func buildSet(minutes: Int, preset: Preset?, request: String?) async {
+    /// Writes a whole set from a goal, for editing, saving and playing later. With a starting
+    /// track the set opens with it and each next track follows on from the one before; with no
+    /// shape or request it keeps the starting track's energy.
+    func buildSet(minutes: Int, preset: Preset?, request: String?, from seed: DJTrack? = nil) async {
         thinking = true
         defer { thinking = false }
-        var goal = SetGoal(arc: preset?.goal.arc ?? [.init(minute: 0, energy: 0.45), .init(minute: minutes / 2, energy: 0.75), .init(minute: minutes, energy: 0.55)],
-                           durationMinutes: minutes, explanation: preset?.description ?? "")
+        let seed = seed?.playable == true ? seed : nil
+        let request = request?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let gentle: [SetGoal.ArcPoint] = [.init(minute: 0, energy: 0.45), .init(minute: minutes / 2, energy: 0.75), .init(minute: minutes, energy: 0.55)]
+        var goal: SetGoal
+        if let preset {
+            goal = preset.goal
+            goal.durationMinutes = minutes
+            goal.arc = goal.arc.map { .init(minute: $0.minute * minutes / max(1, preset.goal.durationMinutes), energy: $0.energy) }
+        } else if let seed {
+            let e = seed.energy ?? 0.5
+            goal = SetGoal(arc: [.init(minute: 0, energy: e), .init(minute: minutes, energy: e)], durationMinutes: minutes,
+                           explanation: "Follows on from \(seed.title), keeping its energy.")
+        } else {
+            goal = SetGoal(arc: gentle, durationMinutes: minutes, explanation: "")
+        }
         var base = DJGoal()
-        if let request, !request.isEmpty {
+        if !request.isEmpty {
             do {
-                let p = try await app.session.plan(request, playedMinutes: 0, set: [])
+                let text = seed.map { "Starting from \($0.artist) – \($0.title): \(request)" } ?? request
+                let p = try await app.session.plan(text, playedMinutes: 0, set: seed.map { [$0.id] } ?? [])
                 goal = SetGoal(arc: p.arc.map { .init(minute: $0.minute, energy: $0.energy) }, durationMinutes: p.durationMinutes,
                                explanation: p.explanation, genres: p.goal.genres ?? [])
                 base = p.goal
                 base.energy = nil
             } catch {
-                app.message("The DJ didn't understand: \(error.localizedDescription). Using a gentle arc instead.")
+                app.message("The DJ didn't understand: \(error.localizedDescription). \(seed == nil ? "Using a gentle arc instead." : "Keeping the track's energy instead.")")
             }
         }
-        var tracks: [DJTrack] = []
-        var elapsed = 0.0
-        var current: Int64?
+        var tracks: [DJTrack] = seed.map { [$0] } ?? []
+        var elapsed = seed.map { max(60, $0.durationSeconds - 45) } ?? 0
+        var current = seed?.id
         while elapsed < Double(goal.durationMinutes) * 60, tracks.count < 200 {
             var g = base
             g.energy = goal.energy(at: elapsed / 60)
@@ -382,12 +398,13 @@ final class Autopilot {
             current = pick.track.id
             elapsed += max(60, pick.track.durationSeconds - 45)
         }
-        guard !tracks.isEmpty else {
-            app.message("No tracks fit that goal.")
+        guard tracks.count > (seed == nil ? 0 : 1) else {
+            app.message(seed == nil ? "No tracks fit that goal." : "No tracks follow on from \(seed!.title) yet: try again once more of the library is analysed.")
             return
         }
-        app.setModel.new()
-        app.setModel.rename(request?.isEmpty == false ? String(request!.prefix(60)) : (preset?.name ?? "AI set"))
+        guard app.setModel.new() else { return }
+        let name = !request.isEmpty ? String(request.prefix(60)) : seed.map { "From \($0.title)" } ?? preset?.name ?? "AI set"
+        app.setModel.rename(name)
         app.setModel.add(tracks)
         app.setModel.setGoal(goal)
         app.workspace = .set

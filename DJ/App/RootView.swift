@@ -172,6 +172,7 @@ struct MainView: View {
             StatusBar()
         }
         .toolbar { MainToolbar() }
+        .sheet(isPresented: Bindable(app).buildingSet) { BuildSetSheet() }
         .navigationTitle(app.setModel.fileURL == nil && app.setModel.isEmpty ? "Marquee DJ" : app.setModel.file.name)
         .onAppear {
             // Deck keys work wherever keyboard focus is, except while typing in a text field.
