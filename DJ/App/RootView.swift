@@ -237,7 +237,7 @@ struct MainToolbar: ToolbarContent {
         }
         ToolbarItem(placement: .principal) {
             HStack(spacing: 6) {
-                Text(app.liveDeck?.bpm.map { String(format: "%.1f", $0) } ?? "—")
+                LiveBPM(deck: app.liveDeck)
                     .font(.system(size: 15, weight: .semibold).monospacedDigit())
                 Text("BPM").font(.caption2).foregroundStyle(Theme.muted)
             }
@@ -251,6 +251,7 @@ struct MainToolbar: ToolbarContent {
             .tint(Theme.gold)
             .help("AI: off, suggestions and transitions on request (Assist), or the AI DJs (Autopilot)")
         }
+        ToolbarItem(placement: .primaryAction) { SetsMenu() }
         ToolbarItem(placement: .primaryAction) {
             Button { app.toggleRecording() } label: {
                 if let s = app.recordingStarted {

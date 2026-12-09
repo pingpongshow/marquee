@@ -126,7 +126,8 @@ struct Fader: View {
     let label: String
     @Binding var value: Double
     var colour: Color
-    var level: Double = 0
+    /// Read by the meter alone, so a level changing 30 times a second redraws only the meter.
+    var level: () -> Double = { 0 }
     var height: CGFloat = 120
     var onTouch: () -> Void = {}
     @State private var touching = false
@@ -150,7 +151,7 @@ struct Fader: View {
                     }.onEnded { _ in touching = false })
                 }
                 .frame(width: 30)
-                Meter(level: level).frame(width: 4)
+                LiveMeter(level: level).frame(width: 4)
             }
             .frame(height: height)
             Text(label).font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.muted)
@@ -163,6 +164,12 @@ struct Fader: View {
             value = (value + (dir == .increment ? 0.05 : -0.05)).clamped(0, 1)
         }
     }
+}
+
+/// A meter that reads its level itself (see Fader.level).
+struct LiveMeter: View {
+    let level: () -> Double
+    var body: some View { Meter(level: level()) }
 }
 
 struct Meter: View {

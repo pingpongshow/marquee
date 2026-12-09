@@ -109,9 +109,18 @@ public struct Waveform: Sendable {
             }
         }
         if bin < bins { lo[bin] = bLo; mi[bin] = bMi; hi[bin] = bHi }
-        let peak = max(lo.max() ?? 0, mi.max() ?? 0, hi.max() ?? 0, 0.0001)
-        let s = 1 / peak
-        return Waveform(low: lo.map { min(1, $0 * s) }, mid: mi.map { min(1, $0 * s) }, high: hi.map { min(1, $0 * s * 1.4) })
+        return Waveform(low: scaled(lo), mid: scaled(mi), high: scaled(hi))
+    }
+
+    /// One band on its own scale, so each fills the height: against its loudest stretches
+    /// (the 99.5th percentile, so a lone peak doesn't flatten the rest) and on a gentle curve
+    /// that keeps quieter detail visible. Within a band, breakdowns and drops still show.
+    static func scaled(_ v: [Float]) -> [Float] {
+        var sorted = v.filter { $0 > 0 }
+        guard !sorted.isEmpty else { return v }
+        sorted.sort()
+        let ref = max(sorted[Int(Double(sorted.count - 1) * 0.995)], 0.0001)
+        return v.map { min(1, pow($0 / ref, 0.75)) }
     }
 
     /// The whole track squeezed into `n` bins (the overview).

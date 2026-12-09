@@ -1,22 +1,35 @@
 import DJEngine
 import SwiftUI
 
-/// Smooths the playhead between audio blocks so the waveform scrolls evenly at the display's rate.
+/// Where the playhead is for each frame drawn, so the waveform scrolls evenly at the display's
+/// rate. The deck's position is only updated once per audio callback, and the frames don't
+/// line up with the callbacks, so the position is carried forward on the audio clock (the
+/// engine's sample clock against the host clock) and the shown playhead follows it gently:
+/// it moves on at the deck's rate each frame and eases out any small difference, never
+/// stepping back; a seek, a loop or a jump of more than 0.15 s is followed at once.
 @MainActor
 final class PlayheadClock {
-    private var lastValue = -1.0
-    private var lastTime = Date.distantPast
+    private var shown = -1.0
+    private var lastFrame = Date.distantPast
 
-    func position(_ deck: Deck, now: Date) -> Double {
+    func position(_ deck: Deck, engine: MixEngine, now: Date) -> Double {
         let p = deck.position.value
-        if p != lastValue {
-            lastValue = p
-            lastTime = now
-            return p
+        let dt = now.timeIntervalSince(lastFrame)
+        lastFrame = now
+        guard deck.isPlaying.value != 0 else { shown = p; return p }
+        let rate = deck.rate.value
+        let since = (engine.engineTimeNow() - Double(deck.stamp.value)) / engine.sampleRate
+        let target = p + min(0.25, max(-0.05, since)) * rate
+        let predicted = shown + min(0.1, max(0, dt)) * rate
+        let error = target - predicted
+        if shown < 0 || abs(error) > 0.15 {
+            shown = target
+        } else {
+            // Catch up a little faster than fall back, and never move against the play direction.
+            let next = predicted + (error > 0 ? error * 0.12 : error * 0.06)
+            shown = rate >= 0 ? max(shown, next) : min(shown, next)
         }
-        guard deck.isPlaying.value != 0 else { return p }
-        let dt = min(0.05, now.timeIntervalSince(lastTime))
-        return p + dt * deck.rate.value
+        return shown
     }
 }
 
@@ -24,6 +37,7 @@ final class PlayheadClock {
 struct ZoomedWaveform: View {
     let deck: DeckModel
     @Environment(AppModel.self) private var app
+    @Environment(\.displayScale) private var scale
     @State private var clock = PlayheadClock()
     @State private var dragStart: Double?
 
@@ -31,7 +45,7 @@ struct ZoomedWaveform: View {
         let colour = Theme.deck(deck.index)
         TimelineView(.animation(paused: !deck.playing)) { tl in
             Canvas(rendersAsynchronously: false) { ctx, size in
-                let pos = clock.position(deck.deck, now: tl.date)
+                let pos = clock.position(deck.deck, engine: app.engine, now: tl.date)
                 draw(ctx: &ctx, size: size, pos: pos)
             }
         }
@@ -69,6 +83,9 @@ struct ZoomedWaveform: View {
         }
     }
 
+    /// A thin line's x on the screen's pixel grid, so it stays crisp.
+    private func snap(_ x: CGFloat) -> CGFloat { (x * scale).rounded() / scale }
+
     private func draw(ctx: inout GraphicsContext, size: CGSize, pos: Double) {
         let span = app.waveformZoom
         let t0 = pos - span / 2
@@ -100,36 +117,29 @@ struct ZoomedWaveform: View {
                     let rel = b - g.downbeatIndex
                     let barStart = rel.truncatingRemainder(dividingBy: Double(g.beatsPerBar)) == 0
                     let phrase = rel.truncatingRemainder(dividingBy: Double(g.beatsPerBar * 8)) == 0
-                    let xx = x(g.time(ofBeat: b))
+                    let xx = snap(x(g.time(ofBeat: b)))
                     let op = phrase ? 0.55 : (barStart ? 0.28 : 0.1)
                     ctx.fill(Path(CGRect(x: xx, y: 12, width: phrase ? 1.5 : 1, height: h - 12)), with: .color(.white.opacity(op)))
                     b += 1
                 }
             }
         }
-        // The waveform: three bands, largest first.
-        if let wf = deck.waveform {
-            let bins = Waveform.binsPerSecond
-            let step: CGFloat = 2
+        // The waveform: three bands, largest first, as smooth outlines. Columns sit on a grid
+        // fixed to the track's time, not to the screen, so the shape scrolls with the music
+        // instead of being picked afresh (and shimmering) every frame.
+        if let wf = deck.waveform, wf.count > 0 {
             let cols = deck.app.waveformStyle.colours
-            var pl = Path(), pm = Path(), ph = Path()
-            var px: CGFloat = 0
-            while px < w {
-                let t = t0 + Double(px / w) * span
-                let i = Int(t * bins)
-                if i >= 0 && i < wf.count {
-                    let l = CGFloat(wf.low[i]), m = CGFloat(wf.mid[i]), hi = CGFloat(wf.high[i])
-                    pl.addRect(CGRect(x: px, y: mid - amp * l, width: step, height: 2 * amp * l))
-                    pm.addRect(CGRect(x: px, y: mid - amp * m * 0.8, width: step, height: 2 * amp * m * 0.8))
-                    ph.addRect(CGRect(x: px, y: mid - amp * hi * 0.55, width: step, height: 2 * amp * hi * 0.55))
-                }
-                px += step
+            let env = WaveEnvelope(wf, from: t0, span: span, width: w)
+            let fill = { (c: Color) -> GraphicsContext.Shading in
+                .linearGradient(Gradient(stops: [.init(color: c.opacity(0.7), location: 0), .init(color: c, location: 0.5),
+                                                 .init(color: c.opacity(0.7), location: 1)]),
+                                startPoint: CGPoint(x: 0, y: mid - amp), endPoint: CGPoint(x: 0, y: mid + amp))
             }
-            let played = Path(CGRect(x: 0, y: 0, width: w / 2, height: h))
-            ctx.fill(pl, with: .color(cols.low))
-            ctx.fill(pm, with: .color(cols.mid))
-            ctx.fill(ph, with: .color(cols.high))
-            ctx.fill(played, with: .color(.black.opacity(0.25)))
+            ctx.fill(env.path(\.low, mid: mid, amp: amp), with: fill(cols.low))
+            ctx.fill(env.path(\.mid, mid: mid, amp: amp * 0.7), with: fill(cols.mid))
+            ctx.fill(env.path(\.high, mid: mid, amp: amp * 0.42), with: fill(cols.high))
+            ctx.fill(Path(CGRect(x: 0, y: mid - 0.25, width: w, height: 0.5)), with: .color(.white.opacity(0.18)))
+            ctx.fill(Path(CGRect(x: 0, y: 12, width: w / 2, height: h - 12)), with: .color(.black.opacity(0.3)))
         }
         // Cue point, hot cues.
         if deck.isReady {
@@ -164,8 +174,10 @@ struct ZoomedWaveform: View {
                 }
             }
         }
-        // The playhead.
-        ctx.fill(Path(CGRect(x: w / 2 - 1, y: 0, width: 2, height: h)), with: .color(.white))
+        // The playhead, with a soft shadow so it reads over loud passages.
+        let ph = snap(w / 2)
+        ctx.fill(Path(CGRect(x: ph - 2, y: 0, width: 4, height: h)), with: .color(.black.opacity(0.35)))
+        ctx.fill(Path(CGRect(x: ph - 1, y: 0, width: 2, height: h)), with: .color(.white))
     }
 }
 
@@ -184,16 +196,10 @@ struct OverviewWaveform: View {
             }
             if let o = deck.overview, o.count > 0 {
                 let cols = app.waveformStyle.colours
-                var p = Path(), ph = Path()
-                let bw = w / CGFloat(o.count)
-                for i in 0..<o.count {
-                    let v = CGFloat(max(o.low[i], o.mid[i]))
-                    p.addRect(CGRect(x: CGFloat(i) * bw, y: h / 2 + 1.5 - (h - 4) / 2 * v, width: max(1, bw), height: (h - 4) * v))
-                    let hv = CGFloat(o.high[i]) * 0.6
-                    ph.addRect(CGRect(x: CGFloat(i) * bw, y: h / 2 + 1.5 - (h - 4) / 2 * hv, width: max(1, bw), height: (h - 4) * hv))
-                }
-                ctx.fill(p, with: .color(cols.low.opacity(0.85)))
-                ctx.fill(ph, with: .color(cols.high.opacity(0.7)))
+                let env = WaveEnvelope(o, from: 0, span: Double(o.count) / Waveform.binsPerSecond, width: w)
+                let mid = h / 2 + 1.5, amp = (h - 4) / 2
+                ctx.fill(env.path(\.loud, mid: mid, amp: amp), with: .color(cols.low.opacity(0.85)))
+                ctx.fill(env.path(\.high, mid: mid, amp: amp * 0.42), with: .color(cols.high.opacity(0.7)))
             }
             guard deck.hasTrack, deck.duration > 0 else { return }
             let px = CGFloat(deck.position / dur) * w
@@ -219,4 +225,60 @@ struct OverviewWaveform: View {
     }
 
     @State private var overviewWidth: CGFloat = 1
+}
+
+/// A waveform resampled to one column per point across a view, each column on a grid fixed to
+/// the track's time: a column covering several bins takes their peak, and one narrower than a
+/// bin is interpolated between its neighbours, so close zooms stay smooth.
+struct WaveEnvelope {
+    struct Column { var x: CGFloat; var low, mid, high: CGFloat; var loud: CGFloat { max(low, mid) } }
+    var columns: [Column] = []
+
+    init(_ wf: Waveform, from t0: Double, span: Double, width: CGFloat) {
+        guard span > 0, width > 0, wf.count > 0 else { return }
+        let perSecond = Double(width) / span            // columns (points) a second
+        let bins = Waveform.binsPerSecond
+        let c0 = Int((t0 * perSecond).rounded(.down)) - 1
+        let c1 = Int(((t0 + span) * perSecond).rounded(.up)) + 1
+        columns.reserveCapacity(c1 - c0 + 1)
+        let n = wf.count
+        func peak(_ v: [Float], _ a: Int, _ b: Int) -> Float {
+            var m: Float = 0
+            var i = max(0, a)
+            while i < min(n, b) { m = max(m, v[i]); i += 1 }
+            return m
+        }
+        func lerp(_ v: [Float], _ at: Double) -> Float {
+            let i = Int(at.rounded(.down)), f = Float(at - Double(i))
+            let a = i >= 0 && i < n ? v[i] : 0, b = i + 1 >= 0 && i + 1 < n ? v[i + 1] : 0
+            return a + (b - a) * f
+        }
+        for c in c0...c1 {
+            let ta = Double(c) / perSecond, tb = Double(c + 1) / perSecond
+            let ba = ta * bins, bb = tb * bins
+            guard bb >= 0, ba < Double(n) else { continue }
+            let l, m, h: Float
+            if bb - ba >= 1 {
+                let a = Int(ba.rounded(.down)), b = Int(bb.rounded(.up))
+                l = peak(wf.low, a, b); m = peak(wf.mid, a, b); h = peak(wf.high, a, b)
+            } else {
+                let at = (ba + bb) / 2 - 0.5
+                l = lerp(wf.low, at); m = lerp(wf.mid, at); h = lerp(wf.high, at)
+            }
+            let x = CGFloat(((ta + tb) / 2 - t0) / span) * width
+            columns.append(Column(x: x, low: CGFloat(l), mid: CGFloat(m), high: CGFloat(h)))
+        }
+    }
+
+    /// The band as a closed outline, mirrored about `mid`.
+    func path(_ band: KeyPath<Column, CGFloat>, mid: CGFloat, amp: CGFloat) -> Path {
+        var p = Path()
+        guard let first = columns.first, let last = columns.last else { return p }
+        p.move(to: CGPoint(x: first.x, y: mid))
+        for c in columns { p.addLine(to: CGPoint(x: c.x, y: mid - amp * c[keyPath: band])) }
+        p.addLine(to: CGPoint(x: last.x, y: mid))
+        for c in columns.reversed() { p.addLine(to: CGPoint(x: c.x, y: mid + amp * c[keyPath: band])) }
+        p.closeSubpath()
+        return p
+    }
 }
