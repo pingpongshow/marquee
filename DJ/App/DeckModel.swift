@@ -487,9 +487,50 @@ final class DeckModel {
         saveCues()
     }
 
+    /// The jog wheel's top touched (scratch) or let go.
+    func touchPlatter(_ on: Bool) {
+        guard isReady || !on else { return }
+        deck.scratch(on)
+    }
+
+    /// Loop in marks where a loop starts; loop out closes it there (or exits a loop that's on;
+    /// with no loop in, it makes a 4-beat loop). Reloop exits a loop, or brings the last back.
+    @ObservationIgnored private var loopInPoint: Double?
+    @ObservationIgnored private var lastLoop: (range: ClosedRange<Double>, beats: Double)?
+
+    func loopIn() {
+        guard isReady else { return }
+        loopInPoint = app.quantize ? (analysis.grid?.nearestBeat(position) ?? position) : position
+    }
+
+    func loopOut() {
+        guard isReady else { return }
+        if deck.loop != nil { loop(nil); return }
+        guard let a = loopInPoint else { loop(4); return }
+        let b = app.quantize ? (analysis.grid?.nearestBeat(position) ?? position) : position
+        guard b > a + 0.05 else { return }
+        deck.setLoop(a...b)
+        loopBeats = analysis.grid.map { $0.beat(at: b) - $0.beat(at: a) } ?? (b - a) * (analysis.bpm ?? 120) / 60
+        loopInPoint = nil
+    }
+
+    func reloop() {
+        guard isReady else { return }
+        if deck.loop != nil { loop(nil); return }
+        guard let l = lastLoop else { return }
+        deck.setLoop(l.range)
+        loopBeats = l.beats
+        if !l.range.contains(position) { seek(l.range.lowerBound) }
+    }
+
     /// A loop of `beats` from the beat nearest the playhead (or the given start); nil exits.
     func loop(_ beats: Double?) {
-        guard let beats else { deck.setLoop(nil); loopBeats = nil; return }
+        guard let beats else {
+            if let l = deck.loop { lastLoop = (l, loopBeats ?? 4) }
+            deck.setLoop(nil)
+            loopBeats = nil
+            return
+        }
         let start = analysis.grid.map { g in g.time(ofBeat: g.beat(at: position).rounded(.down)) } ?? position
         setLoop(start: start, beats: beats)
     }

@@ -29,6 +29,11 @@ public final class Deck: @unchecked Sendable {
     /// stretcher above is used).
     private var timePitch: TimePitch?
     private let fade = 256
+    /// Scratching (a jog wheel's top held): the platter moves `scratchTarget` and the playhead
+    /// follows it, forwards or backwards, at the speed the hand moves it.
+    private var scratching = false
+    private var scratchTarget: Double = 0
+    private var scratchSpeed: Double = 0
 
     // Read by the interface without the lock.
     public let position = AtomicDouble(0)      // seconds, of what's heard
@@ -195,6 +200,27 @@ public final class Deck: @unchecked Sendable {
         return v >= 0 ? v : nil
     }
 
+    /// Starts (touching the platter) or ends scratching. Touched while playing, the record
+    /// stops under the hand; let go, it plays on from where it is.
+    public func scratch(_ on: Bool) {
+        lock.lock {
+            guard on != scratching, audio != nil || !on else { return }
+            if on {
+                scratchTarget = pos
+                scratchSpeed = playing && fadeOut == 0 ? rateValue : 0
+            }
+            scratching = on
+            stretchNeedsReset = true
+        }
+    }
+
+    /// Moves the platter by `seconds` of the record (the jog wheel turned while held).
+    public func scratchMove(_ seconds: Double) {
+        lock.lock { if scratching { scratchTarget += seconds * sampleRate } }
+    }
+
+    public var isScratching: Bool { lock.lock { scratching } }
+
     // MARK: Rendering (audio thread)
 
     private func wrap(_ p: Double) -> Double {
@@ -223,6 +249,12 @@ public final class Deck: @unchecked Sendable {
         l.update(repeating: 0, count: n)
         r.update(repeating: 0, count: n)
         guard let a = audio else { return }
+        if scratching {
+            renderScratch(a, l: l, r: r, n: n)
+            position.value = pos / sampleRate
+            stamp.value = now + Int64(n)
+            return
+        }
         var from = 0
         if let s = startAt, !playing {
             let off = Int(s - now)
@@ -321,6 +353,25 @@ public final class Deck: @unchecked Sendable {
         }
         position.value = pos / sampleRate
         stamp.value = now + Int64(n)
+    }
+}
+
+extension Deck {
+    /// The playhead chases the platter: its speed eases (over about 5 ms) towards what closes
+    /// the gap in about 15 ms, so a hand's movement becomes a smooth forwards-and-back.
+    fileprivate func renderScratch(_ a: TrackAudio, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int) {
+        let follow = 1 / (0.015 * sampleRate), ease = 1 / (0.005 * sampleRate)
+        let last = Double(a.frames - 2)
+        for i in 0..<n {
+            let want = max(-8, min(8, (scratchTarget - pos) * follow))
+            scratchSpeed += (want - scratchSpeed) * ease
+            pos = max(0, min(last, pos + scratchSpeed))
+            let k = Int(pos)
+            let f = Float(pos - Double(k))
+            let k0 = max(0, k - 1), k2 = min(a.frames - 1, k + 1), k3 = min(a.frames - 1, k + 2)
+            l[i] = cubic(a.left[k0], a.left[k], a.left[k2], a.left[k3], f)
+            r[i] = cubic(a.right[k0], a.right[k], a.right[k2], a.right[k3], f)
+        }
     }
 }
 

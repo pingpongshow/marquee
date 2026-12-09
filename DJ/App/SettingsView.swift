@@ -108,6 +108,7 @@ private struct MIDISettings: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        @Bindable var midi = app.midi
         Form {
             Section("Controllers") {
                 if app.midi.sources.isEmpty {
@@ -115,6 +116,21 @@ private struct MIDISettings: View {
                 }
                 ForEach(app.midi.sources, id: \.self) { Text($0) }
                 if let m = app.midi.lastMessage { LabeledContent("Last control moved", value: m) }
+            }
+            Section("Built-in mapping") {
+                if let p = app.midi.preset {
+                    Toggle("Use the built-in mapping for the \(p.name)", isOn: $midi.usePresets)
+                    Text("Transport, hot cues, loops, beat jump, jog wheels (touch the top to scratch), tempo, mixer, browse and load, with the button lights. Anything you map yourself below wins.")
+                        .font(.caption).foregroundStyle(Theme.muted)
+                } else {
+                    Text("Built in: " + ControllerPreset.all.map(\.name).joined(separator: ", ") + ". Plug one in and it's mapped; any other controller can be mapped below.")
+                        .font(.caption).foregroundStyle(Theme.muted)
+                }
+                Toggle("Reverse tempo faders", isOn: $midi.reversePitch)
+                    .help("If moving a tempo fader on the controller changes the tempo the wrong way")
+                LabeledContent("Scratch sensitivity") {
+                    Slider(value: $midi.jogSensitivity, in: 0.25...3) { Text("Scratch") } minimumValueLabel: { Text("Less") } maximumValueLabel: { Text("More") }
+                }
             }
             Section("Mappings") {
                 if app.midi.mappings.isEmpty {

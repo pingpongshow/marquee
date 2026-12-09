@@ -286,6 +286,7 @@ final class AppModel {
         let dr = engine.dropouts.value
         if dr != dropouts { dropouts = dr }
         autopilot.tick()
+        midi.tick()
     }
 
     // MARK: Events from decks
