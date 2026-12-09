@@ -495,7 +495,7 @@ def vocal_probabilities(path: str, d: float) -> tuple[list[float], float]:
 # threads less two unless DJ_WORKERS says otherwise, at low priority. The server keeps enough
 # tracks coming to keep them busy (it reads djWorkers from /health). Started on first use.
 DJ_WORKERS = max(1, int(env("DJ_WORKERS", "0")) or (os.cpu_count() or 4) - 2)
-dj_workers = Workers(DJ_WORKERS, initializer=dj_analysis.worker_init)
+dj_workers = Workers(DJ_WORKERS, initializer="dj:worker_init")
 # Each track's vocals (FFmpeg excerpts and the GPU) are heard in a thread while other tracks are
 # analysed, so there are threads for twice the workers.
 dj_threads = ThreadPoolExecutor(max_workers=DJ_WORKERS * 2)

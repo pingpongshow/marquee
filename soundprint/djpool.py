@@ -8,12 +8,18 @@ Now the pool is replaced and the tracks that were in it are analysed again. Each
 the file it's on, and Python's fault handler writes where it crashed: the file that was in the
 crashed worker is tried once more on its own, and fails only if it crashes again; the others
 go straight back into the new pool. The crash is logged with where it happened.
+
+Each worker has its own numba cache (librosa's compiled beat tracker and the like). Workers
+started together and writing one shared cache at the same moment corrupt it, and every worker
+started after that crashes on every track: that's what stopped the first parallel analysis.
+A worker compiles its own copy once when it starts (some seconds), and only reads it after.
 """
 
 from __future__ import annotations
 
 import faulthandler
 import glob
+import importlib
 import logging
 import multiprocessing
 import os
@@ -35,12 +41,15 @@ class Retry(Exception):
 _crash_file = None  # kept open: the fault handler writes to it when the process crashes
 
 
-def _init(folder: str, initializer, initargs) -> None:
+def _init(folder: str, initializer: str | None, initargs) -> None:
     global _crash_file
     _crash_file = open(os.path.join(folder, f"{os.getpid()}.crash"), "w")
     faulthandler.enable(file=_crash_file)
-    if initializer is not None:
-        initializer(*initargs)
+    # Before anything imports numba, which reads it once.
+    os.environ["NUMBA_CACHE_DIR"] = os.path.join(folder, f"{os.getpid()}.numba")
+    if initializer:
+        module, name = initializer.split(":")
+        getattr(importlib.import_module(module), name)(*initargs)
 
 
 def _task(folder: str, key: str, fn, args):
@@ -75,9 +84,10 @@ def _running(pid: int) -> bool:
 
 class Workers:
     """A pool of `n` worker processes, started fresh ("spawn": nothing of the parent's GPU
-    state is copied) on first use, each set up by `initializer`."""
+    state is copied) on first use, each set up by `initializer` ("module:function", imported
+    in the worker after its numba cache is set)."""
 
-    def __init__(self, n: int, initializer=None, initargs=()):
+    def __init__(self, n: int, initializer: str | None = None, initargs=()):
         self.n = n
         self.initializer, self.initargs = initializer, initargs
         self.folder = tempfile.mkdtemp(prefix="dj-workers-")
@@ -130,6 +140,7 @@ class Workers:
                             os.remove(p)
                         except OSError:
                             pass
+                    shutil.rmtree(os.path.join(self.folder, f"{pid}.numba"), ignore_errors=True)
             if not crashed:
                 log.warning("DJ analysis: a worker process died (killed, perhaps for memory); starting new ones")
             broken.crashed_files = crashed
@@ -166,7 +177,7 @@ class Workers:
                     return alone.submit(_task, self.folder, key, fn, args).result()
                 except BrokenProcessPool:
                     log.warning("DJ analysis crashed again on %s: it fails", key)
-                    raise RuntimeError("the analysis crashed on this file") from None
+                    raise RuntimeError("this file crashes the analysis") from None
             finally:
                 alone.shutdown(wait=False, cancel_futures=True)
                 for ext in ("crash", "task"):
@@ -174,6 +185,7 @@ class Workers:
                         os.remove(os.path.join(self.folder, f"{pid}.{ext}"))
                     except OSError:
                         pass
+                shutil.rmtree(os.path.join(self.folder, f"{pid}.numba"), ignore_errors=True)
 
     def shutdown(self) -> None:
         with self._mu:
