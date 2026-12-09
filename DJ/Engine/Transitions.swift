@@ -107,14 +107,88 @@ public struct PlannerTrack: Sendable {
     public init(analysis: TrackAnalysis, duration: Double) { self.analysis = analysis; self.duration = duration }
 }
 
+/// How much of each track Autopilot plays (DJ-11).
+public enum MixStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// To the outro, like a club DJ playing whole tracks.
+    case full
+    /// About three minutes a track: out after the main part or a drop.
+    case club
+    /// About a minute and a quarter: between peaks, the next drop landing as the mix ends.
+    case quick
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .full: "Full tracks"
+        case .club: "Club"
+        case .quick: "Quick mix"
+        }
+    }
+
+    public var explanation: String {
+        switch self {
+        case .full: "Plays each track to its outro, mixing over the outro and the next intro."
+        case .club: "About 3 minutes a track: mixes out after the main part or a drop."
+        case .quick: "About 1–1½ minutes a track: cuts between peaks, landing the next drop as the mix ends."
+        }
+    }
+
+    /// About how long each track plays, in seconds of the track (nil: to its outro).
+    public var playLength: Double? {
+        switch self {
+        case .full: nil
+        case .club: 180
+        case .quick: 75
+        }
+    }
+}
+
 /// Picks a transition the way a DJ would (DJ-9): the outgoing track's mix-out phrase, the
 /// incoming one's mix-in, 8, 16 or 32 bars depending on how long the outro and intro are, and
 /// the moves: a bass swap on a bar, a high-pass sweep out, an echo-out when the outgoing track
 /// is still singing or busy, a quick cut when the tempos are too far apart to blend.
 public enum TransitionPlanner {
+    /// Where to start mixing out of a track: for full tracks its mix-out (or outro); for the
+    /// shorter styles the end of a section (a drop, the main part, a breakdown) or else an
+    /// 8-bar phrase near the style's length from where the track came in, never later than
+    /// the full-track point.
+    public static func exitPoint(_ a: PlannerTrack, entry: Double, style: MixStyle) -> Double {
+        let outro = a.analysis.sections.last { $0.kind == .outro }
+        guard let g = a.analysis.grid else { return a.analysis.cuePoints["mix_out"] ?? outro?.start ?? max(0, a.duration - 20) }
+        let barSec = 60 / g.bpm(at: max(entry, g.firstBeat)) * Double(g.beatsPerBar)
+        let full = a.analysis.cuePoints["mix_out"] ?? outro?.start ?? (a.duration - 32 * barSec)
+        guard let len = style.playLength else { return full }
+        let want = entry + len
+        let earliest = entry + len * 0.6
+        let latest = full - 4 * barSec
+        guard latest > earliest else { return full }
+        // Section ends count for more: leaving as a drop or the main part ends sounds intended.
+        var candidates: [(t: Double, bonus: Double)] = a.analysis.sections
+            .filter { [.drop, .body, .breakdown].contains($0.kind) }
+            .map { (g.time(ofBar: g.bar(at: $0.end).rounded()), len * 0.25) }
+        var t = g.nextPhrase(after: earliest, bars: 8)
+        while t < latest && candidates.count < 200 {
+            candidates.append((t, 0))
+            t = g.nextPhrase(after: t + barSec / 2, bars: 8)
+        }
+        let ok = candidates.filter { $0.t >= earliest && $0.t <= latest }
+        guard let best = ok.min(by: { abs($0.t - want) - $0.bonus < abs($1.t - want) - $1.bonus }) else { return full }
+        return best.t
+    }
+
+    /// Camelot keys that mix: the same, one step round the wheel, or the relative key.
+    static func keysMix(_ a: String?, _ b: String?) -> Bool {
+        guard let a, let b, let na = Int(a.dropLast()), let nb = Int(b.dropLast()), let la = a.last, let lb = b.last else { return false }
+        let step = ((nb - na) % 12 + 12) % 12
+        return na == nb || (la == lb && (step == 1 || step == 11))
+    }
+
     public static func plan(outgoing a: PlannerTrack, at aPosition: Double, rate aRate: Double,
-                            incoming b: PlannerTrack, lead: Double = 4, bars preferred: Int? = nil) -> TransitionPlan? {
+                            incoming b: PlannerTrack, lead: Double = 4, bars preferred: Int? = nil,
+                            style: MixStyle = .full, entry: Double? = nil) -> TransitionPlan? {
         let earliest = aPosition + lead * max(0.5, aRate)
+        let entry = entry ?? a.analysis.cuePoints["mix_in"] ?? 0
         guard let ga = a.analysis.grid, let gb = b.analysis.grid, !a.analysis.estimated, !b.analysis.estimated else {
             // No beat grids: a plain crossfade near the end.
             let len = 10.0
@@ -132,7 +206,7 @@ public enum TransitionPlanner {
         let syncRate = Sync.rate(leaderBPM: bpmA, followerBPM: gb.bpm(at: inStart))
         // Too far apart to blend: a cut on the next bar after the mix-out.
         guard let rate = syncRate else {
-            var t = a.analysis.cuePoints["mix_out"] ?? (a.duration - 16 * barSec)
+            var t = style == .full ? (a.analysis.cuePoints["mix_out"] ?? (a.duration - 16 * barSec)) : exitPoint(a, entry: entry, style: style)
             if t < earliest { t = ga.nextPhrase(after: earliest, bars: 1) }
             t = ga.time(ofBar: ga.bar(at: t).rounded())
             if t < earliest { t = ga.nextPhrase(after: earliest, bars: 1) }
@@ -147,8 +221,14 @@ public enum TransitionPlanner {
         let outro = a.analysis.sections.last { $0.kind == .outro }
         let intro = b.analysis.sections.first { $0.kind == .intro }
         let introBars = intro.map { max(4, Int(((gb.bar(at: $0.end) - gb.bar(at: inStart))).rounded())) } ?? 16
-        var outStart = a.analysis.cuePoints["mix_out"] ?? outro?.start ?? (a.duration - 32 * barSec)
-        var bars = preferred ?? [32, 16, 8].first { $0 <= max(8, introBars) } ?? 16
+        var outStart = exitPoint(a, entry: entry, style: style)
+        var bars: Int
+        switch style {
+        case .full: bars = preferred ?? [32, 16, 8].first { $0 <= max(8, introBars) } ?? 16
+        case .club: bars = preferred ?? [16, 8].first { $0 <= max(8, introBars) } ?? 8
+        // Quick: 8 bars, or 16 layered when the keys mix.
+        case .quick: bars = preferred ?? (keysMix(a.analysis.camelot, b.analysis.camelot) ? 16 : 8)
+        }
         func fits(_ s: Double, _ n: Int) -> Bool { s + Double(n) * barSec <= a.duration - barSec * 0.5 }
         outStart = ga.time(ofBar: ga.bar(at: outStart).rounded())
         if outStart < earliest {
@@ -161,15 +241,39 @@ public enum TransitionPlanner {
             outStart = ga.time(ofBar: (ga.bar(at: a.duration) - Double(bars)).rounded(.down))
             if outStart < earliest { outStart = ga.nextPhrase(after: earliest, bars: 1); bars = 4 }
         }
+        // Quick: start the incoming track so its first drop lands as the mix ends.
+        var dropLands = false
+        func alignDrop() {
+            guard style == .quick, let drop = b.analysis.sections.first(where: { $0.kind == .drop && $0.start > inStart }) else { return }
+            let s = gb.time(ofBar: gb.bar(at: drop.start).rounded() - Double(bars))
+            if s >= gb.firstDownbeat - 0.01 { inStart = s; dropLands = true }
+        }
+        alignDrop()
+        // The shorter styles keep two singers apart: a short mix with an echo out.
+        var vocalsApart = false
+        if style != .full, preferred == nil {
+            let inLen = Double(bars) * 60 / gb.bpm(at: inStart) * Double(gb.beatsPerBar)
+            func sung(_ x: TrackAnalysis, _ lo: Double, _ hi: Double) -> Bool { x.vocals.contains { $0.start < hi && $0.end > lo } }
+            if sung(a.analysis, outStart, outStart + Double(bars) * barSec) && sung(b.analysis, inStart, inStart + inLen) {
+                bars = 4
+                vocalsApart = true
+                alignDrop()
+            }
+        }
         var moves: Set<TransitionPlan.Move> = []
         if bars >= 8 { moves.insert(.bassSwap) } else { moves.insert(.blend) }
+        if vocalsApart { moves.insert(.echoOut) }
         if bars >= 16 { moves.insert(.filter) }
         let end = outStart + Double(bars) * barSec
         let lastKind: Section.Kind = a.analysis.section(at: end - barSec)?.kind ?? .outro
         let busyEnd = a.analysis.sung(at: end - barSec) || lastKind == .drop || lastKind == .body
         if busyEnd && end < a.duration - 4 * barSec { moves.insert(.echoOut) }
         var why = "\(bars) bars"
-        if let outro, abs(outStart - outro.start) < barSec * 2 {
+        if style != .full, let k = a.analysis.sections.first(where: { abs($0.end - outStart) < barSec / 2 })?.kind, k != .outro, k != .intro {
+            why += k == .drop ? " after the drop" : k == .breakdown ? " after the breakdown" : " after the main part"
+        } else if style != .full, outro.map({ abs(outStart - $0.start) >= barSec * 2 }) ?? true {
+            why += " on the phrase"
+        } else if let outro, abs(outStart - outro.start) < barSec * 2 {
             why += " over the outro"
         } else if a.analysis.cuePoints["mix_out"] != nil {
             why += " from the mix-out"
@@ -178,7 +282,8 @@ public enum TransitionPlanner {
         }
         if moves.contains(.bassSwap) { why += ", bass swap at bar \(bars / 2)" }
         if moves.contains(.filter) { why += ", filter out" }
-        if moves.contains(.echoOut) { why += ", echo out" }
+        if moves.contains(.echoOut) { why += vocalsApart ? ", echo out to keep the vocals apart" : ", echo out" }
+        if dropLands { why += ", its drop lands as the mix ends" }
         if abs(rate - 1) > 0.005 { why += String(format: ", %+.1f%% tempo", (rate - 1) * 100) }
         return TransitionPlan(outStart: outStart, inStart: inStart, bars: bars, moves: moves, incomingRate: rate, beat: beat,
                               beatMatched: true, reason: why)

@@ -147,10 +147,11 @@ struct ZoomedWaveform: View {
         }
         // AI: suggested mix points and the planned transition, in gold.
         if app.aiMode != .off {
-            for (kind, t) in a.cuePoints where (kind == "mix_in" || kind == "mix_out") && t > t0 && t < t0 + span {
+            let marks: [(String, Double)] = [("IN", a.cuePoints["mix_in"]), ("OUT", deck.exitPoint)].compactMap { k, t in t.map { (k, $0) } }
+            for (label, t) in marks where t > t0 && t < t0 + span {
                 let xx = x(t)
                 ctx.fill(Path(CGRect(x: xx - 1, y: 12, width: 2, height: h - 12)), with: .color(Theme.gold.opacity(0.8)))
-                ctx.draw(Text(kind == "mix_in" ? "IN" : "OUT").font(.system(size: 8, weight: .heavy)).foregroundColor(Theme.gold),
+                ctx.draw(Text(label).font(.system(size: 8, weight: .heavy)).foregroundColor(Theme.gold),
                          at: CGPoint(x: xx + 3, y: 20), anchor: .leading)
             }
             if let p = app.autopilot.plan, app.autopilot.planStart != nil,
@@ -200,7 +201,7 @@ struct OverviewWaveform: View {
             // The last 30 seconds in red.
             let tail = CGFloat(max(0, dur - 30) / dur) * w
             ctx.fill(Path(CGRect(x: tail, y: h - 2, width: w - tail, height: 2)), with: .color(Theme.red.opacity(0.8)))
-            if app.aiMode != .off, let t = deck.analysis.cuePoints["mix_out"], t > deck.position {
+            if app.aiMode != .off, let t = deck.exitPoint, t > deck.position {
                 ctx.fill(Path(CGRect(x: CGFloat(t / dur) * w - 1, y: 0, width: 2, height: h)), with: .color(Theme.gold))
             }
             ctx.fill(Path(CGRect(x: px - 1, y: 0, width: 2, height: h)), with: .color(Theme.deck(deck.index)))

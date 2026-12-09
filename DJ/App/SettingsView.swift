@@ -55,6 +55,10 @@ private struct DeckSettings: View {
     var body: some View {
         @Bindable var app = app
         Form {
+            Picker("Autopilot mix style", selection: $app.mixStyle) {
+                ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
+            }
+            Text(app.mixStyle.explanation).font(.caption).foregroundStyle(Theme.muted)
             Toggle("Quantise: play, cues and loops land on the beat", isOn: $app.quantize)
             Toggle("Synced starts wait for the next bar (not just the beat)", isOn: $app.quantizeBars)
             Picker("Waveform colours", selection: $app.waveformStyle) {

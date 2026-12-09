@@ -85,6 +85,10 @@ final class AppModel {
     var crossfaderSharp = UserDefaults.standard.bool(forKey: "crossfaderSharp") {
         didSet { UserDefaults.standard.set(crossfaderSharp, forKey: "crossfaderSharp"); engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0 }
     }
+    /// How much of each track Autopilot plays (a set's own style wins while it plays).
+    var mixStyle = MixStyle(rawValue: UserDefaults.standard.string(forKey: "mixStyle") ?? "") ?? .full {
+        didSet { UserDefaults.standard.set(mixStyle.rawValue, forKey: "mixStyle") }
+    }
     var shownTips = UserDefaults.standard.bool(forKey: "shownTips") { didSet { UserDefaults.standard.set(shownTips, forKey: "shownTips") } }
 
     var crossfader: Double = 0 { didSet { engine.crossfader.value = crossfader } }

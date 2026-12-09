@@ -160,6 +160,56 @@ final class PlannerTests: XCTestCase {
         XCTAssertLessThanOrEqual(p.outStart + Double(p.bars) * bar, a.duration)
     }
 
+    /// A 6-minute 128 BPM track with two drops: intro 0–16, build 16–24, drop 24–56,
+    /// breakdown 56–72, drop 72–104, body 104–176, outro 176–192 (bars).
+    private func dropTrack(vocals: [Span] = []) -> PlannerTrack {
+        let bar = 4 * 60 / 128.0
+        let t = { (b: Int) in 0.2 + Double(b) * bar }
+        let grid = BeatGrid(firstBeat: 0.2, firstDownbeat: 0.2, segments: [.init(start: 0.2, bpm: 128)])
+        let parts: [(Int, Int, Section.Kind)] = [(0, 16, .intro), (16, 24, .build), (24, 56, .drop), (56, 72, .breakdown),
+                                                 (72, 104, .drop), (104, 176, .body), (176, 192, .outro)]
+        let a = TrackAnalysis(bpm: 128, grid: grid, camelot: "8A", energy: 0.7,
+                              sections: parts.map { Section(start: t($0.0), end: t($0.1), kind: $0.2, bars: $0.1 - $0.0) },
+                              vocals: vocals, cuePoints: ["mix_in": 0.2, "mix_out": t(176)])
+        return PlannerTrack(analysis: a, duration: t(192) + 2)
+    }
+
+    func testClubLeavesAfterADrop() {
+        let a = dropTrack(), b = dropTrack()
+        let bar = 4 * 60 / 128.0
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2)!
+        XCTAssertEqual(p.outStart, 0.2 + 104 * bar, accuracy: 1e-6, "out as the second drop ends, about 3 minutes in")
+        XCTAssertLessThan(p.outStart, a.analysis.cuePoints["mix_out"]!)
+        XCTAssertTrue(p.reason.contains("after the drop"), p.reason)
+        XCTAssertEqual(p.bars, 16)
+    }
+
+    func testQuickLandsTheNextDrop() {
+        let a = dropTrack(), b = dropTrack()
+        let bar = 4 * 60 / 128.0
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .quick, entry: 0.2)!
+        // About 75 s in, on an 8-bar phrase.
+        XCTAssertEqual(p.outStart, 0.2 + 40 * bar, accuracy: 1e-6)
+        // Same key: 16 bars layered, starting the incoming track 16 bars before its drop.
+        XCTAssertEqual(p.bars, 16)
+        XCTAssertEqual(p.inStart, 0.2 + 8 * bar, accuracy: 1e-6)
+        XCTAssertTrue(p.reason.contains("drop lands"), p.reason)
+    }
+
+    func testShortStylesKeepVocalsApart() {
+        let a = dropTrack(vocals: [Span(start: 60, end: 120)]), b = dropTrack(vocals: [Span(start: 10, end: 60)])
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .quick, entry: 0.2)!
+        XCTAssertEqual(p.bars, 4)
+        XCTAssertTrue(p.moves.contains(.echoOut))
+        XCTAssertTrue(p.reason.contains("vocals apart"), p.reason)
+    }
+
+    func testFullTracksUnchanged() {
+        let a = dropTrack(), b = dropTrack()
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .full)!
+        XCTAssertEqual(p.outStart, a.analysis.cuePoints["mix_out"]!, accuracy: 1e-6)
+    }
+
     func testFarTempoIsACut() {
         let p = TransitionPlanner.plan(outgoing: track(bpm: 128), at: 30, rate: 1, incoming: track(bpm: 95))!
         XCTAssertTrue(p.moves.contains(.cut))
