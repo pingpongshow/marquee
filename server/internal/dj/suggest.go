@@ -61,6 +61,7 @@ type candidate struct {
 	year               int
 	genres             []string
 	ready              bool
+	song               songKey
 }
 
 // Suggest ranks what to play after the current track: a tempo close enough to mix (or half
@@ -80,13 +81,17 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 	for i := range cands {
 		byID[cands[i].id] = &cands[i]
 	}
+	// Left out: those tracks, and other files of the same songs (a remaster, a compilation's copy).
 	skip := map[int64]bool{}
-	for _, l := range [][]int64{r.Set, r.Recent, r.Banned} {
+	songs := newSongSet()
+	for _, l := range [][]int64{r.Set, r.Recent, r.Banned, {r.Current}} {
 		for _, id := range l {
 			skip[id] = true
+			if c := byID[id]; c != nil {
+				songs.add(c.song)
+			}
 		}
 	}
-	skip[r.Current] = true
 	cur := byID[r.Current]
 	recentArtists := map[int64]bool{}
 	for i := len(r.Set) - 1; i >= 0 && i >= len(r.Set)-3; i-- {
@@ -126,7 +131,7 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 	var out []scored
 	for i := range cands {
 		c := &cands[i]
-		if skip[c.id] || c.bpm <= 0 {
+		if skip[c.id] || c.bpm <= 0 || songs.has(c.song) {
 			continue
 		}
 		if r.Goal.BPMMin > 0 && c.bpm < r.Goal.BPMMin || r.Goal.BPMMax > 0 && c.bpm > r.Goal.BPMMax {
@@ -266,7 +271,7 @@ type reason struct {
 // needs (energies as 0–1 levels).
 func (s *Service) candidates(ctx context.Context, acc items.Access) ([]candidate, error) {
 	ac, args := acc.Clause()
-	rows, err := s.DB.QueryContext(ctx, `SELECT i.id, COALESCE(i.grandparent_id, 0),
+	rows, err := s.DB.QueryContext(ctx, `SELECT i.id, COALESCE(i.grandparent_id, 0), i.title, COALESCE(NULLIF(i.artist_credit, ''), g.title, ''),
 			COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.bpm END, sp.bpm, 0),
 			CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, COALESCE(sp.energy, 0),
 			COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.camelot END, ''),
@@ -282,15 +287,16 @@ func (s *Service) candidates(ctx context.Context, acc items.Access) ([]candidate
 	var out []candidate
 	for rows.Next() {
 		var c candidate
-		var spKey, spMode, vocals, genres string
+		var spKey, spMode, vocals, genres, title, artist string
 		var dur int64
 		var ready sql.NullBool
 		var dE sql.NullFloat64
 		var spE float64
-		if err := rows.Scan(&c.id, &c.artist, &c.bpm, &dE, &spE, &c.camelot, &spKey, &spMode, &vocals, &dur, &c.year, &ready, &genres); err != nil {
+		if err := rows.Scan(&c.id, &c.artist, &title, &artist, &c.bpm, &dE, &spE, &c.camelot, &spKey, &spMode, &vocals, &dur, &c.year, &ready, &genres); err != nil {
 			return nil, err
 		}
 		c.ready = ready.Valid && ready.Bool
+		c.song = newSongKey(title, artist)
 		if !c.ready {
 			c.bpm = foldBPM(c.bpm)
 			if spKey != "" {

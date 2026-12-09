@@ -406,3 +406,44 @@ final class TimePitchTests: XCTestCase {
         XCTAssertLessThan(10 * log10(resid / total), -40)
     }
 }
+
+final class SongKeyTests: XCTestCase {
+    private func same(_ a: (String, String), _ b: (String, String), file: StaticString = #filePath, line: UInt = #line) {
+        var s = SongSet()
+        s.insert(SongKey(title: a.0, artist: a.1))
+        XCTAssertTrue(s.contains(SongKey(title: b.0, artist: b.1)), "\(a) should be the same song as \(b)", file: file, line: line)
+    }
+
+    private func different(_ a: (String, String), _ b: (String, String), file: StaticString = #filePath, line: UInt = #line) {
+        var s = SongSet()
+        s.insert(SongKey(title: a.0, artist: a.1))
+        XCTAssertFalse(s.contains(SongKey(title: b.0, artist: b.1)), "\(a) shouldn't be the same song as \(b)", file: file, line: line)
+    }
+
+    func testVersionsAreOneSong() {
+        same(("I'm Not Moving (2015 Remaster)", "Phil Collins"), ("I'm Not Moving", "Phil Collins"))
+        same(("Emotional Rescue (Remastered 2009)", "The Rolling Stones"), ("Emotional Rescue - 2009 Remaster", "Rolling Stones"))
+        same(("One On One", "Daryl Hall & John Oates"), ("One on One", "Various Artists"))
+        same(("I Can’t Go for That (No Can Do)", "Daryl Hall & John Oates"), ("I Can't Go for That (No Can Do)", "Daryl Hall & John Oates"))
+        same(("if you where me(Original Mix)", "Till von Sein"), ("If You Where Me", "Till von Sein"))
+        same(("Pop Muzik (12 Inch Version)", "M / Robin Scott"), ("Pop Muzik", "M"))
+        same(("Sunshine - Radio Edit", "Flight Facilities"), ("Sunshine", "Flight Facilities feat. Reggie Watts"))
+        same(("Black Hole Sun", "Soundgarden"), ("Black Hole Sun [Live]", "Soundgarden"))
+        same(("Hymne à l'amour", "Édith Piaf"), ("Hymne a l'Amour", "Edith Piaf"))
+    }
+
+    func testDifferentSongsStayApart() {
+        different(("Impossible", "Röyksopp"), ("Impossible", "James Arthur"))
+        different(("Summertime", "Louis Armstrong"), ("Summertime", "DJ Jazzy Jeff & The Fresh Prince"))
+        different(("Blaze (Through the Night Mix)", "Booka Shade"), ("Blaze (Kölsch Remix)", "Booka Shade"))
+        different(("Turning Stones", "CamelPhat"), ("Turning Stones (Part 2)", "CamelPhat"))
+        different(("Professional", "The Weeknd"), ("Professionals", "The Weeknd"))
+    }
+
+    func testRecordingIDMatches() {
+        var s = SongSet()
+        s.insert(SongKey(title: "Untitled", artist: "A"), recording: "abc")
+        XCTAssertTrue(s.contains(SongKey(title: "Something else", artist: "B"), recording: "abc"))
+        XCTAssertFalse(s.contains(SongKey(title: "Something else", artist: "B"), recording: "def"))
+    }
+}
