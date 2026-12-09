@@ -35,7 +35,11 @@ struct MiniPlayerBar: View {
                 RowFavorite(item: track, size: 19, target: 36, identifier: "mini.favorite")
                 // Its own identity per track, so a menu left open as the track changes can't rate the next one.
                 RowRating(item: track, compact: true).id(track.id)
-                Button { music.toggle() } label: { Image(systemName: music.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
+                Button { music.toggle() } label: {
+                    Image(systemName: music.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle())
+                        .opacity(music.waiting ? 0.35 : 1)
+                        .overlay { if music.waiting { ProgressView().controlSize(.small) } }
+                }
                     .buttonStyle(.plain)
                     .accessibilityLabel(music.playing ? t("Pause") : t("Play"))
                 Button { music.next() } label: { Image(systemName: "forward.fill").font(.title3).frame(width: 36, height: 36).contentShape(Rectangle()) }
@@ -495,7 +499,11 @@ struct NowPlayingView: View {
                     .accessibilityLabel(t("Previous track"))
                     .accessibilityIdentifier("np.previous")
                 gap
-                Button { music.toggle() } label: { Image(systemName: music.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: playSize)) }
+                Button { music.toggle() } label: {
+                    Image(systemName: music.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: playSize))
+                        .opacity(music.waiting ? 0.35 : 1)
+                        .overlay { if music.waiting { ProgressView() } }
+                }
                     .accessibilityLabel(music.playing ? t("Pause") : t("Play"))
                     .accessibilityIdentifier("np.playPause")
                 gap

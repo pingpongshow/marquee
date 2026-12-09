@@ -146,6 +146,8 @@ public final class MusicPlayer {
     /// Where tracks mix, from the server (smart crossfades), per track and crossfade length.
     @ObservationIgnored private var mixPoints = CrossfadePointsCache()
     public private(set) var playing = false
+    /// Playing, but waiting for the stream (the play button shows it's loading).
+    public private(set) var waiting = false
     public private(set) var time: Double = 0
     public private(set) var duration: Double = 0
     public private(set) var current: PlayQueue.Entry?
@@ -203,6 +205,20 @@ public final class MusicPlayer {
     @ObservationIgnored private var interruptedWhilePlaying = false
     /// Paused on purpose (not by an interruption or the end of the queue).
     @ObservationIgnored private var userPaused = false
+    /// When an interruption began (nil once it ended), and when the headphones or speaker the
+    /// music played on went away: the system pauses the player for both, rightly.
+    @ObservationIgnored private var interruptedAt: Date?
+    @ObservationIgnored private var routeLostAt = Date.distantPast
+    /// Checks a pause nobody asked for (see `pausedByItself`).
+    @ObservationIgnored private var pauseCheck: Task<Void, Never>?
+    @ObservationIgnored private var waitingTask: Task<Void, Never>?
+    /// What's been reported to the server's log per item, so each problem is told once.
+    @ObservationIgnored private var reported: [ObjectIdentifier: Set<String>] = [:]
+    #if os(iOS)
+    /// Time asked of iOS to recover a track that stopped while the app is in the background:
+    /// with no sound playing, the app is suspended within seconds and the reload never happens.
+    @ObservationIgnored private var recoveryTask: UIBackgroundTaskIdentifier = .invalid
+    #endif
     /// The remote device played the queue to its end: nothing to carry on with here.
     @ObservationIgnored private var remoteQueueEnded = false
     /// The entry whose preload session is being created (avoids preloading it twice).
@@ -243,14 +259,23 @@ public final class MusicPlayer {
         NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] n in
             guard let item = n.object as? AVPlayerItem else { return }
             let id = ObjectIdentifier(item)
-            MainActor.assumeIsolated { self?.itemFailed(id) }
+            MainActor.assumeIsolated {
+                self?.reportProblem(item, "stopped before the end")
+                self?.itemFailed(id)
+            }
         }
         // A stream whose session the server ended answers 404 (or 410): load it again rather
         // than wait on it.
         NotificationCenter.default.addObserver(forName: AVPlayerItem.newErrorLogEntryNotification, object: nil, queue: .main) { [weak self] n in
-            guard let item = n.object as? AVPlayerItem, let code = item.errorLog()?.events.last?.errorStatusCode, code == 404 || code == 410 else { return }
+            guard let item = n.object as? AVPlayerItem, let code = item.errorLog()?.events.last?.errorStatusCode else { return }
             let id = ObjectIdentifier(item)
-            MainActor.assumeIsolated { self?.itemFailed(id) }
+            MainActor.assumeIsolated {
+                guard code == 404 || code == 410 else {
+                    self?.reportProblem(item, "stream error \(code)") // told, not acted on: the player may well carry on
+                    return
+                }
+                self?.itemFailed(id)
+            }
         }
         setUpRemoteCommands()
         #if os(iOS) || os(tvOS)
@@ -270,8 +295,12 @@ public final class MusicPlayer {
             for item in self.player.items() { Task { await self.applyLevel(item) } }
         }
         #if os(iOS)
-        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateRoute() }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+            let reason = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+            MainActor.assumeIsolated {
+                if reason == .oldDeviceUnavailable { self?.routeLostAt = Date() }
+                self?.updateRoute()
+            }
         }
         updateRoute()
         #endif
@@ -319,8 +348,30 @@ public final class MusicPlayer {
 
     /// Playing, paused or waiting for data. `playing` is what the person asked for (waiting
     /// counts as playing); Now Playing's clock only runs while audio actually plays.
-    private func statusChanged(_ status: AVPlayer.TimeControlStatus) {
+    private func statusChanged(_ status: AVPlayer.TimeControlStatus, checked: Bool = false) {
         guard remote == nil else { return }
+        // Shown after a second: every track waits a moment as it starts.
+        if status == .waitingToPlayAtSpecifiedRate, player.reasonForWaitingToPlay == .toMinimizeStalls {
+            if waitingTask == nil, !waiting {
+                waitingTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, !Task.isCancelled else { return }
+                    self.waitingTask = nil
+                    self.waiting = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                }
+            }
+        } else {
+            waitingTask?.cancel()
+            waitingTask = nil
+            waiting = false
+        }
+        if status == .playing {
+            pauseCheck?.cancel()
+            pauseCheck = nil
+            endRecovery()
+        }
+        // Paused, but not by the listener: checked before it counts as paused (see below).
+        if status == .paused, playing, !checked, pausedByItself() { return }
         let isPlaying = status != .paused
         if playing != isPlaying {
             playing = isPlaying
@@ -351,6 +402,8 @@ public final class MusicPlayer {
         stallTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard let self, !Task.isCancelled, self.stalled(id) else { return }
+            self.beginRecovery()
+            self.reportProblem(item, "waiting for data")
             var gone = false
             if let url, !url.isFileURL { gone = await Self.streamGone(url) }
             guard !Task.isCancelled, self.stalled(id) else { return }
@@ -559,6 +612,12 @@ public final class MusicPlayer {
 
     public func stop() {
         cancelFade()
+        pauseCheck?.cancel()
+        pauseCheck = nil
+        endRecovery()
+        waitingTask?.cancel()
+        waitingTask = nil
+        waiting = false
         buildGeneration += 1
         let room = remote as? any RemoteQueuePlayback
         if room == nil { remote?.pause() }
@@ -666,8 +725,11 @@ public final class MusicPlayer {
         stallTask?.cancel()
         stallTask = nil
         stallItem = nil
+        pauseCheck?.cancel()
+        pauseCheck = nil
         let at = time
         if retriedEntry != entry.id {
+            beginRecovery() // until the reloaded track plays
             retriedEntry = entry.id
             let gen = buildGeneration
             Task {
@@ -679,6 +741,7 @@ public final class MusicPlayer {
         }
         showError(t("Couldn't play {title}.", ["title": entry.item.title]))
         if queue.skipIndex >= 0 {
+            beginRecovery()
             skipForward() // not the listener's skip: the radio isn't steered by it
         } else {
             cancelFade()
@@ -686,8 +749,87 @@ public final class MusicPlayer {
             player.removeAllItems()
             playing = false
             updateNowPlaying()
+            endRecovery()
             waitForRadio()
         }
+    }
+
+    /// The player paused, and the listener didn't ask it to. The system pauses it for a call,
+    /// Siri or an alarm (an interruption), or when the headphones or car it played on go away,
+    /// and those stand. Anything else (seen on iPhones, part-way through a track, with the
+    /// app in the background) is the player giving up on the stream: it's told to the server's
+    /// log and the track carries on, or is loaded again from where it stopped. Meanwhile it
+    /// still counts as playing. Returns whether the pause is being checked.
+    private func pausedByItself() -> Bool {
+        guard !userPaused, let item = player.currentItem, item.status != .unknown else { return false }
+        let t = player.currentTime().seconds, d = item.duration.seconds
+        // The end of the last track (or one about to move on) isn't a stop.
+        guard t.isFinite, !d.isFinite || d - t > 1.5 else { return false }
+        if pauseCheck != nil { return true }
+        let id = ObjectIdentifier(item)
+        beginRecovery()
+        pauseCheck = Task { [weak self] in
+            // An interruption or a lost route is announced around the pause, not always before.
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !Task.isCancelled else { return }
+            self.pauseCheck = nil
+            let current = self.player.currentItem.map(ObjectIdentifier.init) == id
+            let explained = self.userPaused || self.interruptedAt != nil || Date().timeIntervalSince(self.routeLostAt) < 3
+            guard current, !explained, self.remote == nil, self.player.timeControlStatus == .paused else {
+                // A reason after all (or it carried on): as any pause.
+                self.endRecovery()
+                self.statusChanged(self.player.timeControlStatus, checked: true)
+                return
+            }
+            self.reportProblem(item, "paused by itself")
+            if item.status == .failed || item.error != nil {
+                self.itemFailed(id)
+                return
+            }
+            // Asked to carry on; if it won't within a few seconds, loaded again from here.
+            self.activateAudioSession()
+            self.player.play()
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, self.player.currentItem.map(ObjectIdentifier.init) == id, !self.userPaused,
+                  self.player.timeControlStatus != .playing else { return }
+            self.itemFailed(id)
+        }
+        return true
+    }
+
+    /// Tells the server's log what went wrong with a track's stream (once per item and kind):
+    /// the reason is otherwise only on the phone.
+    private func reportProblem(_ item: AVPlayerItem, _ what: String) {
+        let id = ObjectIdentifier(item)
+        guard reported[id, default: []].insert(what).inserted,
+              let s = sessions[id], !s.session.isEmpty, let client = app.client else { return }
+        if reported.count > 50 { reported = reported.filter { k, _ in player.items().contains { ObjectIdentifier($0) == k } } }
+        let pos = Int64(max(0, (item === player.currentItem ? player.currentTime().seconds : 0)) * 1000)
+        var detail = VideoPlayback.failureDetail(item)
+        let buffered = item.loadedTimeRanges.map { $0.timeRangeValue }.map { String(format: "%.0f–%.0f s", $0.start.seconds, $0.end.seconds) }
+        if !buffered.isEmpty { detail += (detail.isEmpty ? "" : "; ") + "buffered " + buffered.joined(separator: ", ") }
+        #if os(iOS)
+        if UIApplication.shared.applicationState == .background { detail += (detail.isEmpty ? "" : "; ") + "in the background" }
+        #endif
+        let message = detail.isEmpty ? "Music: \(what)" : "Music: \(what) [\(detail)]"
+        Task { _ = try? await client.reportPlayback(path: .init(sessionId: s.session), body: .json(.init(positionMs: pos, state: .error, error: message))) }
+    }
+
+    private func beginRecovery() {
+        #if os(iOS)
+        guard recoveryTask == .invalid else { return }
+        recoveryTask = UIApplication.shared.beginBackgroundTask(withName: "Music") { [weak self] in
+            MainActor.assumeIsolated { self?.endRecovery() }
+        }
+        #endif
+    }
+
+    private func endRecovery() {
+        #if os(iOS)
+        guard recoveryTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(recoveryTask)
+        recoveryTask = .invalid
+        #endif
     }
 
     private func endSession(for item: AVPlayerItem) {
@@ -1403,9 +1545,11 @@ public final class MusicPlayer {
         guard remote == nil else { return }
         switch type {
         case .began:
+            interruptedAt = Date()
             interruptedWhilePlaying = playing || (!userPaused && player.currentItem != nil && player.timeControlStatus != .paused)
             cancelFade()
         case .ended:
+            interruptedAt = nil
             let resume = interruptedWhilePlaying && shouldResume
             interruptedWhilePlaying = false
             guard resume, queue.current != nil else { return }
