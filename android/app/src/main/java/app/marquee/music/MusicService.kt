@@ -23,6 +23,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import app.marquee.MarqueeApplication
+import app.marquee.api.models.MixPoints
+import app.marquee.api.models.MusicTransitionsRequest
 import app.marquee.api.models.PlaybackProgress
 import app.marquee.api.models.PlaybackRequest
 import app.marquee.core.AndroidProfile
@@ -266,6 +268,30 @@ class MusicService : MediaLibraryService() {
 
     private fun crossfadeSeconds() = prefs.getInt("crossfade", 0)
 
+    /** Where to mix each track, per (track, crossfade length), and what's been asked: once each, so a failure isn't retried. */
+    private val mixPoints = ConcurrentHashMap<Pair<Long, Int>, MixPoints>()
+    private val mixAsked = ConcurrentHashMap.newKeySet<Pair<Long, Int>>()
+
+    /**
+     * Asks the server where to mix [ids] (the playing track and the next) for a crossfade of
+     * [secs], in the background: until the answer comes, and without one, the fade is the plain one.
+     */
+    private fun fetchMixPoints(ids: List<Long>, secs: Int) {
+        if (marquee.baseUrl == null || marquee.offline.value) return
+        if (mixAsked.size > 2000) { mixAsked.clear(); mixPoints.clear() } // a long session's worth; the queue's own are asked again
+        val ask = ids.distinct().filter { mixAsked.add(it to secs) }
+        if (ask.isEmpty()) return
+        marquee.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                marquee.music.musicTransitions(MusicTransitionsRequest(ask, secs.coerceIn(1, 20))).items
+                    .forEach { if (it.id in ask) mixPoints[it.id to secs] = it }
+            } catch (e: Exception) {
+                // Older servers have no such endpoint; these tracks just fade as before.
+                android.util.Log.i("Marquee", "no mix points for $ask: ${e.message}")
+            }
+        }
+    }
+
     private fun sameAlbumNext(p: Player): Boolean {
         val next = p.nextMediaItemIndex.takeIf { it >= 0 } ?: return false
         val a = p.currentMediaItem?.mediaMetadata?.extras?.getLong("album", -1) ?: -1
@@ -273,14 +299,22 @@ class MusicService : MediaLibraryService() {
         return a >= 0 && a == b && !p.shuffleModeEnabled
     }
 
-    /** Called a few times a second: starts a crossfade when the track is about to end. */
+    /**
+     * Called a few times a second: starts a crossfade when the track is about to end, or at its
+     * mix-out bar when the server knows where that is.
+     */
     private fun maybeCrossfade(p: Player) {
         val secs = crossfadeSeconds()
         if (secs <= 0 || fadeJob?.isActive == true || !p.isPlaying || !p.hasNextMediaItem() || p.repeatMode == Player.REPEAT_MODE_ONE) return
+        // The sleep timer's "end of track" needs the track to end by itself, so the music stops there.
+        if (app.music.sleep.value == MusicController.Sleep.EndOfTrack) return
         val dur = p.duration
-        if (dur <= secs * 3000L || dur - p.currentPosition > secs * 1000L || sameAlbumNext(p)) return
+        if (dur <= secs * 3000L || sameAlbumNext(p)) return
         val item = p.currentMediaItem ?: return
         val id = QueueIds.trackId(item.mediaId) ?: return
+        // Asked early in the track (once), so the points are there by its end.
+        fetchMixPoints(listOfNotNull(id, QueueIds.trackId(p.getMediaItemAt(p.nextMediaItemIndex).mediaId)), secs)
+        val plan = SmartCrossfade.plan(p.currentPosition, dur, secs, mixPoints[id to secs]) ?: return
         val f = faderPlayer()
         val fromVolume = 1f
         fadingFrom = id
@@ -297,12 +331,19 @@ class MusicService : MediaLibraryService() {
                 return@launch
             }
             val end = f.duration
-            android.util.Log.i("Marquee", "crossfade ${secs}s from track $id at ${p.currentPosition}/${p.duration} ms")
+            // A smart fade ends where the outgoing track's sound does, wherever the tail has got to.
+            val fadeMs = plan.fadeFrom(f.currentPosition)
+            android.util.Log.i("Marquee", "crossfade ${fadeMs} ms (${secs}s${if (plan.endMs != null) ", to ${plan.endMs}" else ""}) from track $id at ${p.currentPosition}/${p.duration} ms")
             ramp = 0f
             applyVolume(p)
             try {
-                p.seekToNextMediaItem()
-                val steps = secs * 25
+                // The incoming track starts where its sound does, when the server knows.
+                val next = p.nextMediaItemIndex
+                val startAt = next.takeIf { it >= 0 }?.let(p::getMediaItemAt)?.let { n ->
+                    QueueIds.trackId(n.mediaId)?.let { SmartCrossfade.incomingStartMs(mixPoints[it to secs], n.mediaMetadata.durationMs ?: 0) }
+                } ?: 0
+                if (startAt > 0) p.seekTo(next, startAt) else p.seekToNextMediaItem()
+                val steps = (fadeMs / 40).toInt().coerceAtLeast(1)
                 for (i in 1..steps) {
                     val t = i / steps.toFloat()
                     // Equal-power curves keep the loudness steady through the blend.
