@@ -8,6 +8,10 @@ Everything you need to install Marquee, set it up and use every setting, in the 
 2. **[First run](first-run.md):** the admin account, libraries, naming your files, metadata and the people in your household.
 3. **[Apps and remote access](apps-and-remote.md):** installing the apps, signing in, Quick Connect, Tailscale and reverse proxies, and each person's own preferences.
 
+## Optional
+
+- **[Marquee DJ](dj-app.md):** the Mac DJ app. Turning it on, decks, the mixer, Autopilot, sets, recording and controllers.
+
 ## Settings, section by section
 
 - **[Server settings](settings-server.md):** General, Users and profiles, Devices, Notifications and email, Webhooks, Scheduled Tasks, Dashboard, Statistics and Logs.

@@ -150,7 +150,7 @@ How much bandwidth remote streams may use overall is set under **Settings → Re
 
 ## Music
 
-**Settings → Music** covers Soundprint analysis, the sound model, similar artists and tags, artist details, lyrics, volume levelling and Last.fm.
+**Settings → Music** covers Soundprint analysis, the sound model, similar artists and tags, artist details, lyrics, volume levelling, smart mixes, the DJ app and Last.fm.
 
 ### Soundprint analysis
 
@@ -233,6 +233,28 @@ Lyrics come from the files themselves and from `.lrc` files next to them.
 ### Volume levelling
 
 Volume levelling is always on. Tracks with ReplayGain tags use them; tracks without have their loudness measured once, in the maintenance window, a few at a time at low priority. **Measure now** starts measuring straight away.
+
+### Smart mixes and crossfades
+
+| Setting | Default | What it does |
+|---|---|---|
+| Analyse beats for mixes and crossfades | Off | Works out each track's beats, tempo, key and where its sound really starts and ends, on Soundprint. Mixes and radios then follow on in tempo and key, and crossfades in the apps skip silence and start on the bar. |
+
+It's the DJ app's analysis (below), and it runs whether or not the DJ app is on. A large library takes a while the first time: it runs in the maintenance window and after scans, newest tracks first, or straight away with **Analyse new tracks now**. Until a track is analysed, it mixes and crossfades as before. Music files are never changed.
+
+### DJ app
+
+Turns on [Marquee DJ](dj-app.md), the optional Mac app for mixing this server's music like a DJ. It's off by default.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Turn on the DJ app | Off | Lets people use the DJ app, and analyses every track's beat grid, key, energy, sections and mix points on Soundprint. Tracks people load in the app go first. |
+
+- **Who can use it:** admins always can. Give anyone else **Can use the DJ app** in [Users](settings-server.md).
+- **The card's numbers:** how many tracks are analysed and how many are left, how many couldn't be read, and how many are in formats the app can't play (**Show** lists them). Those are flagged and never converted.
+- **Speed:** Soundprint analyses as many tracks at once as the server has CPU threads, less two, at low priority. `SOUNDPRINT_DJ_WORKERS` on the Soundprint container lowers it (see [Install](install.md)).
+- **Delete DJ analysis** clears every track's analysis, which is worked out again while the app is on. People's cues are kept.
+- **Delete everyone's cues** removes every hot cue, loop and beat grid correction. It can't be undone.
 
 ### Last.fm and ListenBrainz
 
