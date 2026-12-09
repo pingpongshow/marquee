@@ -515,3 +515,45 @@ func TestAnalyzeInParallel(t *testing.T) {
 		t.Errorf("%d stored of %d sent (%s)", stored, len(seen), msg)
 	}
 }
+
+// Track 1 (8A) played three semitones up is heard in 5A: under strict keys nothing in the
+// library mixes, unless tracks may be shifted a semitone: the 9A ones then do, a semitone up
+// (4A), and say so.
+func TestSuggestWithKeyShift(t *testing.T) {
+	ctx := context.Background()
+	d := library(t)
+	srv := fakeSoundprint(t)
+	s := &Service{DB: d, Client: &soundprint.Client{BaseURL: srv.URL}, Enabled: func() bool { return true }}
+	if _, err := s.Analyze(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := shiftCamelot("8A", 3); got != "5A" {
+		t.Fatalf("8A +3 = %s", got)
+	}
+	if got := shiftCamelot("9A", 1); got != "4A" {
+		t.Fatalf("9A +1 = %s", got)
+	}
+	if got := shiftCamelot("1B", -1); got != "6B" {
+		t.Fatalf("1B −1 = %s", got)
+	}
+	req := SuggestRequest{Access: items.Unrestricted, Current: 1, Set: []int64{1}, CurrentShift: 3, Count: 10, Goal: Goal{KeyChanges: "strict"}}
+	if got, _ := s.Suggest(ctx, req); len(got) != 0 {
+		t.Errorf("without key shift: %d suggestions", len(got))
+	}
+	req.KeyShift = true
+	got, err := s.Suggest(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 {
+		t.Fatal("nothing suggested with key shift")
+	}
+	for _, g := range got {
+		if g.Track.ID%2 != 0 || g.KeyShift != 1 {
+			t.Errorf("track %d, shift %d", g.Track.ID, g.KeyShift)
+		}
+		if !strings.Contains(strings.Join(g.Reasons, ", "), "In key a semitone up (4A)") {
+			t.Errorf("reasons %q", g.Reasons)
+		}
+	}
+}

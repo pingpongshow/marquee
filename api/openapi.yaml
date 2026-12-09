@@ -7279,6 +7279,10 @@ components:
         set: { type: array, description: "The set's tracks so far (none are suggested again).", maxItems: 1000, items: { type: integer, format: int64 } }
         recent: { type: array, description: "Tracks from recent sets (kept in the app, so sent here).", maxItems: 2000, items: { type: integer, format: int64 } }
         banned: { type: array, maxItems: 1000, items: { type: integer, format: int64 } }
+        like: { type: array, description: "Tracks the person wants more like this set: suggestions lean towards their sound.", maxItems: 50, items: { type: integer, format: int64 } }
+        avoid: { type: array, description: "Tracks the person wants less like this set: suggestions lean away from their sound.", maxItems: 50, items: { type: integer, format: int64 } }
+        keyShift: { type: boolean, description: "The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift." }
+        currentShift: { type: integer, minimum: -6, maximum: 6, description: "Semitones the current track is played shifted (its key as heard)." }
         goal: { $ref: "#/components/schemas/DjGoal" }
         count: { type: integer, minimum: 1, maximum: 50 }
 
@@ -7288,6 +7292,7 @@ components:
       properties:
         track: { $ref: "#/components/schemas/DjTrack" }
         score: { type: number }
+        keyShift: { type: integer, description: "Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none)." }
         reasons: { type: array, items: { type: string }, description: "Why, in the caller's language (\"In key (9A)\", \"+2% tempo\", \"Lifts the energy\")." }
 
     DjSuggestions:

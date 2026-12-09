@@ -421,6 +421,11 @@ func (h *Handlers) SuggestDjTracks(ctx context.Context, req SuggestDjTracksReque
 			r.Current = *b.Current
 		}
 		r.Set, r.Recent, r.Banned, r.Goal = ids(b.Set), ids(b.Recent), ids(b.Banned), toDJGoal(b.Goal)
+		r.Like, r.Avoid = ids(b.Like), ids(b.Avoid)
+		r.KeyShift = b.KeyShift != nil && *b.KeyShift
+		if b.CurrentShift != nil {
+			r.CurrentShift = *b.CurrentShift
+		}
 		if b.Count != nil {
 			r.Count = *b.Count
 		}
@@ -431,7 +436,11 @@ func (h *Handlers) SuggestDjTracks(ctx context.Context, req SuggestDjTracksReque
 	}
 	out := SuggestDjTracks200JSONResponse{Items: make([]DjSuggestion, 0, len(list))}
 	for _, s := range list {
-		out.Items = append(out.Items, DjSuggestion{Track: toAPIDJTrack(s.Track), Score: float32(s.Score), Reasons: s.Reasons})
+		item := DjSuggestion{Track: toAPIDJTrack(s.Track), Score: float32(s.Score), Reasons: s.Reasons}
+		if s.KeyShift != 0 {
+			item.KeyShift = &s.KeyShift
+		}
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }

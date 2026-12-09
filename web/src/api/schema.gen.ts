@@ -5972,12 +5972,22 @@ export interface components {
             /** @description Tracks from recent sets (kept in the app, so sent here). */
             recent?: number[];
             banned?: number[];
+            /** @description Tracks the person wants more like this set: suggestions lean towards their sound. */
+            like?: number[];
+            /** @description Tracks the person wants less like this set: suggestions lean away from their sound. */
+            avoid?: number[];
+            /** @description The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift. */
+            keyShift?: boolean;
+            /** @description Semitones the current track is played shifted (its key as heard). */
+            currentShift?: number;
             goal?: components["schemas"]["DjGoal"];
             count?: number;
         };
         DjSuggestion: {
             track: components["schemas"]["DjTrack"];
             score: number;
+            /** @description Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none). */
+            keyShift?: number;
             /** @description Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy"). */
             reasons: string[];
         };

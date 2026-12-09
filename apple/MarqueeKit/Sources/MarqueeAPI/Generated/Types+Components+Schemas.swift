@@ -3875,6 +3875,22 @@ extension Components {
             public var recent: [Swift.Int64]?
             /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/banned`.
             public var banned: [Swift.Int64]?
+            /// Tracks the person wants more like this set: suggestions lean towards their sound.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/like`.
+            public var like: [Swift.Int64]?
+            /// Tracks the person wants less like this set: suggestions lean away from their sound.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/avoid`.
+            public var avoid: [Swift.Int64]?
+            /// The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/keyShift`.
+            public var keyShift: Swift.Bool?
+            /// Semitones the current track is played shifted (its key as heard).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/currentShift`.
+            public var currentShift: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/goal`.
             public var goal: Components.Schemas.DjGoal?
             /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/count`.
@@ -3886,6 +3902,10 @@ extension Components {
             ///   - set: The set's tracks so far (none are suggested again).
             ///   - recent: Tracks from recent sets (kept in the app, so sent here).
             ///   - banned:
+            ///   - like: Tracks the person wants more like this set: suggestions lean towards their sound.
+            ///   - avoid: Tracks the person wants less like this set: suggestions lean away from their sound.
+            ///   - keyShift: The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift.
+            ///   - currentShift: Semitones the current track is played shifted (its key as heard).
             ///   - goal:
             ///   - count:
             public init(
@@ -3893,6 +3913,10 @@ extension Components {
                 set: [Swift.Int64]? = nil,
                 recent: [Swift.Int64]? = nil,
                 banned: [Swift.Int64]? = nil,
+                like: [Swift.Int64]? = nil,
+                avoid: [Swift.Int64]? = nil,
+                keyShift: Swift.Bool? = nil,
+                currentShift: Swift.Int? = nil,
                 goal: Components.Schemas.DjGoal? = nil,
                 count: Swift.Int? = nil
             ) {
@@ -3900,6 +3924,10 @@ extension Components {
                 self.set = set
                 self.recent = recent
                 self.banned = banned
+                self.like = like
+                self.avoid = avoid
+                self.keyShift = keyShift
+                self.currentShift = currentShift
                 self.goal = goal
                 self.count = count
             }
@@ -3908,6 +3936,10 @@ extension Components {
                 case set
                 case recent
                 case banned
+                case like
+                case avoid
+                case keyShift
+                case currentShift
                 case goal
                 case count
             }
@@ -3918,6 +3950,10 @@ extension Components {
             public var track: Components.Schemas.DjTrack
             /// - Remark: Generated from `#/components/schemas/DjSuggestion/score`.
             public var score: Swift.Double
+            /// Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestion/keyShift`.
+            public var keyShift: Swift.Int?
             /// Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy").
             ///
             /// - Remark: Generated from `#/components/schemas/DjSuggestion/reasons`.
@@ -3927,19 +3963,23 @@ extension Components {
             /// - Parameters:
             ///   - track:
             ///   - score:
+            ///   - keyShift: Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none).
             ///   - reasons: Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy").
             public init(
                 track: Components.Schemas.DjTrack,
                 score: Swift.Double,
+                keyShift: Swift.Int? = nil,
                 reasons: [Swift.String]
             ) {
                 self.track = track
                 self.score = score
+                self.keyShift = keyShift
                 self.reasons = reasons
             }
             public enum CodingKeys: String, CodingKey {
                 case track
                 case score
+                case keyShift
                 case reasons
             }
         }
