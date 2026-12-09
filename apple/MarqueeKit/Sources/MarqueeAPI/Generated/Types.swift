@@ -1592,6 +1592,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /dj/suggest`.
     /// - Remark: Generated from `#/paths//dj/suggest/post(suggestDjTracks)`.
     func suggestDjTracks(_ input: Operations.SuggestDjTracks.Input) async throws -> Operations.SuggestDjTracks.Output
+    /// The genres in the music the caller can see, with how many tracks each has, grouped into families (Electronic covers house, techno, trance, drum & bass…), for choosing what the DJ app plays (DJ-9, DJ-11).
+    ///
+    /// - Remark: HTTP `GET /dj/genres`.
+    /// - Remark: Generated from `#/paths//dj/genres/get(djGenres)`.
+    func djGenres(_ input: Operations.DjGenres.Input) async throws -> Operations.DjGenres.Output
     /// Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI.
     ///
     /// - Remark: HTTP `POST /dj/plan`.
@@ -5622,6 +5627,13 @@ extension APIProtocol {
             headers: headers,
             body: body
         ))
+    }
+    /// The genres in the music the caller can see, with how many tracks each has, grouped into families (Electronic covers house, techno, trance, drum & bass…), for choosing what the DJ app plays (DJ-9, DJ-11).
+    ///
+    /// - Remark: HTTP `GET /dj/genres`.
+    /// - Remark: Generated from `#/paths//dj/genres/get(djGenres)`.
+    public func djGenres(headers: Operations.DjGenres.Input.Headers = .init()) async throws -> Operations.DjGenres.Output {
+        try await djGenres(Operations.DjGenres.Input(headers: headers))
     }
     /// Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI.
     ///

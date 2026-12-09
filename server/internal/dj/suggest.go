@@ -23,8 +23,12 @@ type Goal struct {
 	BPMMin    float64
 	BPMMax    float64
 	Genres    []string
-	YearFrom  int
-	YearTo    int
+	// Families are genre families wanted (see Families); with GenresOnly only tracks in the
+	// genres or families are suggested, otherwise they're strongly preferred.
+	Families   []string
+	GenresOnly bool
+	YearFrom   int
+	YearTo     int
 	// Vocals: "any", "fewer" or "more"; KeyChanges: "strict" (compatible keys only),
 	// "loose" (energy-boost moves too) or "free".
 	Vocals     string
@@ -128,6 +132,14 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 		if r.Goal.BPMMin > 0 && c.bpm < r.Goal.BPMMin || r.Goal.BPMMax > 0 && c.bpm > r.Goal.BPMMax {
 			continue
 		}
+		wantsGenre := len(r.Goal.Genres) > 0 || len(r.Goal.Families) > 0
+		fit := ""
+		if wantsGenre {
+			fit = genreFit(c.genres, r.Goal)
+			if fit == "" && r.Goal.GenresOnly {
+				continue
+			}
+		}
 		var score float64
 		var why []reason
 		// Tempo (25 %).
@@ -184,12 +196,13 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 			}
 		}
 		// The goal (10 %), and a nudge to fully analysed tracks (their beat grids are exact).
-		if len(r.Goal.Genres) > 0 {
-			if g := genreMatch(c.genres, r.Goal.Genres); g != "" {
-				score += 0.06
-				why = append(why, reason{key: i18n.K("Fits {genre}"), args: []any{"genre", g}})
+		// Genres: a strong lean when they're preferred (with Only, the rest are left out above).
+		if wantsGenre {
+			if fit != "" {
+				score += 0.12
+				why = append(why, reason{key: i18n.K("Fits {genre}"), args: []any{"genre", fit}})
 			} else {
-				score -= 0.05
+				score -= 0.12
 			}
 		}
 		if r.Goal.YearFrom > 0 || r.Goal.YearTo > 0 {
@@ -400,5 +413,6 @@ func cosine(a, b []float32) float64 {
 
 // String is a short English summary of a goal, for logs.
 func (g Goal) String() string {
-	return fmt.Sprintf("energy=%v dir=%s bpm=%v–%v genres=%v years=%d–%d", g.Energy, g.Direction, g.BPMMin, g.BPMMax, g.Genres, g.YearFrom, g.YearTo)
+	return fmt.Sprintf("energy=%v dir=%s bpm=%v–%v genres=%v families=%v only=%v years=%d–%d", g.Energy, g.Direction, g.BPMMin, g.BPMMax,
+		g.Genres, g.Families, g.GenresOnly, g.YearFrom, g.YearTo)
 }

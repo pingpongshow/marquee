@@ -4599,6 +4599,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dj/genres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The genres in the music the caller can see, with how many tracks each has, grouped into families (Electronic covers house, techno, trance, drum & bass…), for choosing what the DJ app plays (DJ-9, DJ-11). */
+        get: operations["djGenres"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dj/plan": {
         parameters: {
             query?: never;
@@ -5874,7 +5891,12 @@ export interface components {
             direction?: "up" | "down" | "steady";
             bpmMin?: number;
             bpmMax?: number;
+            /** @description Genre tags wanted (a tag containing one matches too). */
             genres?: string[];
+            /** @description Genre families wanted (see /dj/genres). */
+            families?: components["schemas"]["DjGenreFamilyId"][];
+            /** @description Only tracks in the genres or families (otherwise they're strongly preferred). */
+            genresOnly?: boolean;
             yearFrom?: number;
             yearTo?: number;
             /** @enum {string} */
@@ -5884,6 +5906,24 @@ export interface components {
              * @enum {string}
              */
             keyChanges?: "strict" | "loose" | "free";
+        };
+        /** @enum {string} */
+        DjGenreFamilyId: "electronic" | "pop" | "rock" | "hiphop" | "rnb" | "disco" | "jazz" | "classical" | "country" | "latin" | "reggae" | "world" | "soundtrack";
+        DjGenreFamily: {
+            id: components["schemas"]["DjGenreFamilyId"];
+            /** @description Tracks the caller can see with a genre in the family. */
+            tracks: number;
+        };
+        DjGenre: {
+            name: string;
+            tracks: number;
+            families: components["schemas"]["DjGenreFamilyId"][];
+        };
+        DjGenres: {
+            /** @description Families with tracks, most tracks first. */
+            families: components["schemas"]["DjGenreFamily"][];
+            /** @description Genre tags, most tracks first (up to 300). */
+            genres: components["schemas"]["DjGenre"][];
         };
         DjSuggestRequest: {
             /**
@@ -17810,6 +17850,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DjSuggestions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    djGenres: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjGenres"];
                 };
             };
             401: components["responses"]["Unauthorized"];

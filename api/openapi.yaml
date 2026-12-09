@@ -5791,6 +5791,20 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /dj/genres:
+    get:
+      tags: [dj]
+      operationId: djGenres
+      summary: "The genres in the music the caller can see, with how many tracks each has, grouped into families (Electronic covers house, techno, trance, drum & bass…), for choosing what the DJ app plays (DJ-9, DJ-11)."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjGenres" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /dj/plan:
     post:
       tags: [dj]
@@ -7188,11 +7202,39 @@ components:
         direction: { type: string, enum: [up, down, steady] }
         bpmMin: { type: number }
         bpmMax: { type: number }
-        genres: { type: array, items: { type: string } }
+        genres: { type: array, items: { type: string }, description: "Genre tags wanted (a tag containing one matches too)." }
+        families: { type: array, items: { $ref: "#/components/schemas/DjGenreFamilyId" }, description: "Genre families wanted (see /dj/genres)." }
+        genresOnly: { type: boolean, description: "Only tracks in the genres or families (otherwise they're strongly preferred)." }
         yearFrom: { type: integer }
         yearTo: { type: integer }
         vocals: { type: string, enum: [any, fewer, more] }
         keyChanges: { type: string, enum: [strict, loose, free], description: "strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter." }
+
+    DjGenreFamilyId:
+      type: string
+      enum: [electronic, pop, rock, hiphop, rnb, disco, jazz, classical, country, latin, reggae, world, soundtrack]
+
+    DjGenreFamily:
+      type: object
+      required: [id, tracks]
+      properties:
+        id: { $ref: "#/components/schemas/DjGenreFamilyId" }
+        tracks: { type: integer, description: Tracks the caller can see with a genre in the family. }
+
+    DjGenre:
+      type: object
+      required: [name, tracks, families]
+      properties:
+        name: { type: string }
+        tracks: { type: integer }
+        families: { type: array, items: { $ref: "#/components/schemas/DjGenreFamilyId" } }
+
+    DjGenres:
+      type: object
+      required: [families, genres]
+      properties:
+        families: { type: array, items: { $ref: "#/components/schemas/DjGenreFamily" }, description: "Families with tracks, most tracks first." }
+        genres: { type: array, items: { $ref: "#/components/schemas/DjGenre" }, description: "Genre tags, most tracks first (up to 300)." }
 
     DjSuggestRequest:
       type: object

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -50,6 +51,8 @@ const planSystem = `You plan DJ sets. Turn the person's request into goals for t
 - arc: 3 to 8 points {minute, energy}, energy from 0 (calm) to 1 (peak), covering minute 0 to durationMinutes. "Warm-up" starts low and rises slowly; "peak time" stays high; "cool down" falls.
 - bpmMin, bpmMax: the tempo range (0 when the request doesn't limit it).
 - genres: only genres from the library's list below that fit the request (empty when any will do).
+- families: broad styles the request names, from: electronic, pop, rock, hiphop, rnb, disco, jazz, classical, country, latin, reggae, world, soundtrack (empty when none).
+- genresOnly: true when the request asks for only those genres or styles ("electronic only", "just hip-hop").
 - yearFrom, yearTo: the era asked for (0 when none), e.g. "90s" is 1990 to 1999.
 - vocals: "any", "fewer" or "more".
 - keyChanges: "strict" for smooth harmonic mixing, "loose" to allow energy-boost key changes, "free" when keys don't matter.
@@ -64,6 +67,8 @@ var planSchema = map[string]any{
 		"bpmMin":      map[string]any{"type": "number"},
 		"bpmMax":      map[string]any{"type": "number"},
 		"genres":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"families":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"genresOnly":  map[string]any{"type": "boolean"},
 		"yearFrom":    map[string]any{"type": "integer"},
 		"yearTo":      map[string]any{"type": "integer"},
 		"vocals":      map[string]any{"type": "string", "enum": []string{"any", "fewer", "more"}},
@@ -96,6 +101,8 @@ func (s *Service) Plan(ctx context.Context, r PlanRequest) (Plan, error) {
 		BPMMin          float64    `json:"bpmMin"`
 		BPMMax          float64    `json:"bpmMax"`
 		Genres          []string   `json:"genres"`
+		Families        []string   `json:"families"`
+		GenresOnly      bool       `json:"genresOnly"`
 		YearFrom        int        `json:"yearFrom"`
 		YearTo          int        `json:"yearTo"`
 		Vocals          string     `json:"vocals"`
@@ -105,8 +112,28 @@ func (s *Service) Plan(ctx context.Context, r PlanRequest) (Plan, error) {
 	if err := s.AI.Chat(ctx, system, user, planSchema, &out); err != nil {
 		return Plan{}, fmt.Errorf("%w: %v", ErrAIUnavailable, err)
 	}
-	return cleanPlan(out.DurationMinutes, out.Arc, out.BPMMin, out.BPMMax, out.Genres, genres, out.YearFrom, out.YearTo,
-		out.Vocals, out.KeyChanges, out.Explanation), nil
+	p := cleanPlan(out.DurationMinutes, out.Arc, out.BPMMin, out.BPMMax, out.Genres, genres, out.YearFrom, out.YearTo,
+		out.Vocals, out.KeyChanges, out.Explanation)
+	p.Goal.Families, p.Goal.GenresOnly = planFamilies(append(out.Families, out.Genres...)), out.GenresOnly
+	if len(p.Goal.Genres) == 0 && len(p.Goal.Families) == 0 {
+		p.Goal.GenresOnly = false
+	}
+	return p, nil
+}
+
+// planFamilies keeps the genre family ids among what the model gave ("Electronic" counts).
+func planFamilies(names []string) []string {
+	var out []string
+	for _, n := range names {
+		id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(n), "-", ""))
+		if id == "r&b" {
+			id = "rnb"
+		}
+		if IsFamily(id) && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // cleanPlan keeps a model's answer in range: a duration of 10 minutes to 8 hours, an arc in
