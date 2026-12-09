@@ -43,6 +43,8 @@ struct MarqueeDJApp: App {
                 Button("Set") { app.workspace = .set }.keyboardShortcut("2")
                 Button("Autopilot") { app.workspace = .autopilot }.keyboardShortcut("3")
                 Divider()
+                Button(app.mixPaused ? "Play Mix (Space)" : "Pause Mix (Space)") { app.toggleMixPause() }.disabled(!app.canPauseMix)
+                Divider()
                 Button("AI Off") { app.aiMode = .off }.keyboardShortcut("0", modifiers: [.command, .option])
                 Button("AI Assist") { app.aiMode = .assist }.keyboardShortcut("1", modifiers: [.command, .option])
                 Button("Autopilot On") { app.aiMode = .autopilot }.keyboardShortcut("2", modifiers: [.command, .option])
