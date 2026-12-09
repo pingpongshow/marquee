@@ -84,7 +84,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 - Artist pages lead with your top songs: favourites, songs you rated 3.5 stars or more, and what's popular.
 - **Playlists live in Music** and are for music; give one a picture of its own by uploading an image or pasting an image link (collections too).
 - **Shared playlists:** playlists are private until you share them with chosen people in the household (an admin can share with everyone). They accept, can play but not change them, and can remove them from their list.
-- Daily mixes from your listening, artist bios, smart playlists, favourites, synced lyrics, gapless playback, crossfade, an equaliser, a queue the Apple apps remember after they're closed, and **Your Year in Music**.
+- Daily mixes from your listening, artist bios, smart playlists, favourites, synced lyrics, gapless playback, crossfade (with smart mixes on, it skips silence and starts on the bar, and mixes follow on in tempo and key), an equaliser, a queue the Apple apps remember after they're closed, and **Your Year in Music**.
 - Loudness levelling on every track (ReplayGain tags, or measured on the server).
 - Scrobbling to ListenBrainz and Last.fm.
 

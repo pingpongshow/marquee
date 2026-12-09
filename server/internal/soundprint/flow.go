@@ -26,9 +26,46 @@ func camelot(key, mode string) (n int, major, ok bool) {
 	return (8+(i*7)%12-1)%12 + 1, major, true
 }
 
+// Rhythm is a track's tempo and key from the beat analysis of the whole track (smart mixes),
+// which ordering prefers to Soundprint's estimate from an excerpt.
+type Rhythm struct {
+	BPM       float64
+	Key, Mode string
+}
+
+// SetRhythm replaces the analysed tempos and keys (nil: use Soundprint's own).
+func (x *Index) SetRhythm(m map[int64]Rhythm) {
+	x.mu.Lock()
+	x.rhythm = m
+	x.mu.Unlock()
+}
+
+// rhythms is the current map of analysed tempos and keys (never changed once set).
+func (x *Index) rhythms() map[int64]Rhythm {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	return x.rhythm
+}
+
+// rhythmOf is t's tempo and key: the analysed ones in rh when known, else Soundprint's.
+func rhythmOf(rh map[int64]Rhythm, t *Track) Rhythm {
+	r := Rhythm{BPM: t.BPM, Key: t.Key, Mode: t.Mode}
+	if a, ok := rh[t.ItemID]; ok {
+		if a.BPM > 0 {
+			r.BPM = a.BPM
+		}
+		if a.Key != "" {
+			r.Key, r.Mode = a.Key, a.Mode
+		}
+	}
+	return r
+}
+
 // keyFit is how well b's key follows a's: 1 the same, 0.8 a neighbour on the wheel or the
 // relative major or minor, 0 a clash, 0.5 when either key is unknown.
-func keyFit(a, b *Track) float64 {
+func keyFit(a, b *Track) float64 { return keyFitR(rhythmOf(nil, a), rhythmOf(nil, b)) }
+
+func keyFitR(a, b Rhythm) float64 {
 	na, ma, oka := camelot(a.Key, a.Mode)
 	nb, mb, okb := camelot(b.Key, b.Mode)
 	if !oka || !okb {
@@ -46,7 +83,9 @@ func keyFit(a, b *Track) float64 {
 
 // tempoFit is how close the tempos are (1 the same, 0 at 15% apart or more), half and double
 // time counting as the same (beat tracking often lands an octave off); 0.5 when unknown.
-func tempoFit(a, b *Track) float64 {
+func tempoFit(a, b *Track) float64 { return tempoFitR(rhythmOf(nil, a), rhythmOf(nil, b)) }
+
+func tempoFitR(a, b Rhythm) float64 {
 	if a.BPM <= 0 || b.BPM <= 0 {
 		return 0.5
 	}
@@ -55,9 +94,11 @@ func tempoFit(a, b *Track) float64 {
 	return math.Max(0, 1-d/math.Log(1.15))
 }
 
-// transition is how well b follows a by key and tempo (0–1, 0.5 neutral).
-func transition(a, b *Track) float64 {
-	return 0.5*keyFit(a, b) + 0.5*tempoFit(a, b)
+// transition is how well b follows a by key and tempo (0–1, 0.5 neutral), by the analysed
+// tempos and keys in rh where known.
+func transition(rh map[int64]Rhythm, a, b *Track) float64 {
+	ra, rb := rhythmOf(rh, a), rhythmOf(rh, b)
+	return 0.5*keyFitR(ra, rb) + 0.5*tempoFitR(ra, rb)
 }
 
 // arcTarget is where in the list's energy range position p (0 the first track, 1 the last)
@@ -102,7 +143,7 @@ const (
 // before it, follows it well in key and tempo, and sits near the arc's energy for its place;
 // with apart, an artist doesn't play twice in a row (as far as the artists allow). The first
 // track is the best match for v among the calmer ones.
-func arcOrder(ts []*Track, v []float32, apart bool) []*Track {
+func arcOrder(ts []*Track, v []float32, apart bool, rh map[int64]Rhythm) []*Track {
 	if len(ts) < 3 {
 		return ts
 	}
@@ -125,7 +166,7 @@ func arcOrder(ts []*Track, v []float32, apart bool) []*Track {
 		for i, t := range left {
 			s := dot(ref, t.Vec) - arcWeight*math.Abs(ranks[t.ItemID]-target)
 			if len(out) > 0 {
-				s += transitionWeight * (transition(out[len(out)-1], t) - 0.5)
+				s += transitionWeight * (transition(rh, out[len(out)-1], t) - 0.5)
 			}
 			if s > bestScore {
 				best, bestScore = i, s

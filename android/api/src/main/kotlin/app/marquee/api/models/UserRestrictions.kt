@@ -39,6 +39,7 @@ import kotlinx.serialization.Contextual
  * @param canRequest May request titles through Seerr (REQ-1). Default false; admins always may.
  * @param autoApproveRequests This user's requests go straight to Seerr without an admin approving them (with canRequest). Default false; admins' own requests always do.
  * @param canDownloadVod May queue films and episodes on demand in the VOD download tool, into the library's download folders. Default false; admins always may. Managing the queue and upgrades that replace the library's copies stay with admins.
+ * @param canUseDJ May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it.
  * @param canRecord Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent.
  * @param canRecordDVR May schedule Live TV recordings (LIVE-5). Default true; admins always may. A user who may not has their series paused.
  * @param canViewDVR May see and play the household's Live TV recordings (the DVR list and the recordings libraries). Default true; admins always may.
@@ -88,6 +89,10 @@ data class UserRestrictions (
     /* May queue films and episodes on demand in the VOD download tool, into the library's download folders. Default false; admins always may. Managing the queue and upgrades that replace the library's copies stay with admins. */
     @SerialName(value = "canDownloadVod")
     val canDownloadVod: kotlin.Boolean? = null,
+
+    /* May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it. */
+    @SerialName(value = "canUseDJ")
+    val canUseDJ: kotlin.Boolean? = null,
 
     /* Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent. */
     @SerialName(value = "canRecord")

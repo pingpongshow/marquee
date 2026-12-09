@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"encoding/binary"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -127,5 +129,70 @@ func TestDJGateAndAudio(t *testing.T) {
 	// Kids can't be given the permission through the API either.
 	if !*toAPIRestrictions(auth.Restrictions{UseDJ: true}).CanUseDJ || *toAPIRestrictions(auth.Restrictions{UseDJ: true, IsKid: true}).CanUseDJ {
 		t.Error("canUseDJ")
+	}
+}
+
+// Smart mixes work without the DJ app (MUSIC-9): with them on the analysis runs and players
+// get mix points; with them off they get none and fade as before.
+func TestSmartMixesWithoutDJ(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := db.Open(ctx, filepath.Join(dir, "t.db"), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	store, err := settings.Open(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	curve := make([]byte, 4*120)
+	for i := 0; i < 110; i++ {
+		binary.LittleEndian.PutUint32(curve[4*i:], math.Float32bits(0.6))
+	}
+	for _, q := range []string{
+		`INSERT INTO libraries(id, name, type, sort_order) VALUES (1, 'Music', 'music', 0)`,
+		`INSERT INTO items(id, library_id, type, title, sort_title, duration_ms) VALUES (1, 1, 'track', 'Song', 'song', 240500)`,
+		`INSERT INTO media_versions(id, item_id) VALUES (1, 1)`,
+		`INSERT INTO media_files(id, version_id, library_id, path, size, mtime, container, audio_codec) VALUES (1, 1, 1, '/x/a.mp3', 1, 1, 'mp3', 'mp3')`,
+	} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	if _, err := d.Exec(`INSERT INTO dj_analysis(item_id, file_id, version, bpm, beat_grid, energy_curve, cue_points) VALUES (1, 1, 'v', 120,
+		'{"firstDownbeatMs":500,"beatsPerBar":4}', ?, '[{"ms":4500,"kind":"mix_in"}]')`, curve); err != nil {
+		t.Fatal(err)
+	}
+	a := auth.NewService(d)
+	u, err := a.Create(ctx, auth.NewUser{Username: "plain", Password: "a long test password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := auth.WithSession(ctx, auth.Session{User: u})
+	svc := &dj.Service{DB: d, Enabled: func() bool { return store.Get().DJ.Enabled }, SmartMixes: func() bool { return store.Get().Music.SmartMixes }}
+	h := &Handlers{DB: d, Auth: a, Settings: store, Items: items.NewStore(d), DJ: svc}
+	points := func() []MixPoints {
+		r, err := h.MusicTransitions(c, MusicTransitionsRequestObject{Body: &MusicTransitionsJSONRequestBody{Ids: []int64{1, 99}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.(MusicTransitions200JSONResponse).Items
+	}
+	if svc.Analysing() || len(points()) != 0 {
+		t.Fatal("smart mixes should be off by default")
+	}
+	store.Update(ctx, func(s *settings.Settings) error { s.Music.SmartMixes = true; return nil })
+	if !svc.Analysing() || store.Get().DJ.Enabled {
+		t.Fatal("smart mixes alone should run the analysis, with the DJ app still off")
+	}
+	p := points()
+	if len(p) != 1 || p[0].Id != 1 || p[0].StartMs != 4500 || p[0].EndMs != 220500 || p[0].MixOutMs != 214500 {
+		t.Fatalf("points %+v", p)
+	}
+	if r, _ := h.DjTracks(c, DjTracksRequestObject{}); r == nil {
+		t.Fatal("no answer")
+	} else if _, ok := r.(DjTracks403JSONResponse); !ok {
+		t.Fatalf("the DJ app's endpoints should stay closed: %T", r)
 	}
 }

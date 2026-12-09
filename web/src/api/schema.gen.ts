@@ -4811,6 +4811,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/music/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track's last seconds as before. */
+        post: operations["musicTransitions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/music/mixes": {
         parameters: {
             query?: never;
@@ -5907,6 +5924,25 @@ export interface components {
              */
             keyChanges?: "strict" | "loose" | "free";
         };
+        MixPoints: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Where the sound starts (the first bar with sound): an incoming track starts here.
+             */
+            startMs: number;
+            /**
+             * Format: int64
+             * @description Where the crossfade into the next track begins (a bar line).
+             */
+            mixOutMs: number;
+            /**
+             * Format: int64
+             * @description Where the sound ends (a long quiet tail or silence left out): the crossfade has finished here and the track stops.
+             */
+            endMs: number;
+        };
         /** @enum {string} */
         DjGenreFamilyId: "electronic" | "pop" | "rock" | "hiphop" | "rnb" | "disco" | "jazz" | "classical" | "country" | "latin" | "reggae" | "world" | "soundtrack";
         DjGenreFamily: {
@@ -5982,6 +6018,8 @@ export interface components {
             soundModel?: "general" | "music";
             /** @description Similar artists and tags from ListenBrainz, and from Last.fm with an API key (MUSIC-15): sends artist and track names and MusicBrainz ids. */
             communityData?: boolean;
+            /** @description Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default. */
+            smartMixes?: boolean;
         };
         SecuritySettings: {
             /**
@@ -18189,6 +18227,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    musicTransitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: number[];
+                    /** @description The listener's crossfade length (default 6). */
+                    seconds?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MixPoints"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     musicMixes: {

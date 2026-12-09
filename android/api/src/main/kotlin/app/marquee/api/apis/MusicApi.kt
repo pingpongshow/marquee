@@ -38,6 +38,8 @@ import app.marquee.api.models.MusicDJRequest
 import app.marquee.api.models.MusicJourneyRequest
 import app.marquee.api.models.MusicMuseRequest
 import app.marquee.api.models.MusicStatus
+import app.marquee.api.models.MusicTransitions200Response
+import app.marquee.api.models.MusicTransitionsRequest
 import app.marquee.api.models.Playlist
 import app.marquee.api.models.RadioRequest
 import app.marquee.api.models.SoundModelChoice
@@ -942,6 +944,80 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/music/status",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /music/transitions
+     * Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track&#39;s last seconds as before.
+     * 
+     * @param musicTransitionsRequest 
+     * @return MusicTransitions200Response
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun musicTransitions(musicTransitionsRequest: MusicTransitionsRequest) : MusicTransitions200Response {
+        val localVarResponse = musicTransitionsWithHttpInfo(musicTransitionsRequest = musicTransitionsRequest)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as MusicTransitions200Response
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /music/transitions
+     * Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track&#39;s last seconds as before.
+     * 
+     * @param musicTransitionsRequest 
+     * @return ApiResponse<MusicTransitions200Response?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun musicTransitionsWithHttpInfo(musicTransitionsRequest: MusicTransitionsRequest) : ApiResponse<MusicTransitions200Response?> {
+        val localVariableConfig = musicTransitionsRequestConfig(musicTransitionsRequest = musicTransitionsRequest)
+
+        return request<MusicTransitionsRequest, MusicTransitions200Response>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation musicTransitions
+     *
+     * @param musicTransitionsRequest 
+     * @return RequestConfig
+     */
+    fun musicTransitionsRequestConfig(musicTransitionsRequest: MusicTransitionsRequest) : RequestConfig<MusicTransitionsRequest> {
+        val localVariableBody = musicTransitionsRequest
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/music/transitions",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

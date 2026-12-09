@@ -415,3 +415,37 @@ func TestSuggestByGenre(t *testing.T) {
 		t.Errorf("genres %+v", genres)
 	}
 }
+
+// A 4-minute track at 120 BPM (2-second bars) whose last 20 seconds are a near-silent tail:
+// the crossfade begins on a bar line about 6 seconds before the sound ends, and the track
+// starts at its first bar with sound.
+func TestMixPoints(t *testing.T) {
+	curve := make([]float32, 120)
+	for i := range curve {
+		curve[i] = 0.6
+	}
+	for i := 110; i < 120; i++ {
+		curve[i] = 0.02
+	}
+	g := BeatGrid{FirstDownbeatMs: 500, BeatsPerBar: 4}
+	p, ok := mixPoints(240500, 120, g, curve, []Point{{Ms: 4500, Kind: "mix_in"}, {Ms: 200000, Kind: "mix_out"}}, 6)
+	if !ok {
+		t.Fatal("no points")
+	}
+	if p.StartMs != 4500 || p.EndMs != 220500 {
+		t.Errorf("start %d end %d", p.StartMs, p.EndMs)
+	}
+	if p.MixOutMs != 214500 || (p.MixOutMs-500)%2000 != 0 {
+		t.Errorf("mix out %d", p.MixOutMs)
+	}
+	// Silence is cut by 30 seconds at most; a short track gets none.
+	for i := 60; i < 120; i++ {
+		curve[i] = 0
+	}
+	if p, _ := mixPoints(240500, 120, g, curve, nil, 6); p.EndMs != 210500 || p.StartMs != 0 {
+		t.Errorf("long silence: %+v", p)
+	}
+	if _, ok := mixPoints(20000, 120, g, curve[:10], nil, 6); ok {
+		t.Error("points for a 20-second track")
+	}
+}

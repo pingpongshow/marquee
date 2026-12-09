@@ -39,6 +39,9 @@ type Service struct {
 	Client *soundprint.Client
 	// Enabled reports the DJ app setting (off by default).
 	Enabled func() bool
+	// SmartMixes reports the smart mixes setting (nil = off): the analysis runs while it or
+	// the DJ app is on, and Marquee's own mixes and crossfades use it.
+	SmartMixes func() bool
 	// Sound gives tracks' Soundprint embeddings and co-plays for "sounds alike" (nil = none).
 	Sound *soundprint.Service
 	// AI turns plain-language requests into set goals (nil or off = not offered).
@@ -129,10 +132,15 @@ func (s *Service) analysisVersion(ctx context.Context) (string, error) {
 	return h.DJ, nil
 }
 
+// Analysing reports whether tracks are analysed: while the DJ app or smart mixes are on.
+func (s *Service) Analysing() bool {
+	return (s.Enabled != nil && s.Enabled()) || (s.SmartMixes != nil && s.SmartMixes())
+}
+
 // Analyze hears every track without a current DJ analysis, newest first. It runs as a
 // scheduled task in the maintenance window and after library scans.
 func (s *Service) Analyze(ctx context.Context) (string, error) {
-	if !s.Enabled() {
+	if !s.Analysing() {
 		return i18n.K("DJ analysis is turned off"), nil
 	}
 	version, err := s.analysisVersion(ctx)
@@ -179,7 +187,7 @@ func (s *Service) Analyze(ctx context.Context) (string, error) {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		if !s.Enabled() {
+		if !s.Analysing() {
 			return fmt.Sprintf("Stopped (turned off) after %d tracks", analysed), nil
 		}
 		a, f, err := s.analyzeChunk(ctx, todo[i:min(i+batch, len(todo))])
@@ -406,7 +414,7 @@ func (s *Service) RunPriority(ctx context.Context) {
 			id := s.prio[0]
 			s.prio = s.prio[1:]
 			s.prioMu.Unlock()
-			if !s.Enabled() {
+			if !s.Analysing() {
 				continue
 			}
 			version, err := s.analysisVersion(ctx)

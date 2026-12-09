@@ -37,6 +37,7 @@ import kotlinx.serialization.Contextual
  * @param loudnessAnalysis Ignored: volume levelling is always on, so tracks without ReplayGain tags are always measured.
  * @param soundModel The Soundprint sound model: general (all kinds of sound) or music (trained on music alone). Another than the one in use is tried on the library first and compared; switching is then confirmed in Settings (MUSIC-1).
  * @param communityData Similar artists and tags from ListenBrainz, and from Last.fm with an API key (MUSIC-15): sends artist and track names and MusicBrainz ids.
+ * @param smartMixes Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default.
  */
 @Serializable
 
@@ -65,7 +66,11 @@ data class MusicSettings (
 
     /* Similar artists and tags from ListenBrainz, and from Last.fm with an API key (MUSIC-15): sends artist and track names and MusicBrainz ids. */
     @SerialName(value = "communityData")
-    val communityData: kotlin.Boolean? = null
+    val communityData: kotlin.Boolean? = null,
+
+    /* Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default. */
+    @SerialName(value = "smartMixes")
+    val smartMixes: kotlin.Boolean? = null
 
 ) {
 

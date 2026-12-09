@@ -382,7 +382,7 @@ func run() error {
 		Run:         communitySvc.Run, Progress: communitySvc.Progress})
 	runSoundprint := func() {
 		scheduler.Trigger(ctx, "soundprint")
-		if store.Get().DJ.Enabled {
+		if st := store.Get(); st.DJ.Enabled || st.Music.SmartMixes {
 			scheduler.Trigger(ctx, "dj-analysis")
 		}
 	}
@@ -397,11 +397,12 @@ func run() error {
 	// The Marquee DJ app (DJ-1…DJ-11): off until an admin turns it on. Analysis is stored in
 	// the database; music files are never changed.
 	djSvc := &dj.Service{DB: database, Client: soundprintSvc.Client, Sound: soundprintSvc, AI: aiClient,
-		Enabled: func() bool { return store.Get().DJ.Enabled }}
+		Enabled: func() bool { return store.Get().DJ.Enabled }, SmartMixes: func() bool { return store.Get().Music.SmartMixes }}
 	scheduler.Register(tasks.Task{ID: "dj-analysis", Name: i18n.K("DJ analysis"), Window: true,
-		Description: i18n.K("With the DJ app turned on, works out each track's beat grid, key, energy, sections and mix points for the DJ app, newest first, on Soundprint. Tracks the DJ app loads come first. Music files aren't changed."),
+		Description: i18n.K("With the DJ app or smart mixes turned on, works out each track's beat grid, key, energy, sections and mix points, newest first, on Soundprint, for the DJ app and for mixes and crossfades. Tracks the DJ app loads come first. Music files aren't changed."),
 		Run:         djSvc.Analyze, Progress: djSvc.Progress})
 	go djSvc.RunPriority(ctx)
+	go djSvc.RunRhythm(ctx)
 	embedder := &items.Embedder{DB: database, Index: items.NewVideoIndex(), Client: &ai.SwitchEmbedder{AI: aiClient, Fallback: soundprintSvc.Client},
 		Pace: 200 * time.Millisecond}
 	if err := embedder.Index.Load(ctx, database); err != nil {

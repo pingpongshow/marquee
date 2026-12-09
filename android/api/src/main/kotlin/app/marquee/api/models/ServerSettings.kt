@@ -25,6 +25,7 @@ package app.marquee.api.models
 
 import app.marquee.api.models.AiSettings
 import app.marquee.api.models.CinemaSettings
+import app.marquee.api.models.DjSettings
 import app.marquee.api.models.GeneralSettings
 import app.marquee.api.models.InTownSettings
 import app.marquee.api.models.IntegrationSettings
@@ -57,6 +58,7 @@ import kotlinx.serialization.Contextual
  * @param tasks 
  * @param music 
  * @param inTown 
+ * @param dj 
  * @param integrations 
  * @param cinema 
  * @param ai 
@@ -97,6 +99,9 @@ data class ServerSettings (
 
     @SerialName(value = "inTown")
     val inTown: InTownSettings? = null,
+
+    @SerialName(value = "dj")
+    val dj: DjSettings? = null,
 
     @SerialName(value = "integrations")
     val integrations: IntegrationSettings? = null,

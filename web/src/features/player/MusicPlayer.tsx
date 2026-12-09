@@ -23,6 +23,15 @@ import { MiniPlayer, NowPlaying } from "./NowPlaying";
 import * as Q from "./queue";
 import type { StreamInfo } from "./audioQuality";
 import { albumRun, levelGain, type Levelling } from "./levelling";
+import {
+  continuesAlbum,
+  fadeNow,
+  mixOutAt,
+  pointsSeconds,
+  startAt,
+  usablePoints,
+  type MixPoints,
+} from "./mixPoints";
 
 export type { Levelling } from "./levelling";
 export type DJMode = "wander" | "superfan" | "deep_cuts" | "same_era";
@@ -141,6 +150,10 @@ function glide(ctx: AudioContext, p: AudioParam, value: number) {
 const PRELOAD_SECONDS = 15;
 const DJ_EVERY = 3; // a DJ pick after this many of your own tracks
 const STALLED_RETRY_MS = 15_000; // how often a station out of tracks asks for more
+const MAX_MIX_POINTS = 1000; // smart crossfade points kept before the cache starts afresh
+
+/** Smart crossfade points are kept by item and crossfade length (they depend on both). */
+const pointsKey = (id: number, crossfade: number) => `${id}:${pointsSeconds(crossfade)}`;
 
 function stored<T extends string | number>(
   key: string,
@@ -173,6 +186,13 @@ function storedVolume() {
   } catch {
     return 1;
   }
+}
+
+/** True when the element can seek to `t` (a converted stream that's still arriving may not). */
+function canSeek(a: HTMLMediaElement, t: number) {
+  for (let r = 0; r < a.seekable.length; r++)
+    if (a.seekable.start(r) <= t && t <= a.seekable.end(r)) return true;
+  return false;
 }
 
 function stopSession(id: string | undefined) {
@@ -264,6 +284,13 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const userPaused = useRef(false);
   const fading = useRef(false);
   const cur = Q.current(queue);
+  // Smart crossfade points (MUSIC-9) by item id and crossfade length; null when the server
+  // has none (no analysis, smart mixes off, an older server or a failed request). Each is
+  // asked for once, so a failing server isn't asked again and again.
+  const mixPoints = useRef(new Map<string, MixPoints | null>());
+  /** The usable points for an entry at the current crossfade length, if any have arrived. */
+  const pointsFor = (entry: Q.Entry | undefined, duration: number) =>
+    entry ? usablePoints(mixPoints.current.get(pointsKey(entry.item.id, crossfadeRef.current)), duration) : null;
 
   const [eq, setEqState] = useState<EqSettings>(storedEq);
   const eqRef = useRef(eq);
@@ -549,6 +576,32 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     // Volume is applied separately; only a track change restarts playback.
   }, [curKey, loadInto, unload, activeEl, ensureGraph, applyGain, skipFailed]);
 
+  // Smart crossfade (MUSIC-9): where to mix out of this track and where the next one's sound
+  // starts, asked for once per track when the two would be crossfaded. Playback never waits
+  // for it: until (or without) an answer, the fade is over the track's last seconds.
+  const followingAt = Q.followingIndex(queue);
+  const nextEntry = followingAt !== queue.index ? queue.entries[followingAt] : undefined;
+  const mixFrom = nextEntry && !continuesAlbum(cur, nextEntry) ? cur?.item.id : undefined;
+  const mixInto = mixFrom !== undefined ? nextEntry?.item.id : undefined;
+  useEffect(() => {
+    if (crossfade <= 0 || mixFrom === undefined || mixInto === undefined) return;
+    const cache = mixPoints.current;
+    const ids = [...new Set([mixFrom, mixInto])].filter((id) => !cache.has(pointsKey(id, crossfade)));
+    if (!ids.length) return;
+    if (cache.size > MAX_MIX_POINTS) cache.clear();
+    // Marked as asked at once (no points until they arrive), so each is asked for only once.
+    for (const id of ids) cache.set(pointsKey(id, crossfade), null);
+    api
+      .POST("/music/transitions", { body: { ids, seconds: pointsSeconds(crossfade) } })
+      .then(({ data }) => {
+        // An older server without the endpoint answers with an error: no points, as before.
+        const items = Array.isArray(data?.items) ? data.items : [];
+        for (const p of items)
+          if (ids.includes(p.id)) cache.set(pointsKey(p.id, crossfade), p);
+      })
+      .catch(() => {});
+  }, [crossfade, mixFrom, mixInto]);
+
   // Steering (MUSIC-17): the station's tracks skipped quickly and played through so far,
   // sent with every top-up so the station moves towards what's liked; two quick skips in a
   // row top it up early, replacing what was coming.
@@ -773,11 +826,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     const fi = Q.followingIndex(q);
     const idle = (1 - i) as 0 | 1;
     const following = q.entries[fi];
+    // With smart crossfade points the fade can begin well before the end (a long quiet tail),
+    // so what follows is preloaded ahead of the mix-out point instead.
+    const points = pointsFor(q.entries[q.index], a.duration);
     if (
       following &&
       fi !== q.index &&
       isFinite(a.duration) &&
-      a.duration - a.currentTime < PRELOAD_SECONDS &&
+      mixOutAt(points, a.duration) - a.currentTime < PRELOAD_SECONDS &&
       !loaded.current[idle] &&
       // A preload that already failed is loaded afresh when its turn comes instead.
       !preloadFailed.current.has(following.key)
@@ -795,16 +851,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       });
     }
     // Crossfade into what follows, except within an album played in order (gapless albums
-    // stay gapless) and when the sleep timer ends this track.
+    // stay gapless) and when the sleep timer ends this track. With smart crossfade points it
+    // runs from the mix-out point to where the sound ends, else over the last seconds.
     const cf = crossfadeRef.current;
     const g = graph.current;
     const pre = loaded.current[idle];
-    const sameAlbum =
-      !!following &&
-      following.item.parentId === q.entries[q.index]?.item.parentId &&
-      (following.item.index ?? 0) ===
-        (q.entries[q.index]?.item.index ?? -1) + 1;
-    if (
+    const left =
       cf > 0 &&
       g &&
       following &&
@@ -812,15 +864,13 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       !fading.current &&
       pre?.ready &&
       pre.key === following.key &&
-      !sameAlbum &&
-      sleep !== "track" &&
-      isFinite(a.duration) &&
-      a.duration - a.currentTime <= cf &&
-      a.duration > cf * 2
-    ) {
+      !continuesAlbum(q.entries[q.index], following) &&
+      sleep !== "track"
+        ? fadeNow(points, a.currentTime, a.duration, cf)
+        : null;
+    if (left !== null && g && following) {
       fading.current = true;
       const now = g.ctx.currentTime;
-      const left = Math.max(0.5, a.duration - a.currentTime);
       const out = g.gains[i]!;
       out.gain.setValueAtTime(out.gain.value, now);
       out.gain.linearRampToValueAtTime(0, now + left);
@@ -833,9 +883,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       into.gain.setValueAtTime(0, now);
       into.gain.linearRampToValueAtTime(target, now + left);
       const b = el(idle);
+      // Start where its sound does (a quiet intro left out), when the stream can seek there.
+      const from = startAt(pointsFor(following, b.duration));
+      if (from > 0 && canSeek(b, from)) b.currentTime = from;
       b.play().catch(() => {});
       setDuration(b.duration);
-      setTime(0);
+      setTime(b.currentTime);
       setQueue(nq);
       const tail = loadGen.current[i];
       window.setTimeout(

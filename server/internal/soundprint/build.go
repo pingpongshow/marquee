@@ -142,6 +142,7 @@ func (x *Index) Flow(anchor []float32, first *Track, o Options) []*Track {
 		byArtist[first.ArtistID]++
 	}
 	r := o.rng()
+	rh := x.rhythms()
 	for len(out) < o.Length {
 		var cur []float32
 		var prev *Track
@@ -156,7 +157,7 @@ func (x *Index) Flow(anchor []float32, first *Track, o Options) []*Track {
 			}
 			s := c.Score
 			if cur != nil {
-				s = 0.55*dot(cur, c.Vec) + 0.45*c.Score + transitionWeight*(transition(prev, c.Track)-0.5)
+				s = 0.55*dot(cur, c.Vec) + 0.45*c.Score + transitionWeight*(transition(rh, prev, c.Track)-0.5)
 				if o.CoPlay != nil {
 					s += coplayWeight * o.CoPlay(prev.ItemID, c.ItemID)
 				}
@@ -273,7 +274,7 @@ func (x *Index) Pick(v []float32, n int, o Options) []*Track {
 	}
 	apart := o.PerArtist > 0 || o.PerAlbum > 0
 	if o.Arc {
-		return arcOrder(chosen, v, apart)
+		return arcOrder(chosen, v, apart, x.rhythms())
 	}
 	if apart {
 		return orderApart(chosen, v)
