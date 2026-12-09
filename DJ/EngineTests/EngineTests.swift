@@ -481,3 +481,47 @@ final class SongKeyTests: XCTestCase {
         XCTAssertFalse(s.contains(SongKey(title: "Something else", artist: "B"), recording: "def"))
     }
 }
+
+final class KeyShiftTests: XCTestCase {
+    func testCamelot() {
+        XCTAssertEqual(Camelot.shifted("8A", by: 1), "3A")
+        XCTAssertEqual(Camelot.shifted("8A", by: -1), "1A")
+        XCTAssertEqual(Camelot.shifted("12B", by: 12), "12B")
+        XCTAssertEqual(Camelot.shifted("5A", by: 0), "5A")
+        XCTAssertTrue(Camelot.compatible("8A", "9A"))
+        XCTAssertTrue(Camelot.compatible("8A", "8B"))
+        XCTAssertTrue(Camelot.compatible("12A", "1A"))
+        XCTAssertFalse(Camelot.compatible("8A", "10A"))
+        XCTAssertFalse(Camelot.compatible(nil, "8A"))
+        XCTAssertEqual(Camelot.shift(toMix: "9A", with: "9A"), 0)
+        // 3A a semitone down is 8A: it then mixes with 8A.
+        XCTAssertEqual(Camelot.shift(toMix: "3A", with: "8A"), -1)
+        XCTAssertEqual(Camelot.shift(toMix: "1A", with: "8A"), 1)
+        XCTAssertNil(Camelot.shift(toMix: "11A", with: "8A"))
+        XCTAssertEqual(Camelot.shift(toMix: "11A", with: "8A", limit: 2).map(abs), 2)
+    }
+
+    /// A key shift of a semitone plays a 440 Hz tone at about 466 Hz, at the same tempo.
+    func testKeyShiftChangesPitchNotTime() throws {
+        let sr = 44100.0
+        let s = (0..<Int(sr * 6)).map { Float(sin(2 * .pi * 440 * Double($0) / sr)) * 0.5 }
+        let d = Deck(index: 0, sampleRate: sr)
+        d.load(TrackAudio(left: s, right: s, sampleRate: sr))
+        d.setKeyShift(1)
+        d.play()
+        let n = Int(sr * 3), block = 512
+        var out = [Float](repeating: 0, count: n)
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: block), r = UnsafeMutablePointer<Float>.allocate(capacity: block)
+        defer { l.deallocate(); r.deallocate() }
+        var done = 0
+        while done < n {
+            d.render(now: Int64(done), l: l, r: r, n: block)
+            for k in 0..<min(block, n - done) { out[done + k] = l[k] }
+            done += block
+        }
+        var crossings = 0
+        for i in Int(sr)..<Int(sr * 2) where (out[i - 1] < 0) != (out[i] < 0) { crossings += 1 }
+        XCTAssertEqual(Double(crossings) / 2, 440 * pow(2, 1.0 / 12), accuracy: 6)
+        XCTAssertEqual(d.position.value, 3, accuracy: 0.05)
+    }
+}

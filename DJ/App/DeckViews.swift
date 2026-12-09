@@ -18,6 +18,7 @@ struct DeckPanel: View {
                     transport(colour)
                     pads
                     loops
+                    rollsAndJumps
                 }
                 pitchFader(colour)
             }
@@ -62,7 +63,7 @@ struct DeckPanel: View {
                 HStack(spacing: 6) {
                     LiveBPM(deck: deck).font(.system(size: 18, weight: .semibold).monospacedDigit())
                     Text("BPM").font(.system(size: 9)).foregroundStyle(Theme.muted)
-                    KeyChip(code: deck.analysis.camelot ?? deck.track?.camelot, estimated: deck.analysis.estimated)
+                    KeyChip(code: deck.key, estimated: deck.analysis.estimated, shift: deck.keyShift)
                 }
             }
         }
@@ -94,6 +95,7 @@ struct DeckPanel: View {
             }
             .buttonStyle(DeckButton(on: deck.keyLock, colour: .white))
             .help("Key lock: keep the pitch when the tempo changes")
+            keyShift
             Spacer(minLength: 0)
             PhraseText(deck: deck)
             Menu {
@@ -119,6 +121,31 @@ struct DeckPanel: View {
             .frame(width: 26)
             .help("Grid, pitch range, eject")
         }
+    }
+
+    /// Key shift: a semitone down or up, and Match (the smallest shift that mixes with the other deck).
+    private var keyShift: some View {
+        HStack(spacing: 2) {
+            Button { deck.keyShift -= 1 } label: { Image(systemName: "minus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 34) }
+                .buttonStyle(DeckButton(on: false, colour: .white))
+                .help("Key down a semitone (the tempo stays)")
+                .midi(.keyDown(deck.index))
+            Button { deck.keyShift == 0 ? deck.matchKey() : (deck.keyShift = 0) } label: {
+                VStack(spacing: 0) {
+                    Text("KEY").font(.system(size: 8, weight: .bold))
+                    Text(deck.keyShift == 0 ? "±0" : String(format: "%+d", deck.keyShift)).font(.system(size: 11, weight: .bold).monospacedDigit())
+                }
+                .frame(width: 32, height: 34)
+            }
+            .buttonStyle(DeckButton(on: deck.keyShift != 0, colour: .purple))
+            .help(deck.keyShift == 0 ? "Match key: shift this track so its key mixes with the other deck's" : "Back to the track's own key")
+            .midi(.keyMatch(deck.index))
+            Button { deck.keyShift += 1 } label: { Image(systemName: "plus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 34) }
+                .buttonStyle(DeckButton(on: false, colour: .white))
+                .help("Key up a semitone (the tempo stays)")
+                .midi(.keyUp(deck.index))
+        }
+        .disabled(!deck.isReady)
     }
 
     private var pads: some View {
@@ -153,16 +180,49 @@ struct DeckPanel: View {
                 .help("Loop \(Int(b)) beat\(b == 1 ? "" : "s")")
             }
             Button { deck.halveLoop() } label: { Image(systemName: "divide").frame(minWidth: 20, minHeight: 20) }
-                .buttonStyle(DeckButton(on: false, colour: .green)).help("Halve the loop")
+                .buttonStyle(DeckButton(on: false, colour: .green)).help("Halve the loop").midi(.loopHalve(deck.index))
             Button { deck.doubleLoop() } label: { Image(systemName: "multiply").frame(minWidth: 20, minHeight: 20) }
-                .buttonStyle(DeckButton(on: false, colour: .green)).help("Double the loop")
+                .buttonStyle(DeckButton(on: false, colour: .green)).help("Double the loop").midi(.loopDouble(deck.index))
             Spacer(minLength: 0)
-            Button { deck.jump(beats: -16) } label: { Image(systemName: "backward.end.fill").frame(minWidth: 20, minHeight: 20) }
-                .buttonStyle(DeckButton(on: false, colour: .white)).help("Back 4 bars")
-            Button { deck.jump(beats: 16) } label: { Image(systemName: "forward.end.fill").frame(minWidth: 20, minHeight: 20) }
-                .buttonStyle(DeckButton(on: false, colour: .white)).help("On 4 bars")
         }
     }
+
+    /// Loop rolls (hold) and beat jump with its size.
+    private var rollsAndJumps: some View {
+        HStack(spacing: 4) {
+            Text("ROLL").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+            ForEach(DeckModel.rollSizes, id: \.self) { b in
+                HoldButton(onPress: { deck.rollStart(b) }, onRelease: { deck.rollEnd(b) }) {
+                    Text(beatsLabel(b)).font(.system(size: 11, weight: .semibold).monospacedDigit()).frame(minWidth: 26, minHeight: 20)
+                }
+                .buttonStyle(DeckButton(on: deck.rollBeats == b, colour: .cyan))
+                .help("Hold to roll a \(beatsLabel(b))-beat loop; let go and the track carries on where it would have been")
+                .midi(.roll(deck.index, DeckModel.rollSizes.firstIndex(of: b) ?? 0))
+            }
+            Spacer(minLength: 0)
+            Button { deck.beatJump(forward: false) } label: { Image(systemName: "backward.end.fill").frame(minWidth: 20, minHeight: 20) }
+                .buttonStyle(DeckButton(on: false, colour: .white)).help("Beat jump back \(beatsLabel(deck.jumpBeats)) beats (a loop moves too)")
+                .midi(.jumpBack(deck.index))
+            Menu {
+                ForEach([1.0, 2, 4, 8, 16, 32, 64], id: \.self) { b in
+                    Button { deck.jumpBeats = b } label: {
+                        Text(b >= 4 ? "\(Int(b)) beats (\(Int(b / 4)) bar\(b == 4 ? "" : "s"))" : "\(Int(b)) beat\(b == 1 ? "" : "s")")
+                        if deck.jumpBeats == b { Image(systemName: "checkmark") }
+                    }
+                }
+            } label: {
+                Text(beatsLabel(deck.jumpBeats)).font(.system(size: 11, weight: .semibold).monospacedDigit())
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Beat jump size")
+            Button { deck.beatJump(forward: true) } label: { Image(systemName: "forward.end.fill").frame(minWidth: 20, minHeight: 20) }
+                .buttonStyle(DeckButton(on: false, colour: .white)).help("Beat jump on \(beatsLabel(deck.jumpBeats)) beats (a loop moves too)")
+                .midi(.jumpForward(deck.index))
+        }
+    }
+
+    private func beatsLabel(_ b: Double) -> String { b < 1 ? "1/\(Int((1 / b).rounded()))" : "\(Int(b))" }
 
     private func pitchFader(_ colour: Color) -> some View {
         VStack(spacing: 4) {
@@ -176,6 +236,21 @@ struct DeckPanel: View {
                 .midi(.pitch(deck.index))
             Button("0") { deck.setPitch(0) }.buttonStyle(.borderless).font(.system(size: 10)).help("Back to the track's own tempo")
         }
+    }
+}
+
+/// A button that acts while held: pressed, then released (loop rolls).
+struct HoldButton<Label: View>: View {
+    let onPress: () -> Void
+    let onRelease: () -> Void
+    @ViewBuilder let label: () -> Label
+    @State private var down = false
+
+    var body: some View {
+        Button {} label: { label() }
+            .simultaneousGesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in if !down { down = true; onPress() } }
+                .onEnded { _ in down = false; onRelease() })
     }
 }
 

@@ -25,6 +25,9 @@ final class TimePitch {
     private let scratchL: UnsafeMutablePointer<Float>, scratchR: UnsafeMutablePointer<Float>
     private var stamp = AudioTimeStamp()
     private var rate: Double = 1
+    /// The pitch change last given to the unit, in cents (key shift, or vinyl pitch with key
+    /// lock off).
+    private var cents: Float = 0
     /// The rate last given to the unit (`rate`, trimmed).
     private var given: Double = 1
     private let sampleRate: Double
@@ -122,6 +125,13 @@ final class TimePitch {
 
     /// Moves where the track is read by `frames` without starting afresh (nudging into phase).
     func shift(_ frames: Double) { feed = (feed + frames).rounded() }
+
+    /// Changes the pitch by `c` cents (100 = a semitone) without changing the tempo.
+    func setPitch(_ c: Float) {
+        guard c != cents else { return }
+        cents = c
+        AudioUnitSetParameter(unit, kNewTimePitchParam_Pitch, kAudioUnitScope_Global, 0, c, 0)
+    }
 
     private func give(_ value: Double) {
         guard abs(value - given) > 1e-6 else { return }

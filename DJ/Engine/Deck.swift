@@ -14,6 +14,8 @@ public final class Deck: @unchecked Sendable {
     private var playing = false
     private var rateValue: Double = 1
     private var keyLockOn = true
+    /// Semitones up (+) or down (−) the track plays, for harmonic mixing (needs the time-pitch unit).
+    private var keyShiftValue = 0
     private var loopRange: (start: Double, end: Double)?
     private var startAt: Int64?
     private var stopAt: Int64?
@@ -41,6 +43,8 @@ public final class Deck: @unchecked Sendable {
     // can't lock, so every read through the lock risks a gap in the sound.
     private let loopStart = AtomicDouble(0), loopEnd = AtomicDouble(0)   // seconds; end 0 = no loop
     private let keyLockFlag = AtomicInt(1)
+    /// The key shift in semitones (see `setKeyShift`).
+    public let keyShift = AtomicInt(0)
     private let startAtValue = AtomicInt(-1)                               // -1 = none
 
     init(index: Int, sampleRate: Double) {
@@ -136,6 +140,14 @@ public final class Deck: @unchecked Sendable {
     }
 
     public var keyLock: Bool { keyLockFlag.value != 0 }
+
+    /// Plays the track `semitones` higher (+) or lower (−) without changing its tempo, so its
+    /// key mixes with another's (−6…6).
+    public func setKeyShift(_ semitones: Int) {
+        let v = max(-6, min(6, semitones))
+        lock.lock { keyShiftValue = v }
+        keyShift.value = Int64(v)
+    }
 
     /// A loop between two times (seconds); nil ends it.
     public func setLoop(_ range: ClosedRange<Double>?) {
@@ -237,12 +249,16 @@ public final class Deck: @unchecked Sendable {
         // with no stretching artefacts at all. A little hysteresis keeps it from flipping, and a
         // switch while playing gets a short declick.
         let off = abs(rateValue - 1)
-        let stretch = keyLockOn && (stretching ? off > 0.0015 : off > 0.0025)
+        // A key shift always goes through the time-pitch unit (the fallback stretcher can't).
+        let shifting = keyShiftValue != 0 && timePitch != nil
+        let stretch = shifting || keyLockOn && (stretching ? off > 0.0015 : off > 0.0025)
         if stretch != stretching {
             stretching = stretch
             if from == 0 && fadeIn == 0 && fadeOut == 0 { fadeIn = 128 }
         }
         if stretch, let tp = timePitch {
+            // The key shift, plus the pitch a record would have at this tempo when key lock is off.
+            tp.setPitch(Float(keyShiftValue * 100) + (keyLockOn ? 0 : Float(1200 * log2(rateValue))))
             if stretchNeedsReset { tp.reset(a, at: pos, rate: rateValue, loop: loopRange); stretchNeedsReset = false }
             if !tp.render(a, rate: rateValue, loop: loopRange, l: ol, r: or, count: count) {
                 timePitch = nil // fall back to the stretcher from the next block

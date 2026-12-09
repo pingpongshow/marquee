@@ -8,6 +8,8 @@ import SwiftUI
 enum MIDIAction: Codable, Hashable {
     case play(Int), cue(Int), sync(Int), hotCue(Int, Int), loop(Int), pitch(Int), jog(Int)
     case volume(Int), low(Int), mid(Int), high(Int), filter(Int), headphoneCue(Int)
+    case keyUp(Int), keyDown(Int), keyMatch(Int)
+    case jumpBack(Int), jumpForward(Int), roll(Int, Int), loopHalve(Int), loopDouble(Int)
     case crossfader, master, pauseMix
 
     var name: String {
@@ -26,6 +28,14 @@ enum MIDIAction: Codable, Hashable {
         case let .high(i): return "\(d(i)) high"
         case let .filter(i): return "\(d(i)) filter"
         case let .headphoneCue(i): return "\(d(i)) headphones"
+        case let .keyUp(i): return "\(d(i)) key up"
+        case let .keyDown(i): return "\(d(i)) key down"
+        case let .keyMatch(i): return "\(d(i)) match key"
+        case let .jumpBack(i): return "\(d(i)) beat jump back"
+        case let .jumpForward(i): return "\(d(i)) beat jump on"
+        case let .roll(i, n): return "\(d(i)) loop roll \(["1/8", "1/4", "1/2", "1"][min(max(n, 0), 3)])"
+        case let .loopHalve(i): return "\(d(i)) halve loop"
+        case let .loopDouble(i): return "\(d(i)) double loop"
         case .crossfader: return "Crossfader"
         case .master: return "Master level"
         case .pauseMix: return "Pause mix"
@@ -154,6 +164,16 @@ final class MIDIController {
         case let .high(i): deck(i)?.touched(.high(i)); deck(i)?.high = value * 2 - 1
         case let .filter(i): deck(i)?.touched(.filter(i)); deck(i)?.filter = value * 2 - 1
         case let .headphoneCue(i): if pressed || (isCC && raw > 63) { deck(i)?.cue.toggle() }
+        case let .keyUp(i): if pressed || (isCC && raw > 63) { deck(i)?.keyShift += 1 }
+        case let .keyDown(i): if pressed || (isCC && raw > 63) { deck(i)?.keyShift -= 1 }
+        case let .keyMatch(i): if pressed || (isCC && raw > 63), let d = deck(i) { d.keyShift == 0 ? d.matchKey() : (d.keyShift = 0) }
+        case let .jumpBack(i): if pressed || (isCC && raw > 63) { deck(i)?.beatJump(forward: false) }
+        case let .jumpForward(i): if pressed || (isCC && raw > 63) { deck(i)?.beatJump(forward: true) }
+        case let .roll(i, n):
+            let b = DeckModel.rollSizes[min(max(n, 0), DeckModel.rollSizes.count - 1)]
+            if pressed || (isCC && raw > 63) { deck(i)?.rollStart(b) } else { deck(i)?.rollEnd(b) }
+        case let .loopHalve(i): if pressed || (isCC && raw > 63) { deck(i)?.halveLoop() }
+        case let .loopDouble(i): if pressed || (isCC && raw > 63) { deck(i)?.doubleLoop() }
         case .crossfader: app.engine.takeOver(.crossfader); app.crossfader = value * 2 - 1
         case .master: app.master = value
         case .pauseMix: if (pressed || (isCC && raw > 63)) && app.canPauseMix { app.toggleMixPause() }

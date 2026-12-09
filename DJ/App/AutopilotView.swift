@@ -71,12 +71,20 @@ struct AutopilotView: View {
                 .help("Mix into the next track on the next bar")
             Button { ap.lessEnergy() } label: { Label("Less energy", systemImage: "chevron.down").frame(maxWidth: .infinity) }
             Button { ap.moreEnergy() } label: { Label("More energy", systemImage: "chevron.up").frame(maxWidth: .infinity) }
-            Button(role: .destructive) { if let id = app.liveDeck?.track?.id { ap.ban(id) } } label: {
-                Label("Never play this", systemImage: "hand.thumbsdown").frame(maxWidth: .infinity)
-            }
-            .disabled(app.liveDeck?.track == nil)
-            Button { if let t = app.liveDeck?.track { app.setModel.add([t]) } } label: { Label("Add to set", systemImage: "plus").frame(maxWidth: .infinity) }
+            Button { if let t = app.liveDeck?.track { ap.moreLike(t) } } label: { Label("More like this", systemImage: "hand.thumbsup").frame(maxWidth: .infinity) }
+                .help("Lean the rest of the set towards this track's sound")
                 .disabled(app.liveDeck?.track == nil)
+            Button { if let t = app.liveDeck?.track { ap.lessLike(t) } } label: { Label("Less like this", systemImage: "hand.thumbsdown").frame(maxWidth: .infinity) }
+                .help("Lean the rest of the set away from this track's sound (it keeps playing; Mix now skips it)")
+                .disabled(app.liveDeck?.track == nil)
+            Menu {
+                Button("Never play this", role: .destructive) { if let id = app.liveDeck?.track?.id { ap.ban(id) } }
+                Button("Add to set") { if let t = app.liveDeck?.track { app.setModel.add([t]) } }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(app.liveDeck?.track == nil)
+                .help("Never play this track again, or add it to the set")
         }
         .controlSize(.large)
         .disabled(!ap.running)
@@ -89,13 +97,19 @@ struct AutopilotView: View {
                 if ap.energyNudge != 0 {
                     Text(ap.energyNudge > 0 ? "energy +\(Int(ap.energyNudge * 100))" : "energy \(Int(ap.energyNudge * 100))").font(.caption).foregroundStyle(Theme.gold)
                 }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(ap.liked, id: \.id) { t in tasteChip(ap, t, more: true) }
+                        ForEach(ap.avoided, id: \.id) { t in tasteChip(ap, t, more: false) }
+                    }
+                }
                 Spacer()
             }
             .padding(10)
             Divider()
             if ap.queue.isEmpty {
                 ContentUnavailableView(ap.running ? "Choosing…" : "Nothing planned", systemImage: "sparkles",
-                                       description: Text(ap.running ? "Autopilot keeps three tracks planned ahead." : "Start Autopilot, or pick a goal on the right."))
+                                       description: Text(ap.running ? "Autopilot keeps four tracks planned ahead. Drag a track here to play it next." : "Start Autopilot, or pick a goal on the right."))
             }
             ScrollView {
                 LazyVStack(spacing: 6) {
@@ -116,8 +130,16 @@ struct AutopilotView: View {
                                 ProgressView().controlSize(.mini).help("Getting it ready")
                             }
                             Text(p.track.displayBPM).monospacedDigit().font(.system(size: 12))
-                            KeyChip(code: p.track.camelot, estimated: p.track.estimated == true)
+                            KeyChip(code: p.track.camelot.map { Camelot.shifted($0, by: p.keyShift) }, estimated: p.track.estimated == true, shift: p.keyShift)
                             Menu {
+                                if i > 0 { Button("Play next") { ap.playNext(p.track) } }
+                                Button("Move up") { ap.move(p.id, by: -1) }.disabled(i == 0)
+                                Button("Move down") { ap.move(p.id, by: 1) }.disabled(i == ap.queue.count - 1)
+                                Divider()
+                                Button("Something else") { ap.somethingElse(p.id) }
+                                Button("More like this") { ap.moreLike(p.track) }
+                                Button("Less like this") { ap.lessLike(p.track) }
+                                Divider()
                                 Button("Don't play this now") { ap.remove(p.id) }
                                 Button("Never play this") { ap.ban(p.id) }
                                 Button("Add to set") { app.setModel.add([p.track]) }
@@ -126,7 +148,7 @@ struct AutopilotView: View {
                                 .frame(width: 26)
                         }
                         .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panel2))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(p.chosen ? Theme.gold.opacity(0.12) : Theme.panel2))
                     }
                 }
                 .padding(8)
@@ -134,6 +156,23 @@ struct AutopilotView: View {
         }
         .frame(maxHeight: .infinity)
         .panel()
+        .dropDestination(for: String.self) { items, _ in
+            guard ap.running, let t = app.draggedTrack(items) else { return false }
+            ap.playNext(t)
+            return true
+        }
+    }
+
+    private func tasteChip(_ ap: Autopilot, _ t: DJTrack, more: Bool) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: more ? "hand.thumbsup.fill" : "hand.thumbsdown.fill").font(.system(size: 9))
+            Text(t.title).lineLimit(1).frame(maxWidth: 120)
+            Button { ap.forgetTaste(t.id) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }.buttonStyle(.borderless)
+        }
+        .font(.caption)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .background(Capsule().fill((more ? Color.green : Theme.red).opacity(0.2)))
+        .help(more ? "More like \(t.title) this set" : "Less like \(t.title) this set")
     }
 
     private func goal(_ ap: Autopilot) -> some View {
@@ -347,7 +386,7 @@ struct NowPlayingLine: View {
     var body: some View {
         HStack(spacing: 10) {
             if let bpm = deck.bpm { Text(String(format: "%.1f BPM", bpm)).monospacedDigit() }
-            KeyChip(code: deck.analysis.camelot ?? deck.track?.camelot, estimated: deck.analysis.estimated)
+            KeyChip(code: deck.key, estimated: deck.analysis.estimated, shift: deck.keyShift)
             Text(formatTime(deck.timeLeft, negative: true)).monospacedDigit().foregroundStyle(Theme.muted)
             if let s = deck.section { Text(s.kind.rawValue.capitalized).font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
                 .background(Capsule().fill(Theme.section(s.kind.rawValue).opacity(0.4))) }

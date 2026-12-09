@@ -193,8 +193,10 @@ struct Meter: View {
 struct KeyChip: View {
     let code: String?
     var estimated = false
+    /// A key shift in semitones, shown beside the key it gives.
+    var shift = 0
     var body: some View {
-        Text(code ?? "—")
+        Text((code ?? "—") + (shift == 0 ? "" : String(format: " %+d", shift)))
             .font(.system(size: 11, weight: .semibold).monospacedDigit())
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(RoundedRectangle(cornerRadius: 4).fill(code == nil ? Color.clear : Theme.key(code).opacity(0.3)))

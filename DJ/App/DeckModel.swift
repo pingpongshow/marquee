@@ -39,12 +39,24 @@ final class DeckModel {
 
     var syncOn = false
     var keyLock = true { didSet { deck.setKeyLock(keyLock) } }
+    /// Semitones the track plays higher (+) or lower (−), keeping its tempo (harmonic mixing).
+    var keyShift = 0 {
+        didSet {
+            keyShift = min(6, max(-6, keyShift))
+            deck.setKeyShift(keyShift)
+        }
+    }
     /// Pitch fader in percent of the range (±8 % by default).
     var pitchRange: Double = 8
     private(set) var pitch: Double = 0
     var cuePoint: Double = 0
     private(set) var pads: [Int: Pad] = [:]
     private(set) var loopBeats: Double?
+    /// How far beat jump moves (beats).
+    var jumpBeats: Double = 16
+    /// The loop roll held down (beats), and where the track would be without it.
+    private(set) var rollBeats: Double?
+    @ObservationIgnored private var roll: (from: Double, at: Int64, loop: ClosedRange<Double>?, beats: Double?)?
     /// Where the track came in (for the shorter mix styles' exit point).
     private(set) var entry: Double = 0
     /// When the track was put on the deck and how far it got (for play reporting).
@@ -63,6 +75,8 @@ final class DeckModel {
     var cue = false { didSet { channel.cue.value = cue ? 1 : 0 } }
     private(set) var level: Double = 0
 
+    static let rollSizes: [Double] = [0.125, 0.25, 0.5, 1]
+
     init(index: Int, app: AppModel) {
         self.index = index
         self.app = app
@@ -80,6 +94,23 @@ final class DeckModel {
     }
 
     var section: Section? { analysis.section(at: position) }
+
+    /// The track's own key (Camelot), and the key it's heard in with the key shift.
+    var baseKey: String? { analysis.camelot ?? track?.camelot }
+    var key: String? { baseKey.map { Camelot.shifted($0, by: keyShift) } }
+
+    /// Shifts the key (up to two semitones) so it mixes with the deck playing; says when it can't.
+    func matchKey() {
+        guard let mine = baseKey, let o = other, o.hasTrack, let theirs = o.key else {
+            app.message("Match key needs both tracks' keys.")
+            return
+        }
+        guard let s = Camelot.shift(toMix: mine, with: theirs, limit: 2) else {
+            app.message("\(mine) can't be brought within two semitones of \(theirs).")
+            return
+        }
+        keyShift = s
+    }
 
     /// "Drop in 8 bars": the next section change, counted in bars.
     var phraseText: String? {
@@ -145,6 +176,7 @@ final class DeckModel {
         cuePoint = 0
         furthest = 0
         cuesMayBeOff = false
+        keyShift = 0
         duration = t.durationSeconds
         position = 0
         state = .downloading(0)
@@ -209,6 +241,7 @@ final class DeckModel {
         pads = [:]
         loopBeats = nil
         furthest = 0
+        keyShift = 0
         if let d = p.detail { apply(d) }
         analysis = p.analysis
         channel.trackGain.value = p.track.trackGainDb ?? 0
@@ -330,6 +363,51 @@ final class DeckModel {
         } else {
             seek(position + beats * 0.5)
         }
+    }
+
+    /// Beat jump: on or back by `jumpBeats` on the grid, keeping the phase. A loop that's on
+    /// moves with it.
+    func beatJump(forward: Bool) {
+        guard isReady else { return }
+        let beats = forward ? jumpBeats : -jumpBeats
+        if roll == nil, let l = deck.loop, let lb = loopBeats {
+            let start: Double
+            if let g = analysis.grid { start = g.time(ofBeat: g.beat(at: l.lowerBound) + beats) } else { start = l.lowerBound + beats * 60 / (analysis.bpm ?? 120) }
+            if start >= 0 && start < duration - 0.5 { setLoop(start: start, beats: lb) }
+        }
+        jump(beats: beats)
+    }
+
+    /// Loop roll: while held, a short loop from the beat (or part of one) the playhead is in;
+    /// let go and the track carries on from where it would have been without the loop.
+    func rollStart(_ beats: Double) {
+        guard isReady, playing else { return }
+        if roll == nil { roll = (position, app.engine.sampleTime.value, deck.loop, loopBeats) }
+        let start: Double
+        if let g = analysis.grid {
+            start = g.time(ofBeat: (g.beat(at: position) / beats).rounded(.down) * beats)
+        } else {
+            start = position
+        }
+        setLoop(start: start, beats: beats)
+        rollBeats = beats
+    }
+
+    func rollEnd(_ beats: Double) {
+        guard let r = roll, rollBeats == beats else { return }
+        roll = nil
+        rollBeats = nil
+        var to = r.from + Double(app.engine.sampleTime.value - r.at) / app.engine.sampleRate * deck.rate.value
+        if let l = r.loop, let b = r.beats {
+            deck.setLoop(l)
+            loopBeats = b
+            let len = l.upperBound - l.lowerBound
+            if to >= l.upperBound, len > 0 { to = l.lowerBound + (to - l.lowerBound).truncatingRemainder(dividingBy: len) }
+        } else {
+            deck.setLoop(nil)
+            loopBeats = nil
+        }
+        seek(to)
     }
 
     /// A short push or pull into phase (the jog wheel or the arrow keys).
