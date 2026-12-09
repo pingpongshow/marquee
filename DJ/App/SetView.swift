@@ -34,6 +34,8 @@ struct SetView: View {
                     .foregroundStyle(Theme.muted)
             }
             Spacer()
+            SetFileButtons(set: set)
+            Divider().frame(height: 18)
             Button { set.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!set.canUndo).help("Undo")
             Button { set.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!set.canRedo).help("Redo")
             Button("Build with AI…") { app.buildSet(from: nil) }
@@ -439,5 +441,79 @@ struct BuildSetSheet: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panel2))
+    }
+}
+
+/// New, Open (with recent sets) and Save for the open set, next to its name: the File menu has
+/// them too (⌘N, ⌘O, ⌘S).
+struct SetFileButtons: View {
+    let set: SetModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { set.new() } label: { Label("New", systemImage: "doc.badge.plus") }
+                .help("Start a new set (⌘N)")
+            Menu {
+                Button("Open…") { set.openPanel() }
+                if !set.recents.isEmpty {
+                    Section("Recent sets") {
+                        ForEach(set.recents, id: \.self) { url in
+                            Button(url.deletingPathExtension().lastPathComponent) { set.open(url) }
+                        }
+                    }
+                }
+            } label: {
+                Label("Open", systemImage: "folder")
+            } primaryAction: {
+                set.openPanel()
+            }
+            .fixedSize()
+            .help("Open a saved set (⌘O); the arrow lists recent sets")
+            Menu {
+                Button("Save As…") { set.saveAs() }
+                Button("Duplicate") { set.duplicate() }
+                Button("Revert to Saved") { set.revert() }.disabled(set.fileURL == nil || !set.dirty)
+                if let url = set.fileURL {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                }
+            } label: {
+                Label(set.fileURL == nil ? "Save…" : "Save", systemImage: "square.and.arrow.down")
+            } primaryAction: {
+                set.save()
+            }
+            .fixedSize()
+            .disabled(set.isEmpty && set.fileURL == nil)
+            .help(set.fileURL == nil ? "Save the set as a file (⌘S)" : "Save changes to “\(set.fileURL!.lastPathComponent)” (⌘S); the arrow has Save As and more")
+        }
+        .labelStyle(.titleAndIcon)
+    }
+}
+
+/// The toolbar's Sets menu: the open set's name, and New, Open, recent sets and Save from any workspace.
+struct SetsMenu: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let set = app.setModel!
+        Menu {
+            Section(set.file.name + (set.dirty ? " (edited)" : "")) {
+                Button("Show the set") { app.workspace = .set }
+            }
+            Button("New Set") { if set.new() { app.workspace = .set } }
+            Button("Open Set…") { set.openPanel(); app.workspace = .set }
+            if !set.recents.isEmpty {
+                Menu("Open Recent") {
+                    ForEach(set.recents, id: \.self) { url in
+                        Button(url.deletingPathExtension().lastPathComponent) { set.open(url); app.workspace = .set }
+                    }
+                }
+            }
+            Divider()
+            Button(set.fileURL == nil ? "Save Set…" : "Save Set") { set.save() }.disabled(set.isEmpty && set.fileURL == nil)
+            Button("Save Set As…") { set.saveAs() }.disabled(set.isEmpty)
+        } label: {
+            Label("Sets", systemImage: "square.stack")
+        }
+        .help("Sets: new, open, recent and save (also in the File menu)")
     }
 }

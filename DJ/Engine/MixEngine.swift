@@ -76,6 +76,11 @@ public final class MixEngine: @unchecked Sendable {
     public let clipped = AtomicInt(0)
     /// Frames played since the engine started (the clock automation and scheduling use).
     public let sampleTime = AtomicInt(0)
+    /// The sample clock against the host clock, so the interface can tell where the playhead
+    /// is between audio callbacks: the engine was at `clockSample` at host time `clockHost`
+    /// (mach ticks; 0 = not known yet).
+    public let clockHost = AtomicInt(0)
+    public let clockSample = AtomicInt(0)
     /// Callbacks that took longer than the buffer allows.
     public let dropouts = AtomicInt(0)
     public let load = AtomicDouble(0)
@@ -167,7 +172,11 @@ public final class MixEngine: @unchecked Sendable {
         // to a device that runs at another.
         let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | AudioChannelLayoutTag(ch))!
         let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, interleaved: false, channelLayout: layout)
-        let node = AVAudioSourceNode(format: fmt) { [unowned self] _, _, frames, abl in
+        let node = AVAudioSourceNode(format: fmt) { [unowned self] _, ts, frames, abl in
+            if ts.pointee.mFlags.contains(.hostTimeValid) {
+                self.clockSample.value = self.sampleTime.value
+                self.clockHost.value = Int64(bitPattern: ts.pointee.mHostTime)
+            }
             self.render(Int(frames), UnsafeMutableAudioBufferListPointer(abl))
             return noErr
         }
@@ -357,6 +366,21 @@ public final class MixEngine: @unchecked Sendable {
     // MARK: Time
 
     /// Engine time `seconds` from now.
+    /// The engine's time now, in frames, between callbacks (from the host clock).
+    public func engineTimeNow() -> Double {
+        let h = clockHost.value, s = clockSample.value
+        guard h > 0 else { return Double(sampleTime.value) }
+        let ticks = Int64(bitPattern: mach_absolute_time()) - h
+        let seconds = Double(ticks) * Self.tickSeconds
+        return Double(s) + min(0.25, max(0, seconds)) * sampleRate
+    }
+
+    private static let tickSeconds: Double = {
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        return Double(tb.numer) / Double(tb.denom) / 1e9
+    }()
+
     public func sample(after seconds: Double) -> Int64 { sampleTime.value + Int64(seconds * sampleRate) }
 
     /// How far ahead the output is (device latency and buffer), in seconds.

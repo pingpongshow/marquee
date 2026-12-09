@@ -58,13 +58,9 @@ struct DeckPanel: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(formatTime(deck.timeLeft, negative: true))
-                    .font(.system(size: 24, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(deck.hasTrack && deck.timeLeft < 30 && deck.playing ? Theme.red : .white)
-                    .accessibilityLabel("Time left \(formatTime(deck.timeLeft))")
+                TimeLeft(deck: deck)
                 HStack(spacing: 6) {
-                    Text(deck.bpm.map { String(format: "%.1f", $0) } ?? "—")
-                        .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                    LiveBPM(deck: deck).font(.system(size: 18, weight: .semibold).monospacedDigit())
                     Text("BPM").font(.system(size: 9)).foregroundStyle(Theme.muted)
                     KeyChip(code: deck.analysis.camelot ?? deck.track?.camelot, estimated: deck.analysis.estimated)
                 }
@@ -99,9 +95,7 @@ struct DeckPanel: View {
             .buttonStyle(DeckButton(on: deck.keyLock, colour: .white))
             .help("Key lock: keep the pitch when the tempo changes")
             Spacer(minLength: 0)
-            if let phrase = deck.phraseText {
-                Text(phrase).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(Theme.muted)
-            }
+            PhraseText(deck: deck)
             Menu {
                 Section("Beat grid") {
                     Button("Move grid earlier (10 ms)") { deck.nudgeGrid(ms: -10) }
@@ -224,8 +218,7 @@ struct MixerPanel: View {
                 VStack(spacing: 6) {
                     Knob(label: "MASTER", value: $app.master, range: 0...1, reset: 0.85, colour: .white, size: 30)
                         .midi(.master)
-                    Meter(level: app.masterLevel).frame(width: 8, height: compact ? 36 : 52)
-                        .overlay(alignment: .top) { if app.clipping { Circle().fill(Theme.red).frame(width: 8, height: 8).offset(y: -10) } }
+                    MasterMeter().frame(width: 8, height: compact ? 36 : 52)
                     Knob(label: "CUE MIX", value: $app.cueMix, range: 0...1, reset: 0.3, colour: .white, size: 22)
                     Knob(label: "PHONES", value: $app.headphones, range: 0...1, reset: 0.8, colour: .white, size: 22)
                 }
@@ -270,12 +263,49 @@ struct MixerPanel: View {
                 .help(app.engine.hasCueOutput ? "Hear deck \(d.name) in the headphones (outputs 3–4)" : "Headphone cue needs an output with four channels (an audio interface)")
                 .midi(.headphoneCue(i))
         }
-        let fader = Fader(label: d.name, value: $d.volume, colour: colour, level: d.level, height: compact ? 92 : 128, onTouch: { d.touched(.volume(i)) })
+        let fader = Fader(label: d.name, value: $d.volume, colour: colour, level: { d.level }, height: compact ? 92 : 128, onTouch: { d.touched(.volume(i)) })
             .midi(.volume(i))
         return HStack(alignment: .bottom, spacing: 6) {
             if faderInside == .leading { fader }
             controls
             if faderInside == .trailing { fader }
         }
+    }
+}
+
+// Readouts that change with the playhead, 30 times a second, are views of their own: reading
+// the position in a panel's body would redraw the whole panel each time, and that steals
+// frames from the waveforms.
+
+struct TimeLeft: View {
+    let deck: DeckModel
+    var body: some View {
+        Text(formatTime(deck.timeLeft, negative: true))
+            .font(.system(size: 24, weight: .semibold).monospacedDigit())
+            .foregroundStyle(deck.hasTrack && deck.timeLeft < 30 && deck.playing ? Theme.red : .white)
+            .accessibilityLabel("Time left \(formatTime(deck.timeLeft))")
+    }
+}
+
+/// The deck's tempo now ("—" without a track).
+struct LiveBPM: View {
+    let deck: DeckModel?
+    var body: some View { Text(deck?.bpm.map { String(format: "%.1f", $0) } ?? "—") }
+}
+
+struct PhraseText: View {
+    let deck: DeckModel
+    var body: some View {
+        if let phrase = deck.phraseText {
+            Text(phrase).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+struct MasterMeter: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        Meter(level: app.masterLevel)
+            .overlay(alignment: .top) { if app.clipping { Circle().fill(Theme.red).frame(width: 8, height: 8).offset(y: -10) } }
     }
 }

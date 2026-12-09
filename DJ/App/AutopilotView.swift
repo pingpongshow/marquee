@@ -38,13 +38,7 @@ struct AutopilotView: View {
                 Text(ap.running ? "Now playing" : "Autopilot is off").font(.caption).foregroundStyle(Theme.muted)
                 Text(live?.track?.title ?? "—").font(.system(size: 26, weight: .semibold)).lineLimit(1)
                 Text(live?.track?.artist ?? "").font(.title3).foregroundStyle(Theme.muted).lineLimit(1)
-                HStack(spacing: 10) {
-                    if let bpm = live?.bpm { Text(String(format: "%.1f BPM", bpm)).monospacedDigit() }
-                    KeyChip(code: live?.analysis.camelot ?? live?.track?.camelot, estimated: live?.analysis.estimated ?? false)
-                    if let l = live { Text(formatTime(l.timeLeft, negative: true)).monospacedDigit().foregroundStyle(Theme.muted) }
-                    if let s = live?.section { Text(s.kind.rawValue.capitalized).font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(Theme.section(s.kind.rawValue).opacity(0.4))) }
-                }
+                if let live { NowPlayingLine(deck: live) }
                 if ap.running && !ap.status.isEmpty {
                     Label(ap.status, systemImage: "sparkles").foregroundStyle(Theme.gold).lineLimit(2)
                 }
@@ -343,5 +337,20 @@ struct MusicChooser: View {
         return all.filter { counts[$0] != nil || app.musicFamilies.contains($0) }
             .sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
             .map { ($0, counts[$0]) }
+    }
+}
+
+/// Autopilot's now-playing line (tempo, key, time left, section): a view of its own, as it
+/// changes with the playhead (see TimeLeft).
+struct NowPlayingLine: View {
+    let deck: DeckModel
+    var body: some View {
+        HStack(spacing: 10) {
+            if let bpm = deck.bpm { Text(String(format: "%.1f BPM", bpm)).monospacedDigit() }
+            KeyChip(code: deck.analysis.camelot ?? deck.track?.camelot, estimated: deck.analysis.estimated)
+            Text(formatTime(deck.timeLeft, negative: true)).monospacedDigit().foregroundStyle(Theme.muted)
+            if let s = deck.section { Text(s.kind.rawValue.capitalized).font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Capsule().fill(Theme.section(s.kind.rawValue).opacity(0.4))) }
+        }
     }
 }
