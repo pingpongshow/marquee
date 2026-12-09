@@ -93,6 +93,7 @@ func toAPISettings(s settings.Settings) ServerSettings {
 			DailyBudget:        ptr(s.InTown.DailyBudget),
 		},
 		Cinema: &CinemaSettings{Trailers: ptr(s.Cinema.Trailers), PrerollItemId: s.Cinema.PrerollItemID},
+		Dj:     &DjSettings{Enabled: ptr(s.DJ.Enabled)},
 		Integrations: &IntegrationSettings{
 			SeerrUrl:          ptr(s.Integrations.SeerrURL),
 			SeerrApiKeySet:    ptr(s.Integrations.SeerrAPIKey != ""),
@@ -222,6 +223,9 @@ func applySettingsUpdate(s *settings.Settings, u ServerSettingsUpdate) {
 		if t.TicketmasterKey != nil {
 			s.InTown.TicketmasterKey = strings.TrimSpace(*t.TicketmasterKey)
 		}
+	}
+	if d := u.Dj; d != nil {
+		set(&s.DJ.Enabled, d.Enabled)
 	}
 	if m := u.Music; m != nil {
 		set(&s.Music.SoundprintAnalysis, m.SoundprintAnalysis)

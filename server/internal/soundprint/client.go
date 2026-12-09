@@ -39,6 +39,8 @@ type Health struct {
 	Traits string            `json:"traits"`
 	// Speech is the spoken-language analysis id (PLAY-19); empty from an older sidecar.
 	Speech string `json:"speech"`
+	// DJ is the DJ analysis id (DJ-2); empty from a sidecar without it.
+	DJ string `json:"dj"`
 }
 
 // ModelID is the analysis id of a sound model by name ("" when the sidecar doesn't offer it).
@@ -126,6 +128,17 @@ func (c *Client) Analyze(ctx context.Context, paths []string, model string, feat
 		Results []Analysis `json:"results"`
 	}
 	err := c.post(ctx, "/analyze", map[string]any{"paths": paths, "model": model, "features": features}, &out)
+	return out.Model, out.Results, err
+}
+
+// DJAnalyze hears up to 8 whole files for the DJ app (DJ-2): each result is the sidecar's
+// JSON (see soundprint/dj.py), parsed by package dj.
+func (c *Client) DJAnalyze(ctx context.Context, paths []string) (string, []json.RawMessage, error) {
+	var out struct {
+		Model   string            `json:"model"`
+		Results []json.RawMessage `json:"results"`
+	}
+	err := c.post(ctx, "/dj_analyze", map[string]any{"paths": paths}, &out)
 	return out.Model, out.Results, err
 }
 

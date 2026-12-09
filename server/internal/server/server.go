@@ -23,6 +23,7 @@ type Deps struct {
 	Handlers   *api.Handlers
 	Stream     http.Handler // media URLs under /api/v1/stream/
 	Downloads  http.Handler // offline download files under /api/v1/download/
+	DJAudio    http.Handler // original audio files for the DJ app under /api/v1/dj/audio/ (DJ-3)
 	Live       http.Handler // live TV streams under /api/v1/live/
 	VOD        http.Handler // movies on demand under /api/v1/vod-stream/ (LIVE-6)
 	Speakers   http.Handler // what Sonos rooms fetch, under /api/v1/speakers/stream/ and art/ (MUSIC-26)
@@ -53,6 +54,9 @@ func New(d Deps) http.Handler {
 	}
 	if d.Downloads != nil {
 		mux.Handle("/api/v1/download/", d.Downloads)
+	}
+	if d.DJAudio != nil {
+		mux.Handle("/api/v1/dj/audio/", d.DJAudio)
 	}
 	if d.Live != nil {
 		mux.Handle("/api/v1/live/", d.Live)

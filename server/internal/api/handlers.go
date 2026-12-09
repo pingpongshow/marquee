@@ -16,6 +16,7 @@ import (
 	"marquee/internal/avatars"
 	"marquee/internal/bazarr"
 	"marquee/internal/commercials"
+	"marquee/internal/dj"
 	"marquee/internal/downloads"
 	"marquee/internal/frametiming"
 	"marquee/internal/health"
@@ -136,6 +137,8 @@ type Handlers struct {
 	Optimize *optimize.Service
 	// InTown shows people concerts (MUSIC-27); nil is off.
 	InTown *intown.Service
+	// DJ serves the Marquee DJ app (DJ-1…DJ-11).
+	DJ *dj.Service
 	// TimeLimits counts watching time for kids' time limits; made on first use when nil.
 	TimeLimits *timelimit.Tracker
 }

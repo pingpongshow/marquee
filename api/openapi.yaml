@@ -32,6 +32,7 @@ tags:
   - name: speakers
   - name: playlists
   - name: music
+  - name: dj
   - name: syncplay
     description: Watch together (SyncPlay) - shared play, pause and seek for a video.
   - name: livetv
@@ -5669,6 +5670,164 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
 
+  /dj/status:
+    get:
+      tags: [dj]
+      operationId: djStatus
+      summary: "Whether the DJ app may be used with this server, and the DJ analysis's progress (DJ-1). Answers any signed-in person, even when the DJ app is off, so the app can say why it can't be used."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /dj/tracks:
+    get:
+      tags: [dj]
+      operationId: djTracks
+      summary: "Music with its DJ data (DJ-3): tempo, key, energy and whether the app can play it. Tracks in formats macOS can't decode are listed, flagged (playable false); nothing is converted."
+      parameters:
+        - { name: libraryId, in: query, schema: { type: integer, format: int64 } }
+        - { name: ids, in: query, description: "Only these tracks (comma-separated ids), e.g. a playlist's.", schema: { type: string } }
+        - { name: q, in: query, description: "Title, artist or album contains this.", schema: { type: string } }
+        - { name: bpmMin, in: query, schema: { type: number } }
+        - { name: bpmMax, in: query, schema: { type: number } }
+        - { name: camelot, in: query, description: "Camelot keys, comma-separated (8A,9A).", schema: { type: string } }
+        - { name: energyMin, in: query, description: "0–1 energy level among the library's tracks.", schema: { type: number } }
+        - { name: energyMax, in: query, schema: { type: number } }
+        - { name: genre, in: query, schema: { type: string } }
+        - { name: playable, in: query, description: "true = only tracks the app can play; false = only unsupported formats.", schema: { type: boolean } }
+        - { name: analysed, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [title, artist, album, bpm, key, energy, duration, added] } }
+        - { name: desc, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjTrackPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /dj/tracks/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    get:
+      tags: [dj]
+      operationId: djTrack
+      summary: "A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6)."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjTrackDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /dj/tracks/{itemId}/cues:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      tags: [dj]
+      operationId: saveDjCues
+      summary: "Replace the caller's hot cues, loops and grid nudge for a track (DJ-6). Stored in the database only; the file isn't touched. No cues and no nudge removes them."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DjCues" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjCues" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /dj/analyze:
+    post:
+      tags: [dj]
+      operationId: prioritizeDjAnalysis
+      summary: "Analyse these tracks now, ahead of the queue (DJ-3): tracks added to a set, loaded on a deck or planned by AI mode."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemIds]
+              properties:
+                itemIds: { type: array, maxItems: 100, items: { type: integer, format: int64 } }
+      responses:
+        "202": { description: Queued. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /dj/suggest:
+    post:
+      tags: [dj]
+      operationId: suggestDjTracks
+      summary: "What to play next (DJ-9): tracks that mix well after the current one (tempo, key, energy, sound) and fit the set's goal, with reasons in the caller's language."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DjSuggestRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjSuggestions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /dj/plan:
+    post:
+      tags: [dj]
+      operationId: planDjSet
+      summary: "Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DjPlanRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: The AI service is off or isn't answering.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /dj/data:
+    delete:
+      tags: [dj]
+      operationId: deleteDjData
+      summary: "Delete DJ data (admin only, DJ-4): every track's analysis, and with cues=true everyone's hot cues, loops and grid nudges. Music files are never touched."
+      parameters:
+        - { name: analysis, in: query, schema: { type: boolean, default: true } }
+        - { name: cues, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /ai/status:
     get:
       tags: [settings]
@@ -6373,6 +6532,7 @@ components:
         canRequest: { type: boolean, description: "May request titles through Seerr (REQ-1). Default false; admins always may." }
         autoApproveRequests: { type: boolean, description: "This user's requests go straight to Seerr without an admin approving them (with canRequest). Default false; admins' own requests always do." }
         canDownloadVod: { type: boolean, description: "May queue films and episodes on demand in the VOD download tool, into the library's download folders. Default false; admins always may. Managing the queue and upgrades that replace the library's copies stay with admins." }
+        canUseDJ: { type: boolean, description: "May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it." }
         canRecord: { type: boolean, description: "Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent." }
         canRecordDVR: { type: boolean, description: "May schedule Live TV recordings (LIVE-5). Default true; admins always may. A user who may not has their series paused." }
         canViewDVR: { type: boolean, description: "May see and play the household's Live TV recordings (the DVR list and the recordings libraries). Default true; admins always may." }
@@ -6517,6 +6677,7 @@ components:
         tasks: { $ref: "#/components/schemas/TaskSettings" }
         music: { $ref: "#/components/schemas/MusicSettings" }
         inTown: { $ref: "#/components/schemas/InTownSettings" }
+        dj: { $ref: "#/components/schemas/DjSettings" }
         integrations: { $ref: "#/components/schemas/IntegrationSettings" }
         cinema: { $ref: "#/components/schemas/CinemaSettings" }
         ai: { $ref: "#/components/schemas/AiSettings" }
@@ -6540,6 +6701,7 @@ components:
         tasks: { $ref: "#/components/schemas/TaskSettings" }
         music: { $ref: "#/components/schemas/MusicSettings" }
         inTown: { $ref: "#/components/schemas/InTownSettingsUpdate" }
+        dj: { $ref: "#/components/schemas/DjSettings" }
         integrations: { $ref: "#/components/schemas/IntegrationSettingsUpdate" }
         cinema: { $ref: "#/components/schemas/CinemaSettings" }
         ai: { $ref: "#/components/schemas/AiSettings" }
@@ -6882,6 +7044,203 @@ components:
         quotaRemaining: { type: integer, description: "What's left of it, as last reported." }
         backoffUntil: { type: string, format: date-time, description: "No calls until then: the provider said to wait." }
         lastError: { type: string, description: "The last problem, e.g. an invalid key. Empty once it's working." }
+
+    DjSettings:
+      type: object
+      description: "The Marquee DJ app (DJ-1). Off by default: while it's off nothing is analysed for DJ and the DJ endpoints refuse, except /dj/status."
+      properties:
+        enabled: { type: boolean }
+
+    DjStatus:
+      type: object
+      required: [enabled, allowed, soundprintAvailable, aiAvailable, analyzed, total]
+      properties:
+        enabled: { type: boolean, description: An admin turned the DJ app on. }
+        allowed: { type: boolean, description: "The caller may use it: admins always, kids never, others with canUseDJ." }
+        soundprintAvailable: { type: boolean, description: "Soundprint is running and can do DJ analysis (otherwise analysis waits)." }
+        aiAvailable: { type: boolean, description: "Plain-language goals (/dj/plan) can be used: Settings → AI is on." }
+        running: { type: boolean }
+        analyzed: { type: integer, description: Tracks with a DJ analysis. }
+        failed: { type: integer, description: "Tracks that couldn't be analysed (tried again when the analysis improves)." }
+        total: { type: integer, description: Tracks in the music libraries. }
+        unsupported: { type: integer, description: "Tracks in formats the app can't play (not converted; shown flagged)." }
+        progress: { type: integer, description: Tracks done in the current run. }
+        runTotal: { type: integer, description: Tracks in the current run. }
+        error:
+          type: string
+          description: "Why the caller can't use the DJ app: dj_disabled or dj_not_allowed (absent when they can)."
+          enum: [dj_disabled, dj_not_allowed]
+
+    DjTrack:
+      type: object
+      required: [id, title, artist, album, durationMs, playable, format, analysis, audioUrl]
+      properties:
+        id: { type: integer, format: int64 }
+        albumId: { type: integer, format: int64 }
+        artistId: { type: integer, format: int64 }
+        fileId: { type: integer, format: int64 }
+        title: { type: string }
+        artist: { type: string }
+        album: { type: string }
+        durationMs: { type: integer, format: int64 }
+        year: { type: integer }
+        genres: { type: array, items: { type: string } }
+        artworkId: { type: integer, format: int64, description: "Album artwork, for /images/{artworkId}." }
+        playable: { type: boolean, description: "The app can play the file as it is (MP3, AAC, ALAC, FLAC, WAV, AIFF). Other formats are flagged and never loaded; nothing is converted." }
+        format: { type: string, description: "The format as people know it (FLAC, MP3, WMA, Ogg Vorbis…)." }
+        bitrateKbps: { type: integer }
+        sampleRate: { type: integer }
+        bitDepth: { type: integer }
+        trackGainDb: { type: number, description: "Loudness levelling gain (MUSIC-9), for matching levels." }
+        musicBrainzId: { type: string, description: "The recording's MusicBrainz id, to find the track again if its id changes." }
+        analysis: { type: string, enum: [ready, pending, failed], description: "The DJ analysis: done, not yet, or couldn't be done." }
+        bpm: { type: number }
+        key: { type: string, description: "e.g. A minor" }
+        camelot: { type: string, description: "e.g. 8A" }
+        energy: { type: number, description: "0–1 level among the library's tracks." }
+        estimated: { type: boolean, description: "bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done." }
+        audioUrl: { type: string, description: "The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks." }
+
+    DjTrackPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DjTrack" } }
+        total: { type: integer }
+
+    DjBeatGrid:
+      type: object
+      required: [firstBeatMs, firstDownbeatMs, beatsPerBar, segments]
+      properties:
+        firstBeatMs: { type: number }
+        firstDownbeatMs: { type: number }
+        beatsPerBar: { type: integer }
+        segments:
+          type: array
+          description: "Tempo from each start onwards: one segment for produced music, more when the tempo drifts."
+          items:
+            type: object
+            required: [startMs, bpm]
+            properties:
+              startMs: { type: integer, format: int64 }
+              bpm: { type: number }
+
+    DjSection:
+      type: object
+      required: [startMs, endMs, kind, bars]
+      properties:
+        startMs: { type: integer, format: int64 }
+        endMs: { type: integer, format: int64 }
+        kind: { type: string, enum: [intro, build, drop, breakdown, body, outro] }
+        bars: { type: integer }
+
+    DjSpan:
+      type: object
+      required: [startMs, endMs]
+      properties:
+        startMs: { type: integer, format: int64 }
+        endMs: { type: integer, format: int64 }
+
+    DjCuePoint:
+      type: object
+      required: [ms, kind]
+      properties:
+        ms: { type: integer, format: int64 }
+        kind: { type: string, enum: [mix_in, intro_end, drop, mix_out] }
+
+    DjCue:
+      type: object
+      required: [slot, ms, kind]
+      properties:
+        slot: { type: integer, minimum: 1, maximum: 16 }
+        ms: { type: number, minimum: 0 }
+        kind: { type: string, enum: [hot, loop] }
+        lengthBeats: { type: number, description: A loop's length in beats (1/32 to 64). }
+        colour: { type: string, maxLength: 16 }
+        name: { type: string, maxLength: 60 }
+
+    DjCues:
+      type: object
+      required: [cues]
+      properties:
+        cues: { type: array, maxItems: 16, items: { $ref: "#/components/schemas/DjCue" } }
+        gridOffsetMs: { type: number, description: "The person's nudge of the analysed beat grid (±2000 ms)." }
+        fileChanged: { type: boolean, readOnly: true, description: "The track's file was replaced since the cues were set, so they may be off." }
+
+    DjTrackDetail:
+      allOf:
+        - $ref: "#/components/schemas/DjTrack"
+        - type: object
+          properties:
+            bpmConfidence: { type: number }
+            keyConfidence: { type: number }
+            beatGrid: { $ref: "#/components/schemas/DjBeatGrid" }
+            energyCurve: { type: array, description: "0–1 energy level per bar, from the first downbeat.", items: { type: number } }
+            sections: { type: array, items: { $ref: "#/components/schemas/DjSection" } }
+            vocals: { type: array, items: { $ref: "#/components/schemas/DjSpan" } }
+            cuePoints: { type: array, description: "Suggested mix points.", items: { $ref: "#/components/schemas/DjCuePoint" } }
+            cues: { $ref: "#/components/schemas/DjCues" }
+
+    DjGoal:
+      type: object
+      properties:
+        energy: { type: number, description: "The 0–1 energy level wanted next (absent = the current one)." }
+        direction: { type: string, enum: [up, down, steady] }
+        bpmMin: { type: number }
+        bpmMax: { type: number }
+        genres: { type: array, items: { type: string } }
+        yearFrom: { type: integer }
+        yearTo: { type: integer }
+        vocals: { type: string, enum: [any, fewer, more] }
+        keyChanges: { type: string, enum: [strict, loose, free], description: "strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter." }
+
+    DjSuggestRequest:
+      type: object
+      properties:
+        current: { type: integer, format: int64, description: "The track playing (absent when the set hasn't started)." }
+        set: { type: array, description: "The set's tracks so far (none are suggested again).", maxItems: 1000, items: { type: integer, format: int64 } }
+        recent: { type: array, description: "Tracks from recent sets (kept in the app, so sent here).", maxItems: 2000, items: { type: integer, format: int64 } }
+        banned: { type: array, maxItems: 1000, items: { type: integer, format: int64 } }
+        goal: { $ref: "#/components/schemas/DjGoal" }
+        count: { type: integer, minimum: 1, maximum: 50 }
+
+    DjSuggestion:
+      type: object
+      required: [track, score, reasons]
+      properties:
+        track: { $ref: "#/components/schemas/DjTrack" }
+        score: { type: number }
+        reasons: { type: array, items: { type: string }, description: "Why, in the caller's language (\"In key (9A)\", \"+2% tempo\", \"Lifts the energy\")." }
+
+    DjSuggestions:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DjSuggestion" } }
+
+    DjPlanRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 500 }
+        playedMinutes: { type: integer, minimum: 0 }
+        set: { type: array, maxItems: 1000, items: { type: integer, format: int64 } }
+
+    DjPlan:
+      type: object
+      required: [arc, durationMinutes, goal, explanation]
+      properties:
+        arc:
+          type: array
+          items:
+            type: object
+            required: [minute, energy]
+            properties:
+              minute: { type: integer }
+              energy: { type: number }
+        durationMinutes: { type: integer }
+        goal: { $ref: "#/components/schemas/DjGoal" }
+        explanation: { type: string, description: "How the request was understood, in the caller's language." }
 
     MusicSettings:
       type: object

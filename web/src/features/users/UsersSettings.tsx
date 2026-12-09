@@ -64,6 +64,7 @@ function describe(r: UserRestrictions, libraryNames: Map<number, string>) {
   if ((r.canRecordDVR ?? r.canRecord) === false) parts.push(t("No recording"));
   if (r.canRequest && r.autoApproveRequests) parts.push(t("Requests approved automatically"));
   if (r.canDownloadVod) parts.push(t("VOD downloads"));
+  if (r.canUseDJ && !r.isKid) parts.push(t("DJ app"));
   if (r.canViewDVR === false) parts.push(t("Can't watch recordings"));
   const limits = describeTimeLimits(r);
   if (limits) parts.push(limits);
@@ -155,6 +156,26 @@ function VodDownloadPermission({
       }
       checked={!!value.canDownloadVod}
       onChange={(v) => onChange({ ...value, canDownloadVod: v })}
+    />
+  );
+}
+
+/** May this person use the Marquee DJ app (DJ-1), once an admin has turned it on. Kids can't. */
+function DjPermission({
+  value,
+  onChange,
+}: {
+  value: UserRestrictions;
+  onChange: (r: UserRestrictions) => void;
+}) {
+  const settings = useQuery(settingsQuery);
+  if (!settings.data?.dj?.enabled || value.isKid) return null;
+  return (
+    <Toggle
+      label={t("Can use the DJ app")}
+      help={t("Can mix this server's music in the Marquee DJ app for Mac, with their own cues and loops.")}
+      checked={!!value.canUseDJ}
+      onChange={(v) => onChange({ ...value, canUseDJ: v })}
     />
   );
 }
@@ -410,6 +431,7 @@ function RestrictionsEditor({
       <RequestPermission value={value} onChange={onChange} />
       <LiveTvPermission value={value} onChange={onChange} />
       <VodDownloadPermission value={value} onChange={onChange} />
+      <DjPermission value={value} onChange={onChange} />
       <DvrPermissions value={value} onChange={onChange} />
       <Toggle
         label={t("Allow streaming away from home")}

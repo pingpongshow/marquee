@@ -57,6 +57,10 @@ func itoa(n int) string {
 	return "99"
 }
 
+// Clause is clause for other packages: a SQL condition on items aliased i, p (parent) and g
+// (grandparent), and its args.
+func (a Access) Clause() (string, []any) { return a.clause() }
+
 // clause returns a SQL condition (for the summary query aliases i, p, g) and its args.
 func (a Access) clause() (string, []any) {
 	var conds []string

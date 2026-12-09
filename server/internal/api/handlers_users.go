@@ -80,7 +80,7 @@ func (h *Handlers) canSeeLibrary(ctx context.Context, id int64) bool {
 func toAPIRestrictions(r auth.Restrictions) UserRestrictions {
 	out := UserRestrictions{LibraryIds: r.LibraryIDs, AllowRemote: ptr(r.RemoteAllowed()), RemoteQualityKbps: ptr(r.RemoteQualityKbps),
 		CanRequest: ptr(r.CanRequest), CanRecord: ptr(r.DVRRecordAllowed()), SeerrUserId: r.SeerrUserID,
-		AutoApproveRequests: ptr(r.AutoApproveRequests), CanDownloadVod: ptr(r.VODDownloads),
+		AutoApproveRequests: ptr(r.AutoApproveRequests), CanDownloadVod: ptr(r.VODDownloads), CanUseDJ: ptr(r.UseDJ && !r.IsKid),
 		CanRecordDVR: ptr(r.DVRRecordAllowed()), CanViewDVR: ptr(r.DVRViewAllowed()), DvrQuotaGb: r.DVRQuotaGB,
 		LiveTv: ptr(r.LiveTVAllowed()), Friend: ptr(r.Friend), IsKid: ptr(r.IsKid), OpenSignIn: ptr(r.OpenSignIn),
 		DailyLimitMinutes: r.DailyLimitMinutes, WeekendLimitMinutes: r.WeekendLimitMinutes,
@@ -116,6 +116,7 @@ func fromAPIRestrictions(r *UserRestrictions) (auth.Restrictions, error) {
 	}
 	set(&out.AutoApproveRequests, r.AutoApproveRequests)
 	set(&out.VODDownloads, r.CanDownloadVod)
+	set(&out.UseDJ, r.CanUseDJ)
 	// Only "no" is stored; canRecord is the old name, read when canRecordDVR isn't sent.
 	switch {
 	case r.CanRecordDVR != nil && !*r.CanRecordDVR:
