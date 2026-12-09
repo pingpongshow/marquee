@@ -3632,8 +3632,18 @@ extension Components {
             public var bpmMin: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/DjGoal/bpmMax`.
             public var bpmMax: Swift.Double?
+            /// Genre tags wanted (a tag containing one matches too).
+            ///
             /// - Remark: Generated from `#/components/schemas/DjGoal/genres`.
             public var genres: [Swift.String]?
+            /// Genre families wanted (see /dj/genres).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGoal/families`.
+            public var families: [Components.Schemas.DjGenreFamilyId]?
+            /// Only tracks in the genres or families (otherwise they're strongly preferred).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGoal/genresOnly`.
+            public var genresOnly: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/DjGoal/yearFrom`.
             public var yearFrom: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/DjGoal/yearTo`.
@@ -3665,7 +3675,9 @@ extension Components {
             ///   - direction:
             ///   - bpmMin:
             ///   - bpmMax:
-            ///   - genres:
+            ///   - genres: Genre tags wanted (a tag containing one matches too).
+            ///   - families: Genre families wanted (see /dj/genres).
+            ///   - genresOnly: Only tracks in the genres or families (otherwise they're strongly preferred).
             ///   - yearFrom:
             ///   - yearTo:
             ///   - vocals:
@@ -3676,6 +3688,8 @@ extension Components {
                 bpmMin: Swift.Double? = nil,
                 bpmMax: Swift.Double? = nil,
                 genres: [Swift.String]? = nil,
+                families: [Components.Schemas.DjGenreFamilyId]? = nil,
+                genresOnly: Swift.Bool? = nil,
                 yearFrom: Swift.Int? = nil,
                 yearTo: Swift.Int? = nil,
                 vocals: Components.Schemas.DjGoal.VocalsPayload? = nil,
@@ -3686,6 +3700,8 @@ extension Components {
                 self.bpmMin = bpmMin
                 self.bpmMax = bpmMax
                 self.genres = genres
+                self.families = families
+                self.genresOnly = genresOnly
                 self.yearFrom = yearFrom
                 self.yearTo = yearTo
                 self.vocals = vocals
@@ -3697,10 +3713,109 @@ extension Components {
                 case bpmMin
                 case bpmMax
                 case genres
+                case families
+                case genresOnly
                 case yearFrom
                 case yearTo
                 case vocals
                 case keyChanges
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjGenreFamilyId`.
+        @frozen public enum DjGenreFamilyId: String, Codable, Hashable, Sendable, CaseIterable {
+            case electronic = "electronic"
+            case pop = "pop"
+            case rock = "rock"
+            case hiphop = "hiphop"
+            case rnb = "rnb"
+            case disco = "disco"
+            case jazz = "jazz"
+            case classical = "classical"
+            case country = "country"
+            case latin = "latin"
+            case reggae = "reggae"
+            case world = "world"
+            case soundtrack = "soundtrack"
+        }
+        /// - Remark: Generated from `#/components/schemas/DjGenreFamily`.
+        public struct DjGenreFamily: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjGenreFamily/id`.
+            public var id: Components.Schemas.DjGenreFamilyId
+            /// Tracks the caller can see with a genre in the family.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGenreFamily/tracks`.
+            public var tracks: Swift.Int
+            /// Creates a new `DjGenreFamily`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - tracks: Tracks the caller can see with a genre in the family.
+            public init(
+                id: Components.Schemas.DjGenreFamilyId,
+                tracks: Swift.Int
+            ) {
+                self.id = id
+                self.tracks = tracks
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case tracks
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjGenre`.
+        public struct DjGenre: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjGenre/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjGenre/tracks`.
+            public var tracks: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DjGenre/families`.
+            public var families: [Components.Schemas.DjGenreFamilyId]
+            /// Creates a new `DjGenre`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - tracks:
+            ///   - families:
+            public init(
+                name: Swift.String,
+                tracks: Swift.Int,
+                families: [Components.Schemas.DjGenreFamilyId]
+            ) {
+                self.name = name
+                self.tracks = tracks
+                self.families = families
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case tracks
+                case families
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjGenres`.
+        public struct DjGenres: Codable, Hashable, Sendable {
+            /// Families with tracks, most tracks first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGenres/families`.
+            public var families: [Components.Schemas.DjGenreFamily]
+            /// Genre tags, most tracks first (up to 300).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGenres/genres`.
+            public var genres: [Components.Schemas.DjGenre]
+            /// Creates a new `DjGenres`.
+            ///
+            /// - Parameters:
+            ///   - families: Families with tracks, most tracks first.
+            ///   - genres: Genre tags, most tracks first (up to 300).
+            public init(
+                families: [Components.Schemas.DjGenreFamily],
+                genres: [Components.Schemas.DjGenre]
+            ) {
+                self.families = families
+                self.genres = genres
+            }
+            public enum CodingKeys: String, CodingKey {
+                case families
+                case genres
             }
         }
         /// - Remark: Generated from `#/components/schemas/DjSuggestRequest`.

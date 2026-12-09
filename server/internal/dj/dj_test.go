@@ -352,3 +352,66 @@ func TestEnergyLevelsBySource(t *testing.T) {
 		t.Fatalf("energy ≥ 0.67 should hold track 3 and the top estimates, not tracks 1 or 4: %v", ids)
 	}
 }
+
+func TestGenreFamilies(t *testing.T) {
+	for tag, want := range map[string][]string{
+		"Deep House": {"electronic"}, "Synthpop": {"electronic", "pop"}, "Drum & Bass": {"electronic"},
+		"Indie Rock": {"rock"}, "Hip-Hop": {"hiphop"}, "Dancehall": {"reggae"}, "Dubstep": {"electronic"},
+		"Neo-Soul": {"rnb"}, "Polka": nil,
+	} {
+		if got := Families(tag); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", tag, got, want)
+		}
+	}
+	if got := planFamilies([]string{"Electronic", "R&B", "nonsense", "electronic", "Hip-hop"}); !slices.Equal(got, []string{"electronic", "rnb", "hiphop"}) {
+		t.Errorf("planFamilies %v", got)
+	}
+}
+
+func TestSuggestByGenre(t *testing.T) {
+	ctx := context.Background()
+	d := library(t)
+	srv := fakeSoundprint(t)
+	s := &Service{DB: d, Client: &soundprint.Client{BaseURL: srv.URL}, Enabled: func() bool { return true }}
+	if _, err := s.Analyze(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Tracks 1, 2 and 5 are house; 4 (artist B, in key) is rock (the album's House tag goes).
+	for _, q := range []string{`DELETE FROM item_tags`, `INSERT INTO tags (id, kind, name) VALUES (2, 'genre', 'Deep House'), (3, 'genre', 'Indie Rock')`,
+		`INSERT INTO item_tags (item_id, tag_id) VALUES (1, 2), (2, 2), (5, 2), (4, 3)`} {
+		if _, err := d.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	ids := func(g Goal) []int64 {
+		got, err := s.Suggest(ctx, SuggestRequest{Access: items.Access{LibraryIDs: []int64{1}}, Current: 1, Set: []int64{1}, Count: 10, Goal: g})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []int64
+		for _, x := range got {
+			out = append(out, x.Track.ID)
+		}
+		return out
+	}
+	if got := ids(Goal{Families: []string{"electronic"}, GenresOnly: true}); slices.Contains(got, 4) || !slices.Contains(got, 2) {
+		t.Errorf("electronic only: %v", got)
+	}
+	if got := ids(Goal{Families: []string{"rock"}, GenresOnly: true}); !slices.Equal(got, []int64{4}) {
+		t.Errorf("rock only: %v", got)
+	}
+	// Preferred: rock comes first (without a goal 2 does), the rest stay.
+	if got := ids(Goal{Families: []string{"rock"}}); len(got) < 2 || got[0] != 4 {
+		t.Errorf("rock preferred: %v", got)
+	}
+	fams, genres, err := s.Genres(ctx, items.Access{LibraryIDs: []int64{1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fams) != 2 || fams[0].ID != "electronic" || fams[0].Tracks != 3 || fams[1].ID != "rock" || fams[1].Tracks != 1 {
+		t.Errorf("families %+v", fams)
+	}
+	if len(genres) != 2 || genres[0].Name != "Deep House" || genres[0].Tracks != 3 {
+		t.Errorf("genres %+v", genres)
+	}
+}

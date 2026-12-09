@@ -320,6 +320,14 @@ func toDJGoal(g *DjGoal) dj.Goal {
 	if g.Genres != nil {
 		out.Genres = *g.Genres
 	}
+	if g.Families != nil {
+		for _, f := range *g.Families {
+			out.Families = append(out.Families, string(f))
+		}
+	}
+	if g.GenresOnly != nil {
+		out.GenresOnly = *g.GenresOnly
+	}
 	if g.YearFrom != nil {
 		out.YearFrom = *g.YearFrom
 	}
@@ -346,6 +354,16 @@ func toAPIDJGoal(g dj.Goal) DjGoal {
 	if len(g.Genres) > 0 {
 		out.Genres = ptr(append([]string{}, g.Genres...))
 	}
+	if len(g.Families) > 0 {
+		fs := []DjGenreFamilyId{}
+		for _, f := range g.Families {
+			fs = append(fs, DjGenreFamilyId(f))
+		}
+		out.Families = &fs
+	}
+	if g.GenresOnly {
+		out.GenresOnly = ptr(true)
+	}
 	if g.Vocals != "" {
 		out.Vocals = ptr(DjGoalVocals(g.Vocals))
 	}
@@ -360,6 +378,33 @@ func ids(p *[]int64) []int64 {
 		return nil
 	}
 	return *p
+}
+
+// DjGenres lists the genres the caller can see, grouped into families.
+func (h *Handlers) DjGenres(ctx context.Context, _ DjGenresRequestObject) (DjGenresResponseObject, error) {
+	_, e, unauth, ok := h.djCheck(ctx)
+	if !ok {
+		if unauth {
+			return DjGenres401JSONResponse{UnauthorizedJSONResponse(e)}, nil
+		}
+		return DjGenres403JSONResponse{ForbiddenJSONResponse(e)}, nil
+	}
+	fams, genres, err := h.DJ.Genres(ctx, itemAccess(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := DjGenres200JSONResponse{Families: []DjGenreFamily{}, Genres: []DjGenre{}}
+	for _, f := range fams {
+		out.Families = append(out.Families, DjGenreFamily{Id: DjGenreFamilyId(f.ID), Tracks: f.Tracks})
+	}
+	for _, g := range genres {
+		fs := []DjGenreFamilyId{}
+		for _, f := range g.Families {
+			fs = append(fs, DjGenreFamilyId(f))
+		}
+		out.Genres = append(out.Genres, DjGenre{Name: g.Name, Tracks: g.Tracks, Families: fs})
+	}
+	return out, nil
 }
 
 func (h *Handlers) SuggestDjTracks(ctx context.Context, req SuggestDjTracksRequestObject) (SuggestDjTracksResponseObject, error) {
