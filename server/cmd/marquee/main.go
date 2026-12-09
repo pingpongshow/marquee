@@ -31,6 +31,7 @@ import (
 	"marquee/internal/config"
 	"marquee/internal/db"
 	"marquee/internal/discovery"
+	"marquee/internal/dj"
 	"marquee/internal/downloads"
 	"marquee/internal/encode"
 	"marquee/internal/filecheck"
@@ -379,7 +380,12 @@ func run() error {
 	scheduler.Register(tasks.Task{ID: "music-community", Name: i18n.K("Similar artists and tags"), Every: 24 * time.Hour,
 		Description: i18n.K("With similar artists and tags on, looks up which artists listeners consider alike and how they tag artists and tracks, on ListenBrainz and, with a Last.fm API key, Last.fm, a few requests a second. The first run covers the library (an hour or more with Last.fm; it continues where it stopped), later runs new artists and tracks and refresh old ones."),
 		Run:         communitySvc.Run, Progress: communitySvc.Progress})
-	runSoundprint := func() { scheduler.Trigger(ctx, "soundprint") }
+	runSoundprint := func() {
+		scheduler.Trigger(ctx, "soundprint")
+		if store.Get().DJ.Enabled {
+			scheduler.Trigger(ctx, "dj-analysis")
+		}
+	}
 	afterMusicScan.Store(&runSoundprint)
 	// Muse for movies and recommendations (USER-15, USER-16): text embeddings of movies and shows.
 	// Optional AI (a local Ollama): smarter Muse, re-ranking, reasons and lyric themes. With
@@ -388,6 +394,14 @@ func run() error {
 		a := store.Get().AI
 		return ai.Config{Enabled: a.Enabled, URL: a.URL, ChatModel: a.ChatModel, EmbedModel: a.EmbedModel, UnloadMinutes: a.UnloadMinutes}
 	}}
+	// The Marquee DJ app (DJ-1…DJ-11): off until an admin turns it on. Analysis is stored in
+	// the database; music files are never changed.
+	djSvc := &dj.Service{DB: database, Client: soundprintSvc.Client, Sound: soundprintSvc, AI: aiClient,
+		Enabled: func() bool { return store.Get().DJ.Enabled }}
+	scheduler.Register(tasks.Task{ID: "dj-analysis", Name: i18n.K("DJ analysis"), Window: true,
+		Description: i18n.K("With the DJ app turned on, works out each track's beat grid, key, energy, sections and mix points for the DJ app, newest first, on Soundprint. Tracks the DJ app loads come first. Music files aren't changed."),
+		Run:         djSvc.Analyze, Progress: djSvc.Progress})
+	go djSvc.RunPriority(ctx)
 	embedder := &items.Embedder{DB: database, Index: items.NewVideoIndex(), Client: &ai.SwitchEmbedder{AI: aiClient, Fallback: soundprintSvc.Client},
 		Pace: 200 * time.Millisecond}
 	if err := embedder.Index.Load(ctx, database); err != nil {
@@ -842,6 +856,7 @@ func run() error {
 		Remote:      remoteHub,
 		Speakers:    sonos,
 		InTown:      inTown,
+		DJ:          djSvc,
 		Embeddings:  embedder,
 		AI:          aiClient,
 		LyricThemes: lyricThemes,
@@ -874,6 +889,7 @@ func run() error {
 	handler := server.New(server.Deps{
 		Handlers:   apiHandlers,
 		Downloads:  apiHandlers.DownloadFiles(),
+		DJAudio:    apiHandlers.DJAudio(),
 		Live:       live.Sessions.Handler(),
 		VOD:        vodSvc.Streams.Handler(),
 		Speakers:   sonos.Handler(),

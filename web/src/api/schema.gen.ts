@@ -4493,6 +4493,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dj/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the DJ app may be used with this server, and the DJ analysis's progress (DJ-1). Answers any signed-in person, even when the DJ app is off, so the app can say why it can't be used. */
+        get: operations["djStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Music with its DJ data (DJ-3): tempo, key, energy and whether the app can play it. Tracks in formats macOS can't decode are listed, flagged (playable false); nothing is converted. */
+        get: operations["djTracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/tracks/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        /** A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6). */
+        get: operations["djTrack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/tracks/{itemId}/cues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the caller's hot cues, loops and grid nudge for a track (DJ-6). Stored in the database only; the file isn't touched. No cues and no nudge removes them. */
+        put: operations["saveDjCues"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyse these tracks now, ahead of the queue (DJ-3): tracks added to a set, loaded on a deck or planned by AI mode. */
+        post: operations["prioritizeDjAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What to play next (DJ-9): tracks that mix well after the current one (tempo, key, energy, sound) and fit the set's goal, with reasons in the caller's language. */
+        post: operations["suggestDjTracks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI. */
+        post: operations["planDjSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dj/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete DJ data (admin only, DJ-4): every track's analysis, and with cues=true everyone's hot cues, loops and grid nudges. Music files are never touched. */
+        delete: operations["deleteDjData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/status": {
         parameters: {
             query?: never;
@@ -5022,6 +5162,8 @@ export interface components {
             autoApproveRequests?: boolean;
             /** @description May queue films and episodes on demand in the VOD download tool, into the library's download folders. Default false; admins always may. Managing the queue and upgrades that replace the library's copies stay with admins. */
             canDownloadVod?: boolean;
+            /** @description May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it. */
+            canUseDJ?: boolean;
             /** @description Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent. */
             canRecord?: boolean;
             /** @description May schedule Live TV recordings (LIVE-5). Default true; admins always may. A user who may not has their series paused. */
@@ -5172,6 +5314,7 @@ export interface components {
             tasks: components["schemas"]["TaskSettings"];
             music?: components["schemas"]["MusicSettings"];
             inTown?: components["schemas"]["InTownSettings"];
+            dj?: components["schemas"]["DjSettings"];
             integrations?: components["schemas"]["IntegrationSettings"];
             cinema?: components["schemas"]["CinemaSettings"];
             ai?: components["schemas"]["AiSettings"];
@@ -5191,6 +5334,7 @@ export interface components {
             tasks?: components["schemas"]["TaskSettings"];
             music?: components["schemas"]["MusicSettings"];
             inTown?: components["schemas"]["InTownSettingsUpdate"];
+            dj?: components["schemas"]["DjSettings"];
             integrations?: components["schemas"]["IntegrationSettingsUpdate"];
             cinema?: components["schemas"]["CinemaSettings"];
             ai?: components["schemas"]["AiSettings"];
@@ -5576,6 +5720,208 @@ export interface components {
             backoffUntil?: string;
             /** @description The last problem, e.g. an invalid key. Empty once it's working. */
             lastError?: string;
+        };
+        /** @description The Marquee DJ app (DJ-1). Off by default: while it's off nothing is analysed for DJ and the DJ endpoints refuse, except /dj/status. */
+        DjSettings: {
+            enabled?: boolean;
+        };
+        DjStatus: {
+            /** @description An admin turned the DJ app on. */
+            enabled: boolean;
+            /** @description The caller may use it: admins always, kids never, others with canUseDJ. */
+            allowed: boolean;
+            /** @description Soundprint is running and can do DJ analysis (otherwise analysis waits). */
+            soundprintAvailable: boolean;
+            /** @description Plain-language goals (/dj/plan) can be used: Settings → AI is on. */
+            aiAvailable: boolean;
+            running?: boolean;
+            /** @description Tracks with a DJ analysis. */
+            analyzed: number;
+            /** @description Tracks that couldn't be analysed (tried again when the analysis improves). */
+            failed?: number;
+            /** @description Tracks in the music libraries. */
+            total: number;
+            /** @description Tracks in formats the app can't play (not converted; shown flagged). */
+            unsupported?: number;
+            /** @description Tracks done in the current run. */
+            progress?: number;
+            /** @description Tracks in the current run. */
+            runTotal?: number;
+            /**
+             * @description Why the caller can't use the DJ app: dj_disabled or dj_not_allowed (absent when they can).
+             * @enum {string}
+             */
+            error?: "dj_disabled" | "dj_not_allowed";
+        };
+        DjTrack: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            albumId?: number;
+            /** Format: int64 */
+            artistId?: number;
+            /** Format: int64 */
+            fileId?: number;
+            title: string;
+            artist: string;
+            album: string;
+            /** Format: int64 */
+            durationMs: number;
+            year?: number;
+            genres?: string[];
+            /**
+             * Format: int64
+             * @description Album artwork, for /images/{artworkId}.
+             */
+            artworkId?: number;
+            /** @description The app can play the file as it is (MP3, AAC, ALAC, FLAC, WAV, AIFF). Other formats are flagged and never loaded; nothing is converted. */
+            playable: boolean;
+            /** @description The format as people know it (FLAC, MP3, WMA, Ogg Vorbis…). */
+            format: string;
+            bitrateKbps?: number;
+            sampleRate?: number;
+            bitDepth?: number;
+            /** @description Loudness levelling gain (MUSIC-9), for matching levels. */
+            trackGainDb?: number;
+            /** @description The recording's MusicBrainz id, to find the track again if its id changes. */
+            musicBrainzId?: string;
+            /**
+             * @description The DJ analysis: done, not yet, or couldn't be done.
+             * @enum {string}
+             */
+            analysis: "ready" | "pending" | "failed";
+            bpm?: number;
+            /** @description e.g. A minor */
+            key?: string;
+            /** @description e.g. 8A */
+            camelot?: string;
+            /** @description 0–1 level among the library's tracks. */
+            energy?: number;
+            /** @description bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done. */
+            estimated?: boolean;
+            /** @description The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks. */
+            audioUrl: string;
+        };
+        DjTrackPage: {
+            items: components["schemas"]["DjTrack"][];
+            total: number;
+        };
+        DjBeatGrid: {
+            firstBeatMs: number;
+            firstDownbeatMs: number;
+            beatsPerBar: number;
+            /** @description Tempo from each start onwards: one segment for produced music, more when the tempo drifts. */
+            segments: {
+                /** Format: int64 */
+                startMs: number;
+                bpm: number;
+            }[];
+        };
+        DjSection: {
+            /** Format: int64 */
+            startMs: number;
+            /** Format: int64 */
+            endMs: number;
+            /** @enum {string} */
+            kind: "intro" | "build" | "drop" | "breakdown" | "body" | "outro";
+            bars: number;
+        };
+        DjSpan: {
+            /** Format: int64 */
+            startMs: number;
+            /** Format: int64 */
+            endMs: number;
+        };
+        DjCuePoint: {
+            /** Format: int64 */
+            ms: number;
+            /** @enum {string} */
+            kind: "mix_in" | "intro_end" | "drop" | "mix_out";
+        };
+        DjCue: {
+            slot: number;
+            ms: number;
+            /** @enum {string} */
+            kind: "hot" | "loop";
+            /** @description A loop's length in beats (1/32 to 64). */
+            lengthBeats?: number;
+            colour?: string;
+            name?: string;
+        };
+        DjCues: {
+            cues: components["schemas"]["DjCue"][];
+            /** @description The person's nudge of the analysed beat grid (±2000 ms). */
+            gridOffsetMs?: number;
+            /** @description The track's file was replaced since the cues were set, so they may be off. */
+            readonly fileChanged?: boolean;
+        };
+        DjTrackDetail: components["schemas"]["DjTrack"] & {
+            bpmConfidence?: number;
+            keyConfidence?: number;
+            beatGrid?: components["schemas"]["DjBeatGrid"];
+            /** @description 0–1 energy level per bar, from the first downbeat. */
+            energyCurve?: number[];
+            sections?: components["schemas"]["DjSection"][];
+            vocals?: components["schemas"]["DjSpan"][];
+            /** @description Suggested mix points. */
+            cuePoints?: components["schemas"]["DjCuePoint"][];
+            cues?: components["schemas"]["DjCues"];
+        };
+        DjGoal: {
+            /** @description The 0–1 energy level wanted next (absent = the current one). */
+            energy?: number;
+            /** @enum {string} */
+            direction?: "up" | "down" | "steady";
+            bpmMin?: number;
+            bpmMax?: number;
+            genres?: string[];
+            yearFrom?: number;
+            yearTo?: number;
+            /** @enum {string} */
+            vocals?: "any" | "fewer" | "more";
+            /**
+             * @description strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter.
+             * @enum {string}
+             */
+            keyChanges?: "strict" | "loose" | "free";
+        };
+        DjSuggestRequest: {
+            /**
+             * Format: int64
+             * @description The track playing (absent when the set hasn't started).
+             */
+            current?: number;
+            /** @description The set's tracks so far (none are suggested again). */
+            set?: number[];
+            /** @description Tracks from recent sets (kept in the app, so sent here). */
+            recent?: number[];
+            banned?: number[];
+            goal?: components["schemas"]["DjGoal"];
+            count?: number;
+        };
+        DjSuggestion: {
+            track: components["schemas"]["DjTrack"];
+            score: number;
+            /** @description Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy"). */
+            reasons: string[];
+        };
+        DjSuggestions: {
+            items: components["schemas"]["DjSuggestion"][];
+        };
+        DjPlanRequest: {
+            text: string;
+            playedMinutes?: number;
+            set?: number[];
+        };
+        DjPlan: {
+            arc: {
+                minute: number;
+                energy: number;
+            }[];
+            durationMinutes: number;
+            goal: components["schemas"]["DjGoal"];
+            /** @description How the request was understood, in the caller's language. */
+            explanation: string;
         };
         MusicSettings: {
             /** @description Soundprint: analyse how tracks sound (on this server's GPU) for radios, similar music and Muse. */
@@ -17297,6 +17643,235 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    djStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    djTracks: {
+        parameters: {
+            query?: {
+                libraryId?: number;
+                /** @description Only these tracks (comma-separated ids), e.g. a playlist's. */
+                ids?: string;
+                /** @description Title, artist or album contains this. */
+                q?: string;
+                bpmMin?: number;
+                bpmMax?: number;
+                /** @description Camelot keys, comma-separated (8A,9A). */
+                camelot?: string;
+                /** @description 0–1 energy level among the library's tracks. */
+                energyMin?: number;
+                energyMax?: number;
+                genre?: string;
+                /** @description true = only tracks the app can play; false = only unsupported formats. */
+                playable?: boolean;
+                analysed?: boolean;
+                sort?: "title" | "artist" | "album" | "bpm" | "key" | "energy" | "duration" | "added";
+                desc?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjTrackPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    djTrack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjTrackDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveDjCues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DjCues"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjCues"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    prioritizeDjAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    itemIds: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    suggestDjTracks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DjSuggestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjSuggestions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    planDjSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DjPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The AI service is off or isn't answering. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDjData: {
+        parameters: {
+            query?: {
+                analysis?: boolean;
+                cues?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     aiStatus: {

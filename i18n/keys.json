@@ -35,6 +35,12 @@
    "web/src/features/users/UsersSettings.tsx"
   ]
  },
+ "+{percent}% tempo": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "0.25–100 GB per hour, or empty for no limit": {
   "in": "web",
   "files": [
@@ -1605,9 +1611,9 @@
  "Already running": {
   "in": "server",
   "files": [
+   "server/internal/dj/dj.go",
    "server/internal/loudness/loudness.go",
-   "server/internal/metadata/anilist.go",
-   "server/internal/muse/lyrics.go"
+   "server/internal/metadata/anilist.go"
   ]
  },
  "Also on VOD": {
@@ -1727,10 +1733,22 @@
    "server/internal/tasks/texts.go"
   ]
  },
+ "Analysing a large library takes a while: it runs in the maintenance window and after scans, newest tracks first, and tracks people load in the app go first.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
  "Analysing new tracks": {
   "in": "web",
   "files": [
    "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
+ "Analysing now ({done} of {total})": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
   ]
  },
  "AniList average score": {
@@ -2863,6 +2881,12 @@
    "web/src/features/home/GettingStarted.tsx"
   ]
  },
+ "Brings the energy down": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Browse": {
   "in": "web",
   "files": [
@@ -3009,6 +3033,12 @@
    "web/src/features/users/UsersSettings.tsx"
   ]
  },
+ "Can mix this server's music in the Marquee DJ app for Mac, with their own cues and loops.": {
+  "in": "web",
+  "files": [
+   "web/src/features/users/UsersSettings.tsx"
+  ]
+ },
  "Can queue films and episodes on demand into the library's download folders, from the VOD pages and Discover. Managing the download queue and replacing the library's copies stay with admins.": {
   "in": "web",
   "files": [
@@ -3038,6 +3068,12 @@
   "in": "android",
   "files": [
    "android/app/src/main/java/app/marquee/ui/AdminScreens.kt"
+  ]
+ },
+ "Can use the DJ app": {
+  "in": "web",
+  "files": [
+   "web/src/features/users/UsersSettings.tsx"
   ]
  },
  "Can watch Live TV": {
@@ -5763,6 +5799,25 @@
    "apple/App/Shared/NowPlayingView.swift"
   ]
  },
+ "DJ analysis": {
+  "in": "server",
+  "files": [
+   "server/cmd/marquee/main.go"
+  ]
+ },
+ "DJ analysis is turned off": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/dj.go"
+  ]
+ },
+ "DJ app": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx",
+   "web/src/features/users/UsersSettings.tsx"
+  ]
+ },
  "DJ off": {
   "in": "android",
   "files": [
@@ -6079,6 +6134,12 @@
    "apple/App/Shared/ReviewsView.swift"
   ]
  },
+ "Delete DJ analysis": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
  "Delete Download": {
   "in": "android,apple",
   "files": [
@@ -6126,6 +6187,24 @@
   "in": "web",
   "files": [
    "web/src/components/PinPad.tsx"
+  ]
+ },
+ "Delete every track's DJ analysis? It's worked out again while the DJ app is on. People's cues and loops are kept.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
+ "Delete everyone's cues": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
+ "Delete everyone's hot cues, loops and beat grid nudges? They can't be restored.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
   ]
  },
  "Delete folder": {
@@ -7342,6 +7421,12 @@
    "web/src/features/playlists/RulesEditor.tsx"
   ]
  },
+ "Energy boost key ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "English": {
   "in": "web",
   "files": [
@@ -8272,6 +8357,12 @@
    "web/src/features/browse/SmartCollection.tsx"
   ]
  },
+ "Fits {genre}": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Five wrong PINs lock that profile for 15 minutes. People without a PIN use their password; managed profiles without a PIN open with one tap.": {
   "in": "web",
   "files": [
@@ -9175,7 +9266,8 @@
   "in": "apple,web",
   "files": [
    "apple/App/Shared/HomeEditView.swift",
-   "web/src/features/livetv/VodShows.tsx"
+   "web/src/features/livetv/VodShows.tsx",
+   "web/src/features/settings/DjSettings.tsx"
   ]
  },
  "Hide Channel": {
@@ -9640,6 +9732,12 @@
   "in": "server",
   "files": [
    "server/cmd/marquee/main.go"
+  ]
+ },
+ "In key ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
   ]
  },
  "In library": {
@@ -10326,6 +10424,12 @@
    "web/src/features/settings/sections.tsx"
   ]
  },
+ "Keeps the energy": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Keeps the next unwatched episodes of the shows on your Continue Watching downloaded, and removes them once watched. Episodes you download yourself are never removed. When the space runs out, the shows you watched longest ago go first.": {
   "in": "apple",
   "files": [
@@ -10743,6 +10847,12 @@
    "web/src/features/settings/ServerSections.tsx"
   ]
  },
+ "Lets people mix this server's music in the Marquee DJ app for Mac. Off by default. While it's on, the server works out each track's beat grid, key, energy and mix points on Soundprint and keeps them in its database; music files are never changed or converted. Admins can always use it; give others permission in Users.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
  "Lets people send what they play to their Last.fm accounts (each connects under Account), and adds Last.fm's similar artists and tags to the ones from ListenBrainz. Create an API account at <a>last.fm/api/account/create</a> — the callback URL can be left empty — then enter its key and shared secret here.": {
   "in": "web",
   "files": [
@@ -10836,6 +10946,12 @@
   "in": "web",
   "files": [
    "web/src/features/livetv/VodSaves.tsx"
+  ]
+ },
+ "Lifts the energy": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
   ]
  },
  "Like your favourites": {
@@ -14828,6 +14944,12 @@
    "apple/App/Shared/OfflineLibraryView.swift"
   ]
  },
+ "Often played together": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Older codecs (MPEG-2, VC-1, H.264) shrink the most.": {
   "in": "web",
   "files": [
@@ -17848,6 +17970,12 @@
    "apple/App/Shared/VodViews.swift"
   ]
  },
+ "Relative key ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Release Year": {
   "in": "apple",
   "files": [
@@ -18939,6 +19067,12 @@
    "web/src/features/settings/MusicSettings.tsx"
   ]
  },
+ "Same key ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "Same resolution": {
   "in": "web",
   "files": [
@@ -18955,6 +19089,12 @@
   "in": "server",
   "files": [
    "server/internal/settings/optimize.go"
+  ]
+ },
+ "Same tempo": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
   ]
  },
  "Saturdays and Sundays.": {
@@ -21000,6 +21140,7 @@
  "Soundprint analysis isn't running": {
   "in": "server",
   "files": [
+   "server/internal/dj/dj.go",
    "server/internal/soundprint/service.go"
   ]
  },
@@ -21019,6 +21160,18 @@
   "in": "web",
   "files": [
    "web/src/features/settings/sections.tsx"
+  ]
+ },
+ "Soundprint isn't running or doesn't offer DJ analysis yet, so tracks wait to be analysed. Update the Soundprint container and turn on Soundprint analysis above.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
+ "Sounds alike": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
   ]
  },
  "Sounds like this": {
@@ -22180,6 +22333,13 @@
    "server/internal/api/handlers_requests.go"
   ]
  },
+ "The AI service isn't available": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go",
+   "server/internal/dj/plan.go"
+  ]
+ },
  "The AI service isn't available; lyric themes wait for it": {
   "in": "server",
   "files": [
@@ -22190,6 +22350,18 @@
   "in": "server",
   "files": [
    "server/internal/muse/musicdocs.go"
+  ]
+ },
+ "The DJ app can't play {format} files.": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go"
+  ]
+ },
+ "The DJ app isn't turned on for this server.": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go"
   ]
  },
  "The HTTPS address from <code>{command}</code>, e.g. https://tower.your-tailnet.ts.net.": {
@@ -24277,6 +24449,12 @@
    "web/src/features/settings/InTownSettings.tsx"
   ]
  },
+ "Turn on the DJ app": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
  "Turned off": {
   "in": "server",
   "files": [
@@ -25026,6 +25204,12 @@
   "in": "apple",
   "files": [
    "apple/App/Shared/SmartDownloadsViews.swift"
+  ]
+ },
+ "Using the DJ app away from home isn't allowed for this account.": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go"
   ]
  },
  "VOD": {
@@ -26015,6 +26199,12 @@
    "server/cmd/marquee/main.go"
   ]
  },
+ "With the DJ app turned on, works out each track's beat grid, key, energy, sections and mix points for the DJ app, newest first, on Soundprint. Tracks the DJ app loads come first. Music files aren't changed.": {
+  "in": "server",
+  "files": [
+   "server/cmd/marquee/main.go"
+  ]
+ },
  "With {person}": {
   "in": "server",
   "files": [
@@ -26177,6 +26367,12 @@
   "in": "web",
   "files": [
    "web/src/features/users/AccountPage.tsx"
+  ]
+ },
+ "You don't have permission to use the DJ app.": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go"
   ]
  },
  "You gave this a thumbs down": {
@@ -28197,6 +28393,12 @@
    "server/internal/livetv/dvr.go"
   ]
  },
+ "missing body": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_dj.go"
+  ]
+ },
  "movie sources must sync every 1–48 hours": {
   "in": "server",
   "files": [
@@ -28497,8 +28699,8 @@
   "in": "server",
   "files": [
    "server/internal/api/handlers_continue.go",
-   "server/internal/api/handlers_vod_save.go",
-   "server/internal/api/handlers_vod_suggest.go"
+   "server/internal/api/handlers_dj.go",
+   "server/internal/api/handlers_vod_save.go"
   ]
  },
  "not installed in Ollama: {models} (run ollama pull)": {
@@ -30279,6 +30481,7 @@
   "one": "{analyzed} of {count} track analysed",
   "in": "web",
   "files": [
+   "web/src/features/settings/DjSettings.tsx",
    "web/src/features/settings/MusicSettings.tsx"
   ]
  },
@@ -31162,6 +31365,13 @@
    "web/src/features/settings/LibrariesSettings.tsx"
   ]
  },
+ "{count} to go": {
+  "one": "{count} to go",
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
  "{count} tracks": {
   "one": "{count} track",
   "in": "android,apple,web",
@@ -31169,6 +31379,20 @@
    "android/app/src/main/java/app/marquee/music/MusicHome.kt",
    "android/app/src/main/java/app/marquee/music/NowPlaying.kt",
    "android/app/src/main/java/app/marquee/music/SaveAsPlaylist.kt"
+  ]
+ },
+ "{count} tracks are in formats the app can't play (they're listed, flagged, and never converted).": {
+  "one": "{count} track is in a format the app can't play (it's listed, flagged, and never converted).",
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
+  ]
+ },
+ "{count} tracks couldn't be read": {
+  "one": "{count} track couldn't be read",
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DjSettings.tsx"
   ]
  },
  "{count} tracks in all": {
@@ -32045,6 +32269,12 @@
   "in": "web",
   "files": [
    "web/src/features/music/Recap.tsx"
+  ]
+ },
+ "{percent}% tempo": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
   ]
  },
  "{percent}% towards the theme's background": {

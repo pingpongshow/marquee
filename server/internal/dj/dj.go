@@ -1,0 +1,532 @@
+// Package dj serves the Marquee DJ app (DJ-1…DJ-11): it has Soundprint hear whole tracks
+// for their beat grid, key, energy, sections, vocals and mix points, keeps the results, lists
+// tracks with them, suggests what to play next and turns plain-language requests into set
+// goals with the local language model. Everything is off until an admin turns the DJ app on.
+//
+// Library files are never changed: the analysis, people's cues and grid nudges live in the
+// database only, and tracks are served as they are (see Playable).
+package dj
+
+import (
+	"context"
+	"database/sql"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"marquee/internal/ai"
+	"marquee/internal/i18n"
+	"marquee/internal/soundprint"
+)
+
+var (
+	// ErrUnavailable: Soundprint isn't running, or is too old to do DJ analysis.
+	ErrUnavailable = errors.New(i18n.K("Soundprint analysis isn't running"))
+	// ErrNotFound: no such track, or not one the caller can see.
+	ErrNotFound = errors.New("not found")
+)
+
+// Service owns the DJ analysis and what's built on it.
+type Service struct {
+	DB     *sql.DB
+	Client *soundprint.Client
+	// Enabled reports the DJ app setting (off by default).
+	Enabled func() bool
+	// Sound gives tracks' Soundprint embeddings and co-plays for "sounds alike" (nil = none).
+	Sound *soundprint.Service
+	// AI turns plain-language requests into set goals (nil or off = not offered).
+	AI *ai.Client
+
+	mu      sync.Mutex
+	running bool
+	done    int
+	total   int
+
+	// Tracks someone wants now (added to a set, loaded on a deck, planned by AI mode),
+	// analysed one at a time outside the maintenance window.
+	prioMu sync.Mutex
+	prio   []int64
+	wake   chan struct{}
+
+	energyMu sync.Mutex
+	energies []float64 // every analysed track's raw energy, sorted (for 0–1 levels)
+	energyAt time.Time
+}
+
+// Status is what the app and Settings show.
+type Status struct {
+	Enabled             bool
+	SoundprintAvailable bool
+	AIAvailable         bool
+	Running             bool
+	Analyzed, Failed    int
+	Total, Unsupported  int
+	Progress, RunTotal  int
+}
+
+func (s *Service) Status(ctx context.Context) Status {
+	st := Status{Enabled: s.Enabled != nil && s.Enabled()}
+	if s.Client == nil {
+		// No Soundprint configured.
+	} else if h, err := s.Client.Health(ctx); err == nil && h.DJ != "" {
+		st.SoundprintAvailable = true
+	}
+	st.AIAvailable = s.AI != nil && s.AI.Enabled()
+	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM items WHERE type = 'track'`).Scan(&st.Total)
+	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE error IS NULL), COUNT(*) FILTER (WHERE error IS NOT NULL) FROM dj_analysis`).Scan(&st.Analyzed, &st.Failed)
+	st.Unsupported = s.unsupportedCount(ctx)
+	s.mu.Lock()
+	st.Running, st.Progress, st.RunTotal = s.running, s.done, s.total
+	s.mu.Unlock()
+	return st
+}
+
+// Progress is the task's activity indicator.
+func (s *Service) Progress() (int, int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.running {
+		return 0, 0
+	}
+	return s.done, s.total
+}
+
+type pending struct {
+	itemID, fileID int64
+	path           string
+}
+
+// analysisVersion is the DJ analysis id the sidecar offers, or ErrUnavailable.
+func (s *Service) analysisVersion(ctx context.Context) (string, error) {
+	if s.Client == nil {
+		return "", ErrUnavailable
+	}
+	h, err := s.Client.Health(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if h.DJ == "" {
+		return "", fmt.Errorf("%w: it doesn't offer DJ analysis (update the Soundprint container)", ErrUnavailable)
+	}
+	return h.DJ, nil
+}
+
+// Analyze hears every track without a current DJ analysis, newest first. It runs as a
+// scheduled task in the maintenance window and after library scans.
+func (s *Service) Analyze(ctx context.Context) (string, error) {
+	if !s.Enabled() {
+		return i18n.K("DJ analysis is turned off"), nil
+	}
+	version, err := s.analysisVersion(ctx)
+	for wait := 0; err != nil && wait < 24; wait++ { // the sidecar may still be starting
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+		version, err = s.analysisVersion(ctx)
+	}
+	if err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
+		return i18n.K("Already running"), nil
+	}
+	s.running, s.done, s.total = true, 0, 0
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.running = false
+		s.mu.Unlock()
+	}()
+	todo, err := s.pendingTracks(ctx, version, nil)
+	if err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	s.total = len(todo)
+	s.mu.Unlock()
+	if len(todo) == 0 {
+		var n int
+		s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM dj_analysis WHERE error IS NULL`).Scan(&n)
+		return fmt.Sprintf("All %d tracks analysed", n), nil
+	}
+	slog.Info("dj analysis starting", "tracks", len(todo), "version", version)
+	start := time.Now()
+	analysed, failed := 0, 0
+	const batch = 4
+	for i := 0; i < len(todo); i += batch {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if !s.Enabled() {
+			return fmt.Sprintf("Stopped (turned off) after %d tracks", analysed), nil
+		}
+		a, f, err := s.analyzeChunk(ctx, todo[i:min(i+batch, len(todo))])
+		if err != nil {
+			return "", fmt.Errorf("after %d tracks: %w", analysed, err)
+		}
+		analysed += a
+		failed += f
+		s.mu.Lock()
+		s.done = min(i+batch, len(todo))
+		s.mu.Unlock()
+	}
+	s.forgetEnergies()
+	msg := fmt.Sprintf("Analysed %d tracks in %s", analysed, time.Since(start).Round(time.Second))
+	if failed > 0 {
+		msg += fmt.Sprintf(" (%d unreadable)", failed)
+	}
+	slog.Info("dj analysis finished", "analysed", analysed, "failed", failed, "took", time.Since(start).Round(time.Second))
+	return msg, nil
+}
+
+// pendingTracks lists tracks without a current analysis (all of them, or only ids), newest
+// first. A failed track is tried again only when the analysis version changes.
+func (s *Service) pendingTracks(ctx context.Context, version string, ids []int64) ([]pending, error) {
+	q := `SELECT i.id, f.id, f.path FROM items i
+		JOIN media_versions v ON v.item_id = i.id JOIN media_files f ON f.version_id = v.id AND f.part_index = 0
+		LEFT JOIN dj_analysis d ON d.item_id = i.id
+		WHERE i.type = 'track' AND f.available = 1
+		  AND (d.item_id IS NULL OR d.file_id != f.id OR d.version != ?)`
+	args := []any{version}
+	if ids != nil {
+		if len(ids) == 0 {
+			return nil, nil
+		}
+		q += ` AND i.id IN (` + placeholders(len(ids)) + `)`
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	q += ` GROUP BY i.id ORDER BY i.added_at DESC, i.id DESC`
+	rows, err := s.DB.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []pending
+	for rows.Next() {
+		var p pending
+		if err := rows.Scan(&p.itemID, &p.fileID, &p.path); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// analyzeChunk has the sidecar hear a few tracks and stores the results. Only the sidecar
+// going away is an error; a file it can't read is stored as failed.
+func (s *Service) analyzeChunk(ctx context.Context, chunk []pending) (analysed, failed int, err error) {
+	paths := make([]string, len(chunk))
+	for j, p := range chunk {
+		paths[j] = p.path
+	}
+	version, results, err := s.Client.DJAnalyze(ctx, paths)
+	if err != nil {
+		if _, herr := s.Client.Health(ctx); herr != nil || len(chunk) == 1 {
+			if len(chunk) == 1 && herr == nil {
+				s.storeFailure(ctx, chunk[0], version, err.Error())
+				return 0, 1, nil
+			}
+			return 0, 0, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		}
+		for _, p := range chunk { // one bad file can fail a batch: try them one by one
+			a, f, err := s.analyzeChunk(ctx, []pending{p})
+			if err != nil {
+				return analysed, failed, err
+			}
+			analysed, failed = analysed+a, failed+f
+		}
+		return analysed, failed, nil
+	}
+	for j, raw := range results {
+		if j >= len(chunk) {
+			break
+		}
+		var r Result
+		if err := json.Unmarshal(raw, &r); err != nil {
+			r.Error = "unreadable analysis"
+		}
+		if r.Error != "" || r.BPM <= 0 {
+			s.storeFailure(ctx, chunk[j], version, nonEmpty(r.Error, "no beat found"))
+			failed++
+			continue
+		}
+		if err := s.store(ctx, chunk[j], version, r); err != nil {
+			return analysed, failed, err
+		}
+		analysed++
+	}
+	return analysed, failed, nil
+}
+
+// Result is the sidecar's analysis of one track (soundprint/dj.py).
+type Result struct {
+	Path          string    `json:"path"`
+	Error         string    `json:"error"`
+	BPM           float64   `json:"bpm"`
+	BPMConfidence float64   `json:"bpmConfidence"`
+	BeatGrid      BeatGrid  `json:"beatGrid"`
+	Key           string    `json:"key"`
+	Camelot       string    `json:"camelot"`
+	KeyConfidence float64   `json:"keyConfidence"`
+	Energy        *float64  `json:"energy"`
+	EnergyCurve   []float32 `json:"energyCurve"`
+	Sections      []Section `json:"sections"`
+	Vocals        []Span    `json:"vocals"`
+	CuePoints     []Point   `json:"cuePoints"`
+}
+
+type BeatGrid struct {
+	FirstBeatMs     float64        `json:"firstBeatMs"`
+	FirstDownbeatMs float64        `json:"firstDownbeatMs"`
+	BeatsPerBar     int            `json:"beatsPerBar"`
+	Segments        []TempoSegment `json:"segments"`
+}
+
+type TempoSegment struct {
+	StartMs int64   `json:"startMs"`
+	BPM     float64 `json:"bpm"`
+}
+
+type Section struct {
+	StartMs int64  `json:"startMs"`
+	EndMs   int64  `json:"endMs"`
+	Kind    string `json:"kind"`
+	Bars    int    `json:"bars"`
+}
+
+type Span struct {
+	StartMs int64 `json:"startMs"`
+	EndMs   int64 `json:"endMs"`
+}
+
+type Point struct {
+	Ms   int64  `json:"ms"`
+	Kind string `json:"kind"`
+}
+
+func (s *Service) store(ctx context.Context, p pending, version string, r Result) error {
+	grid, _ := json.Marshal(r.BeatGrid)
+	secs, _ := json.Marshal(nonNil(r.Sections))
+	voc, _ := json.Marshal(nonNil(r.Vocals))
+	cues, _ := json.Marshal(nonNil(r.CuePoints))
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO dj_analysis(item_id, file_id, version, bpm, bpm_confidence, beat_grid, musical_key, camelot,
+			key_confidence, energy, energy_curve, sections, vocals, cue_points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(item_id) DO UPDATE SET file_id = excluded.file_id, version = excluded.version, bpm = excluded.bpm,
+			bpm_confidence = excluded.bpm_confidence, beat_grid = excluded.beat_grid, musical_key = excluded.musical_key,
+			camelot = excluded.camelot, key_confidence = excluded.key_confidence, energy = excluded.energy,
+			energy_curve = excluded.energy_curve, sections = excluded.sections, vocals = excluded.vocals,
+			cue_points = excluded.cue_points, error = NULL, analyzed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+		p.itemID, p.fileID, version, r.BPM, r.BPMConfidence, string(grid), nz(r.Key), nz(r.Camelot), r.KeyConfidence,
+		r.Energy, encodeCurve(r.EnergyCurve), string(secs), string(voc), string(cues))
+	return err
+}
+
+func (s *Service) storeFailure(ctx context.Context, p pending, version, msg string) {
+	if version == "" {
+		version, _ = s.analysisVersion(ctx)
+	}
+	s.DB.ExecContext(ctx, `INSERT INTO dj_analysis(item_id, file_id, version, error) VALUES (?, ?, ?, ?)
+		ON CONFLICT(item_id) DO UPDATE SET file_id = excluded.file_id, version = excluded.version, error = excluded.error,
+			bpm = NULL, beat_grid = NULL, musical_key = NULL, camelot = NULL, energy = NULL, energy_curve = NULL,
+			sections = NULL, vocals = NULL, cue_points = NULL, analyzed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+		p.itemID, p.fileID, version, truncate(msg, 300))
+}
+
+// Prioritize puts tracks at the front of the analysis queue: someone wants them now.
+func (s *Service) Prioritize(ids []int64) {
+	if len(ids) == 0 {
+		return
+	}
+	s.prioMu.Lock()
+	seen := map[int64]bool{}
+	for _, id := range s.prio {
+		seen[id] = true
+	}
+	for _, id := range ids {
+		if !seen[id] && len(s.prio) < 500 {
+			s.prio = append(s.prio, id)
+			seen[id] = true
+		}
+	}
+	if s.wake == nil {
+		s.wake = make(chan struct{}, 1)
+	}
+	wake := s.wake
+	s.prioMu.Unlock()
+	select {
+	case wake <- struct{}{}:
+	default:
+	}
+}
+
+// RunPriority analyses prioritized tracks one at a time, until ctx ends.
+func (s *Service) RunPriority(ctx context.Context) {
+	s.prioMu.Lock()
+	if s.wake == nil {
+		s.wake = make(chan struct{}, 1)
+	}
+	wake := s.wake
+	s.prioMu.Unlock()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		}
+		for ctx.Err() == nil {
+			s.prioMu.Lock()
+			if len(s.prio) == 0 {
+				s.prioMu.Unlock()
+				break
+			}
+			id := s.prio[0]
+			s.prio = s.prio[1:]
+			s.prioMu.Unlock()
+			if !s.Enabled() {
+				continue
+			}
+			version, err := s.analysisVersion(ctx)
+			if err != nil {
+				continue
+			}
+			todo, err := s.pendingTracks(ctx, version, []int64{id})
+			if err != nil || len(todo) == 0 {
+				continue
+			}
+			if _, _, err := s.analyzeChunk(ctx, todo); err != nil {
+				slog.Warn("dj priority analysis", "item", id, "err", err)
+			}
+			s.forgetEnergies()
+		}
+	}
+}
+
+// DeleteAnalysis removes every track's DJ analysis (people's cues stay).
+func (s *Service) DeleteAnalysis(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM dj_analysis`)
+	s.forgetEnergies()
+	return err
+}
+
+// DeleteCues removes everyone's hot cues, loops and grid nudges.
+func (s *Service) DeleteCues(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM dj_user_cues`)
+	return err
+}
+
+// EnergyLevel places a raw energy among the library's analysed tracks: 0 = calmest, 1 =
+// most intense. Raw energies hardly differ across mastered music, so levels compare.
+func (s *Service) EnergyLevel(ctx context.Context, raw float64) float64 {
+	es := s.sortedEnergies(ctx)
+	if len(es) < 2 {
+		return math.Max(0, math.Min(1, raw))
+	}
+	i := sort.SearchFloat64s(es, raw)
+	return float64(i) / float64(len(es)-1)
+}
+
+// RawEnergy is EnergyLevel's inverse: the raw energy at a level.
+func (s *Service) RawEnergy(ctx context.Context, level float64) float64 {
+	es := s.sortedEnergies(ctx)
+	if len(es) < 2 {
+		return level
+	}
+	i := int(math.Round(math.Max(0, math.Min(1, level)) * float64(len(es)-1)))
+	return es[i]
+}
+
+func (s *Service) sortedEnergies(ctx context.Context) []float64 {
+	s.energyMu.Lock()
+	defer s.energyMu.Unlock()
+	if s.energies != nil && time.Since(s.energyAt) < 10*time.Minute {
+		return s.energies
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT energy FROM dj_analysis WHERE energy IS NOT NULL`)
+	if err != nil {
+		return s.energies
+	}
+	defer rows.Close()
+	es := []float64{}
+	for rows.Next() {
+		var e float64
+		if rows.Scan(&e) == nil {
+			es = append(es, e)
+		}
+	}
+	sort.Float64s(es)
+	s.energies, s.energyAt = es, time.Now()
+	return es
+}
+
+func (s *Service) forgetEnergies() {
+	s.energyMu.Lock()
+	s.energies = nil
+	s.energyMu.Unlock()
+}
+
+func encodeCurve(v []float32) []byte {
+	if len(v) == 0 {
+		return nil
+	}
+	b := make([]byte, 4*len(v))
+	for i, f := range v {
+		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(f))
+	}
+	return b
+}
+
+func decodeCurve(b []byte) []float32 {
+	out := make([]float32, len(b)/4)
+	for i := range out {
+		out[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+	}
+	return out
+}
+
+func placeholders(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return "?" + strings.Repeat(",?", n-1)
+}
+
+func nonNil[T any](v []T) []T {
+	if v == nil {
+		return []T{}
+	}
+	return v
+}
+
+func nz(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func nonEmpty(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}

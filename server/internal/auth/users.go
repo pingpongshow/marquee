@@ -38,6 +38,8 @@ type Restrictions struct {
 	// (into the library's download folders); admins always may. Managing the queue and
 	// upgrades that replace the library's copies stay with admins.
 	VODDownloads bool `json:"canDownloadVod,omitempty"`
+	// UseDJ lets the user use the Marquee DJ app (DJ-1); admins always may, kids never.
+	UseDJ bool `json:"canUseDJ,omitempty"`
 	// RecordDVR: nil or true = may schedule Live TV recordings (LIVE-5); ViewDVR: nil or
 	// true = may see and play the household's recordings. Admins always may. Only "no" is
 	// stored. (Recording used to be opt-in as "canRecord"; migration 41 converted it.)
@@ -68,6 +70,10 @@ type Restrictions struct {
 
 // IsKid reports a kid's profile. An admin is never one, whatever's stored.
 func (u User) IsKid() bool { return !u.IsAdmin && u.Restrictions.IsKid }
+
+// DJAllowed reports whether the user may use the DJ app: admins always, kids never, others
+// when an admin allowed it (DJ-1).
+func (u User) DJAllowed() bool { return u.IsAdmin || (!u.IsKid() && u.Restrictions.UseDJ) }
 
 // LiveTVAllowed reports whether the user may watch Live TV at all.
 func (r Restrictions) LiveTVAllowed() bool { return r.LiveTV == nil || *r.LiveTV }

@@ -1562,6 +1562,46 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /music/sound-model`.
     /// - Remark: Generated from `#/paths//music/sound-model/post(chooseSoundModel)`.
     func chooseSoundModel(_ input: Operations.ChooseSoundModel.Input) async throws -> Operations.ChooseSoundModel.Output
+    /// Whether the DJ app may be used with this server, and the DJ analysis's progress (DJ-1). Answers any signed-in person, even when the DJ app is off, so the app can say why it can't be used.
+    ///
+    /// - Remark: HTTP `GET /dj/status`.
+    /// - Remark: Generated from `#/paths//dj/status/get(djStatus)`.
+    func djStatus(_ input: Operations.DjStatus.Input) async throws -> Operations.DjStatus.Output
+    /// Music with its DJ data (DJ-3): tempo, key, energy and whether the app can play it. Tracks in formats macOS can't decode are listed, flagged (playable false); nothing is converted.
+    ///
+    /// - Remark: HTTP `GET /dj/tracks`.
+    /// - Remark: Generated from `#/paths//dj/tracks/get(djTracks)`.
+    func djTracks(_ input: Operations.DjTracks.Input) async throws -> Operations.DjTracks.Output
+    /// A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6).
+    ///
+    /// - Remark: HTTP `GET /dj/tracks/{itemId}`.
+    /// - Remark: Generated from `#/paths//dj/tracks/{itemId}/get(djTrack)`.
+    func djTrack(_ input: Operations.DjTrack.Input) async throws -> Operations.DjTrack.Output
+    /// Replace the caller's hot cues, loops and grid nudge for a track (DJ-6). Stored in the database only; the file isn't touched. No cues and no nudge removes them.
+    ///
+    /// - Remark: HTTP `PUT /dj/tracks/{itemId}/cues`.
+    /// - Remark: Generated from `#/paths//dj/tracks/{itemId}/cues/put(saveDjCues)`.
+    func saveDjCues(_ input: Operations.SaveDjCues.Input) async throws -> Operations.SaveDjCues.Output
+    /// Analyse these tracks now, ahead of the queue (DJ-3): tracks added to a set, loaded on a deck or planned by AI mode.
+    ///
+    /// - Remark: HTTP `POST /dj/analyze`.
+    /// - Remark: Generated from `#/paths//dj/analyze/post(prioritizeDjAnalysis)`.
+    func prioritizeDjAnalysis(_ input: Operations.PrioritizeDjAnalysis.Input) async throws -> Operations.PrioritizeDjAnalysis.Output
+    /// What to play next (DJ-9): tracks that mix well after the current one (tempo, key, energy, sound) and fit the set's goal, with reasons in the caller's language.
+    ///
+    /// - Remark: HTTP `POST /dj/suggest`.
+    /// - Remark: Generated from `#/paths//dj/suggest/post(suggestDjTracks)`.
+    func suggestDjTracks(_ input: Operations.SuggestDjTracks.Input) async throws -> Operations.SuggestDjTracks.Output
+    /// Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI.
+    ///
+    /// - Remark: HTTP `POST /dj/plan`.
+    /// - Remark: Generated from `#/paths//dj/plan/post(planDjSet)`.
+    func planDjSet(_ input: Operations.PlanDjSet.Input) async throws -> Operations.PlanDjSet.Output
+    /// Delete DJ data (admin only, DJ-4): every track's analysis, and with cues=true everyone's hot cues, loops and grid nudges. Music files are never touched.
+    ///
+    /// - Remark: HTTP `DELETE /dj/data`.
+    /// - Remark: Generated from `#/paths//dj/data/delete(deleteDjData)`.
+    func deleteDjData(_ input: Operations.DeleteDjData.Input) async throws -> Operations.DeleteDjData.Output
     /// AI (Ollama) status (admin only): reachable, installed and loaded models, the last error and indexing progress.
     ///
     /// - Remark: HTTP `GET /ai/status`.
@@ -5507,6 +5547,106 @@ extension APIProtocol {
         try await chooseSoundModel(Operations.ChooseSoundModel.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Whether the DJ app may be used with this server, and the DJ analysis's progress (DJ-1). Answers any signed-in person, even when the DJ app is off, so the app can say why it can't be used.
+    ///
+    /// - Remark: HTTP `GET /dj/status`.
+    /// - Remark: Generated from `#/paths//dj/status/get(djStatus)`.
+    public func djStatus(headers: Operations.DjStatus.Input.Headers = .init()) async throws -> Operations.DjStatus.Output {
+        try await djStatus(Operations.DjStatus.Input(headers: headers))
+    }
+    /// Music with its DJ data (DJ-3): tempo, key, energy and whether the app can play it. Tracks in formats macOS can't decode are listed, flagged (playable false); nothing is converted.
+    ///
+    /// - Remark: HTTP `GET /dj/tracks`.
+    /// - Remark: Generated from `#/paths//dj/tracks/get(djTracks)`.
+    public func djTracks(
+        query: Operations.DjTracks.Input.Query = .init(),
+        headers: Operations.DjTracks.Input.Headers = .init()
+    ) async throws -> Operations.DjTracks.Output {
+        try await djTracks(Operations.DjTracks.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6).
+    ///
+    /// - Remark: HTTP `GET /dj/tracks/{itemId}`.
+    /// - Remark: Generated from `#/paths//dj/tracks/{itemId}/get(djTrack)`.
+    public func djTrack(
+        path: Operations.DjTrack.Input.Path,
+        headers: Operations.DjTrack.Input.Headers = .init()
+    ) async throws -> Operations.DjTrack.Output {
+        try await djTrack(Operations.DjTrack.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace the caller's hot cues, loops and grid nudge for a track (DJ-6). Stored in the database only; the file isn't touched. No cues and no nudge removes them.
+    ///
+    /// - Remark: HTTP `PUT /dj/tracks/{itemId}/cues`.
+    /// - Remark: Generated from `#/paths//dj/tracks/{itemId}/cues/put(saveDjCues)`.
+    public func saveDjCues(
+        path: Operations.SaveDjCues.Input.Path,
+        headers: Operations.SaveDjCues.Input.Headers = .init(),
+        body: Operations.SaveDjCues.Input.Body
+    ) async throws -> Operations.SaveDjCues.Output {
+        try await saveDjCues(Operations.SaveDjCues.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Analyse these tracks now, ahead of the queue (DJ-3): tracks added to a set, loaded on a deck or planned by AI mode.
+    ///
+    /// - Remark: HTTP `POST /dj/analyze`.
+    /// - Remark: Generated from `#/paths//dj/analyze/post(prioritizeDjAnalysis)`.
+    public func prioritizeDjAnalysis(
+        headers: Operations.PrioritizeDjAnalysis.Input.Headers = .init(),
+        body: Operations.PrioritizeDjAnalysis.Input.Body
+    ) async throws -> Operations.PrioritizeDjAnalysis.Output {
+        try await prioritizeDjAnalysis(Operations.PrioritizeDjAnalysis.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// What to play next (DJ-9): tracks that mix well after the current one (tempo, key, energy, sound) and fit the set's goal, with reasons in the caller's language.
+    ///
+    /// - Remark: HTTP `POST /dj/suggest`.
+    /// - Remark: Generated from `#/paths//dj/suggest/post(suggestDjTracks)`.
+    public func suggestDjTracks(
+        headers: Operations.SuggestDjTracks.Input.Headers = .init(),
+        body: Operations.SuggestDjTracks.Input.Body
+    ) async throws -> Operations.SuggestDjTracks.Output {
+        try await suggestDjTracks(Operations.SuggestDjTracks.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Turn a plain-language request into set goals with the local language model (DJ-11): an energy arc, tempo range, genres, era, vocals and how freely keys may change. Needs Settings → AI.
+    ///
+    /// - Remark: HTTP `POST /dj/plan`.
+    /// - Remark: Generated from `#/paths//dj/plan/post(planDjSet)`.
+    public func planDjSet(
+        headers: Operations.PlanDjSet.Input.Headers = .init(),
+        body: Operations.PlanDjSet.Input.Body
+    ) async throws -> Operations.PlanDjSet.Output {
+        try await planDjSet(Operations.PlanDjSet.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete DJ data (admin only, DJ-4): every track's analysis, and with cues=true everyone's hot cues, loops and grid nudges. Music files are never touched.
+    ///
+    /// - Remark: HTTP `DELETE /dj/data`.
+    /// - Remark: Generated from `#/paths//dj/data/delete(deleteDjData)`.
+    public func deleteDjData(
+        query: Operations.DeleteDjData.Input.Query = .init(),
+        headers: Operations.DeleteDjData.Input.Headers = .init()
+    ) async throws -> Operations.DeleteDjData.Output {
+        try await deleteDjData(Operations.DeleteDjData.Input(
+            query: query,
+            headers: headers
         ))
     }
     /// AI (Ollama) status (admin only): reachable, installed and loaded models, the last error and indexing progress.

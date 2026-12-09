@@ -19,6 +19,7 @@ import { t, tk, tn, tr } from "@/i18n";
 type SoundModelScore = components["schemas"]["SoundModelScore"];
 const modelName = { general: tk("general"), music: tk("music") } as const;
 const percent = (v: number | undefined) => (v === undefined ? "—" : `${Math.round(v * 100)}%`);
+import { DjSettings } from "./DjSettings";
 import { InTownSettings } from "./InTownSettings";
 import { SaveBar } from "./SaveBar";
 import { useSectionDraft } from "./useSectionDraft";
@@ -280,6 +281,7 @@ export function MusicSettings() {
         {run.error && <Alert tone="error">{run.error.message}</Alert>}
         <LastFmSettings />
         <InTownSettings />
+        <DjSettings />
       </div>
       <SaveBar
         dirty={s.dirty}

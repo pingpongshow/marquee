@@ -497,6 +497,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/UserRestrictions/canDownloadVod`.
             public var canDownloadVod: Swift.Bool?
+            /// May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UserRestrictions/canUseDJ`.
+            public var canUseDJ: Swift.Bool?
             /// Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent.
             ///
             /// - Remark: Generated from `#/components/schemas/UserRestrictions/canRecord`.
@@ -561,6 +565,7 @@ extension Components {
             ///   - canRequest: May request titles through Seerr (REQ-1). Default false; admins always may.
             ///   - autoApproveRequests: This user's requests go straight to Seerr without an admin approving them (with canRequest). Default false; admins' own requests always do.
             ///   - canDownloadVod: May queue films and episodes on demand in the VOD download tool, into the library's download folders. Default false; admins always may. Managing the queue and upgrades that replace the library's copies stay with admins.
+            ///   - canUseDJ: May use the Marquee DJ app (DJ-1), when an admin has turned it on. Default false; admins always may; kids can't be given it.
             ///   - canRecord: Deprecated: the same as canRecordDVR (kept for older clients). Read only when canRecordDVR isn't sent.
             ///   - canRecordDVR: May schedule Live TV recordings (LIVE-5). Default true; admins always may. A user who may not has their series paused.
             ///   - canViewDVR: May see and play the household's Live TV recordings (the DVR list and the recordings libraries). Default true; admins always may.
@@ -583,6 +588,7 @@ extension Components {
                 canRequest: Swift.Bool? = nil,
                 autoApproveRequests: Swift.Bool? = nil,
                 canDownloadVod: Swift.Bool? = nil,
+                canUseDJ: Swift.Bool? = nil,
                 canRecord: Swift.Bool? = nil,
                 canRecordDVR: Swift.Bool? = nil,
                 canViewDVR: Swift.Bool? = nil,
@@ -605,6 +611,7 @@ extension Components {
                 self.canRequest = canRequest
                 self.autoApproveRequests = autoApproveRequests
                 self.canDownloadVod = canDownloadVod
+                self.canUseDJ = canUseDJ
                 self.canRecord = canRecord
                 self.canRecordDVR = canRecordDVR
                 self.canViewDVR = canViewDVR
@@ -628,6 +635,7 @@ extension Components {
                 case canRequest
                 case autoApproveRequests
                 case canDownloadVod
+                case canUseDJ
                 case canRecord
                 case canRecordDVR
                 case canViewDVR
@@ -645,7 +653,7 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/UserPreferences`.
         public struct UserPreferences: Codable, Hashable, Sendable {
-            /// The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru or uk; empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
+            /// The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
             ///
             /// - Remark: Generated from `#/components/schemas/UserPreferences/language`.
             public var language: Swift.String?
@@ -691,7 +699,7 @@ extension Components {
             /// Creates a new `UserPreferences`.
             ///
             /// - Parameters:
-            ///   - language: The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru or uk; empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
+            ///   - language: The apps' language (USER-24): en, de, es, fr, pt-BR, it, nl, pl, ja, ko, ru, uk or fil (Tagalog); empty or absent = the device's. Left as it is when absent from an update. Choosing one also makes it the audioLanguage and subtitleLanguage, except for those changed in the same update.
             ///   - audioLanguage: ISO 639-2, e.g. eng, jpn. Empty = the language's.
             ///   - subtitleLanguage: ISO 639-2. Empty = the language's.
             ///   - subtitleMode:
@@ -1174,6 +1182,8 @@ extension Components {
             public var music: Components.Schemas.MusicSettings?
             /// - Remark: Generated from `#/components/schemas/ServerSettings/inTown`.
             public var inTown: Components.Schemas.InTownSettings?
+            /// - Remark: Generated from `#/components/schemas/ServerSettings/dj`.
+            public var dj: Components.Schemas.DjSettings?
             /// - Remark: Generated from `#/components/schemas/ServerSettings/integrations`.
             public var integrations: Components.Schemas.IntegrationSettings?
             /// - Remark: Generated from `#/components/schemas/ServerSettings/cinema`.
@@ -1201,6 +1211,7 @@ extension Components {
             ///   - tasks:
             ///   - music:
             ///   - inTown:
+            ///   - dj:
             ///   - integrations:
             ///   - cinema:
             ///   - ai:
@@ -1218,6 +1229,7 @@ extension Components {
                 tasks: Components.Schemas.TaskSettings,
                 music: Components.Schemas.MusicSettings? = nil,
                 inTown: Components.Schemas.InTownSettings? = nil,
+                dj: Components.Schemas.DjSettings? = nil,
                 integrations: Components.Schemas.IntegrationSettings? = nil,
                 cinema: Components.Schemas.CinemaSettings? = nil,
                 ai: Components.Schemas.AiSettings? = nil,
@@ -1235,6 +1247,7 @@ extension Components {
                 self.tasks = tasks
                 self.music = music
                 self.inTown = inTown
+                self.dj = dj
                 self.integrations = integrations
                 self.cinema = cinema
                 self.ai = ai
@@ -1253,6 +1266,7 @@ extension Components {
                 case tasks
                 case music
                 case inTown
+                case dj
                 case integrations
                 case cinema
                 case ai
@@ -1283,6 +1297,8 @@ extension Components {
             public var music: Components.Schemas.MusicSettings?
             /// - Remark: Generated from `#/components/schemas/ServerSettingsUpdate/inTown`.
             public var inTown: Components.Schemas.InTownSettingsUpdate?
+            /// - Remark: Generated from `#/components/schemas/ServerSettingsUpdate/dj`.
+            public var dj: Components.Schemas.DjSettings?
             /// - Remark: Generated from `#/components/schemas/ServerSettingsUpdate/integrations`.
             public var integrations: Components.Schemas.IntegrationSettingsUpdate?
             /// - Remark: Generated from `#/components/schemas/ServerSettingsUpdate/cinema`.
@@ -1310,6 +1326,7 @@ extension Components {
             ///   - tasks:
             ///   - music:
             ///   - inTown:
+            ///   - dj:
             ///   - integrations:
             ///   - cinema:
             ///   - ai:
@@ -1327,6 +1344,7 @@ extension Components {
                 tasks: Components.Schemas.TaskSettings? = nil,
                 music: Components.Schemas.MusicSettings? = nil,
                 inTown: Components.Schemas.InTownSettingsUpdate? = nil,
+                dj: Components.Schemas.DjSettings? = nil,
                 integrations: Components.Schemas.IntegrationSettingsUpdate? = nil,
                 cinema: Components.Schemas.CinemaSettings? = nil,
                 ai: Components.Schemas.AiSettings? = nil,
@@ -1344,6 +1362,7 @@ extension Components {
                 self.tasks = tasks
                 self.music = music
                 self.inTown = inTown
+                self.dj = dj
                 self.integrations = integrations
                 self.cinema = cinema
                 self.ai = ai
@@ -1362,6 +1381,7 @@ extension Components {
                 case tasks
                 case music
                 case inTown
+                case dj
                 case integrations
                 case cinema
                 case ai
@@ -2911,6 +2931,966 @@ extension Components {
                 case quotaRemaining
                 case backoffUntil
                 case lastError
+            }
+        }
+        /// The Marquee DJ app (DJ-1). Off by default: while it's off nothing is analysed for DJ and the DJ endpoints refuse, except /dj/status.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DjSettings`.
+        public struct DjSettings: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjSettings/enabled`.
+            public var enabled: Swift.Bool?
+            /// Creates a new `DjSettings`.
+            ///
+            /// - Parameters:
+            ///   - enabled:
+            public init(enabled: Swift.Bool? = nil) {
+                self.enabled = enabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case enabled
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjStatus`.
+        public struct DjStatus: Codable, Hashable, Sendable {
+            /// An admin turned the DJ app on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/enabled`.
+            public var enabled: Swift.Bool
+            /// The caller may use it: admins always, kids never, others with canUseDJ.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/allowed`.
+            public var allowed: Swift.Bool
+            /// Soundprint is running and can do DJ analysis (otherwise analysis waits).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/soundprintAvailable`.
+            public var soundprintAvailable: Swift.Bool
+            /// Plain-language goals (/dj/plan) can be used: Settings → AI is on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/aiAvailable`.
+            public var aiAvailable: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/DjStatus/running`.
+            public var running: Swift.Bool?
+            /// Tracks with a DJ analysis.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/analyzed`.
+            public var analyzed: Swift.Int
+            /// Tracks that couldn't be analysed (tried again when the analysis improves).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/failed`.
+            public var failed: Swift.Int?
+            /// Tracks in the music libraries.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/total`.
+            public var total: Swift.Int
+            /// Tracks in formats the app can't play (not converted; shown flagged).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/unsupported`.
+            public var unsupported: Swift.Int?
+            /// Tracks done in the current run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/progress`.
+            public var progress: Swift.Int?
+            /// Tracks in the current run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/runTotal`.
+            public var runTotal: Swift.Int?
+            /// Why the caller can't use the DJ app: dj_disabled or dj_not_allowed (absent when they can).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/error`.
+            @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case djDisabled = "dj_disabled"
+                case djNotAllowed = "dj_not_allowed"
+            }
+            /// Why the caller can't use the DJ app: dj_disabled or dj_not_allowed (absent when they can).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjStatus/error`.
+            public var error: Components.Schemas.DjStatus._ErrorPayload?
+            /// Creates a new `DjStatus`.
+            ///
+            /// - Parameters:
+            ///   - enabled: An admin turned the DJ app on.
+            ///   - allowed: The caller may use it: admins always, kids never, others with canUseDJ.
+            ///   - soundprintAvailable: Soundprint is running and can do DJ analysis (otherwise analysis waits).
+            ///   - aiAvailable: Plain-language goals (/dj/plan) can be used: Settings → AI is on.
+            ///   - running:
+            ///   - analyzed: Tracks with a DJ analysis.
+            ///   - failed: Tracks that couldn't be analysed (tried again when the analysis improves).
+            ///   - total: Tracks in the music libraries.
+            ///   - unsupported: Tracks in formats the app can't play (not converted; shown flagged).
+            ///   - progress: Tracks done in the current run.
+            ///   - runTotal: Tracks in the current run.
+            ///   - error: Why the caller can't use the DJ app: dj_disabled or dj_not_allowed (absent when they can).
+            public init(
+                enabled: Swift.Bool,
+                allowed: Swift.Bool,
+                soundprintAvailable: Swift.Bool,
+                aiAvailable: Swift.Bool,
+                running: Swift.Bool? = nil,
+                analyzed: Swift.Int,
+                failed: Swift.Int? = nil,
+                total: Swift.Int,
+                unsupported: Swift.Int? = nil,
+                progress: Swift.Int? = nil,
+                runTotal: Swift.Int? = nil,
+                error: Components.Schemas.DjStatus._ErrorPayload? = nil
+            ) {
+                self.enabled = enabled
+                self.allowed = allowed
+                self.soundprintAvailable = soundprintAvailable
+                self.aiAvailable = aiAvailable
+                self.running = running
+                self.analyzed = analyzed
+                self.failed = failed
+                self.total = total
+                self.unsupported = unsupported
+                self.progress = progress
+                self.runTotal = runTotal
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case enabled
+                case allowed
+                case soundprintAvailable
+                case aiAvailable
+                case running
+                case analyzed
+                case failed
+                case total
+                case unsupported
+                case progress
+                case runTotal
+                case error
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjTrack`.
+        public struct DjTrack: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjTrack/id`.
+            public var id: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjTrack/albumId`.
+            public var albumId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/artistId`.
+            public var artistId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/fileId`.
+            public var fileId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/title`.
+            public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjTrack/artist`.
+            public var artist: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjTrack/album`.
+            public var album: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjTrack/durationMs`.
+            public var durationMs: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjTrack/year`.
+            public var year: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/genres`.
+            public var genres: [Swift.String]?
+            /// Album artwork, for /images/{artworkId}.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/artworkId`.
+            public var artworkId: Swift.Int64?
+            /// The app can play the file as it is (MP3, AAC, ALAC, FLAC, WAV, AIFF). Other formats are flagged and never loaded; nothing is converted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/playable`.
+            public var playable: Swift.Bool
+            /// The format as people know it (FLAC, MP3, WMA, Ogg Vorbis…).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/format`.
+            public var format: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjTrack/bitrateKbps`.
+            public var bitrateKbps: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/sampleRate`.
+            public var sampleRate: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjTrack/bitDepth`.
+            public var bitDepth: Swift.Int?
+            /// Loudness levelling gain (MUSIC-9), for matching levels.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/trackGainDb`.
+            public var trackGainDb: Swift.Double?
+            /// The recording's MusicBrainz id, to find the track again if its id changes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/musicBrainzId`.
+            public var musicBrainzId: Swift.String?
+            /// The DJ analysis: done, not yet, or couldn't be done.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/analysis`.
+            @frozen public enum AnalysisPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ready = "ready"
+                case pending = "pending"
+                case failed = "failed"
+            }
+            /// The DJ analysis: done, not yet, or couldn't be done.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/analysis`.
+            public var analysis: Components.Schemas.DjTrack.AnalysisPayload
+            /// - Remark: Generated from `#/components/schemas/DjTrack/bpm`.
+            public var bpm: Swift.Double?
+            /// e.g. A minor
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/key`.
+            public var key: Swift.String?
+            /// e.g. 8A
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/camelot`.
+            public var camelot: Swift.String?
+            /// 0–1 level among the library's tracks.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/energy`.
+            public var energy: Swift.Double?
+            /// bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/estimated`.
+            public var estimated: Swift.Bool?
+            /// The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/audioUrl`.
+            public var audioUrl: Swift.String
+            /// Creates a new `DjTrack`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - albumId:
+            ///   - artistId:
+            ///   - fileId:
+            ///   - title:
+            ///   - artist:
+            ///   - album:
+            ///   - durationMs:
+            ///   - year:
+            ///   - genres:
+            ///   - artworkId: Album artwork, for /images/{artworkId}.
+            ///   - playable: The app can play the file as it is (MP3, AAC, ALAC, FLAC, WAV, AIFF). Other formats are flagged and never loaded; nothing is converted.
+            ///   - format: The format as people know it (FLAC, MP3, WMA, Ogg Vorbis…).
+            ///   - bitrateKbps:
+            ///   - sampleRate:
+            ///   - bitDepth:
+            ///   - trackGainDb: Loudness levelling gain (MUSIC-9), for matching levels.
+            ///   - musicBrainzId: The recording's MusicBrainz id, to find the track again if its id changes.
+            ///   - analysis: The DJ analysis: done, not yet, or couldn't be done.
+            ///   - bpm:
+            ///   - key: e.g. A minor
+            ///   - camelot: e.g. 8A
+            ///   - energy: 0–1 level among the library's tracks.
+            ///   - estimated: bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done.
+            ///   - audioUrl: The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks.
+            public init(
+                id: Swift.Int64,
+                albumId: Swift.Int64? = nil,
+                artistId: Swift.Int64? = nil,
+                fileId: Swift.Int64? = nil,
+                title: Swift.String,
+                artist: Swift.String,
+                album: Swift.String,
+                durationMs: Swift.Int64,
+                year: Swift.Int? = nil,
+                genres: [Swift.String]? = nil,
+                artworkId: Swift.Int64? = nil,
+                playable: Swift.Bool,
+                format: Swift.String,
+                bitrateKbps: Swift.Int? = nil,
+                sampleRate: Swift.Int? = nil,
+                bitDepth: Swift.Int? = nil,
+                trackGainDb: Swift.Double? = nil,
+                musicBrainzId: Swift.String? = nil,
+                analysis: Components.Schemas.DjTrack.AnalysisPayload,
+                bpm: Swift.Double? = nil,
+                key: Swift.String? = nil,
+                camelot: Swift.String? = nil,
+                energy: Swift.Double? = nil,
+                estimated: Swift.Bool? = nil,
+                audioUrl: Swift.String
+            ) {
+                self.id = id
+                self.albumId = albumId
+                self.artistId = artistId
+                self.fileId = fileId
+                self.title = title
+                self.artist = artist
+                self.album = album
+                self.durationMs = durationMs
+                self.year = year
+                self.genres = genres
+                self.artworkId = artworkId
+                self.playable = playable
+                self.format = format
+                self.bitrateKbps = bitrateKbps
+                self.sampleRate = sampleRate
+                self.bitDepth = bitDepth
+                self.trackGainDb = trackGainDb
+                self.musicBrainzId = musicBrainzId
+                self.analysis = analysis
+                self.bpm = bpm
+                self.key = key
+                self.camelot = camelot
+                self.energy = energy
+                self.estimated = estimated
+                self.audioUrl = audioUrl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case albumId
+                case artistId
+                case fileId
+                case title
+                case artist
+                case album
+                case durationMs
+                case year
+                case genres
+                case artworkId
+                case playable
+                case format
+                case bitrateKbps
+                case sampleRate
+                case bitDepth
+                case trackGainDb
+                case musicBrainzId
+                case analysis
+                case bpm
+                case key
+                case camelot
+                case energy
+                case estimated
+                case audioUrl
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjTrackPage`.
+        public struct DjTrackPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjTrackPage/items`.
+            public var items: [Components.Schemas.DjTrack]
+            /// - Remark: Generated from `#/components/schemas/DjTrackPage/total`.
+            public var total: Swift.Int
+            /// Creates a new `DjTrackPage`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            ///   - total:
+            public init(
+                items: [Components.Schemas.DjTrack],
+                total: Swift.Int
+            ) {
+                self.items = items
+                self.total = total
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case total
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjBeatGrid`.
+        public struct DjBeatGrid: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/firstBeatMs`.
+            public var firstBeatMs: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/firstDownbeatMs`.
+            public var firstDownbeatMs: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/beatsPerBar`.
+            public var beatsPerBar: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/SegmentsPayload`.
+            public struct SegmentsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DjBeatGrid/SegmentsPayload/startMs`.
+                public var startMs: Swift.Int64
+                /// - Remark: Generated from `#/components/schemas/DjBeatGrid/SegmentsPayload/bpm`.
+                public var bpm: Swift.Double
+                /// Creates a new `SegmentsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - startMs:
+                ///   - bpm:
+                public init(
+                    startMs: Swift.Int64,
+                    bpm: Swift.Double
+                ) {
+                    self.startMs = startMs
+                    self.bpm = bpm
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case startMs
+                    case bpm
+                }
+            }
+            /// Tempo from each start onwards: one segment for produced music, more when the tempo drifts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/segments`.
+            public typealias SegmentsPayload = [Components.Schemas.DjBeatGrid.SegmentsPayloadPayload]
+            /// Tempo from each start onwards: one segment for produced music, more when the tempo drifts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjBeatGrid/segments`.
+            public var segments: Components.Schemas.DjBeatGrid.SegmentsPayload
+            /// Creates a new `DjBeatGrid`.
+            ///
+            /// - Parameters:
+            ///   - firstBeatMs:
+            ///   - firstDownbeatMs:
+            ///   - beatsPerBar:
+            ///   - segments: Tempo from each start onwards: one segment for produced music, more when the tempo drifts.
+            public init(
+                firstBeatMs: Swift.Double,
+                firstDownbeatMs: Swift.Double,
+                beatsPerBar: Swift.Int,
+                segments: Components.Schemas.DjBeatGrid.SegmentsPayload
+            ) {
+                self.firstBeatMs = firstBeatMs
+                self.firstDownbeatMs = firstDownbeatMs
+                self.beatsPerBar = beatsPerBar
+                self.segments = segments
+            }
+            public enum CodingKeys: String, CodingKey {
+                case firstBeatMs
+                case firstDownbeatMs
+                case beatsPerBar
+                case segments
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjSection`.
+        public struct DjSection: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjSection/startMs`.
+            public var startMs: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjSection/endMs`.
+            public var endMs: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjSection/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case intro = "intro"
+                case build = "build"
+                case drop = "drop"
+                case breakdown = "breakdown"
+                case body = "body"
+                case outro = "outro"
+            }
+            /// - Remark: Generated from `#/components/schemas/DjSection/kind`.
+            public var kind: Components.Schemas.DjSection.KindPayload
+            /// - Remark: Generated from `#/components/schemas/DjSection/bars`.
+            public var bars: Swift.Int
+            /// Creates a new `DjSection`.
+            ///
+            /// - Parameters:
+            ///   - startMs:
+            ///   - endMs:
+            ///   - kind:
+            ///   - bars:
+            public init(
+                startMs: Swift.Int64,
+                endMs: Swift.Int64,
+                kind: Components.Schemas.DjSection.KindPayload,
+                bars: Swift.Int
+            ) {
+                self.startMs = startMs
+                self.endMs = endMs
+                self.kind = kind
+                self.bars = bars
+            }
+            public enum CodingKeys: String, CodingKey {
+                case startMs
+                case endMs
+                case kind
+                case bars
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjSpan`.
+        public struct DjSpan: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjSpan/startMs`.
+            public var startMs: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjSpan/endMs`.
+            public var endMs: Swift.Int64
+            /// Creates a new `DjSpan`.
+            ///
+            /// - Parameters:
+            ///   - startMs:
+            ///   - endMs:
+            public init(
+                startMs: Swift.Int64,
+                endMs: Swift.Int64
+            ) {
+                self.startMs = startMs
+                self.endMs = endMs
+            }
+            public enum CodingKeys: String, CodingKey {
+                case startMs
+                case endMs
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjCuePoint`.
+        public struct DjCuePoint: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjCuePoint/ms`.
+            public var ms: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/DjCuePoint/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case mixIn = "mix_in"
+                case introEnd = "intro_end"
+                case drop = "drop"
+                case mixOut = "mix_out"
+            }
+            /// - Remark: Generated from `#/components/schemas/DjCuePoint/kind`.
+            public var kind: Components.Schemas.DjCuePoint.KindPayload
+            /// Creates a new `DjCuePoint`.
+            ///
+            /// - Parameters:
+            ///   - ms:
+            ///   - kind:
+            public init(
+                ms: Swift.Int64,
+                kind: Components.Schemas.DjCuePoint.KindPayload
+            ) {
+                self.ms = ms
+                self.kind = kind
+            }
+            public enum CodingKeys: String, CodingKey {
+                case ms
+                case kind
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjCue`.
+        public struct DjCue: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjCue/slot`.
+            public var slot: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DjCue/ms`.
+            public var ms: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DjCue/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case hot = "hot"
+                case loop = "loop"
+            }
+            /// - Remark: Generated from `#/components/schemas/DjCue/kind`.
+            public var kind: Components.Schemas.DjCue.KindPayload
+            /// A loop's length in beats (1/32 to 64).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjCue/lengthBeats`.
+            public var lengthBeats: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DjCue/colour`.
+            public var colour: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DjCue/name`.
+            public var name: Swift.String?
+            /// Creates a new `DjCue`.
+            ///
+            /// - Parameters:
+            ///   - slot:
+            ///   - ms:
+            ///   - kind:
+            ///   - lengthBeats: A loop's length in beats (1/32 to 64).
+            ///   - colour:
+            ///   - name:
+            public init(
+                slot: Swift.Int,
+                ms: Swift.Double,
+                kind: Components.Schemas.DjCue.KindPayload,
+                lengthBeats: Swift.Double? = nil,
+                colour: Swift.String? = nil,
+                name: Swift.String? = nil
+            ) {
+                self.slot = slot
+                self.ms = ms
+                self.kind = kind
+                self.lengthBeats = lengthBeats
+                self.colour = colour
+                self.name = name
+            }
+            public enum CodingKeys: String, CodingKey {
+                case slot
+                case ms
+                case kind
+                case lengthBeats
+                case colour
+                case name
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjCues`.
+        public struct DjCues: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjCues/cues`.
+            public var cues: [Components.Schemas.DjCue]
+            /// The person's nudge of the analysed beat grid (±2000 ms).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjCues/gridOffsetMs`.
+            public var gridOffsetMs: Swift.Double?
+            /// The track's file was replaced since the cues were set, so they may be off.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjCues/fileChanged`.
+            public var fileChanged: Swift.Bool?
+            /// Creates a new `DjCues`.
+            ///
+            /// - Parameters:
+            ///   - cues:
+            ///   - gridOffsetMs: The person's nudge of the analysed beat grid (±2000 ms).
+            ///   - fileChanged: The track's file was replaced since the cues were set, so they may be off.
+            public init(
+                cues: [Components.Schemas.DjCue],
+                gridOffsetMs: Swift.Double? = nil,
+                fileChanged: Swift.Bool? = nil
+            ) {
+                self.cues = cues
+                self.gridOffsetMs = gridOffsetMs
+                self.fileChanged = fileChanged
+            }
+            public enum CodingKeys: String, CodingKey {
+                case cues
+                case gridOffsetMs
+                case fileChanged
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjTrackDetail`.
+        public struct DjTrackDetail: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value1`.
+            public var value1: Components.Schemas.DjTrack
+            /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2`.
+            public struct Value2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/bpmConfidence`.
+                public var bpmConfidence: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/keyConfidence`.
+                public var keyConfidence: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/beatGrid`.
+                public var beatGrid: Components.Schemas.DjBeatGrid?
+                /// 0–1 energy level per bar, from the first downbeat.
+                ///
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/energyCurve`.
+                public var energyCurve: [Swift.Double]?
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/sections`.
+                public var sections: [Components.Schemas.DjSection]?
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/vocals`.
+                public var vocals: [Components.Schemas.DjSpan]?
+                /// Suggested mix points.
+                ///
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/cuePoints`.
+                public var cuePoints: [Components.Schemas.DjCuePoint]?
+                /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2/cues`.
+                public var cues: Components.Schemas.DjCues?
+                /// Creates a new `Value2Payload`.
+                ///
+                /// - Parameters:
+                ///   - bpmConfidence:
+                ///   - keyConfidence:
+                ///   - beatGrid:
+                ///   - energyCurve: 0–1 energy level per bar, from the first downbeat.
+                ///   - sections:
+                ///   - vocals:
+                ///   - cuePoints: Suggested mix points.
+                ///   - cues:
+                public init(
+                    bpmConfidence: Swift.Double? = nil,
+                    keyConfidence: Swift.Double? = nil,
+                    beatGrid: Components.Schemas.DjBeatGrid? = nil,
+                    energyCurve: [Swift.Double]? = nil,
+                    sections: [Components.Schemas.DjSection]? = nil,
+                    vocals: [Components.Schemas.DjSpan]? = nil,
+                    cuePoints: [Components.Schemas.DjCuePoint]? = nil,
+                    cues: Components.Schemas.DjCues? = nil
+                ) {
+                    self.bpmConfidence = bpmConfidence
+                    self.keyConfidence = keyConfidence
+                    self.beatGrid = beatGrid
+                    self.energyCurve = energyCurve
+                    self.sections = sections
+                    self.vocals = vocals
+                    self.cuePoints = cuePoints
+                    self.cues = cues
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case bpmConfidence
+                    case keyConfidence
+                    case beatGrid
+                    case energyCurve
+                    case sections
+                    case vocals
+                    case cuePoints
+                    case cues
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DjTrackDetail/value2`.
+            public var value2: Components.Schemas.DjTrackDetail.Value2Payload
+            /// Creates a new `DjTrackDetail`.
+            ///
+            /// - Parameters:
+            ///   - value1:
+            ///   - value2:
+            public init(
+                value1: Components.Schemas.DjTrack,
+                value2: Components.Schemas.DjTrackDetail.Value2Payload
+            ) {
+                self.value1 = value1
+                self.value2 = value2
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                self.value1 = try .init(from: decoder)
+                self.value2 = try .init(from: decoder)
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                try self.value1.encode(to: encoder)
+                try self.value2.encode(to: encoder)
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjGoal`.
+        public struct DjGoal: Codable, Hashable, Sendable {
+            /// The 0–1 energy level wanted next (absent = the current one).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGoal/energy`.
+            public var energy: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/direction`.
+            @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case up = "up"
+                case down = "down"
+                case steady = "steady"
+            }
+            /// - Remark: Generated from `#/components/schemas/DjGoal/direction`.
+            public var direction: Components.Schemas.DjGoal.DirectionPayload?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/bpmMin`.
+            public var bpmMin: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/bpmMax`.
+            public var bpmMax: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/genres`.
+            public var genres: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/yearFrom`.
+            public var yearFrom: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/yearTo`.
+            public var yearTo: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjGoal/vocals`.
+            @frozen public enum VocalsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case any = "any"
+                case fewer = "fewer"
+                case more = "more"
+            }
+            /// - Remark: Generated from `#/components/schemas/DjGoal/vocals`.
+            public var vocals: Components.Schemas.DjGoal.VocalsPayload?
+            /// strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGoal/keyChanges`.
+            @frozen public enum KeyChangesPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case strict = "strict"
+                case loose = "loose"
+                case free = "free"
+            }
+            /// strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjGoal/keyChanges`.
+            public var keyChanges: Components.Schemas.DjGoal.KeyChangesPayload?
+            /// Creates a new `DjGoal`.
+            ///
+            /// - Parameters:
+            ///   - energy: The 0–1 energy level wanted next (absent = the current one).
+            ///   - direction:
+            ///   - bpmMin:
+            ///   - bpmMax:
+            ///   - genres:
+            ///   - yearFrom:
+            ///   - yearTo:
+            ///   - vocals:
+            ///   - keyChanges: strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter.
+            public init(
+                energy: Swift.Double? = nil,
+                direction: Components.Schemas.DjGoal.DirectionPayload? = nil,
+                bpmMin: Swift.Double? = nil,
+                bpmMax: Swift.Double? = nil,
+                genres: [Swift.String]? = nil,
+                yearFrom: Swift.Int? = nil,
+                yearTo: Swift.Int? = nil,
+                vocals: Components.Schemas.DjGoal.VocalsPayload? = nil,
+                keyChanges: Components.Schemas.DjGoal.KeyChangesPayload? = nil
+            ) {
+                self.energy = energy
+                self.direction = direction
+                self.bpmMin = bpmMin
+                self.bpmMax = bpmMax
+                self.genres = genres
+                self.yearFrom = yearFrom
+                self.yearTo = yearTo
+                self.vocals = vocals
+                self.keyChanges = keyChanges
+            }
+            public enum CodingKeys: String, CodingKey {
+                case energy
+                case direction
+                case bpmMin
+                case bpmMax
+                case genres
+                case yearFrom
+                case yearTo
+                case vocals
+                case keyChanges
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjSuggestRequest`.
+        public struct DjSuggestRequest: Codable, Hashable, Sendable {
+            /// The track playing (absent when the set hasn't started).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/current`.
+            public var current: Swift.Int64?
+            /// The set's tracks so far (none are suggested again).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/set`.
+            public var set: [Swift.Int64]?
+            /// Tracks from recent sets (kept in the app, so sent here).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/recent`.
+            public var recent: [Swift.Int64]?
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/banned`.
+            public var banned: [Swift.Int64]?
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/goal`.
+            public var goal: Components.Schemas.DjGoal?
+            /// - Remark: Generated from `#/components/schemas/DjSuggestRequest/count`.
+            public var count: Swift.Int?
+            /// Creates a new `DjSuggestRequest`.
+            ///
+            /// - Parameters:
+            ///   - current: The track playing (absent when the set hasn't started).
+            ///   - set: The set's tracks so far (none are suggested again).
+            ///   - recent: Tracks from recent sets (kept in the app, so sent here).
+            ///   - banned:
+            ///   - goal:
+            ///   - count:
+            public init(
+                current: Swift.Int64? = nil,
+                set: [Swift.Int64]? = nil,
+                recent: [Swift.Int64]? = nil,
+                banned: [Swift.Int64]? = nil,
+                goal: Components.Schemas.DjGoal? = nil,
+                count: Swift.Int? = nil
+            ) {
+                self.current = current
+                self.set = set
+                self.recent = recent
+                self.banned = banned
+                self.goal = goal
+                self.count = count
+            }
+            public enum CodingKeys: String, CodingKey {
+                case current
+                case set
+                case recent
+                case banned
+                case goal
+                case count
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjSuggestion`.
+        public struct DjSuggestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjSuggestion/track`.
+            public var track: Components.Schemas.DjTrack
+            /// - Remark: Generated from `#/components/schemas/DjSuggestion/score`.
+            public var score: Swift.Double
+            /// Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy").
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjSuggestion/reasons`.
+            public var reasons: [Swift.String]
+            /// Creates a new `DjSuggestion`.
+            ///
+            /// - Parameters:
+            ///   - track:
+            ///   - score:
+            ///   - reasons: Why, in the caller's language ("In key (9A)", "+2% tempo", "Lifts the energy").
+            public init(
+                track: Components.Schemas.DjTrack,
+                score: Swift.Double,
+                reasons: [Swift.String]
+            ) {
+                self.track = track
+                self.score = score
+                self.reasons = reasons
+            }
+            public enum CodingKeys: String, CodingKey {
+                case track
+                case score
+                case reasons
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjSuggestions`.
+        public struct DjSuggestions: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjSuggestions/items`.
+            public var items: [Components.Schemas.DjSuggestion]
+            /// Creates a new `DjSuggestions`.
+            ///
+            /// - Parameters:
+            ///   - items:
+            public init(items: [Components.Schemas.DjSuggestion]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjPlanRequest`.
+        public struct DjPlanRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjPlanRequest/text`.
+            public var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DjPlanRequest/playedMinutes`.
+            public var playedMinutes: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/DjPlanRequest/set`.
+            public var set: [Swift.Int64]?
+            /// Creates a new `DjPlanRequest`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - playedMinutes:
+            ///   - set:
+            public init(
+                text: Swift.String,
+                playedMinutes: Swift.Int? = nil,
+                set: [Swift.Int64]? = nil
+            ) {
+                self.text = text
+                self.playedMinutes = playedMinutes
+                self.set = set
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+                case playedMinutes
+                case set
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DjPlan`.
+        public struct DjPlan: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjPlan/ArcPayload`.
+            public struct ArcPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/DjPlan/ArcPayload/minute`.
+                public var minute: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/DjPlan/ArcPayload/energy`.
+                public var energy: Swift.Double
+                /// Creates a new `ArcPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - minute:
+                ///   - energy:
+                public init(
+                    minute: Swift.Int,
+                    energy: Swift.Double
+                ) {
+                    self.minute = minute
+                    self.energy = energy
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case minute
+                    case energy
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/DjPlan/arc`.
+            public typealias ArcPayload = [Components.Schemas.DjPlan.ArcPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/DjPlan/arc`.
+            public var arc: Components.Schemas.DjPlan.ArcPayload
+            /// - Remark: Generated from `#/components/schemas/DjPlan/durationMinutes`.
+            public var durationMinutes: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DjPlan/goal`.
+            public var goal: Components.Schemas.DjGoal
+            /// How the request was understood, in the caller's language.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjPlan/explanation`.
+            public var explanation: Swift.String
+            /// Creates a new `DjPlan`.
+            ///
+            /// - Parameters:
+            ///   - arc:
+            ///   - durationMinutes:
+            ///   - goal:
+            ///   - explanation: How the request was understood, in the caller's language.
+            public init(
+                arc: Components.Schemas.DjPlan.ArcPayload,
+                durationMinutes: Swift.Int,
+                goal: Components.Schemas.DjGoal,
+                explanation: Swift.String
+            ) {
+                self.arc = arc
+                self.durationMinutes = durationMinutes
+                self.goal = goal
+                self.explanation = explanation
+            }
+            public enum CodingKeys: String, CodingKey {
+                case arc
+                case durationMinutes
+                case goal
+                case explanation
             }
         }
         /// - Remark: Generated from `#/components/schemas/MusicSettings`.

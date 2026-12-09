@@ -36,6 +36,7 @@ from pydantic import BaseModel
 from transformers import (ASTFeatureExtractor, ASTForAudioClassification, AutoModel, AutoTokenizer,
                           ClapConfig, ClapModel, ClapProcessor, WhisperForConditionalGeneration, WhisperProcessor)
 
+import dj as dj_analysis
 import speech
 import traits as trait_classes
 from idle import IdleModel, start_reaper
@@ -63,6 +64,9 @@ DOC_MODEL_ID = env("DOC_MODEL", "BAAI/bge-base-en-v1.5")
 # A multilingual Whisper (not a ".en" one): base tells languages apart well, small better.
 SPEECH_MODEL_ID = env("SPEECH_MODEL", "openai/whisper-base")
 SPEECH_ID = f"{SPEECH_MODEL_ID}#4"  # 4: eight stretches, a majority vote
+# The DJ analysis (DJ-2): dj.py's version plus the model that hears vocals.
+DJ_ID = f"{dj_analysis.VERSION}+{TRAITS_MODEL_ID}"
+DJ_VOCAL_WINDOWS = 36  # at most this many 10 s windows are heard for vocals (spread over the track)
 # bge wants this instruction on short queries (not on the documents they search).
 DOC_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
@@ -208,7 +212,7 @@ def analyze_one(path: str, with_features: bool = True):
 
 @app.get("/health")
 def health():
-    return {"model": ANALYSIS_ID, "models": ANALYSIS_IDS, "traits": TRAITS_ID, "speech": SPEECH_ID, "device": device,
+    return {"model": ANALYSIS_ID, "models": ANALYSIS_IDS, "traits": TRAITS_ID, "speech": SPEECH_ID, "dj": DJ_ID, "device": device,
             "dims": CLAP_DIMS, "loaded": {"clap": clap.loaded, "music": claps["music"].loaded, "traits": ast.loaded,
                                           "docs": docs.loaded, "speech": whisper.loaded}}
 
@@ -457,3 +461,57 @@ def spoken_language_clips(req: ClipsRequest):
         except Exception as e:  # noqa: BLE001 — report per item, keep the batch going
             results.append({"id": it.id, "error": str(e)[:300]})
     return {"model": SPEECH_ID, "results": results}
+
+
+class DJRequest(BaseModel):
+    paths: list[str]
+
+
+def vocal_probabilities(path: str, d: float) -> tuple[list[float], float]:
+    """How likely each stretch of a track is sung (AST's singing classes), over 10 s windows
+    covering the track (longer windows when it's long, so at most DJ_VOCAL_WINDOWS)."""
+    window = max(WINDOW, d / DJ_VOCAL_WINDOWS)
+    starts = np.arange(0, max(d - 1, 0.01), window)
+    clips = [decode(path, s, WINDOW, TRAITS_SR) for s in starts]
+    probs = [0.0] * len(clips)
+    ok = [i for i, c in enumerate(clips) if len(c) >= TRAITS_SR]
+    for k in range(0, len(ok), 8):
+        idx = ok[k:k + 8]
+        with gpu_lock, torch.inference_mode():
+            m, extractor, index = ast.get()
+            inputs = extractor([clips[i] for i in idx], sampling_rate=TRAITS_SR, return_tensors="pt")
+            inputs = {kk: v.to(device) for kk, v in inputs.items()}
+            if device == "cuda":
+                inputs = {kk: v.half() if v.dtype == torch.float32 else v for kk, v in inputs.items()}
+            out = torch.sigmoid(m(**inputs).logits.float()).cpu().numpy()
+        vocal = index.get("vocal", [])
+        for row, i in zip(out, idx):
+            probs[i] = float(row[vocal].max()) if vocal else 0.0
+    return probs, window
+
+
+def dj_one(path: str) -> dict:
+    d = duration(path)
+    if d <= 0:
+        raise RuntimeError("unreadable file")
+    y = decode(path, 0, d + 1, dj_analysis.SR)
+    probs, window = vocal_probabilities(path, d)
+    r = dj_analysis.analyze(y, dj_analysis.SR, probs, window)
+    r["path"] = path
+    return r
+
+
+@app.post("/dj_analyze")
+def dj_analyze(req: DJRequest):
+    """The DJ app's analysis of up to 8 whole tracks (see dj.py): the beat grid, key, energy
+    per bar, sections, vocals and mix points. Failures are reported per file."""
+    if len(req.paths) > 8:
+        raise HTTPException(400, "at most 8 paths per request")
+    jobs = {p: decoders.submit(dj_one, p) for p in req.paths}
+    results = []
+    for p, job in jobs.items():
+        try:
+            results.append(job.result())
+        except Exception as e:  # noqa: BLE001 — report per file, keep the batch going
+            results.append({"path": p, "error": str(e)[:300]})
+    return {"model": DJ_ID, "results": results}
