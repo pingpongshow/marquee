@@ -143,6 +143,8 @@ public final class MusicPlayer {
     @ObservationIgnored private var fadeTask: Task<Void, Never>?
     @ObservationIgnored private var fadingFrom: ObjectIdentifier?
     @ObservationIgnored private var fadedSession: (Loaded, Double)?
+    /// Where tracks mix, from the server (smart crossfades), per track and crossfade length.
+    @ObservationIgnored private var mixPoints = CrossfadePointsCache()
     public private(set) var playing = false
     public private(set) var time: Double = 0
     public private(set) var duration: Double = 0
@@ -575,6 +577,7 @@ public final class MusicPlayer {
         }
         newSource(nil)
         sleep = nil
+        mixPoints.reset()
         playing = false
         time = 0
         duration = 0
@@ -1128,13 +1131,18 @@ public final class MusicPlayer {
         // AirPlay carries this player only: the crossfade's second player would be heard here.
         guard !airPlaying else { return }
         #endif
+        guard secs > 0 else { return }
+        fetchMixPoints()
         // Starts a few seconds early: the tail loads, lines up and runs silently in step, then
-        // takes over exactly `secs` before the end (loading can take seconds on a slow server).
-        guard secs > 0, fadeTask == nil, playing, duration > secs * 3, duration - time <= secs + 4, duration - time > 1,
+        // takes over exactly `secs` before the end, or at the server's mix-out point (loading can
+        // take seconds on a slow server).
+        // A sleep timer for the end of the track lets it play out (as on the web and Android).
+        guard fadeTask == nil, playing, duration > secs * 3, sleep != .endOfTrack,
               player.items().count >= 2, let item = player.currentItem, let url = (item.asset as? AVURLAsset)?.url else { return }
         // Consecutive tracks of one album stay gapless.
-        if let s = sessions[ObjectIdentifier(item)], let i = queue.entries.firstIndex(where: { $0.id == s.entry }),
-           queue.entries.indices.contains(i + 1), let a = queue.entries[i].item.parentId, queue.entries[i + 1].item.parentId == a { return }
+        if let s = sessions[ObjectIdentifier(item)], let i = queue.entries.firstIndex(where: { $0.id == s.entry }), albumContinues(at: i) { return }
+        let begun = time
+        guard SmartCrossfade.shouldPrepare(time: time, duration: duration, secs: secs, points: outgoingPoints(item, from: begun)) else { return }
         let tail = AVPlayerItem(url: url)
         // The same level (a boost too), with a tap of its own (a tap can't serve two items).
         if let l = sessions[ObjectIdentifier(item)], let trackID = l.trackID {
@@ -1190,16 +1198,29 @@ public final class MusicPlayer {
             guard !Task.isCancelled else { return }
             // Hand over only once the tail is audibly playing, and only from the track it copies.
             guard f.timeControlStatus == .playing, self.player.currentItem === item else { self.endFade(); return }
-            // In step and silent: hand over when the fade should begin.
-            while self.duration - self.player.currentTime().seconds > secs, self.player.currentItem === item, !Task.isCancelled {
+            // In step and silent: hand over when the fade should begin (points that arrive
+            // meanwhile count too).
+            while self.player.currentTime().seconds < SmartCrossfade.handOver(duration: self.duration, secs: secs, points: self.outgoingPoints(item, from: begun)),
+                  self.player.currentItem === item, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard !Task.isCancelled else { return }
             guard self.player.currentItem === item, f.timeControlStatus == .playing else { self.endFade(); return }
+            // Read before the hand-over, while both tracks are still in the player.
+            let out = self.outgoingPoints(item, from: begun)
+            let startAt = self.player.items().dropFirst().first.map { SmartCrossfade.incomingStart(self.points(for: $0, duration: nil)) } ?? 0
             f.volume = self.appVolume
             self.player.volume = 0
             self.player.advanceToNextItem()
-            let steps = Int(secs * 25)
+            if startAt > 0 {
+                // The next track comes in where its sound starts; it stays silent until it's there,
+                // while the tail carries on at full volume.
+                _ = await self.player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                guard !Task.isCancelled else { return }
+            }
+            // With points the fade ends where the outgoing track's sound does, and its tail stops there.
+            let length = SmartCrossfade.fadeLength(from: f.currentTime().seconds, secs: secs, points: out)
+            let steps = max(1, Int(length * 25))
             for i in 1...steps {
                 if Task.isCancelled { break }
                 let t = Double(i) / Double(steps)
@@ -1210,6 +1231,45 @@ public final class MusicPlayer {
             // Cancelled: cancelFade() has already tidied up (and a new fade may have started).
             if !Task.isCancelled { self.endFade() }
         }
+    }
+
+    /// Whether the entry at `i` and the one after it are tracks of one album (played gapless).
+    private func albumContinues(at i: Int) -> Bool {
+        guard queue.entries.indices.contains(i), queue.entries.indices.contains(i + 1), let a = queue.entries[i].item.parentId else { return false }
+        return queue.entries[i + 1].item.parentId == a
+    }
+
+    /// Asks the server where the playing track and the next one mix (smart crossfades), once
+    /// per track and crossfade length, unless they're tracks of one album. No answer (an older
+    /// server, smart mixes off, no analysis) leaves the crossfade as it was.
+    private func fetchMixPoints() {
+        guard crossfade > 0, remote == nil, let cur = queue.current, !albumContinues(at: queue.index),
+              let client = app.client, !app.isOffline else { return }
+        let fi = queue.followingIndex
+        var ids = [cur.item.id]
+        if queue.entries.indices.contains(fi) { ids.append(queue.entries[fi].item.id) }
+        let secs = crossfade
+        let want = mixPoints.claim(ids, seconds: secs)
+        guard !want.isEmpty else { return }
+        let gen = mixPoints.generation
+        Task {
+            guard let r = try? await client.musicTransitions(body: .json(.init(ids: want, seconds: min(20, max(1, secs))))).ok.body.json else { return }
+            mixPoints.store(r.items.map { ($0.id, CrossfadePoints(startMs: $0.startMs, mixOutMs: $0.mixOutMs, endMs: $0.endMs)) }, seconds: secs, generation: gen)
+        }
+    }
+
+    /// The points of an item's track, if they make sense for its length. The sleep timer ending
+    /// the track leaves its crossfade as it was.
+    private func points(for item: AVPlayerItem, duration: Double?) -> CrossfadePoints? {
+        guard sleep != .endOfTrack, let s = sessions[ObjectIdentifier(item)],
+              let e = queue.entries.first(where: { $0.id == s.entry }) else { return nil }
+        let d = duration ?? e.item.durationMs.map { Double($0) / 1000 }
+        return mixPoints.points(for: e.item.id, seconds: crossfade, duration: d)
+    }
+
+    /// The playing track's points, while there's sound left to mix from (see SmartCrossfade.outgoing).
+    private func outgoingPoints(_ item: AVPlayerItem, from time: Double) -> CrossfadePoints? {
+        SmartCrossfade.outgoing(points(for: item, duration: duration > 0 ? duration : nil), from: time)
     }
 
     /// Stops a crossfade in progress: the fading tail goes quiet and the queue plays at full volume.
