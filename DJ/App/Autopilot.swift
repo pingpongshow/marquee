@@ -1,0 +1,433 @@
+import DJEngine
+import Foundation
+import MarqueeAPI
+import MarqueeKit
+import Observation
+
+/// Fully AI mode (DJ-11), and playing sets as written or as a guide (DJ-8): keeps two or three
+/// tracks planned ahead, downloads and analyses them early, plans each transition and performs
+/// it to the beat. Re-plans on skip, ban, more or less energy, or a new request.
+@MainActor @Observable
+final class Autopilot {
+    enum Source: Equatable {
+        /// Picks tracks itself towards the goal.
+        case goal
+        /// Plays the open set: exactly as written, as a guide (you mix), or adapted (AI may change it).
+        case set(SetPlay)
+    }
+
+    enum SetPlay: Equatable { case asWritten, guide, adapted }
+
+    struct Planned: Identifiable, Equatable {
+        let track: DJTrack
+        var reasons: [String]
+        var setIndex: Int?
+        var id: Int64 { track.id }
+        static func == (a: Planned, b: Planned) -> Bool { a.track.id == b.track.id && a.reasons == b.reasons }
+    }
+
+    @ObservationIgnored unowned let app: AppModel
+    private(set) var running = false
+    private(set) var source: Source = .goal
+    private(set) var queue: [Planned] = []
+    private(set) var preparedIDs: Set<Int64> = []
+    @ObservationIgnored private var prepared: [Int64: PreparedTrack] = [:]
+    @ObservationIgnored private var preparing: Set<Int64> = []
+    private(set) var plan: TransitionPlan?
+    private(set) var planStart: Int64?
+    private(set) var planFrom = 0
+    private(set) var planTo = 1
+    private(set) var thinking = false
+    private(set) var status = ""
+    /// The set's goal: an energy arc over time (from a preset or the AI service), and the
+    /// rest of the goal (genres, tempo, era…).
+    private(set) var arc: SetGoal?
+    private(set) var baseGoal = DJGoal()
+    private(set) var explanation: String?
+    private(set) var startedAt: Date?
+    private(set) var energyNudge: Double = 0
+    private(set) var setIndex = 0
+    private(set) var playedThisSet: [Int64] = []
+    @ObservationIgnored private var ticks = 0
+    @ObservationIgnored private var filling = false
+
+    init(app: AppModel) { self.app = app }
+
+    // MARK: Control
+
+    func start(_ source: Source = .goal) {
+        self.source = source
+        running = true
+        startedAt = startedAt ?? Date()
+        if case .set = source {
+            setIndex = 0
+            queue = app.setModel.file.tracks.enumerated().compactMap { i, st in
+                app.setModel.info[st.itemID].map { Planned(track: $0, reasons: st.notes.isEmpty ? [] : [st.notes], setIndex: i) }
+            }
+            if let g = app.setModel.file.goal { arc = g }
+        }
+        status = "Starting"
+        step()
+    }
+
+    func stop() {
+        running = false
+        cancelPlan()
+        status = ""
+    }
+
+    /// Take over: the decks stay exactly as they are; the person plays from here.
+    func takeOver() {
+        running = false
+        status = ""
+        app.aiMode = .assist
+        app.workspace = .mix
+    }
+
+    func choosePreset(_ p: Preset) {
+        arc = p.goal
+        explanation = p.description
+        baseGoal = DJGoal()
+        replan()
+    }
+
+    /// "Tell the DJ…": the request goes to the server's language model, which turns it into
+    /// goals; an energy arc and the rest.
+    func tell(_ text: String) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        thinking = true
+        defer { thinking = false }
+        do {
+            let minutes = Int((startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60)
+            let p = try await app.session.plan(text, playedMinutes: minutes, set: playedThisSet)
+            arc = SetGoal(arc: p.arc.map { .init(minute: $0.minute, energy: $0.energy) }, durationMinutes: p.durationMinutes,
+                          explanation: p.explanation, genres: p.goal.genres ?? [])
+            baseGoal = p.goal
+            baseGoal.energy = nil
+            explanation = p.explanation
+            startedAt = Date()
+            energyNudge = 0
+            replan()
+        } catch {
+            app.message("The DJ didn't understand: \(error.localizedDescription)")
+        }
+    }
+
+    func moreEnergy() { energyNudge = (energyNudge + 0.1).clamped(-0.5, 0.5); replan() }
+    func lessEnergy() { energyNudge = (energyNudge - 0.1).clamped(-0.5, 0.5); replan() }
+
+    /// Mix into the next track now (on the next bar), or skip a planned one.
+    func mixNow() {
+        guard let live = liveDeck else { step(); return }
+        if let start = planStart, start > app.engine.sampleTime.value + Int64(0.2 * app.engine.sampleRate) {
+            cancelPlan()
+        } else if planStart != nil {
+            return // already mixing
+        }
+        if let t = live.track { app.history.skipped(t.id) }
+        schedule(lead: 1, preferredBars: 8)
+    }
+
+    /// Never play this track again; if it's playing, mix out of it.
+    func ban(_ id: Int64) {
+        app.history.ban(id)
+        if liveDeck?.track?.id == id {
+            mixNow()
+        } else if let i = queue.firstIndex(where: { $0.id == id }) {
+            if i == 0 { cancelPlan() }
+            queue.remove(at: i)
+            fill()
+        }
+    }
+
+    func remove(_ id: Int64) {
+        if queue.first?.id == id { cancelPlan() }
+        queue.removeAll { $0.id == id }
+        fill()
+    }
+
+    /// The goal changed: keep what's already mixing, plan the rest again.
+    private func replan() {
+        guard running else { return }
+        if case .set(.asWritten) = source { return }
+        if case .set(.guide) = source { return }
+        let keep = planStart.flatMap { $0 <= app.engine.sampleTime.value + Int64(app.engine.sampleRate * 10) ? queue.first : nil }
+        if keep == nil { cancelPlan() }
+        queue = keep.map { [$0] } ?? []
+        fill()
+    }
+
+    private func cancelPlan() {
+        if planStart != nil {
+            app.engine.decks[planTo].cancelSchedule()
+            app.engine.decks[planFrom].cancelSchedule()
+            app.engine.clearAutomation()
+            app.engine.channels[planFrom].volume.value = 1
+            app.engine.channels[planFrom].low.value = 0
+            app.engine.channels[planFrom].filter.value = 0
+            app.engine.channels[planFrom].echoSend.value = 0
+        }
+        plan = nil
+        planStart = nil
+    }
+
+    // MARK: The loop
+
+    func tick() {
+        guard running else { return }
+        ticks += 1
+        if ticks % 15 == 0 { step() }
+    }
+
+    func trackEnded(_ d: DeckModel) {
+        guard running else { return }
+        if planStart == nil { startNext(on: d.other ?? d) }
+    }
+
+    private var liveDeck: DeckModel? { app.decks.filter(\.playing).max { $0.volume < $1.volume } }
+
+    private func step() {
+        guard running else { return }
+        let now = app.engine.sampleTime.value
+        // A transition finished: the outgoing deck has stopped.
+        if let start = planStart, now > start, !app.engine.decks[planFrom].isPlayingNow {
+            finishTransition()
+        }
+        fill()
+        for p in queue.prefix(2) { prepare(p.track) }
+        guard let live = liveDeck else {
+            if planStart == nil, let first = queue.first, prepared[first.id] != nil { startNext(on: app.decks[0]) }
+            status = queue.isEmpty ? "Choosing the first track" : "Getting the first track ready"
+            return
+        }
+        if planStart == nil {
+            if case .set(.guide) = source {
+                guideNext(after: live)
+            } else {
+                schedule(lead: 4, preferredBars: nil)
+            }
+        }
+        updateStatus(live)
+    }
+
+    private func updateStatus(_ live: DeckModel) {
+        if let start = planStart, let p = plan {
+            let wait = Double(start - app.engine.sampleTime.value) / app.engine.sampleRate
+            status = wait > 0 ? "Mixing in \(formatTime(wait)): \(p.reason)" : "Mixing: \(p.reason)"
+        } else if let next = queue.first {
+            status = prepared[next.id] == nil ? "Getting \(next.track.title) ready" : "Next: \(next.track.title)"
+        } else {
+            status = "Choosing what's next"
+        }
+    }
+
+    /// Starts the first queued track on a deck, from its mix-in point.
+    private func startNext(on d: DeckModel) {
+        guard let first = queue.first, let p = prepared[first.id] else { return }
+        let start = p.analysis.cuePoints["mix_in"] ?? 0
+        d.load(prepared: p, at: start)
+        d.volume = 1; d.low = 0; d.mid = 0; d.high = 0; d.filter = 0
+        app.crossfader = 0
+        if let o = d.other { o.volume = 0 }
+        d.play()
+        played(first)
+        queue.removeFirst()
+    }
+
+    private func played(_ p: Planned) {
+        playedThisSet.append(p.id)
+        app.history.played(p.id)
+        app.nowAudible(p.track)
+        if let i = p.setIndex { setIndex = i }
+    }
+
+    /// Plans and schedules the transition from the live deck into the next track.
+    private func schedule(lead: Double, preferredBars: Int?) {
+        guard let live = liveDeck, let a = live.track, let next = queue.first, let p = prepared[next.id] else { return }
+        guard let incoming = app.decks.first(where: { $0.index != live.index }), !incoming.playing else { return }
+        var bars = preferredBars
+        var moves: Set<TransitionPlan.Move>?
+        var t: SetTransition?
+        if case .set = source, let si = next.setIndex, si > 0 {
+            t = app.setModel.file.transitions[safe: si - 1]
+            bars = bars ?? t?.bars
+            moves = t?.moveSet
+        }
+        let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
+        let inn = PlannerTrack(analysis: p.analysis, duration: p.audio.duration)
+        guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars) else {
+            return
+        }
+        if let moves, !moves.isEmpty { tp.moves = moves }
+        if preferredBars == nil, let o = t?.outStart, o > live.position + 2 { tp.outStart = o }
+        if let i = t?.inStart { tp.inStart = i }
+        incoming.load(prepared: p, at: tp.inStart)
+        incoming.low = 0; incoming.mid = 0; incoming.high = 0; incoming.filter = 0
+        guard let start = app.engine.perform(tp, from: live.index, to: incoming.index) else { return }
+        plan = tp
+        planStart = start
+        planFrom = live.index
+        planTo = incoming.index
+        _ = a
+    }
+
+    /// Guide mode: the next set track goes on the idle deck at its mix-in, and you mix.
+    private func guideNext(after live: DeckModel) {
+        guard let next = queue.first, let p = prepared[next.id],
+              let incoming = app.decks.first(where: { $0.index != live.index }), !incoming.playing,
+              incoming.track?.id != next.id else { return }
+        incoming.load(prepared: p, at: p.analysis.cuePoints["mix_in"] ?? 0)
+        let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
+        if let tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value,
+                                           incoming: PlannerTrack(analysis: p.analysis, duration: p.audio.duration)) {
+            app.message("Next: \(next.track.title). Mix in at \(formatTime(tp.outStart)) on deck \(live.name): \(tp.reason).")
+        }
+        played(next)
+        queue.removeFirst()
+    }
+
+    private func finishTransition() {
+        if let next = queue.first { played(next); queue.removeFirst() }
+        let out = app.decks[planFrom]
+        out.volume = 1; out.low = 0; out.filter = 0
+        app.engine.channels[planFrom].echoSend.value = 0
+        plan = nil
+        planStart = nil
+    }
+
+    // MARK: Choosing tracks
+
+    /// Keeps three tracks planned.
+    private func fill() {
+        guard running, !filling, queue.count < 3 else { return }
+        if case .set(.asWritten) = source { return }
+        if case .set(.guide) = source { return }
+        filling = true
+        Task {
+            defer { filling = false }
+            let after = queue.last?.track.id ?? liveDeck?.track?.id
+            var goal = baseGoal
+            let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(queue.count + 1) * 4
+            if let arc {
+                goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
+            } else if energyNudge != 0, let e = liveDeck?.track?.energy {
+                goal.energy = (e + energyNudge).clamped(0, 1)
+            }
+            let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id }
+            do {
+                let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 5)
+                guard running else { return }
+                if let pick = s.first(where: { cand in cand.track.playable && !exclude.contains(cand.track.id) }) {
+                    queue.append(Planned(track: pick.track, reasons: pick.reasons))
+                    prepare(pick.track)
+                    if queue.count < 3 { filling = false; fill() }
+                } else if queue.isEmpty {
+                    status = "Nothing left that fits the goal"
+                }
+            } catch {
+                status = "Server unreachable: playing on with what's downloaded"
+            }
+        }
+    }
+
+    private func prepare(_ t: DJTrack) {
+        guard prepared[t.id] == nil, !preparing.contains(t.id) else { return }
+        preparing.insert(t.id)
+        Task {
+            defer { preparing.remove(t.id) }
+            do {
+                let p = try await app.prepare(t)
+                prepared[t.id] = p
+                preparedIDs.insert(t.id)
+                // Keep memory in check: only what's queued or on a deck.
+                let keep = Set(queue.map(\.id) + app.decks.compactMap { $0.track?.id })
+                for k in prepared.keys where !keep.contains(k) { prepared[k] = nil; preparedIDs.remove(k) }
+            } catch {
+                app.message("\(t.title): \(error.localizedDescription)")
+                queue.removeAll { $0.id == t.id }
+                fill()
+            }
+        }
+    }
+
+    /// Writes a whole set from a goal, for editing, saving and playing later.
+    func buildSet(minutes: Int, preset: Preset?, request: String?) async {
+        thinking = true
+        defer { thinking = false }
+        var goal = SetGoal(arc: preset?.goal.arc ?? [.init(minute: 0, energy: 0.45), .init(minute: minutes / 2, energy: 0.75), .init(minute: minutes, energy: 0.55)],
+                           durationMinutes: minutes, explanation: preset?.description ?? "")
+        var base = DJGoal()
+        if let request, !request.isEmpty {
+            do {
+                let p = try await app.session.plan(request, playedMinutes: 0, set: [])
+                goal = SetGoal(arc: p.arc.map { .init(minute: $0.minute, energy: $0.energy) }, durationMinutes: p.durationMinutes,
+                               explanation: p.explanation, genres: p.goal.genres ?? [])
+                base = p.goal
+                base.energy = nil
+            } catch {
+                app.message("The DJ didn't understand: \(error.localizedDescription). Using a gentle arc instead.")
+            }
+        }
+        var tracks: [DJTrack] = []
+        var elapsed = 0.0
+        var current: Int64?
+        while elapsed < Double(goal.durationMinutes) * 60, tracks.count < 200 {
+            var g = base
+            g.energy = goal.energy(at: elapsed / 60)
+            guard let s = try? await app.session.suggest(current: current, set: tracks.map(\.id), recent: app.history.recent,
+                                                         banned: app.history.banned, goal: g, count: 3),
+                  let pick = s.first(where: { $0.track.playable }) else { break }
+            tracks.append(pick.track)
+            current = pick.track.id
+            elapsed += max(60, pick.track.durationSeconds - 45)
+        }
+        guard !tracks.isEmpty else {
+            app.message("No tracks fit that goal.")
+            return
+        }
+        app.setModel.new()
+        app.setModel.rename(request?.isEmpty == false ? String(request!.prefix(60)) : (preset?.name ?? "AI set"))
+        app.setModel.add(tracks)
+        app.setModel.setGoal(goal)
+        app.workspace = .set
+        app.message("A \(tracks.count)-track set: edit it, save it, play it.")
+    }
+}
+
+/// Set goal presets.
+enum Preset: String, CaseIterable, Identifiable {
+    case warmUp, peakTime, coolDown, allNight
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .warmUp: "Warm-up"
+        case .peakTime: "Peak time"
+        case .coolDown: "Cool-down"
+        case .allNight: "All night"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .warmUp: "Starts low and rises slowly over an hour."
+        case .peakTime: "Stays high: big tracks, steady energy."
+        case .coolDown: "Brings the energy down gently."
+        case .allNight: "A long arc: warm up, peak around the middle, then ease off."
+        }
+    }
+
+    var goal: SetGoal {
+        switch self {
+        case .warmUp: SetGoal(arc: [.init(minute: 0, energy: 0.3), .init(minute: 60, energy: 0.6)], durationMinutes: 60, explanation: description)
+        case .peakTime: SetGoal(arc: [.init(minute: 0, energy: 0.78), .init(minute: 60, energy: 0.9)], durationMinutes: 60, explanation: description)
+        case .coolDown: SetGoal(arc: [.init(minute: 0, energy: 0.7), .init(minute: 45, energy: 0.3)], durationMinutes: 45, explanation: description)
+        case .allNight: SetGoal(arc: [.init(minute: 0, energy: 0.35), .init(minute: 90, energy: 0.65), .init(minute: 150, energy: 0.9),
+                                      .init(minute: 210, energy: 0.8), .init(minute: 240, energy: 0.5)], durationMinutes: 240, explanation: description)
+        }
+    }
+}
+
+extension Deck {
+    var isPlayingNow: Bool { isPlaying.value != 0 || scheduledStart != nil }
+}

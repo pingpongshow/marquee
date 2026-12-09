@@ -37,6 +37,13 @@ public enum ServerStore {
         return nil
     }
 
+    /// Another app built on MarqueeKit (the Marquee DJ app, app.marquee.DJ): its sign-ins and files
+    /// are its own, apart from the Marquee app's. Nil for the Marquee apps.
+    public static var otherApp: String? {
+        if let id = Bundle.main.bundleIdentifier, id == "app.marquee.DJ" || id.hasPrefix("app.marquee.DJ.") { return id }
+        return nil
+    }
+
     public static var servers: [ServerRecord] {
         get {
             guard let data = defaults.data(forKey: serversKey) else { return [] }
@@ -85,7 +92,7 @@ public enum ServerStore {
 }
 
 enum Keychain {
-    private static var service: String { ServerStore.separateTestBuild ?? "app.marquee" }
+    private static var service: String { ServerStore.separateTestBuild ?? ServerStore.otherApp ?? "app.marquee" }
 
     static func read(account: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

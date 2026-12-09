@@ -1,0 +1,195 @@
+import DJEngine
+import Foundation
+import MarqueeAPI
+import MarqueeKit
+import Observation
+
+/// A crate: the app's own list of tracks, kept on this Mac and never synced (plan 4.2).
+struct Crate: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var serverID: String?
+    var trackIDs: [Int64]
+}
+
+enum LibrarySource: Hashable {
+    case library
+    case history
+    case playlist(Int64, String)
+    case crate(UUID)
+}
+
+enum TrackSort: String, CaseIterable, Identifiable {
+    case added, title, artist, bpm, key, energy, duration
+    var id: String { rawValue }
+    var name: String { rawValue == "bpm" ? "BPM" : rawValue.capitalized }
+    var api: TrackQuery.SortPayload { TrackQuery.SortPayload(rawValue: rawValue) ?? .added }
+}
+
+/// The browser's list: the library, Marquee playlists (read only), crates and search (DJ-5).
+@MainActor @Observable
+final class LibraryModel {
+    @ObservationIgnored weak var app: AppModel?
+
+    var source: LibrarySource = .library { didSet { if source != oldValue { Task { await reload() } } } }
+    var search = "" { didSet { scheduleReload() } }
+    var sort: TrackSort = .added { didSet { Task { await reload() } } }
+    var descending = true { didSet { Task { await reload() } } }
+    /// Only tracks that mix with the playing one (otherwise they're just highlighted).
+    var compatibleOnly = false
+    /// The track selected in the browser (for "Replace with…" in the set).
+    var selectionHint: Int64?
+
+    private(set) var tracks: [DJTrack] = []
+    private(set) var total = 0
+    private(set) var loading = false
+    private(set) var error: String?
+    private(set) var playlists: [Playlist] = []
+    private(set) var crates: [Crate] = []
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+
+    init() { loadCrates() }
+
+    func clear() {
+        tracks = []
+        total = 0
+        playlists = []
+    }
+
+    private func scheduleReload() {
+        searchTask?.cancel()
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await self?.reload()
+        }
+    }
+
+    func reload() async {
+        guard let app else { return }
+        generation += 1
+        let gen = generation
+        loading = true
+        error = nil
+        defer { if gen == generation { loading = false } }
+        if playlists.isEmpty { playlists = (try? await app.session.playlists(kind: .audio)) ?? [] }
+        do {
+            var q = TrackQuery(sort: sort.api, desc: descending, limit: 500)
+            if !search.trimmingCharacters(in: .whitespaces).isEmpty { q.q = search }
+            switch source {
+            case .library:
+                let r = try await app.session.djTracks(q)
+                guard gen == generation else { return }
+                tracks = r.items
+                total = r.total
+            case .history:
+                let ids = Array(app.history.current.reversed())
+                tracks = try await fetch(ids: ids, query: q)
+                total = tracks.count
+            case let .playlist(id, _):
+                let entries = try await app.session.playlistItems(id)
+                tracks = try await fetch(ids: entries.map(\.item.id), query: q)
+                total = tracks.count
+            case let .crate(id):
+                tracks = try await fetch(ids: crates.first { $0.id == id }?.trackIDs ?? [], query: q)
+                total = tracks.count
+            }
+        } catch {
+            guard gen == generation else { return }
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Tracks by id, in the given order (a playlist's or crate's).
+    func fetch(ids: [Int64], query: TrackQuery = TrackQuery()) async throws -> [DJTrack] {
+        guard let app, !ids.isEmpty else { return [] }
+        var byID: [Int64: DJTrack] = [:]
+        for chunk in stride(from: 0, to: ids.count, by: 400).map({ Array(ids[$0..<min($0 + 400, ids.count)]) }) {
+            var q = query
+            q.ids = chunk.map(String.init).joined(separator: ",")
+            q.limit = 500
+            q.sort = nil
+            for t in try await app.session.djTracks(q).items { byID[t.id] = t }
+        }
+        var seen = Set<Int64>()
+        return ids.compactMap { id in
+            guard seen.insert(id).inserted else { return nil }
+            return byID[id]
+        }
+    }
+
+    func loadMore() async {
+        guard let app, source == .library, tracks.count < total, !loading else { return }
+        loading = true
+        defer { loading = false }
+        var q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
+        if !search.isEmpty { q.q = search }
+        if let r = try? await app.session.djTracks(q) { tracks += r.items }
+    }
+
+    /// Mixes with the track playing: tempo within 6 % (or half/double) and a compatible key.
+    func compatible(_ t: DJTrack) -> Bool {
+        guard let live = app?.liveDeck, live.hasTrack, live.track?.id != t.id, let lb = live.bpm, let tb = t.bpm, t.playable else { return false }
+        guard let r = Sync.rate(leaderBPM: lb, followerBPM: tb), abs(r - 1) <= 0.06 else { return false }
+        return Camelot.compatible(live.analysis.camelot ?? live.track?.camelot, t.camelot)
+    }
+
+    var visibleTracks: [DJTrack] { compatibleOnly ? tracks.filter(compatible) : tracks }
+
+    // MARK: Crates
+
+    private var cratesURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "app.marquee.DJ")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "crates.json")
+    }
+
+    private func loadCrates() {
+        if let data = try? Data(contentsOf: cratesURL), let c = try? JSONDecoder().decode([Crate].self, from: data) { crates = c }
+    }
+
+    private func saveCrates() {
+        if let data = try? JSONEncoder().encode(crates) { try? data.write(to: cratesURL, options: .atomic) }
+    }
+
+    @discardableResult
+    func newCrate(_ name: String) -> Crate {
+        let c = Crate(name: name.isEmpty ? "New crate" : name, serverID: app?.session.server?.id, trackIDs: [])
+        crates.append(c)
+        saveCrates()
+        return c
+    }
+
+    func add(_ ids: [Int64], to crate: UUID) {
+        guard let i = crates.firstIndex(where: { $0.id == crate }) else { return }
+        for id in ids where !crates[i].trackIDs.contains(id) { crates[i].trackIDs.append(id) }
+        saveCrates()
+        if source == .crate(crate) { Task { await reload() } }
+    }
+
+    func remove(_ ids: [Int64], from crate: UUID) {
+        guard let i = crates.firstIndex(where: { $0.id == crate }) else { return }
+        crates[i].trackIDs.removeAll { ids.contains($0) }
+        saveCrates()
+        if source == .crate(crate) { tracks.removeAll { ids.contains($0.id) } }
+    }
+
+    func rename(_ crate: UUID, to name: String) {
+        guard let i = crates.firstIndex(where: { $0.id == crate }) else { return }
+        crates[i].name = name
+        saveCrates()
+    }
+
+    func delete(_ crate: UUID) {
+        crates.removeAll { $0.id == crate }
+        saveCrates()
+        if source == .crate(crate) { source = .library }
+    }
+
+    /// Crates for the server signed in to.
+    var serverCrates: [Crate] {
+        let sid = app?.session.server?.id
+        return crates.filter { $0.serverID == nil || $0.serverID == sid }
+    }
+}

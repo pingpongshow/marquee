@@ -1,0 +1,453 @@
+import AppKit
+import DJEngine
+import Foundation
+import MarqueeAPI
+import MarqueeKit
+import Observation
+
+enum Workspace: String, CaseIterable, Identifiable {
+    case mix, set, autopilot
+    var id: String { rawValue }
+    var name: String { ["mix": "Mix", "set": "Set", "autopilot": "Autopilot"][rawValue]! }
+}
+
+enum AIMode: String, CaseIterable, Identifiable {
+    case off, assist, autopilot
+    var id: String { rawValue }
+    var name: String { ["off": "Off", "assist": "Assist", "autopilot": "Autopilot"][rawValue]! }
+}
+
+/// A track downloaded, decoded and analysed, ready to go on a deck.
+struct PreparedTrack {
+    let track: DJTrack
+    let detail: DJDetail?
+    let audio: TrackAudio
+    let waveform: Waveform
+    var analysis: TrackAnalysis { detail?.analysis ?? track.roughAnalysis }
+}
+
+/// Everything the window shows.
+@MainActor @Observable
+final class AppModel {
+    let session = AppSession()
+    let discovery = ServerDiscovery()
+    let engine = MixEngine(decks: 2)
+    private(set) var decks: [DeckModel] = []
+    let library: LibraryModel
+    let history = PlayHistory()
+    private(set) var setModel: SetModel!
+    private(set) var autopilot: Autopilot!
+    private(set) var midi: MIDIController!
+
+    var workspace: Workspace = .mix
+    var aiMode: AIMode = .off {
+        didSet {
+            if aiMode == .autopilot { autopilot.start() } else if oldValue == .autopilot { autopilot.stop() }
+            if aiMode != .off { refreshSuggestions() }
+        }
+    }
+
+    private(set) var status: DJStatus?
+    private(set) var statusError: String?
+    private(set) var suggestions: [DJSuggestion] = []
+    private(set) var suggesting = false
+    /// Goal for suggestions in Assist (energy direction).
+    var assistDirection: DJGoal.DirectionPayload = .steady { didSet { refreshSuggestions() } }
+
+    private(set) var messages: [String] = []
+    private(set) var outputs: [OutputDevice] = []
+    private(set) var output: OutputDevice?
+    private(set) var engineRunning = false
+    private(set) var recordingStarted: Date?
+    @ObservationIgnored private var recordingURL: URL?
+    @ObservationIgnored private var tracklist: [(Double, String)] = []
+    var browserLarge = false
+
+    // Settings.
+    var quantize = UserDefaults.standard.object(forKey: "quantize") as? Bool ?? true { didSet { UserDefaults.standard.set(quantize, forKey: "quantize") } }
+    var quantizeBars = UserDefaults.standard.bool(forKey: "quantizeBars") { didSet { UserDefaults.standard.set(quantizeBars, forKey: "quantizeBars") } }
+    var waveformStyle = WaveformStyle(rawValue: UserDefaults.standard.string(forKey: "waveformStyle") ?? "") ?? .threeBand {
+        didSet { UserDefaults.standard.set(waveformStyle.rawValue, forKey: "waveformStyle") }
+    }
+    var waveformZoom = UserDefaults.standard.object(forKey: "waveformZoom") as? Double ?? 10 { didSet { UserDefaults.standard.set(waveformZoom, forKey: "waveformZoom") } }
+    var recordingFormat = MixEngine.RecordingFormat(rawValue: UserDefaults.standard.string(forKey: "recordingFormat") ?? "") ?? .wav {
+        didSet { UserDefaults.standard.set(recordingFormat.rawValue, forKey: "recordingFormat") }
+    }
+    var largerText = UserDefaults.standard.bool(forKey: "largerText") { didSet { UserDefaults.standard.set(largerText, forKey: "largerText") } }
+    var crossfaderSharp = UserDefaults.standard.bool(forKey: "crossfaderSharp") {
+        didSet { UserDefaults.standard.set(crossfaderSharp, forKey: "crossfaderSharp"); engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0 }
+    }
+    var shownTips = UserDefaults.standard.bool(forKey: "shownTips") { didSet { UserDefaults.standard.set(shownTips, forKey: "shownTips") } }
+
+    var crossfader: Double = 0 { didSet { engine.crossfader.value = crossfader } }
+    var master: Double = 0.85 { didSet { engine.master.value = master } }
+    var cueMix: Double = 0.3 { didSet { engine.cueMix.value = cueMix } }
+    var headphones: Double = 0.8 { didSet { engine.headphones.value = headphones } }
+    private(set) var masterLevel: Double = 0
+    private(set) var clipping = false
+    private(set) var cpu: Double = 0
+    private(set) var dropouts: Int64 = 0
+
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var statusTask: Task<Void, Never>?
+    @ObservationIgnored private var suggestTask: Task<Void, Never>?
+
+    init() {
+        library = LibraryModel()
+        decks = [DeckModel(index: 0, app: self), DeckModel(index: 1, app: self)]
+        setModel = SetModel(app: self)
+        autopilot = Autopilot(app: self)
+        midi = MIDIController(app: self)
+        library.app = self
+        engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0
+        reloadOutputs()
+        AudioDevices.observe { Task { @MainActor in self.reloadOutputs() } }
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { _ in
+            MainActor.assumeIsolated { self.tick() }
+        }
+        session.onUserChange = { [weak self] in self?.signedOutOrChanged() }
+        discovery.start()
+    }
+
+    // MARK: Server
+
+    enum Phase { case signIn, connecting, blocked(String), ready }
+
+    var phase: Phase {
+        switch session.state {
+        case .noServer, .signedOut: return .signIn
+        case .connecting: return .connecting
+        case .signedIn:
+            guard let status else { return statusError.map { .blocked($0) } ?? .connecting }
+            switch status.error {
+            case .djDisabled: return .blocked("The DJ app isn't turned on for this server. An admin can turn it on in Marquee's Settings → Music → DJ app.")
+            case .djNotAllowed: return .blocked("You don't have permission to use the DJ app on this server. An admin can allow it in Marquee's Settings → Users.")
+            case nil: return .ready
+            }
+        }
+    }
+
+    /// Checks /dj/status (when signed in), then now and then.
+    func refreshStatus() async {
+        guard session.state == .signedIn else { return }
+        do {
+            status = try await session.djStatus()
+            statusError = nil
+            if case .ready = phase {
+                startEngineIfNeeded()
+                if library.tracks.isEmpty { await library.reload() }
+            }
+        } catch {
+            statusError = error is DJError ? error.localizedDescription : "Couldn't reach \(session.server?.name ?? "the server"): \(error.localizedDescription)"
+        }
+    }
+
+    func watchStatus() {
+        statusTask?.cancel()
+        statusTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshStatus()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    private func signedOutOrChanged() {
+        for d in decks { d.eject() }
+        status = nil
+        library.clear()
+        autopilot.stop()
+        aiMode = .off
+    }
+
+    // MARK: Engine
+
+    private func startEngineIfNeeded() {
+        guard !engineRunning else { return }
+        do {
+            if let uid = UserDefaults.standard.string(forKey: "outputUID"), let d = outputs.first(where: { $0.uid == uid }) {
+                try engine.setOutput(d.id)
+            } else {
+                try engine.start()
+            }
+            engineRunning = true
+            updateOutput()
+        } catch {
+            message("Audio couldn't start: \(error.localizedDescription)")
+        }
+    }
+
+    func reloadOutputs() {
+        outputs = AudioDevices.outputs()
+        updateOutput()
+    }
+
+    func choose(output d: OutputDevice?) {
+        do {
+            try engine.setOutput(d?.id)
+            UserDefaults.standard.set(d?.uid, forKey: "outputUID")
+            engineRunning = true
+            updateOutput()
+        } catch {
+            message("Couldn't switch to \(d?.name ?? "the default output"): \(error.localizedDescription)")
+        }
+    }
+
+    private func updateOutput() {
+        let id = engine.outputDevice
+        output = outputs.first { $0.id == id } ?? AudioDevices.device(id)
+        if let o = output, o.isDelayed {
+            message("\(o.name) adds about \(o.transport == .airPlay ? "2 s" : String(format: "%.1f s", max(o.latency, 0.2))) of delay: fine for AI mode and listening; for mixing by ear use a wired output or an audio interface.")
+        }
+    }
+
+    private func tick() {
+        for d in decks { d.tick() }
+        let ml = engine.masterPeak.value
+        if abs(ml - masterLevel) > 0.01 { masterLevel = ml }
+        if engine.clipped.value != 0 {
+            engine.clipped.value = 0
+            clipping = true
+            Task { try? await Task.sleep(for: .seconds(1)); clipping = false }
+        }
+        if abs(engine.crossfader.value - crossfader) > 0.002 { crossfader = engine.crossfader.value }
+        let c = engine.load.value
+        if abs(c - cpu) > 0.02 { cpu = c }
+        let dr = engine.dropouts.value
+        if dr != dropouts { dropouts = dr }
+        autopilot.tick()
+    }
+
+    // MARK: Events from decks
+
+    func deckLoaded(_ d: DeckModel) {
+        if aiMode != .off { refreshSuggestions() }
+        if let t = d.track, recordingStarted != nil, d.playing || decks.allSatisfy({ !$0.playing }) {
+            addToTracklist(t)
+        }
+    }
+
+    func trackEnded(on d: DeckModel) {
+        if aiMode == .autopilot { autopilot.trackEnded(d) }
+    }
+
+    /// Called when a deck starts being heard (for the recording's tracklist).
+    func nowAudible(_ t: DJTrack) { if recordingStarted != nil { addToTracklist(t) } }
+
+    // MARK: Suggestions (DJ-9)
+
+    /// The deck you'd mix out of: the one playing loudest.
+    var liveDeck: DeckModel? {
+        decks.filter { $0.playing }.max { $0.volume < $1.volume } ?? decks.first { $0.hasTrack }
+    }
+
+    var idleDeck: DeckModel? {
+        if let live = liveDeck { return decks.first { $0.index != live.index && !$0.playing } }
+        return decks.first { !$0.hasTrack } ?? decks.first
+    }
+
+    func refreshSuggestions() {
+        guard case .ready = phase, aiMode != .off else { return }
+        suggestTask?.cancel()
+        suggestTask = Task { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            suggesting = true
+            defer { suggesting = false }
+            let current = liveDeck?.track?.id
+            let inSet = decks.compactMap { $0.track?.id } + setModel.trackIDs
+            var goal = DJGoal()
+            goal.direction = assistDirection
+            do {
+                suggestions = try await session.suggest(current: current, set: inSet, recent: history.recent, banned: history.banned, goal: goal)
+            } catch {
+                message("Suggestions: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: Recording (DJ-8)
+
+    func toggleRecording() {
+        if recordingStarted != nil { stopRecording() } else { startRecording() }
+    }
+
+    private func startRecording() {
+        let folder: URL
+        if let set = setModel.fileURL {
+            folder = set.deletingLastPathComponent()
+        } else {
+            folder = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appending(path: "Marquee DJ Recordings")
+        }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stamp = Date().formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false).timeSeparator(.omitted))
+        let base = (setModel.fileURL?.deletingPathExtension().lastPathComponent ?? "Mix") + " " + stamp.replacingOccurrences(of: "T", with: " ")
+        let ext = recordingFormat == .aac ? "m4a" : recordingFormat.rawValue
+        let url = folder.appending(path: "\(base).\(ext)")
+        do {
+            try engine.startRecording(to: url, format: recordingFormat)
+            recordingURL = url
+            recordingStarted = Date()
+            tracklist = []
+            for d in decks where d.playing { if let t = d.track { addToTracklist(t) } }
+            message("Recording to \(url.lastPathComponent)")
+        } catch {
+            message("Recording couldn't start: \(error.localizedDescription)")
+        }
+    }
+
+    private func addToTracklist(_ t: DJTrack) {
+        guard let s = recordingStarted else { return }
+        let line = "\(t.artist) – \(t.title)"
+        if tracklist.last?.1 == line { return }
+        tracklist.append((Date().timeIntervalSince(s), line))
+    }
+
+    private func stopRecording() {
+        engine.stopRecording()
+        guard let url = recordingURL else { return }
+        // A text tracklist and a CUE sheet beside the recording.
+        var text = ""
+        var cue = "TITLE \"\(url.deletingPathExtension().lastPathComponent)\"\nFILE \"\(url.lastPathComponent)\" \(recordingFormat == .wav ? "WAVE" : "MP3")\n"
+        for (i, (t, line)) in tracklist.enumerated() {
+            text += "\(formatTime(t))  \(line)\n"
+            let parts = line.components(separatedBy: " – ")
+            let frames = Int(t * 75)
+            cue += String(format: "  TRACK %02d AUDIO\n    PERFORMER \"%@\"\n    TITLE \"%@\"\n    INDEX 01 %02d:%02d:%02d\n",
+                          i + 1, parts.first ?? "", parts.dropFirst().joined(separator: " – "), frames / 75 / 60, frames / 75 % 60, frames % 75)
+        }
+        try? text.write(to: url.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+        try? cue.write(to: url.deletingPathExtension().appendingPathExtension("cue"), atomically: true, encoding: .utf8)
+        message("Recording saved: \(url.lastPathComponent), with its tracklist")
+        recordingStarted = nil
+        recordingURL = nil
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    // MARK: Dragging tracks
+
+    /// Tracks the window knows about, by id (for drops).
+    func knownTrack(_ id: Int64) -> DJTrack? {
+        library.tracks.first { $0.id == id } ?? suggestions.first { $0.track.id == id }?.track
+            ?? autopilot.queue.first { $0.id == id }?.track ?? setModel.info[id]
+    }
+
+    static let dragPrefix = "marquee-dj-track:"
+
+    func dropTrack(_ items: [String], on d: DeckModel) -> Bool {
+        guard let s = items.first, s.hasPrefix(Self.dragPrefix), let id = Int64(s.dropFirst(Self.dragPrefix.count)),
+              let t = knownTrack(id) else { return false }
+        if d.playing {
+            message("Deck \(d.name) is playing: pause it first.")
+            return false
+        }
+        d.load(t)
+        return true
+    }
+
+    func load(_ t: DJTrack, preferring d: DeckModel? = nil) {
+        guard let target = d ?? idleDeck else { return }
+        if target.playing {
+            message("Both decks are playing.")
+            return
+        }
+        target.load(t)
+    }
+
+    // MARK: Status bar
+
+    func message(_ text: String) {
+        messages.append(text)
+        if messages.count > 20 { messages.removeFirst(messages.count - 20) }
+    }
+
+    func dismissMessage() { if !messages.isEmpty { messages.removeLast() } }
+
+    // MARK: Preparing tracks ahead (Autopilot, sets)
+
+    func prepare(_ t: DJTrack) async throws -> PreparedTrack {
+        if !t.isAnalysed { await session.prioritize([t.id]) }
+        let url = try await TrackCache.shared.fetch(t, session: session)
+        let sr = engine.sampleRate
+        let (audio, wave) = try await Task.detached(priority: .utility) {
+            let a = try TrackAudio.decode(url: url, sampleRate: sr)
+            return (a, Waveform.make(a))
+        }.value
+        var detail = try? await session.djTrack(t.id)
+        if detail?.value1.analysis != .ready {
+            // Give a prioritised analysis a moment.
+            for _ in 0..<6 {
+                try? await Task.sleep(for: .seconds(10))
+                detail = try? await session.djTrack(t.id)
+                if detail?.value1.analysis == .ready { break }
+            }
+        }
+        return PreparedTrack(track: detail?.value1 ?? t, detail: detail, audio: audio, waveform: wave)
+    }
+}
+
+/// Played-set history, kept on this Mac (not on the server): recent tracks are sent with
+/// suggestion requests so they aren't suggested again, and banned tracks never are.
+@MainActor @Observable
+final class PlayHistory {
+    struct Session: Codable {
+        var date: Date
+        var tracks: [Int64]
+        var skips: [Int64]
+    }
+
+    private(set) var sessions: [Session] = []
+    private(set) var banned: [Int64] = []
+    private let url: URL
+
+    init() {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "app.marquee.DJ")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        url = dir.appending(path: "history.json")
+        if let data = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(Stored.self, from: data) {
+            sessions = s.sessions
+            banned = s.banned
+        }
+        // A new session each launch (or after six hours).
+        if sessions.last.map({ Date().timeIntervalSince($0.date) > 6 * 3600 }) ?? true {
+            sessions.append(Session(date: Date(), tracks: [], skips: []))
+        }
+    }
+
+    private struct Stored: Codable {
+        var sessions: [Session]
+        var banned: [Int64]
+    }
+
+    /// Tracks played in the last four sessions.
+    var recent: [Int64] { Array(sessions.suffix(4).flatMap(\.tracks).suffix(2000)) }
+
+    var current: [Int64] { sessions.last?.tracks ?? [] }
+
+    func played(_ id: Int64) {
+        if sessions.isEmpty { sessions.append(Session(date: Date(), tracks: [], skips: [])) }
+        if sessions[sessions.count - 1].tracks.last != id { sessions[sessions.count - 1].tracks.append(id) }
+        save()
+    }
+
+    func skipped(_ id: Int64) {
+        if !sessions.isEmpty { sessions[sessions.count - 1].skips.append(id) }
+        save()
+    }
+
+    func ban(_ id: Int64) {
+        if !banned.contains(id) { banned.append(id) }
+        save()
+    }
+
+    func unban(_ id: Int64) {
+        banned.removeAll { $0 == id }
+        save()
+    }
+
+    private func save() {
+        let keep = Array(sessions.suffix(50))
+        if let data = try? JSONEncoder().encode(Stored(sessions: keep, banned: banned)) { try? data.write(to: url, options: .atomic) }
+    }
+}

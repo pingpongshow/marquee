@@ -1,0 +1,450 @@
+import DJEngine
+import Foundation
+import MarqueeKit
+import Observation
+
+/// A track's state, shown the same way everywhere (plan 4.8).
+enum TrackState: Equatable {
+    case empty, downloading(Double), decoding, ready, failed(String)
+}
+
+/// A hot cue or saved loop on a pad (DJ-6).
+struct Pad: Equatable, Codable {
+    var seconds: Double
+    var loopBeats: Double?
+    var name: String?
+}
+
+/// One deck as the interface sees it: the track, its analysis and waveform, cues, loops and
+/// sync, driving a `Deck` in the engine (DJ-5, DJ-6).
+@MainActor @Observable
+final class DeckModel {
+    let index: Int
+    @ObservationIgnored unowned let app: AppModel
+    @ObservationIgnored var deck: Deck { app.engine.decks[index] }
+    @ObservationIgnored var channel: Channel { app.engine.channels[index] }
+
+    private(set) var track: DJTrack?
+    private(set) var analysis = TrackAnalysis()
+    private(set) var waveform: Waveform?
+    private(set) var overview: Waveform?
+    private(set) var state: TrackState = .empty
+    /// When the person's cues were set on another version of the file.
+    private(set) var cuesMayBeOff = false
+
+    // Updated ~30 times a second from the engine.
+    private(set) var position: Double = 0
+    private(set) var playing = false
+    private(set) var duration: Double = 0
+
+    var syncOn = false
+    var keyLock = true { didSet { deck.setKeyLock(keyLock) } }
+    /// Pitch fader in percent of the range (±8 % by default).
+    var pitchRange: Double = 8
+    private(set) var pitch: Double = 0
+    var cuePoint: Double = 0
+    private(set) var pads: [Int: Pad] = [:]
+    private(set) var loopBeats: Double?
+    /// When the track was put on the deck and how far it got (for play reporting).
+    @ObservationIgnored private var furthest: Double = 0
+    @ObservationIgnored private var saveCuesTask: Task<Void, Never>?
+    @ObservationIgnored private var analysisPoll: Task<Void, Never>?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+
+    // Mixer controls mirrored for the interface (the engine's atomics are the truth).
+    var volume: Double = 1 { didSet { channel.volume.value = volume } }
+    var low: Double = 0 { didSet { channel.low.value = low } }
+    var mid: Double = 0 { didSet { channel.mid.value = mid } }
+    var high: Double = 0 { didSet { channel.high.value = high } }
+    var filter: Double = 0 { didSet { channel.filter.value = filter } }
+    var trim: Double = 0 { didSet { channel.trim.value = trim } }
+    var cue = false { didSet { channel.cue.value = cue ? 1 : 0 } }
+    private(set) var level: Double = 0
+
+    init(index: Int, app: AppModel) {
+        self.index = index
+        self.app = app
+    }
+
+    var name: String { Theme.deckName(index) }
+    var timeLeft: Double { max(0, duration - position) }
+    var hasTrack: Bool { track != nil }
+    var isReady: Bool { state == .ready }
+
+    /// The tempo as it plays.
+    var bpm: Double? {
+        guard let base = analysis.grid?.bpm(at: position) ?? analysis.bpm ?? track?.bpm else { return nil }
+        return base * deck.rate.value
+    }
+
+    var section: Section? { analysis.section(at: position) }
+
+    /// "Drop in 8 bars": the next section change, counted in bars.
+    var phraseText: String? {
+        guard let g = analysis.grid, playing || position > 0 else { return nil }
+        guard let next = analysis.sections.first(where: { $0.start > position + 0.05 }) else { return nil }
+        let bars = Int((g.bar(at: next.start) - g.bar(at: position)).rounded(.up))
+        guard bars > 0, bars <= 64 else { return nil }
+        return "\(next.kind.rawValue.capitalized) in \(bars) bar\(bars == 1 ? "" : "s")"
+    }
+
+    // MARK: Engine polling
+
+    func tick() {
+        let p = deck.position.value
+        if p != position { position = p }
+        let pl = deck.isPlaying.value != 0
+        if pl != playing { playing = pl }
+        let lv = channel.peak.value
+        if abs(lv - level) > 0.01 { level = lv }
+        furthest = max(furthest, p)
+        if deck.ended.value != 0 {
+            deck.ended.value = 0
+            app.trackEnded(on: self)
+        }
+        // Follow the automation.
+        if app.engine.isAutomating {
+            func follow(_ a: AtomicDouble, _ v: inout Double) { if abs(a.value - v) > 0.002 { v = a.value } }
+            var vv = volume, l = low, m = mid, h = high, f = filter
+            follow(channel.volume, &vv); follow(channel.low, &l); follow(channel.mid, &m); follow(channel.high, &h); follow(channel.filter, &f)
+            if vv != volume { volume = vv }
+            if l != low { low = l }
+            if m != mid { mid = m }
+            if h != high { high = h }
+            if f != filter { filter = f }
+        }
+        let r = deck.rate.value
+        let pc = (r - 1) * 100
+        if abs(pc - pitch) > 0.001 { pitch = pc }
+    }
+
+    /// The person moved a control: it leaves the automation.
+    func touched(_ c: Control) { app.engine.takeOver(c) }
+
+    // MARK: Loading
+
+    /// Puts a track on the deck: downloads the original if needed, decodes it, fetches the
+    /// analysis and the person's cues, and asks the server to analyse it first if it hasn't yet.
+    func load(_ t: DJTrack, at seconds: Double? = nil, thenPlay: Bool = false) {
+        guard t.playable else {
+            app.message("\(t.title): the DJ app can't play \(t.format) files.")
+            return
+        }
+        reportPlayIfHeard()
+        loadTask?.cancel()
+        analysisPoll?.cancel()
+        deck.load(nil)
+        track = t
+        analysis = t.roughAnalysis
+        waveform = nil
+        overview = nil
+        pads = [:]
+        loopBeats = nil
+        cuePoint = 0
+        furthest = 0
+        cuesMayBeOff = false
+        duration = t.durationSeconds
+        position = 0
+        state = .downloading(0)
+        channel.trackGain.value = t.trackGainDb ?? 0
+        let session = app.session
+        let sr = app.engine.sampleRate
+        loadTask = Task { [weak self] in
+            guard let self else { return }
+            if !t.isAnalysed { await session.prioritize([t.id]) }
+            async let detail = try? session.djTrack(t.id)
+            do {
+                let progressWatch = Task { @MainActor [weak self] in
+                    while !Task.isCancelled {
+                        if let p = TrackCache.shared.progress[t.id] { self?.state = .downloading(p) }
+                        try? await Task.sleep(for: .milliseconds(200))
+                    }
+                }
+                let url = try await TrackCache.shared.fetch(t, session: session)
+                progressWatch.cancel()
+                guard !Task.isCancelled, self.track?.id == t.id else { return }
+                self.state = .decoding
+                let (audio, wave) = try await Task.detached(priority: .userInitiated) {
+                    let a = try TrackAudio.decode(url: url, sampleRate: sr)
+                    return (a, Waveform.make(a))
+                }.value
+                guard !Task.isCancelled, self.track?.id == t.id else { return }
+                let d = await detail
+                if let d { self.apply(d) }
+                self.waveform = wave
+                self.overview = wave.overview(1200)
+                self.duration = audio.duration
+                let start = seconds ?? self.analysis.cuePoints["mix_in"] ?? 0
+                self.cuePoint = start
+                self.deck.load(audio, at: start)
+                self.deck.setKeyLock(self.keyLock)
+                self.deck.setRate(1)
+                self.position = start
+                self.state = .ready
+                if self.syncOn { self.sync() }
+                if thenPlay { self.play() }
+                self.app.deckLoaded(self)
+                if d?.value1.analysis != .ready { self.pollAnalysis(t.id) }
+            } catch {
+                guard self.track?.id == t.id else { return }
+                self.state = .failed(error.localizedDescription)
+                self.app.message("\(t.title): \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Puts an already decoded track straight on (Autopilot prepares them ahead).
+    func load(prepared p: PreparedTrack, at seconds: Double) {
+        reportPlayIfHeard()
+        loadTask?.cancel()
+        analysisPoll?.cancel()
+        track = p.track
+        analysis = p.analysis
+        waveform = p.waveform
+        overview = p.waveform.overview(1200)
+        duration = p.audio.duration
+        pads = [:]
+        loopBeats = nil
+        furthest = 0
+        if let d = p.detail { apply(d) }
+        analysis = p.analysis
+        channel.trackGain.value = p.track.trackGainDb ?? 0
+        cuePoint = seconds
+        deck.load(p.audio, at: seconds)
+        deck.setKeyLock(keyLock)
+        position = seconds
+        state = .ready
+        app.deckLoaded(self)
+    }
+
+    func eject() {
+        reportPlayIfHeard()
+        loadTask?.cancel()
+        analysisPoll?.cancel()
+        deck.load(nil)
+        track = nil
+        analysis = TrackAnalysis()
+        waveform = nil
+        overview = nil
+        pads = [:]
+        state = .empty
+        position = 0
+        duration = 0
+    }
+
+    private func apply(_ d: DJDetail) {
+        analysis = d.analysis
+        pads = [:]
+        if let c = d.value2.cues {
+            cuesMayBeOff = c.fileChanged == true
+            for q in c.cues where (1...8).contains(q.slot) {
+                pads[q.slot] = Pad(seconds: q.ms / 1000, loopBeats: q.kind == .loop ? q.lengthBeats : nil, name: q.name)
+            }
+        }
+    }
+
+    /// While the server is still analysing the track, look again now and then.
+    private func pollAnalysis(_ id: Int64) {
+        analysisPoll = Task { [weak self] in
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, !Task.isCancelled, self.track?.id == id else { return }
+                if let d = try? await self.app.session.djTrack(id), d.value1.analysis == .ready {
+                    let keep = self.pads
+                    self.apply(d)
+                    if self.pads.isEmpty { self.pads = keep }
+                    self.track = d.value1
+                    self.app.message("\(d.value1.title): analysis ready, beat grid on.")
+                    return
+                }
+            }
+        }
+    }
+
+    private func reportPlayIfHeard() {
+        guard let t = track, furthest > 30 else { return }
+        let finished = furthest > duration * 0.5
+        let session = app.session
+        let ms = Int64(furthest * 1000)
+        Task { await session.reportPlay(t.id, positionMs: ms, finished: finished) }
+        app.history.played(t.id)
+        furthest = 0
+    }
+
+    // MARK: Transport
+
+    var other: DeckModel? { app.decks.first { $0.index != index } }
+
+    func play() {
+        guard isReady else { return }
+        // With sync on and the other deck playing, start in phase on the next beat.
+        if syncOn, let o = other, o.playing, let g = analysis.grid, let og = o.analysis.grid {
+            sync()
+            let now = app.engine.sampleTime.value
+            let lead = Int64(0.05 * app.engine.sampleRate)
+            let t = now + lead
+            let oPos = app.engine.position(of: o.index, atSample: t)
+            let shift = Sync.phaseShift(leader: og, leaderAt: oPos, follower: g, followerAt: position, bars: app.quantizeBars)
+            deck.schedulePlay(atSample: t, from: max(0, position + shift))
+            return
+        }
+        deck.play()
+    }
+
+    func pause() { deck.pause() }
+
+    func togglePlay() { playing ? pause() : play() }
+
+    /// CDJ-style cue: playing → back to the cue point and stop; stopped → set it here (on the beat).
+    func cueButton() {
+        guard isReady else { return }
+        if playing {
+            deck.pause()
+            deck.seek(cuePoint)
+        } else {
+            cuePoint = app.quantize ? (analysis.grid?.nearestBeat(position) ?? position) : position
+            deck.seek(cuePoint)
+        }
+    }
+
+    func seek(_ t: Double) {
+        guard isReady else { return }
+        deck.seek(t.clamped(0, max(0, duration - 0.1)))
+        position = t
+    }
+
+    /// Jumps by beats (or seconds without a grid).
+    func jump(beats: Double) {
+        if let g = analysis.grid {
+            seek(g.time(ofBeat: g.beat(at: position) + beats))
+        } else {
+            seek(position + beats * 0.5)
+        }
+    }
+
+    /// A short push or pull into phase (the jog wheel or the arrow keys).
+    func nudge(_ amount: Double) {
+        guard playing else { seek(position + amount * 0.02); return }
+        deck.shift(amount * 0.004)
+    }
+
+    func setPitch(_ percent: Double) {
+        syncOn = false
+        deck.setRate(1 + percent.clamped(-pitchRange, pitchRange) / 100)
+        pitch = (deck.rate.value - 1) * 100
+    }
+
+    /// Matches tempo (and phase, if both are playing) to the other deck.
+    func sync() {
+        guard let o = other, o.hasTrack else { return }
+        guard let mine = analysis.grid?.bpm(at: position) ?? analysis.bpm,
+              let theirs = o.bpm else {
+            app.message("Sync needs both tracks' tempo.")
+            syncOn = false
+            return
+        }
+        guard let r = Sync.rate(leaderBPM: theirs, followerBPM: mine) else {
+            app.message(String(format: "%.0f and %.0f BPM are too far apart to sync.", mine, theirs))
+            syncOn = false
+            return
+        }
+        deck.setRate(r)
+        pitch = (r - 1) * 100
+        syncOn = true
+        if playing, o.playing, let g = analysis.grid, let og = o.analysis.grid {
+            let now = app.engine.sampleTime.value
+            let shift = Sync.phaseShift(leader: og, leaderAt: app.engine.position(of: o.index, atSample: now), follower: g,
+                                        followerAt: app.engine.position(of: index, atSample: now), bars: false)
+            deck.shift(shift)
+        }
+    }
+
+    // MARK: Hot cues and loops (DJ-6)
+
+    func padPressed(_ slot: Int) {
+        guard isReady else { return }
+        if let p = pads[slot] {
+            if let beats = p.loopBeats {
+                setLoop(start: p.seconds, beats: beats)
+                seek(p.seconds)
+            } else if playing {
+                seek(p.seconds)
+            } else {
+                seek(p.seconds)
+                cuePoint = p.seconds
+            }
+        } else {
+            let t = app.quantize ? (analysis.grid?.nearestBeat(position) ?? position) : position
+            if let l = deck.loop, let beats = loopBeats {
+                pads[slot] = Pad(seconds: l.lowerBound, loopBeats: beats)
+            } else {
+                pads[slot] = Pad(seconds: t)
+            }
+            saveCues()
+        }
+    }
+
+    func deletePad(_ slot: Int) {
+        pads[slot] = nil
+        saveCues()
+    }
+
+    /// A loop of `beats` from the beat nearest the playhead (or the given start); nil exits.
+    func loop(_ beats: Double?) {
+        guard let beats else { deck.setLoop(nil); loopBeats = nil; return }
+        let start = analysis.grid.map { g in g.time(ofBeat: g.beat(at: position).rounded(.down)) } ?? position
+        setLoop(start: start, beats: beats)
+    }
+
+    private func setLoop(start: Double, beats: Double) {
+        let len: Double
+        if let g = analysis.grid {
+            len = g.time(ofBeat: g.beat(at: start) + beats) - start
+        } else {
+            len = beats * 60 / (analysis.bpm ?? 120)
+        }
+        deck.setLoop(start...(start + len))
+        loopBeats = beats
+    }
+
+    func halveLoop() { if let b = loopBeats, b > 1.0 / 32 { reloop(b / 2) } }
+    func doubleLoop() { if let b = loopBeats, b < 64 { reloop(b * 2) } }
+
+    private func reloop(_ beats: Double) {
+        guard let l = deck.loop else { return }
+        setLoop(start: l.lowerBound, beats: beats)
+    }
+
+    /// Moves the beat grid by `ms` (the person's correction, saved with their cues).
+    func nudgeGrid(ms: Double) {
+        guard var g = analysis.grid else { return }
+        g.offset = (g.offset + ms / 1000).clamped(-2, 2)
+        analysis.grid = g
+        saveCues()
+    }
+
+    func resetGrid() {
+        guard var g = analysis.grid else { return }
+        g.offset = 0
+        analysis.grid = g
+        saveCues()
+    }
+
+    private func saveCues() {
+        guard let t = track else { return }
+        let cues: [DJCue] = pads.sorted { $0.key < $1.key }.map { slot, p in
+            DJCue(slot: slot, ms: p.seconds * 1000, kind: p.loopBeats == nil ? .hot : .loop, lengthBeats: p.loopBeats, colour: nil, name: p.name)
+        }
+        let body = DJCues(cues: cues, gridOffsetMs: (analysis.grid?.offset ?? 0) * 1000, fileChanged: nil)
+        let session = app.session
+        saveCuesTask?.cancel()
+        saveCuesTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            do { try await session.saveCues(t.id, body) } catch { self?.app.message("Cues not saved: \(error.localizedDescription)") }
+        }
+    }
+
+    /// The pads as a set keeps them (its own copy).
+    var padsForSet: [Int: Pad] { pads }
+}

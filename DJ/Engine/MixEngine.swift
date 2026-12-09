@@ -1,0 +1,407 @@
+import AVFoundation
+import CoreAudio
+import Foundation
+
+/// A mixer channel's controls (one per deck). The interface and the automation write them; the
+/// audio thread reads them each block.
+public final class Channel: @unchecked Sendable {
+    /// −1 (kill) … 0 (flat) … 1 (+6 dB).
+    public let low = AtomicDouble(0), mid = AtomicDouble(0), high = AtomicDouble(0)
+    /// −1 low-pass … 0 off … 1 high-pass.
+    public let filter = AtomicDouble(0)
+    /// Channel fader 0…1.
+    public let volume = AtomicDouble(1)
+    /// Trim in dB, and the track's loudness levelling gain in dB (MUSIC-9).
+    public let trim = AtomicDouble(0)
+    public let trackGain = AtomicDouble(0)
+    /// Headphone cue on or off.
+    public let cue = AtomicInt(0)
+    /// Echo send 0…1, and its delay in seconds (set from the tempo: half a beat by default).
+    public let echoSend = AtomicDouble(0)
+    public let echoDelay = AtomicDouble(0.25)
+    public let echoFeedback = AtomicDouble(0.55)
+    /// Post-fader peak, for the meter.
+    public let peak = AtomicDouble(0)
+}
+
+/// Automatable controls (DJ-8): what transitions and sets move.
+public enum Control: Hashable, Codable, Sendable {
+    case volume(Int), low(Int), mid(Int), high(Int), filter(Int), echo(Int), crossfader
+
+    var deck: Int? {
+        switch self {
+        case let .volume(d), let .low(d), let .mid(d), let .high(d), let .filter(d), let .echo(d): d
+        case .crossfader: nil
+        }
+    }
+}
+
+/// A control's movement over time: straight lines between points (engine sample time, value).
+public struct Lane: Sendable {
+    public var points: [(t: Int64, v: Double)]
+    public init(_ points: [(t: Int64, v: Double)]) { self.points = points.sorted { $0.t < $1.t } }
+
+    func value(at t: Int64) -> Double? {
+        guard let first = points.first else { return nil }
+        if t <= first.t { return first.v }
+        for i in 1..<points.count where t <= points[i].t {
+            let a = points[i - 1], b = points[i]
+            let f = Double(t - a.t) / Double(max(1, b.t - a.t))
+            return a.v + f * (b.v - a.v)
+        }
+        return points.last?.v
+    }
+
+    var end: Int64 { points.last?.t ?? 0 }
+}
+
+/// The mix: decks → tone → trim → fader and crossfader → master, a headphone cue bus, echo,
+/// meters, a limiter, automation and recording (DJ-5, DJ-8, DJ-12). Plays to any output device
+/// macOS offers, AirPlay included.
+public final class MixEngine: @unchecked Sendable {
+    public let engine = AVAudioEngine()
+    public let sampleRate: Double
+    public let decks: [Deck]
+    public let channels: [Channel]
+
+    /// −1 (deck A) … 1 (deck B); the curve: 0 smooth (both full in the middle), 1 sharp (cut).
+    public let crossfader = AtomicDouble(0)
+    public let crossfaderCurve = AtomicInt(0)
+    public let master = AtomicDouble(0.85)
+    /// Headphones: 0 = cue only … 1 = master only; and their level.
+    public let cueMix = AtomicDouble(0.3)
+    public let headphones = AtomicDouble(0.8)
+    public let masterPeak = AtomicDouble(0)
+    /// Set when the limiter had to work hard (the interface shows red and clears it).
+    public let clipped = AtomicInt(0)
+    /// Frames played since the engine started (the clock automation and scheduling use).
+    public let sampleTime = AtomicInt(0)
+    /// Callbacks that took longer than the buffer allows.
+    public let dropouts = AtomicInt(0)
+    public let load = AtomicDouble(0)
+
+    /// 2 (stereo out only, no separate headphone cue) or 4+ (master 1–2, cue 3–4).
+    public private(set) var outputChannels = 2
+    public var hasCueOutput: Bool { outputChannels >= 4 }
+
+    private var source: AVAudioSourceNode?
+    private let maxBlock = 1024
+    private var deckL: [UnsafeMutablePointer<Float>] = []
+    private var deckR: [UnsafeMutablePointer<Float>] = []
+    private let mL: UnsafeMutablePointer<Float>, mR: UnsafeMutablePointer<Float>
+    private let cL: UnsafeMutablePointer<Float>, cR: UnsafeMutablePointer<Float>
+    private var tones: [ChannelTone]
+    private var echoes: [Echo]
+    private var lastFader: [Float]
+    private var lastTrim: [Float]
+    private var lastMaster: Float = 0.85
+    private var limiterGain: Float = 1
+
+    private let automationLock = RenderLock()
+    private var lanes: [Control: Lane] = [:]
+    /// Controls whose lanes finished or were taken over, for the interface to sync.
+    public let automationVersion = AtomicInt(0)
+
+    private var recorder: Recorder?
+
+    public init(decks count: Int = 2) {
+        let sr = engine.outputNode.outputFormat(forBus: 0).sampleRate
+        sampleRate = sr > 8000 ? sr : 48000
+        decks = (0..<count).map { Deck(index: $0, sampleRate: sr > 8000 ? sr : 48000) }
+        channels = (0..<count).map { _ in Channel() }
+        deckL = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
+        deckR = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
+        mL = .allocate(capacity: 1024); mR = .allocate(capacity: 1024)
+        cL = .allocate(capacity: 1024); cR = .allocate(capacity: 1024)
+        tones = Array(repeating: ChannelTone(), count: count)
+        echoes = (0..<count).map { _ in Echo(seconds: 3, sampleRate: sr > 8000 ? sr : 48000) }
+        lastFader = Array(repeating: 1, count: count)
+        lastTrim = Array(repeating: 1, count: count)
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            self?.restart()
+        }
+    }
+
+    deinit {
+        for p in deckL + deckR + [mL, mR, cL, cR] { p.deallocate() }
+        for e in echoes { e.free() }
+    }
+
+    // MARK: Running
+
+    public func start() throws {
+        connect()
+        engine.prepare()
+        try engine.start()
+    }
+
+    public func stop() { engine.stop() }
+
+    /// After a device change: reconnect with the device's channels and start again.
+    public func restart() {
+        engine.stop()
+        connect()
+        try? engine.start()
+    }
+
+    /// Plays to a device (nil = the Mac's default output).
+    public func setOutput(_ device: AudioDeviceID?) throws {
+        engine.stop()
+        let id = device ?? AudioDevices.defaultOutput() ?? 0
+        if id != 0 { try engine.outputNode.auAudioUnit.setDeviceID(id) }
+        connect()
+        try engine.start()
+    }
+
+    public var outputDevice: AudioDeviceID { engine.outputNode.auAudioUnit.deviceID }
+
+    private func connect() {
+        if let s = source {
+            engine.disconnectNodeOutput(s)
+            engine.detach(s)
+        }
+        let hw = engine.outputNode.outputFormat(forBus: 0)
+        let ch = max(2, min(8, Int(hw.channelCount)))
+        outputChannels = ch
+        // The mix keeps the rate it started with (tracks are decoded at it); the engine converts
+        // to a device that runs at another.
+        let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | AudioChannelLayoutTag(ch))!
+        let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, interleaved: false, channelLayout: layout)
+        let node = AVAudioSourceNode(format: fmt) { [unowned self] _, _, frames, abl in
+            self.render(Int(frames), UnsafeMutableAudioBufferListPointer(abl))
+            return noErr
+        }
+        engine.attach(node)
+        engine.connect(node, to: engine.outputNode, format: fmt)
+        source = node
+        if let rec = recorder { rec.attach(to: node) }
+    }
+
+    // MARK: Automation
+
+    /// Moves controls over time; replaces any lanes already on those controls.
+    public func automate(_ new: [Control: Lane]) {
+        automationLock.lock { for (k, v) in new { lanes[k] = v } }
+    }
+
+    /// The person touched a control: it stops following the automation.
+    public func takeOver(_ c: Control) {
+        automationLock.lock { _ = lanes.removeValue(forKey: c) }
+    }
+
+    public func clearAutomation(deck: Int? = nil) {
+        automationLock.lock {
+            if let deck { lanes = lanes.filter { $0.key.deck != deck && $0.key != .crossfader } } else { lanes.removeAll() }
+        }
+    }
+
+    public var isAutomating: Bool { automationLock.lock { !lanes.isEmpty } }
+
+    private func atomic(_ c: Control) -> AtomicDouble {
+        switch c {
+        case let .volume(d): channels[d].volume
+        case let .low(d): channels[d].low
+        case let .mid(d): channels[d].mid
+        case let .high(d): channels[d].high
+        case let .filter(d): channels[d].filter
+        case let .echo(d): channels[d].echoSend
+        case .crossfader: crossfader
+        }
+    }
+
+    /// Writes the lanes' values into the controls (so the interface follows them) and drops
+    /// finished lanes.
+    private func runAutomation(at t: Int64) {
+        _ = automationLock.tryLock {
+            guard !lanes.isEmpty else { return }
+            var finished: [Control] = []
+            for (c, lane) in lanes {
+                if let v = lane.value(at: t), t >= lane.points.first!.t { atomic(c).value = v }
+                if t > lane.end { finished.append(c) }
+            }
+            for c in finished { lanes.removeValue(forKey: c) }
+            if !finished.isEmpty { automationVersion.add(1) }
+        }
+    }
+
+    // MARK: Recording
+
+    public enum RecordingFormat: String, CaseIterable, Sendable { case wav, flac, aac }
+
+    /// Records the master output to a file (DJ-8).
+    public func startRecording(to url: URL, format: RecordingFormat) throws {
+        let rec = try Recorder(url: url, format: format, sampleRate: sampleRate)
+        recorder = rec
+        if let s = source { rec.attach(to: s) }
+    }
+
+    public func stopRecording() {
+        recorder?.detach()
+        recorder = nil
+    }
+
+    public var isRecording: Bool { recorder != nil }
+
+    // MARK: Rendering (audio thread)
+
+    private func xfaderGains() -> (Float, Float) {
+        let x = Float(crossfader.value.clamped(-1, 1))
+        if crossfaderCurve.value == 1 {
+            return (x >= 0.95 ? 0 : 1, x <= -0.95 ? 0 : 1)
+        }
+        let a: Float = x <= 0 ? 1 : cos(x * .pi / 2)
+        let b: Float = x >= 0 ? 1 : cos(-x * .pi / 2)
+        return (a, b)
+    }
+
+    private func render(_ frames: Int, _ out: UnsafeMutableAudioBufferListPointer) {
+        let started = DispatchTime.now().uptimeNanoseconds
+        var done = 0
+        while done < frames {
+            let m = min(maxBlock, frames - done)
+            renderBlock(m, out, offset: done)
+            done += m
+        }
+        let took = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
+        let budget = Double(frames) / sampleRate
+        load.value = load.value * 0.95 + (took / budget) * 0.05
+        if took > budget * 0.9 { dropouts.add(1) }
+    }
+
+    private func renderBlock(_ m: Int, _ out: UnsafeMutableAudioBufferListPointer, offset: Int) {
+        let now = sampleTime.value
+        runAutomation(at: now)
+        mL.update(repeating: 0, count: m); mR.update(repeating: 0, count: m)
+        cL.update(repeating: 0, count: m); cR.update(repeating: 0, count: m)
+        let (xa, xb) = xfaderGains()
+        var anyCue = false
+        for i in 0..<decks.count {
+            let ch = channels[i]
+            let l = deckL[i], r = deckR[i]
+            decks[i].render(now: now, l: l, r: r, n: m)
+            tones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
+            tones[i].process(l, r, m)
+            // Trim and levelling.
+            let trim = Float(pow(10, (ch.trim.value + ch.trackGain.value) / 20))
+            ramp(l, r, m, from: lastTrim[i], to: trim)
+            lastTrim[i] = trim
+            if ch.cue.value != 0 {
+                anyCue = true
+                for k in 0..<m { cL[k] += l[k]; cR[k] += r[k] }
+            }
+            // Fader (a gentle curve) and crossfader.
+            let v = Float(ch.volume.value.clamped(0, 1))
+            let xf: Float = i == 0 ? xa : (i == 1 ? xb : 1)
+            let fader = v * v * (3 - 2 * v) * xf
+            ramp(l, r, m, from: lastFader[i], to: fader)
+            lastFader[i] = fader
+            var pk: Float = 0
+            for k in 0..<m {
+                mL[k] += l[k]; mR[k] += r[k]
+                pk = max(pk, abs(l[k]), abs(r[k]))
+            }
+            ch.peak.value = max(Double(pk), ch.peak.value * 0.9)
+            let send = Float(ch.echoSend.value)
+            echoes[i].process(inL: l, inR: r, send: send, delayFrames: Int(ch.echoDelay.value * sampleRate),
+                              feedback: Float(ch.echoFeedback.value.clamped(0, 0.9)), outL: mL, outR: mR, m)
+        }
+        // Master level and limiter.
+        let mg = Float(master.value.clamped(0, 1.2))
+        ramp(mL, mR, m, from: lastMaster, to: mg)
+        lastMaster = mg
+        var pk: Float = 0
+        var hard = false
+        for k in 0..<m {
+            let p = max(abs(mL[k]), abs(mR[k])) * limiterGain
+            if p > 0.97 {
+                limiterGain *= 0.97 / p
+                if limiterGain < 0.7 { hard = true }
+            } else {
+                limiterGain += (1 - limiterGain) * 0.0002
+            }
+            mL[k] *= limiterGain; mR[k] *= limiterGain
+            pk = max(pk, abs(mL[k]), abs(mR[k]))
+        }
+        masterPeak.value = max(Double(pk), masterPeak.value * 0.9)
+        if hard { clipped.value = 1 }
+        // Out: master on 1–2, headphones on 3–4.
+        for (c, buf) in out.enumerated() {
+            guard let d = buf.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            let dst = d + offset
+            switch c {
+            case 0: dst.update(from: mL, count: m)
+            case 1: dst.update(from: mR, count: m)
+            case 2, 3:
+                let src = c == 2 ? cL : cR, mas = c == 2 ? mL : mR
+                let mix = Float(cueMix.value.clamped(0, 1)), hp = Float(headphones.value.clamped(0, 1.2))
+                let cueAmt: Float = anyCue ? 1 - mix : 0
+                let masAmt: Float = anyCue ? mix : 1
+                for k in 0..<m { dst[k] = (src[k] * cueAmt + mas[k] * masAmt) * hp }
+            default: dst.update(repeating: 0, count: m)
+            }
+        }
+        sampleTime.add(Int64(m))
+    }
+
+    private func ramp(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int, from a: Float, to b: Float) {
+        if a == b {
+            if b == 1 { return }
+            for k in 0..<n { l[k] *= b; r[k] *= b }
+            return
+        }
+        let step = (b - a) / Float(n)
+        var g = a
+        for k in 0..<n { g += step; l[k] *= g; r[k] *= g }
+    }
+
+    // MARK: Time
+
+    /// Engine time `seconds` from now.
+    public func sample(after seconds: Double) -> Int64 { sampleTime.value + Int64(seconds * sampleRate) }
+
+    /// How far ahead the output is (device latency and buffer), in seconds.
+    public var outputLatency: Double {
+        engine.outputNode.presentationLatency
+    }
+}
+
+/// Writes the master (the first two channels) to a file from a tap, off the audio thread.
+final class Recorder: @unchecked Sendable {
+    let file: AVAudioFile
+    weak var node: AVAudioNode?
+
+    init(url: URL, format: MixEngine.RecordingFormat, sampleRate: Double) throws {
+        var settings: [String: Any] = [AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2]
+        switch format {
+        case .wav:
+            settings[AVFormatIDKey] = kAudioFormatLinearPCM
+            settings[AVLinearPCMBitDepthKey] = 24
+            settings[AVLinearPCMIsFloatKey] = false
+            settings[AVLinearPCMIsBigEndianKey] = false
+        case .flac:
+            settings[AVFormatIDKey] = kAudioFormatFLAC
+            settings[AVEncoderBitDepthHintKey] = 24
+        case .aac:
+            settings[AVFormatIDKey] = kAudioFormatMPEG4AAC
+            settings[AVEncoderBitRateKey] = 256_000
+        }
+        file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+    }
+
+    func attach(to node: AVAudioNode) {
+        self.node = node
+        let fmt = node.outputFormat(forBus: 0)
+        guard let stereo = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: fmt.sampleRate, channels: 2, interleaved: false) else { return }
+        node.installTap(onBus: 0, bufferSize: 4096, format: fmt) { [weak self] buf, _ in
+            guard let self, let out = AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: buf.frameLength),
+                  let src = buf.floatChannelData, let dst = out.floatChannelData else { return }
+            out.frameLength = buf.frameLength
+            let n = Int(buf.frameLength)
+            dst[0].update(from: src[0], count: n)
+            dst[1].update(from: src[min(1, Int(buf.format.channelCount) - 1)], count: n)
+            try? self.file.write(from: out)
+        }
+    }
+
+    func detach() { node?.removeTap(onBus: 0) }
+}

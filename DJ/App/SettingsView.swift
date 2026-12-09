@@ -1,0 +1,177 @@
+import DJEngine
+import MarqueeKit
+import SwiftUI
+
+/// Settings: audio, decks, waveforms, AI, recording, storage, MIDI, account.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        TabView {
+            AudioSettings().tabItem { Label("Audio", systemImage: "hifispeaker") }
+            DeckSettings().tabItem { Label("Decks", systemImage: "dial.medium") }
+            StorageSettings().tabItem { Label("Storage", systemImage: "internaldrive") }
+            MIDISettings().tabItem { Label("MIDI", systemImage: "pianokeys") }
+            AccountSettings().tabItem { Label("Account", systemImage: "person.crop.circle") }
+        }
+        .frame(width: 520, height: 400)
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct AudioSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Picker("Output", selection: Binding(get: { app.output?.uid ?? "" }, set: { uid in app.choose(output: app.outputs.first { $0.uid == uid }) })) {
+                ForEach(app.outputs) { d in Text(d.name).tag(d.uid) }
+            }
+            if let o = app.output {
+                LabeledContent("Channels", value: "\(o.channels)")
+                LabeledContent("Headphone cue", value: o.hasCueOutputs ? "On outputs 3–4" : "Needs an output with four channels")
+                if o.isDelayed {
+                    Text("\(o.name) adds delay. That's fine for Autopilot and listening; for mixing by ear use a wired output or an audio interface.")
+                        .font(.caption).foregroundStyle(.yellow)
+                }
+            }
+            Toggle("Sharp crossfader (for cuts and scratching)", isOn: $app.crossfaderSharp)
+            Picker("Recording format", selection: $app.recordingFormat) {
+                Text("WAV (lossless)").tag(MixEngine.RecordingFormat.wav)
+                Text("FLAC (lossless, smaller)").tag(MixEngine.RecordingFormat.flac)
+                Text("AAC 256 kbps").tag(MixEngine.RecordingFormat.aac)
+            }
+            Text("Recordings are saved beside the open set, or in Music → Marquee DJ Recordings, with a tracklist.")
+                .font(.caption).foregroundStyle(Theme.muted)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct DeckSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Toggle("Quantise: play, cues and loops land on the beat", isOn: $app.quantize)
+            Toggle("Synced starts wait for the next bar (not just the beat)", isOn: $app.quantizeBars)
+            Picker("Waveform colours", selection: $app.waveformStyle) {
+                ForEach(WaveformStyle.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            LabeledContent("Waveform zoom") {
+                Slider(value: $app.waveformZoom, in: 4...30) { Text("Zoom") } minimumValueLabel: { Text("Close") } maximumValueLabel: { Text("Wide") }
+            }
+            Toggle("Larger text in the browser", isOn: $app.largerText)
+            Button("Show the welcome tips again") { app.shownTips = false }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct StorageSettings: View {
+    @State private var used = 0
+    @State private var limit = TrackCache.shared.limitGB
+
+    var body: some View {
+        Form {
+            LabeledContent("Downloaded tracks", value: ByteCountFormatter.string(fromByteCount: Int64(used), countStyle: .file))
+            Picker("Keep up to", selection: $limit) {
+                ForEach([5.0, 10, 20, 50, 100], id: \.self) { Text("\(Int($0)) GB").tag($0) }
+            }
+            .onChange(of: limit) { _, v in TrackCache.shared.limitGB = v; TrackCache.shared.trim(); used = TrackCache.shared.usedBytes }
+            Text("Tracks are downloaded byte for byte from your server and kept here so they load instantly; the oldest go first. Your library is never changed.")
+                .font(.caption).foregroundStyle(Theme.muted)
+            Button("Remove all downloaded tracks") { TrackCache.shared.clear(); used = TrackCache.shared.usedBytes }
+        }
+        .formStyle(.grouped)
+        .onAppear { used = TrackCache.shared.usedBytes }
+    }
+}
+
+private struct MIDISettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            Section("Controllers") {
+                if app.midi.sources.isEmpty {
+                    Text("No MIDI controllers connected.").foregroundStyle(Theme.muted)
+                }
+                ForEach(app.midi.sources, id: \.self) { Text($0) }
+                if let m = app.midi.lastMessage { LabeledContent("Last control moved", value: m) }
+            }
+            Section("Mappings") {
+                if app.midi.mappings.isEmpty {
+                    Text("Right-click any control in the window and choose Learn MIDI, then move the control on your controller.")
+                        .foregroundStyle(Theme.muted)
+                }
+                ForEach(app.midi.mappings.sorted { $0.value.name < $1.value.name }, id: \.key) { key, action in
+                    HStack {
+                        Text(action.name)
+                        Spacer()
+                        Text(key).foregroundStyle(Theme.muted).monospaced()
+                        Button { app.midi.forget(action) } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AccountSettings: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            LabeledContent("Server", value: app.session.server?.name ?? "—")
+            LabeledContent("Signed in as", value: app.session.me?.username ?? "—")
+            if let s = app.status {
+                LabeledContent("DJ analysis", value: "\(s.analyzed) of \(s.total) tracks")
+                if let u = s.unsupported, u > 0 { LabeledContent("Unsupported formats", value: "\(u) (flagged, never converted)") }
+                LabeledContent("AI requests", value: s.aiAvailable ? "Available" : "Off on the server")
+            }
+            HStack {
+                Button("Sign out") { Task { await app.session.signOut() } }
+                Button("Other server") { app.session.forgetServer() }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Keyboard shortcuts, from Help.
+struct ShortcutsView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let rows: [(String, String)] = [
+        ("Deck A play / cue / sync", "Z  X  C"),
+        ("Deck B play / cue / sync", "M  N  B"),
+        ("Deck A hot cues 1–4", "1 2 3 4"),
+        ("Deck B hot cues 1–4", "7 8 9 0"),
+        ("Nudge deck A (deck B with ⇧)", "← →"),
+        ("Bigger browser", "Tab"),
+        ("Mix / Set / Autopilot", "⌘1  ⌘2  ⌘3"),
+        ("New, open, save set", "⌘N  ⌘O  ⌘S"),
+        ("Record", "⌘R"),
+        ("AI off / Assist / Autopilot", "⌥⌘0  ⌥⌘1  ⌥⌘2"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Keyboard shortcuts").font(.title2.weight(.semibold))
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
+                ForEach(rows, id: \.0) { r in
+                    GridRow {
+                        Text(r.0)
+                        Text(r.1).monospaced().foregroundStyle(Theme.gold)
+                    }
+                }
+            }
+            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+        }
+        .padding(22)
+        .frame(width: 440)
+    }
+}
