@@ -203,6 +203,9 @@ struct SuggestionsPanel: View {
                 Button { app.refreshSuggestions() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).help("Suggest again")
             }
             .padding(8)
+            MusicButton(compact: true)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 6)
             Picker("Energy", selection: $app.assistDirection) {
                 Text("Lower").tag(DJGoal.DirectionPayload.down)
                 Text("Keep").tag(DJGoal.DirectionPayload.steady)

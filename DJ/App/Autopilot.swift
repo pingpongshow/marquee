@@ -120,6 +120,9 @@ final class Autopilot {
         }
     }
 
+    /// The Music choice changed: plan what's next again.
+    func musicChanged() { replan() }
+
     func moreEnergy() { energyNudge = (energyNudge + 0.1).clamped(-0.5, 0.5); replan() }
     func lessEnergy() { energyNudge = (energyNudge - 0.1).clamped(-0.5, 0.5); replan() }
 
@@ -316,6 +319,7 @@ final class Autopilot {
             defer { filling = false }
             let after = queue.last?.track.id ?? liveDeck?.track?.id
             var goal = baseGoal
+            app.applyMusic(&goal)
             let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(queue.count + 1) * 4
             if let arc {
                 goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
@@ -400,6 +404,7 @@ final class Autopilot {
         var current = seed?.id
         while elapsed < Double(goal.durationMinutes) * 60, tracks.count < 200 {
             var g = base
+            app.applyMusic(&g)
             g.energy = goal.energy(at: elapsed / 60)
             guard let s = try? await app.session.suggest(current: current, set: tracks.map(\.id), recent: app.history.recent,
                                                          banned: app.history.banned, goal: g, count: 3),

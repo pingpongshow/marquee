@@ -89,6 +89,48 @@ final class AppModel {
     var mixStyle = MixStyle(rawValue: UserDefaults.standard.string(forKey: "mixStyle") ?? "") ?? .full {
         didSet { UserDefaults.standard.set(mixStyle.rawValue, forKey: "mixStyle") }
     }
+    // What the AI plays (genre families and genres; empty: all music), only or preferred.
+    var musicFamilies: [GenreFamily] = (UserDefaults.standard.stringArray(forKey: "musicFamilies") ?? []).compactMap(GenreFamily.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(musicFamilies.map(\.rawValue), forKey: "musicFamilies"); musicChanged() }
+    }
+    var musicGenres: [String] = UserDefaults.standard.stringArray(forKey: "musicGenres") ?? [] {
+        didSet { UserDefaults.standard.set(musicGenres, forKey: "musicGenres"); musicChanged() }
+    }
+    var genresOnly = UserDefaults.standard.object(forKey: "genresOnly") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(genresOnly, forKey: "genresOnly"); musicChanged() }
+    }
+    /// The library's genres (for the Music choice); nil until loaded or on older servers.
+    private(set) var genres: DJGenres?
+    private(set) var genresLoaded = false
+
+    var allMusic: Bool { musicFamilies.isEmpty && musicGenres.isEmpty }
+
+    /// "All music", "Electronic", "Electronic, Pop", "Deep House +2"…
+    var musicSummary: String {
+        if allMusic { return "All music" }
+        let names = musicFamilies.map(\.name) + musicGenres
+        let head = names.prefix(2).joined(separator: ", ")
+        return (names.count > 2 ? "\(head) +\(names.count - 2)" : head) + (genresOnly ? "" : " (preferred)")
+    }
+
+    /// Adds the Music choice to a goal; with all music, the goal's own genres (from a request) stay.
+    func applyMusic(_ g: inout DJGoal) {
+        guard !allMusic else { return }
+        g.families = musicFamilies.isEmpty ? nil : musicFamilies
+        g.genres = musicGenres.isEmpty ? nil : musicGenres
+        g.genresOnly = genresOnly
+    }
+
+    func loadGenres() async {
+        genres = await session.djGenres()
+        genresLoaded = true
+    }
+
+    private func musicChanged() {
+        if aiMode != .off { refreshSuggestions() }
+        autopilot?.musicChanged()
+    }
+
     var shownTips = UserDefaults.standard.bool(forKey: "shownTips") { didSet { UserDefaults.standard.set(shownTips, forKey: "shownTips") } }
 
     var crossfader: Double = 0 { didSet { engine.crossfader.value = crossfader } }
@@ -148,6 +190,7 @@ final class AppModel {
             if case .ready = phase {
                 startEngineIfNeeded()
                 if library.tracks.isEmpty { await library.reload() }
+                if !genresLoaded { await loadGenres() }
             }
         } catch {
             statusError = error is DJError ? error.localizedDescription : "Couldn't reach \(session.server?.name ?? "the server"): \(error.localizedDescription)"
@@ -167,6 +210,8 @@ final class AppModel {
     private func signedOutOrChanged() {
         for d in decks { d.eject() }
         status = nil
+        genres = nil
+        genresLoaded = false
         library.clear()
         autopilot.stop()
         aiMode = .off
@@ -271,6 +316,7 @@ final class AppModel {
             let inSet = decks.compactMap { $0.track?.id } + setModel.trackIDs
             var goal = DJGoal()
             goal.direction = assistDirection
+            applyMusic(&goal)
             do {
                 suggestions = try await session.suggest(current: current, set: inSet, recent: history.recent, banned: history.banned, goal: goal)
             } catch {
