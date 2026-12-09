@@ -20,6 +20,8 @@ apple/**/.build/
 apple/**/.swiftpm/
 apple/**/xcuserdata/
 apple/build/
+DJ/MarqueeDJ.xcodeproj/
+DJ/build/
 apple/Vendor/
 
 # Local end-to-end test environment (scripts/e2e/setup.sh): media, database, tokens
