@@ -113,7 +113,7 @@ type Query struct {
 	Limit, Offset  int
 }
 
-const trackSelect = `SELECT i.id, COALESCE(i.parent_id, 0), COALESCE(i.grandparent_id, 0), f.id, i.title,
+var trackSelect = `SELECT i.id, COALESCE(i.parent_id, 0), COALESCE(i.grandparent_id, 0), f.id, i.title,
 	COALESCE(NULLIF(i.artist_credit, ''), g.title, ''), COALESCE(p.title, ''), COALESCE(i.duration_ms, f.duration_ms, 0),
 	COALESCE(i.year, p.year, 0),
 	COALESCE((SELECT group_concat(t.name, char(31)) FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -124,7 +124,7 @@ const trackSelect = `SELECT i.id, COALESCE(i.parent_id, 0), COALESCE(i.grandpare
 	COALESCE((SELECT sample_rate FROM streams WHERE file_id = f.id AND kind = 'audio' LIMIT 1), 0),
 	COALESCE((SELECT bit_depth FROM streams WHERE file_id = f.id AND kind = 'audio' LIMIT 1), 0),
 	f.track_gain_db, COALESCE((SELECT value FROM external_ids WHERE item_id = i.id AND provider = 'musicbrainz'), ''),
-	CASE WHEN d.item_id IS NULL OR d.file_id != f.id THEN 'pending' WHEN d.error IS NOT NULL THEN 'failed' ELSE 'ready' END,
+	CASE WHEN d.item_id IS NULL OR d.file_id != f.id OR ` + transientSQL("d.error") + ` THEN 'pending' WHEN d.error IS NOT NULL THEN 'failed' ELSE 'ready' END,
 	d.bpm, COALESCE(d.musical_key, ''), COALESCE(d.camelot, ''), d.energy,
 	sp.bpm, COALESCE(sp.musical_key, ''), COALESCE(sp.mode, ''), sp.energy`
 

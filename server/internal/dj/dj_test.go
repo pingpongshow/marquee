@@ -557,3 +557,61 @@ func TestSuggestWithKeyShift(t *testing.T) {
 		}
 	}
 }
+
+// A worker crash in Soundprint isn't the file's fault: such tracks aren't stored as failed, and
+// ones stored that way before (every track after a crash, on DingDong) are analysed again.
+func TestSoundprintTroubleIsRetried(t *testing.T) {
+	ctx := context.Background()
+	d := library(t)
+	if _, err := d.Exec(`INSERT INTO dj_analysis (item_id, file_id, version, error) VALUES (2, 2, 'dj#1+ast', 'A child process terminated abruptly, the process pool is not usable anymore')`); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			json.NewEncoder(w).Encode(map[string]any{"model": "m", "dj": "dj#1+ast"})
+			return
+		}
+		var req struct{ Paths []string }
+		json.NewDecoder(r.Body).Decode(&req)
+		var results []map[string]any
+		for _, p := range req.Paths {
+			switch filepath.Base(p) {
+			case "3.mp3":
+				results = append(results, map[string]any{"path": p, "error": "unreadable file"})
+			case "4.mp3":
+				results = append(results, map[string]any{"path": p, "error": "the analysis crashed; try again later", "retry": true})
+			case "5.mp3": // an older Soundprint, which doesn't say retry
+				results = append(results, map[string]any{"path": p, "error": "A process in the process pool was terminated abruptly while the future was running or pending."})
+			default:
+				results = append(results, map[string]any{"path": p, "bpm": 124, "key": "A minor", "camelot": "8A",
+					"beatGrid": map[string]any{"firstDownbeatMs": 0, "beatsPerBar": 4}})
+			}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"model": "dj#1+ast", "results": results})
+	}))
+	t.Cleanup(srv.Close)
+	s := &Service{DB: d, Client: &soundprint.Client{BaseURL: srv.URL}, Enabled: func() bool { return true }}
+	if st := s.Status(ctx); st.Failed != 0 {
+		t.Errorf("a crash counted as %d failed tracks", st.Failed)
+	}
+	msg, err := s.Analyze(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(msg, "2 left for the next run") {
+		t.Errorf("message %q", msg)
+	}
+	var ok2, rows45 int
+	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE item_id = 2 AND error IS NULL AND bpm = 124`).Scan(&ok2)
+	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE item_id IN (4, 5)`).Scan(&rows45)
+	if ok2 != 1 || rows45 != 0 {
+		t.Errorf("track 2 analysed again: %d; rows kept for 4 and 5: %d", ok2, rows45)
+	}
+	if st := s.Status(ctx); st.Failed != 1 {
+		t.Errorf("%d failed; want 1 (the unreadable file)", st.Failed)
+	}
+	todo, _ := s.pendingTracks(ctx, "dj#1+ast", nil)
+	if len(todo) != 2 {
+		t.Errorf("%d tracks left; want tracks 4 and 5", len(todo))
+	}
+}
