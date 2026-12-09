@@ -48,8 +48,12 @@ final class Autopilot {
     private(set) var energyNudge: Double = 0
     private(set) var setIndex = 0
     private(set) var playedThisSet: [Int64] = []
+    /// The songs played this set, so no other file of one comes back (a remaster, a compilation's copy).
+    @ObservationIgnored private var playedSongs = SongSet()
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var filling = false
+    /// Bumped by a re-plan: a suggestion asked for before it is dropped.
+    @ObservationIgnored private var fillGeneration = 0
 
     init(app: AppModel) { self.app = app }
 
@@ -164,6 +168,9 @@ final class Autopilot {
         let keep = planStart.flatMap { $0 <= app.engine.sampleTime.value + Int64(app.engine.sampleRate * 10) ? queue.first : nil }
         if keep == nil { cancelPlan() }
         queue = keep.map { [$0] } ?? []
+        // A suggestion still on its way was asked for the old plan: it's dropped when it comes.
+        fillGeneration += 1
+        filling = false
         fill()
     }
 
@@ -246,6 +253,7 @@ final class Autopilot {
 
     private func played(_ p: Planned) {
         playedThisSet.append(p.id)
+        playedSongs.insert(Self.song(p.track), recording: p.track.musicBrainzId)
         app.history.played(p.id)
         app.nowAudible(p.track)
         if let i = p.setIndex { setIndex = i }
@@ -309,36 +317,52 @@ final class Autopilot {
 
     // MARK: Choosing tracks
 
-    /// Keeps three tracks planned.
+    static func song(_ t: DJTrack) -> SongKey { SongKey(title: t.title, artist: t.artist) }
+
+    /// Whether a track is, or is another file of, a song played this set, planned or on a deck.
+    private func taken(_ t: DJTrack) -> Bool {
+        var songs = playedSongs
+        for p in queue { songs.insert(Self.song(p.track), recording: p.track.musicBrainzId) }
+        for d in app.decks { if let x = d.track { songs.insert(Self.song(x), recording: x.musicBrainzId) } }
+        return playedThisSet.contains(t.id) || queue.contains { $0.id == t.id } || app.decks.contains { $0.track?.id == t.id }
+            || songs.contains(Self.song(t), recording: t.musicBrainzId)
+    }
+
+    /// Keeps three tracks planned, one suggestion at a time. (Two asked at once, from the same
+    /// set so far, could both come back with the same track: it then played twice.) Each pick
+    /// is checked against the set as it is when the suggestion arrives.
     private func fill() {
         guard running, !filling, queue.count < 3 else { return }
         if case .set(.asWritten) = source { return }
         if case .set(.guide) = source { return }
         filling = true
+        let gen = fillGeneration
         Task {
-            defer { filling = false }
-            let after = queue.last?.track.id ?? liveDeck?.track?.id
-            var goal = baseGoal
-            app.applyMusic(&goal)
-            let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(queue.count + 1) * 4
-            if let arc {
-                goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
-            } else if energyNudge != 0, let e = liveDeck?.track?.energy {
-                goal.energy = (e + energyNudge).clamped(0, 1)
-            }
-            let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id }
-            do {
-                let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 5)
-                guard running else { return }
-                if let pick = s.first(where: { cand in cand.track.playable && !exclude.contains(cand.track.id) }) {
+            defer { if gen == fillGeneration { filling = false } }
+            while running, gen == fillGeneration, queue.count < 3 {
+                let after = queue.last?.track.id ?? liveDeck?.track?.id
+                var goal = baseGoal
+                app.applyMusic(&goal)
+                let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(queue.count + 1) * 4
+                if let arc {
+                    goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
+                } else if energyNudge != 0, let e = liveDeck?.track?.energy {
+                    goal.energy = (e + energyNudge).clamped(0, 1)
+                }
+                let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id }
+                do {
+                    let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 8)
+                    guard running, gen == fillGeneration else { return }
+                    guard let pick = s.first(where: { $0.track.playable && !taken($0.track) }) else {
+                        if queue.isEmpty { status = "Nothing left that fits the goal" }
+                        return
+                    }
                     queue.append(Planned(track: pick.track, reasons: pick.reasons))
                     prepare(pick.track)
-                    if queue.count < 3 { filling = false; fill() }
-                } else if queue.isEmpty {
-                    status = "Nothing left that fits the goal"
+                } catch {
+                    status = "Server unreachable: playing on with what's downloaded"
+                    return
                 }
-            } catch {
-                status = "Server unreachable: playing on with what's downloaded"
             }
         }
     }
@@ -400,6 +424,8 @@ final class Autopilot {
             }
         }
         var tracks: [DJTrack] = seed.map { [$0] } ?? []
+        var songs = SongSet()
+        if let seed { songs.insert(Self.song(seed), recording: seed.musicBrainzId) }
         var elapsed = seed.map(played) ?? 0
         var current = seed?.id
         while elapsed < Double(goal.durationMinutes) * 60, tracks.count < 200 {
@@ -407,9 +433,10 @@ final class Autopilot {
             app.applyMusic(&g)
             g.energy = goal.energy(at: elapsed / 60)
             guard let s = try? await app.session.suggest(current: current, set: tracks.map(\.id), recent: app.history.recent,
-                                                         banned: app.history.banned, goal: g, count: 3),
-                  let pick = s.first(where: { $0.track.playable }) else { break }
+                                                         banned: app.history.banned, goal: g, count: 6),
+                  let pick = s.first(where: { $0.track.playable && !songs.contains(Self.song($0.track), recording: $0.track.musicBrainzId) }) else { break }
             tracks.append(pick.track)
+            songs.insert(Self.song(pick.track), recording: pick.track.musicBrainzId)
             current = pick.track.id
             elapsed += played(pick.track)
         }
