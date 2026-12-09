@@ -14,7 +14,9 @@ enum Theme {
     static let line = Color.white.opacity(0.08)
     static let muted = Color.white.opacity(0.55)
 
-    static func deck(_ i: Int) -> Color { i == 0 ? deckA : deckB }
+    static let deckC = Color(red: 0.45, green: 0.85, blue: 0.50)
+    static let deckD = Color(red: 1.0, green: 0.70, blue: 0.30)
+    static func deck(_ i: Int) -> Color { [deckA, deckB, deckC, deckD][min(max(i, 0), 3)] }
     static func deckName(_ i: Int) -> String { ["A", "B", "C", "D"][min(i, 3)] }
 
     /// Camelot wheel colour.

@@ -22,6 +22,8 @@ public final class Channel: @unchecked Sendable {
     public let echoFeedback = AtomicDouble(0.55)
     /// Post-fader peak, for the meter.
     public let peak = AtomicDouble(0)
+    /// Which side of the crossfader the channel is on: 0 left (A), 1 right (B), 2 neither (thru).
+    public let crossfaderSide = AtomicInt(2)
 }
 
 /// Automatable controls (DJ-8): what transitions and sets move.
@@ -121,7 +123,11 @@ public final class MixEngine: @unchecked Sendable {
         let sr = engine.outputNode.outputFormat(forBus: 0).sampleRate
         sampleRate = sr > 8000 ? sr : 48000
         decks = (0..<count).map { Deck(index: $0, sampleRate: sr > 8000 ? sr : 48000) }
-        channels = (0..<count).map { _ in Channel() }
+        channels = (0..<count).map { i in
+            let c = Channel()
+            c.crossfaderSide.value = i < 2 ? Int64(i) : 2
+            return c
+        }
         deckL = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
         deckR = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
         mL = .allocate(capacity: 1024); mR = .allocate(capacity: 1024)
@@ -306,6 +312,12 @@ public final class MixEngine: @unchecked Sendable {
         for i in 0..<decks.count {
             let ch = channels[i]
             let l = deckL[i], r = deckR[i]
+            // A deck with nothing on it adds nothing (decks C and D are often empty).
+            if decks[i].duration.value == 0 && ch.echoSend.value == 0 {
+                lastFader[i] = 0
+                ch.peak.value *= 0.9
+                continue
+            }
             decks[i].render(now: now, l: l, r: r, n: m)
             tones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
             tones[i].process(l, r, m)
@@ -319,7 +331,8 @@ public final class MixEngine: @unchecked Sendable {
             }
             // Fader (a gentle curve) and crossfader.
             let v = Float(ch.volume.value.clamped(0, 1))
-            let xf: Float = i == 0 ? xa : (i == 1 ? xb : 1)
+            let side = ch.crossfaderSide.value
+            let xf: Float = side == 0 ? xa : (side == 1 ? xb : 1)
             let fader = v * v * (3 - 2 * v) * xf
             ramp(l, r, m, from: lastFader[i], to: fader)
             lastFader[i] = fader

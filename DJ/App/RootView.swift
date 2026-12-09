@@ -349,6 +349,7 @@ struct MixView: View {
     var body: some View {
         GeometryReader { geo in
             let small = geo.size.width < 1360 || geo.size.height < 820
+            let four = app.decks.count > 2
             VStack(spacing: 6) {
                 if !(small && app.browserLarge) {
                     VStack(spacing: 3) {
@@ -358,12 +359,19 @@ struct MixView: View {
                 VStack(spacing: 2) {
                     ForEach(app.decks, id: \.index) { d in ZoomedWaveform(deck: d) }
                 }
-                .frame(height: app.browserLarge ? (small ? 96 : 140) : (small ? 120 : 190))
+                .frame(height: (app.browserLarge ? (small ? 96 : 140) : (small ? 120 : 190)) * (four ? 1.4 : 1))
                 if !app.browserLarge {
                     HStack(alignment: .top, spacing: 6) {
-                        DeckPanel(deck: app.decks[0], compact: small)
-                        MixerPanel(compact: small)
-                        DeckPanel(deck: app.decks[1], compact: small)
+                        // Four decks: A over C on the left, B over D on the right.
+                        VStack(spacing: 6) {
+                            DeckPanel(deck: app.decks[0], compact: small || four)
+                            if four { DeckPanel(deck: app.decks[2], compact: true) }
+                        }
+                        MixerPanel(compact: small || four)
+                        VStack(spacing: 6) {
+                            DeckPanel(deck: app.decks[1], compact: small || four)
+                            if four { DeckPanel(deck: app.decks[3], compact: true) }
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }

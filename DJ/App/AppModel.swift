@@ -31,8 +31,17 @@ struct PreparedTrack {
 final class AppModel {
     let session = AppSession()
     let discovery = ServerDiscovery()
-    let engine = MixEngine(decks: 2)
-    private(set) var decks: [DeckModel] = []
+    let engine = MixEngine(decks: 4)
+    /// All four decks; `decks` are those in use (two, or four: DJ-13).
+    private(set) var allDecks: [DeckModel] = []
+    var decks: [DeckModel] { Array(allDecks.prefix(deckCount)) }
+    /// Two decks or four. Going back to two stops and empties C and D.
+    var deckCount = UserDefaults.standard.integer(forKey: "deckCount") == 4 ? 4 : 2 {
+        didSet {
+            UserDefaults.standard.set(deckCount, forKey: "deckCount")
+            if deckCount == 2 { for d in allDecks.dropFirst(2) where d.hasTrack { d.pause(); d.eject() } }
+        }
+    }
     let library: LibraryModel
     let history = PlayHistory()
     private(set) var setModel: SetModel!
@@ -152,7 +161,7 @@ final class AppModel {
 
     init() {
         library = LibraryModel()
-        decks = [DeckModel(index: 0, app: self), DeckModel(index: 1, app: self)]
+        allDecks = (0..<4).map { DeckModel(index: $0, app: self) }
         setModel = SetModel(app: self)
         autopilot = Autopilot(app: self)
         midi = MIDIController(app: self)
@@ -446,7 +455,7 @@ final class AppModel {
     func load(_ t: DJTrack, preferring d: DeckModel? = nil) {
         guard let target = d ?? idleDeck else { return }
         if target.playing {
-            message("Both decks are playing.")
+            message(decks.count == 2 ? "Both decks are playing." : "Deck \(target.name) is playing.")
             return
         }
         target.load(t)
