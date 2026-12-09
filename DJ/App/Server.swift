@@ -12,6 +12,28 @@ typealias DJGoal = Components.Schemas.DjGoal
 typealias DJPlan = Components.Schemas.DjPlan
 typealias DJSuggestion = Components.Schemas.DjSuggestion
 typealias TrackQuery = Operations.DjTracks.Input.Query
+typealias DJGenres = Components.Schemas.DjGenres
+typealias GenreFamily = Components.Schemas.DjGenreFamilyId
+
+extension GenreFamily {
+    var name: String {
+        switch self {
+        case .electronic: "Electronic"
+        case .pop: "Pop"
+        case .rock: "Rock"
+        case .hiphop: "Hip-hop"
+        case .rnb: "R&B & soul"
+        case .disco: "Disco & funk"
+        case .jazz: "Jazz & blues"
+        case .classical: "Classical"
+        case .country: "Country & folk"
+        case .latin: "Latin"
+        case .reggae: "Reggae"
+        case .world: "World"
+        case .soundtrack: "Soundtrack"
+        }
+    }
+}
 
 struct DJError: LocalizedError {
     let message: String
@@ -69,6 +91,12 @@ extension AppSession {
     func prioritize(_ ids: [Int64]) async {
         guard !ids.isEmpty else { return }
         _ = try? await dj.prioritizeDjAnalysis(body: .json(.init(itemIds: Array(ids.prefix(100)))))
+    }
+
+    /// The library's genres and families; nil from servers before 1.14.1.
+    func djGenres() async -> DJGenres? {
+        guard case let .ok(ok) = try? await dj.djGenres() else { return nil }
+        return try? ok.body.json
     }
 
     func suggest(current: Int64?, set: [Int64], recent: [Int64], banned: [Int64], goal: DJGoal?, count: Int = 12) async throws -> [DJSuggestion] {

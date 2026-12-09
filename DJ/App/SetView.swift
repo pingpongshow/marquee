@@ -371,6 +371,7 @@ struct BuildSetSheet: View {
             Picker("Length", selection: $minutes) {
                 ForEach([30, 60, 90, 120, 180, 240], id: \.self) { Text("\($0) minutes").tag($0) }
             }
+            LabeledContent("Music") { MusicButton() }
             Picker("Mix style", selection: $style) {
                 ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
             }

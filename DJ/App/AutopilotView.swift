@@ -149,6 +149,8 @@ struct AutopilotView: View {
             if let arc = ap.arc {
                 ArcView(goal: arc, startedAt: ap.startedAt).frame(height: 110)
             }
+            Text("Music").font(.caption).foregroundStyle(Theme.muted)
+            MusicButton()
             Text("Mix style").font(.caption).foregroundStyle(Theme.muted)
             MixStylePicker()
             Text("Presets").font(.caption).foregroundStyle(Theme.muted)
@@ -244,5 +246,102 @@ struct MixStylePicker: View {
                 Text("The set playing uses its own style: \(m.name).").font(.caption).foregroundStyle(Theme.gold)
             }
         }
+    }
+}
+
+/// "Music: Electronic": opens the choice of genre families and genres, only or preferred.
+struct MusicButton: View {
+    var compact = false
+    @Environment(AppModel.self) private var app
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "music.note.list")
+                Text(compact ? app.musicSummary : "Music: \(app.musicSummary)").lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.caption2)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .help("Which music the AI plays: all of it, or genres and styles you choose")
+        .popover(isPresented: $open, arrowEdge: .bottom) { MusicChooser().environment(app) }
+    }
+}
+
+struct MusicChooser: View {
+    @Environment(AppModel.self) private var app
+    @State private var search = ""
+
+    var body: some View {
+        @Bindable var app = app
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Music").font(.headline)
+                Spacer()
+                Button("All music") { app.musicFamilies = []; app.musicGenres = [] }.disabled(app.allMusic)
+            }
+            Picker("", selection: $app.genresOnly) {
+                Text("Only these").tag(true)
+                Text("Prefer these").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .help("Only: nothing else is played. Prefer: these come first, others still fit in")
+            if app.genres == nil {
+                if app.genresLoaded {
+                    Text("Choosing genres needs Marquee 1.14.1 or later on the server.").font(.caption).foregroundStyle(.yellow)
+                } else {
+                    ProgressView().controlSize(.small).task { await app.loadGenres() }
+                }
+            }
+            Text("Styles").font(.caption).foregroundStyle(Theme.muted)
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 4) {
+                ForEach(families, id: \.0) { f, n in
+                    Toggle(isOn: Binding(get: { app.musicFamilies.contains(f) }, set: { on in
+                        if on { app.musicFamilies.append(f) } else { app.musicFamilies.removeAll { $0 == f } }
+                    })) {
+                        Text(f.name) + Text(n.map { "  \($0.formatted())" } ?? "").foregroundColor(Theme.muted)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            if let g = app.genres, !g.genres.isEmpty {
+                Text("Genres in your library").font(.caption).foregroundStyle(Theme.muted)
+                TextField("Search genres", text: $search).textFieldStyle(.roundedBorder)
+                List {
+                    ForEach(g.genres.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }, id: \.name) { genre in
+                        Toggle(isOn: Binding(get: { app.musicGenres.contains(genre.name) }, set: { on in
+                            if on { app.musicGenres.append(genre.name) } else { app.musicGenres.removeAll { $0 == genre.name } }
+                        })) {
+                            HStack {
+                                Text(genre.name)
+                                Spacer()
+                                Text(genre.tracks.formatted()).foregroundStyle(Theme.muted).monospacedDigit()
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                }
+                .frame(height: 180)
+            }
+            Text(app.allMusic ? "Everything in your library can be played." :
+                 app.genresOnly ? "Only tracks in these styles and genres are played. Tracks with no genre tag are left out."
+                                : "These come first; other tracks still fit in when they mix much better.")
+                .font(.caption).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(width: 380)
+    }
+
+    /// Every family, with its track count when the server says.
+    private var families: [(GenreFamily, Int?)] {
+        let counts = Dictionary((app.genres?.families ?? []).map { ($0.id, $0.tracks) }, uniquingKeysWith: { a, _ in a })
+        let all = GenreFamily.allCases
+        guard !counts.isEmpty else { return all.map { ($0, nil) } }
+        return all.filter { counts[$0] != nil || app.musicFamilies.contains($0) }
+            .sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
+            .map { ($0, counts[$0]) }
     }
 }
