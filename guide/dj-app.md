@@ -44,7 +44,9 @@ Your music files are never changed. The analysis lives in Marquee's database.
 
 ## Install and sign in
 
-Download Marquee DJ from the [releases page](https://github.com/pingpongshow/marquee/releases) when a release includes it, or [build it from source](../README.md#building-from-source).
+Download `Marquee-DJ-<version>.dmg` from the [releases page](https://github.com/pingpongshow/marquee/releases) (the newest release that includes it), open it and drag **Marquee DJ** to Applications. You can also [build it from source](../README.md#building-from-source).
+
+The app is signed but not notarised by Apple, so the first time you open it macOS says it can't check it. Open **System Settings → Privacy & Security**, scroll down to the message about Marquee DJ, click **Open Anyway** and confirm. After that it opens normally.
 
 When it opens:
 

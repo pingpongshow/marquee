@@ -273,7 +273,7 @@ Download the apps from the [latest release](https://github.com/pingpongshow/marq
 | **iPhone / iPad** | `Marquee-iOS-<version>-unsigned.ipa` is unsigned. Install it with a sideloading tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), signed with your Apple ID, or build it yourself in Xcode ([see below](#building-from-source)). |
 | **Apple TV** | `Marquee-tvOS-<version>-unsigned.ipa`: install with Sideloadly, or build in Xcode. |
 | **Mac** | `Marquee-macOS-<version>.dmg`: signed and notarised, so open it and drag Marquee to Applications. |
-| **Marquee DJ (optional)** | A Mac disk image in releases that include it; open it and drag Marquee DJ to Applications. It needs the DJ app turned on on the server: see the [Marquee DJ guide](guide/dj-app.md). |
+| **Marquee DJ (optional)** | `Marquee-DJ-<version>.dmg` (in releases that include it): open it and drag Marquee DJ to Applications. It's signed but not notarised, so the first time, allow it in System Settings → Privacy & Security → Open Anyway. It needs the DJ app turned on on the server: see the [Marquee DJ guide](guide/dj-app.md). |
 
 The apps find the server on your network automatically, or you can type its address (for example `192.168.1.20:32500`). On a TV, sign in with **Quick Connect**: the TV shows a code that you approve from your phone or the web.
 
