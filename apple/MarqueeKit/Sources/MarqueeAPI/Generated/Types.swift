@@ -1656,6 +1656,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /music/dj`.
     /// - Remark: Generated from `#/paths//music/dj/post(musicDJ)`.
     func musicDJ(_ input: Operations.MusicDJ.Input) async throws -> Operations.MusicDJ.Output
+    /// Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track's last seconds as before.
+    ///
+    /// - Remark: HTTP `POST /music/transitions`.
+    /// - Remark: Generated from `#/paths//music/transitions/post(musicTransitions)`.
+    func musicTransitions(_ input: Operations.MusicTransitions.Input) async throws -> Operations.MusicTransitions.Output
     /// Your daily mixes (MUSIC-7), built from your listening; they change once a day.
     ///
     /// Also a Favourites mix (id favorites): your favourite songs (the heart) shuffled, first in the list when you have at least three. It needs no Soundprint analysis, so it's there even when the daily mixes aren't.
@@ -5768,6 +5773,19 @@ extension APIProtocol {
         body: Operations.MusicDJ.Input.Body
     ) async throws -> Operations.MusicDJ.Output {
         try await musicDJ(Operations.MusicDJ.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track's last seconds as before.
+    ///
+    /// - Remark: HTTP `POST /music/transitions`.
+    /// - Remark: Generated from `#/paths//music/transitions/post(musicTransitions)`.
+    public func musicTransitions(
+        headers: Operations.MusicTransitions.Input.Headers = .init(),
+        body: Operations.MusicTransitions.Input.Body
+    ) async throws -> Operations.MusicTransitions.Output {
+        try await musicTransitions(Operations.MusicTransitions.Input(
             headers: headers,
             body: body
         ))

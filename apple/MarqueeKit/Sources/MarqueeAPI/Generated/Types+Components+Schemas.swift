@@ -3721,6 +3721,47 @@ extension Components {
                 case keyChanges
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MixPoints`.
+        public struct MixPoints: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MixPoints/id`.
+            public var id: Swift.Int64
+            /// Where the sound starts (the first bar with sound): an incoming track starts here.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MixPoints/startMs`.
+            public var startMs: Swift.Int64
+            /// Where the crossfade into the next track begins (a bar line).
+            ///
+            /// - Remark: Generated from `#/components/schemas/MixPoints/mixOutMs`.
+            public var mixOutMs: Swift.Int64
+            /// Where the sound ends (a long quiet tail or silence left out): the crossfade has finished here and the track stops.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MixPoints/endMs`.
+            public var endMs: Swift.Int64
+            /// Creates a new `MixPoints`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - startMs: Where the sound starts (the first bar with sound): an incoming track starts here.
+            ///   - mixOutMs: Where the crossfade into the next track begins (a bar line).
+            ///   - endMs: Where the sound ends (a long quiet tail or silence left out): the crossfade has finished here and the track stops.
+            public init(
+                id: Swift.Int64,
+                startMs: Swift.Int64,
+                mixOutMs: Swift.Int64,
+                endMs: Swift.Int64
+            ) {
+                self.id = id
+                self.startMs = startMs
+                self.mixOutMs = mixOutMs
+                self.endMs = endMs
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case startMs
+                case mixOutMs
+                case endMs
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/DjGenreFamilyId`.
         @frozen public enum DjGenreFamilyId: String, Codable, Hashable, Sendable, CaseIterable {
             case electronic = "electronic"
@@ -4042,6 +4083,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MusicSettings/communityData`.
             public var communityData: Swift.Bool?
+            /// Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MusicSettings/smartMixes`.
+            public var smartMixes: Swift.Bool?
             /// Creates a new `MusicSettings`.
             ///
             /// - Parameters:
@@ -4051,13 +4096,15 @@ extension Components {
             ///   - loudnessAnalysis: Ignored: volume levelling is always on, so tracks without ReplayGain tags are always measured.
             ///   - soundModel: The Soundprint sound model: general (all kinds of sound) or music (trained on music alone). Another than the one in use is tried on the library first and compared; switching is then confirmed in Settings (MUSIC-1).
             ///   - communityData: Similar artists and tags from ListenBrainz, and from Last.fm with an API key (MUSIC-15): sends artist and track names and MusicBrainz ids.
+            ///   - smartMixes: Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default.
             public init(
                 soundprintAnalysis: Swift.Bool? = nil,
                 onlineLyrics: Swift.Bool? = nil,
                 artistDetails: Swift.Bool? = nil,
                 loudnessAnalysis: Swift.Bool? = nil,
                 soundModel: Components.Schemas.MusicSettings.SoundModelPayload? = nil,
-                communityData: Swift.Bool? = nil
+                communityData: Swift.Bool? = nil,
+                smartMixes: Swift.Bool? = nil
             ) {
                 self.soundprintAnalysis = soundprintAnalysis
                 self.onlineLyrics = onlineLyrics
@@ -4065,6 +4112,7 @@ extension Components {
                 self.loudnessAnalysis = loudnessAnalysis
                 self.soundModel = soundModel
                 self.communityData = communityData
+                self.smartMixes = smartMixes
             }
             public enum CodingKeys: String, CodingKey {
                 case soundprintAnalysis
@@ -4073,6 +4121,7 @@ extension Components {
                 case loudnessAnalysis
                 case soundModel
                 case communityData
+                case smartMixes
             }
         }
         /// - Remark: Generated from `#/components/schemas/SecuritySettings`.

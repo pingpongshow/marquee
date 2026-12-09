@@ -1709,6 +1709,12 @@
    "web/src/features/settings/AppearanceSettings.tsx"
   ]
  },
+ "Analyse beats for mixes and crossfades": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
  "Analyse music": {
   "in": "web",
   "files": [
@@ -1748,7 +1754,8 @@
  "Analysing now ({done} of {total})": {
   "in": "web",
   "files": [
-   "web/src/features/settings/DjSettings.tsx"
+   "web/src/features/settings/DjSettings.tsx",
+   "web/src/features/settings/MusicSettings.tsx"
   ]
  },
  "AniList average score": {
@@ -11911,6 +11918,12 @@
    "web/src/features/settings/TasksSettings.tsx"
   ]
  },
+ "Marquee works out each track's beats, tempo, key and where its sound really starts and ends, on Soundprint, so mixes and radios follow on in tempo and key, and crossfades in the apps skip silence and start on the bar. It's the DJ app's analysis, and it runs whether or not the DJ app is on. Music files are never changed.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
  "Marquee {version} is available": {
   "in": "apple",
   "files": [
@@ -14867,6 +14880,12 @@
    "android/app/src/main/java/app/marquee/ui/AdminScreens.kt",
    "android/app/src/main/java/app/marquee/ui/PlayerScreen.kt",
    "android/app/src/main/java/app/marquee/ui/SmartDownloadsScreen.kt"
+  ]
+ },
+ "Off by default. A large library takes a while: it runs in the maintenance window and after scans, newest tracks first. Until a track is analysed, it mixes and crossfades as before.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/MusicSettings.tsx"
   ]
  },
  "Off hides VOD Movies and VOD Shows everywhere; the titles and everyone's progress are kept.": {
@@ -20913,6 +20932,12 @@
    "apple/App/Shared/SmartDownloadsViews.swift"
   ]
  },
+ "Smart mixes and crossfades": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
  "Smart playlist": {
   "in": "web",
   "files": [
@@ -21165,7 +21190,8 @@
  "Soundprint isn't running or doesn't offer DJ analysis yet, so tracks wait to be analysed. Update the Soundprint container and turn on Soundprint analysis above.": {
   "in": "web",
   "files": [
-   "web/src/features/settings/DjSettings.tsx"
+   "web/src/features/settings/DjSettings.tsx",
+   "web/src/features/settings/MusicSettings.tsx"
   ]
  },
  "Sounds alike": {
@@ -26199,7 +26225,7 @@
    "server/cmd/marquee/main.go"
   ]
  },
- "With the DJ app turned on, works out each track's beat grid, key, energy, sections and mix points for the DJ app, newest first, on Soundprint. Tracks the DJ app loads come first. Music files aren't changed.": {
+ "With the DJ app or smart mixes turned on, works out each track's beat grid, key, energy, sections and mix points, newest first, on Soundprint, for the DJ app and for mixes and crossfades. Tracks the DJ app loads come first. Music files aren't changed.": {
   "in": "server",
   "files": [
    "server/cmd/marquee/main.go"

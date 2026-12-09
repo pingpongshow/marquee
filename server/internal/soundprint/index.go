@@ -53,6 +53,8 @@ func CopyKey(title string, artistID int64) string {
 type Index struct {
 	mu     sync.RWMutex
 	tracks map[int64]*Track
+	// rhythm is the analysed tempo and key by track (smart mixes; nil = Soundprint's own).
+	rhythm map[int64]Rhythm
 }
 
 func NewIndex() *Index { return &Index{tracks: map[int64]*Track{}} }

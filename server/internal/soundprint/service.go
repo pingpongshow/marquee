@@ -940,7 +940,7 @@ func (s *Service) historyMixes(ctx context.Context, userID int64, keep Filter, l
 		}
 		old = spreadOut(free, 25, mixPerArtist)
 		used.add(old)
-		out = append(out, Mix{Station: Station{Title: i18n.K("Rediscover"), IDs: TrackIDs(arcOrder(old, Mean(old), true))}, ID: "rediscover",
+		out = append(out, Mix{Station: Station{Title: i18n.K("Rediscover"), IDs: TrackIDs(arcOrder(old, Mean(old), true, s.Index.rhythms()))}, ID: "rediscover",
 			Description: i18n.K("Favourites you haven't played in a while")})
 	}
 

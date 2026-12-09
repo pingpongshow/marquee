@@ -86,6 +86,7 @@ func toAPISettings(s settings.Settings) ServerSettings {
 			ArtistDetails:      ptr(s.Music.ArtistDetails),
 			SoundModel:         ptr(MusicSettingsSoundModel(soundModelOr(s.Music.SoundModel))),
 			CommunityData:      ptr(s.Music.CommunityData),
+			SmartMixes:         ptr(s.Music.SmartMixes),
 		},
 		InTown: &InTownSettings{
 			Enabled:            ptr(s.InTown.Enabled),
@@ -233,6 +234,7 @@ func applySettingsUpdate(s *settings.Settings, u ServerSettingsUpdate) {
 		set(&s.Music.LoudnessAnalysis, m.LoudnessAnalysis)
 		set(&s.Music.ArtistDetails, m.ArtistDetails)
 		set(&s.Music.CommunityData, m.CommunityData)
+		set(&s.Music.SmartMixes, m.SmartMixes)
 		if m.SoundModel != nil && (*m.SoundModel == MusicSettingsSoundModelGeneral || *m.SoundModel == MusicSettingsSoundModelMusic) {
 			s.Music.SoundModel = string(*m.SoundModel)
 		}

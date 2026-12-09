@@ -102,7 +102,7 @@ func TestArcOrder(t *testing.T) {
 	for i := 1; i <= 20; i++ {
 		ts = append(ts, &Track{ItemID: int64(i), ArtistID: int64(i), Vec: []float32{1, 0}, Energy: float64(i) / 20})
 	}
-	out := arcOrder(ts, []float32{1, 0}, true)
+	out := arcOrder(ts, []float32{1, 0}, true, nil)
 	if len(out) != 20 {
 		t.Fatalf("%d tracks", len(out))
 	}
@@ -162,5 +162,18 @@ func TestLanguagesOf(t *testing.T) {
 	}
 	if LanguagesOf(ts[:5]) != nil {
 		t.Error("too few to say")
+	}
+}
+
+// With smart mixes the analysed tempo and key replace Soundprint's estimates in transitions.
+func TestTransitionPrefersRhythm(t *testing.T) {
+	a := &Track{ItemID: 1, Key: "C", Mode: "major", BPM: 120}
+	b := &Track{ItemID: 2, Key: "F#", Mode: "major", BPM: 150}
+	if f := transition(nil, a, b); f != 0 {
+		t.Fatalf("estimates: %v", f)
+	}
+	rh := map[int64]Rhythm{2: {BPM: 121, Key: "G", Mode: "major"}}
+	if f := transition(rh, a, b); f < 0.85 {
+		t.Errorf("analysed: %v", f)
 	}
 }

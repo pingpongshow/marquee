@@ -438,6 +438,10 @@ type Music struct {
 	// CommunityData fetches similar artists and tags from ListenBrainz (and Last.fm with an
 	// API key) for radios, mixes, moods and Muse (MUSIC-15).
 	CommunityData bool `json:"communityData"`
+	// SmartMixes runs the DJ analysis (with or without the DJ app) so mixes and radios order
+	// by the analysed tempo and key and players' crossfades skip silence and land on the bar
+	// (MUSIC-9, MUSIC-17). Off by default.
+	SmartMixes bool `json:"smartMixes"`
 }
 
 type Security struct {

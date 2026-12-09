@@ -6041,6 +6041,33 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /music/transitions:
+    post:
+      tags: [music]
+      operationId: musicTransitions
+      summary: "Where to crossfade (MUSIC-9): for each track, where its sound starts, where a crossfade of about the given length should begin (on a bar line) and where its sound ends, from the beat analysis. Tracks without one, and every track while smart mixes are off, are left out, and the player fades over the track's last seconds as before."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 }, maxItems: 50 }
+                seconds: { type: integer, minimum: 1, maximum: 20, description: "The listener's crossfade length (default 6)." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/MixPoints" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /music/mixes:
     get:
       tags: [music]
@@ -7210,6 +7237,15 @@ components:
         vocals: { type: string, enum: [any, fewer, more] }
         keyChanges: { type: string, enum: [strict, loose, free], description: "strict = compatible keys only; loose = energy-boost changes too; free = keys don't matter." }
 
+    MixPoints:
+      type: object
+      required: [id, startMs, mixOutMs, endMs]
+      properties:
+        id: { type: integer, format: int64 }
+        startMs: { type: integer, format: int64, description: "Where the sound starts (the first bar with sound): an incoming track starts here." }
+        mixOutMs: { type: integer, format: int64, description: Where the crossfade into the next track begins (a bar line). }
+        endMs: { type: integer, format: int64, description: "Where the sound ends (a long quiet tail or silence left out): the crossfade has finished here and the track stops." }
+
     DjGenreFamilyId:
       type: string
       enum: [electronic, pop, rock, hiphop, rnb, disco, jazz, classical, country, latin, reggae, world, soundtrack]
@@ -7293,6 +7329,7 @@ components:
         loudnessAnalysis: { type: boolean, deprecated: true, description: "Ignored: volume levelling is always on, so tracks without ReplayGain tags are always measured." }
         soundModel: { type: string, enum: [general, music], description: "The Soundprint sound model: general (all kinds of sound) or music (trained on music alone). Another than the one in use is tried on the library first and compared; switching is then confirmed in Settings (MUSIC-1)." }
         communityData: { type: boolean, description: "Similar artists and tags from ListenBrainz, and from Last.fm with an API key (MUSIC-15): sends artist and track names and MusicBrainz ids." }
+        smartMixes: { type: boolean, description: "Smart mixes and crossfades (MUSIC-9, MUSIC-17): works out each track's beats, tempo, key and where it really starts and ends on Soundprint (the DJ app's analysis, whether or not the DJ app is on), so mixes and radios follow on in tempo and key, and crossfades skip silence and land on the bar. Off by default." }
 
     SecuritySettings:
       type: object

@@ -653,3 +653,32 @@ func mixScope(lib *int64) string {
 	}
 	return strconv.FormatInt(*lib, 10)
 }
+
+// MusicTransitions gives players the mix points for smart crossfades (MUSIC-9): none while
+// smart mixes are off or for tracks not analysed yet, and players fade as before.
+func (h *Handlers) MusicTransitions(ctx context.Context, req MusicTransitionsRequestObject) (MusicTransitionsResponseObject, error) {
+	if _, ok := session(ctx); !ok {
+		return MusicTransitions401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
+	}
+	out := MusicTransitions200JSONResponse{Items: []MixPoints{}}
+	b := req.Body
+	if b == nil || h.DJ == nil || !h.Settings.Get().Music.SmartMixes || len(b.Ids) == 0 {
+		return out, nil
+	}
+	ids := b.Ids
+	if len(ids) > 50 {
+		ids = ids[:50]
+	}
+	secs := 6
+	if b.Seconds != nil {
+		secs = max(1, min(20, *b.Seconds))
+	}
+	pts, err := h.DJ.MixPoints(ctx, itemAccess(ctx), ids, secs)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range pts {
+		out.Items = append(out.Items, MixPoints{Id: p.ID, StartMs: p.StartMs, MixOutMs: p.MixOutMs, EndMs: p.EndMs})
+	}
+	return out, nil
+}

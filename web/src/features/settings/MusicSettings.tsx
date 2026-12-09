@@ -119,6 +119,7 @@ export function MusicSettings() {
             </Button>
           </div>
         </Card>
+        <SmartMixes on={!!s.draft.smartMixes} onChange={(v) => s.update({ smartMixes: v })} />
         <Card
           title={t("Sound model")}
           description={t("How Soundprint hears music. The general model knows all kinds of sound; the music model was trained on music alone. Choosing the other one analyses the library with it alongside the one in use (radios keep working), compares the two on your music, and switches only when you say so.")}
@@ -431,5 +432,52 @@ function ModelComparison({
         </tr>
       </tbody>
     </table>
+  );
+}
+
+/** Smart mixes and crossfades (MUSIC-9, MUSIC-17): the DJ analysis for Marquee's own mixes,
+ * radios and players' crossfades, with or without the DJ app. Off by default. */
+function SmartMixes({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const status = useQuery({
+    queryKey: ["dj", "status"],
+    queryFn: () => unwrap(api.GET("/dj/status")),
+    refetchInterval: (q) => (q.state.data?.running ? 5000 : 60_000),
+  });
+  const run = useMutation({
+    mutationFn: () => unwrap(api.POST("/tasks/{taskId}/run", { params: { path: { taskId: "dj-analysis" } } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["dj", "status"] }),
+  });
+  const st = status.data;
+  return (
+    <Card
+      title={t("Smart mixes and crossfades")}
+      description={t(
+        "Marquee works out each track's beats, tempo, key and where its sound really starts and ends, on Soundprint, so mixes and radios follow on in tempo and key, and crossfades in the apps skip silence and start on the bar. It's the DJ app's analysis, and it runs whether or not the DJ app is on. Music files are never changed.",
+      )}
+    >
+      <Toggle
+        label={t("Analyse beats for mixes and crossfades")}
+        help={t("Off by default. A large library takes a while: it runs in the maintenance window and after scans, newest tracks first. Until a track is analysed, it mixes and crossfades as before.")}
+        checked={on}
+        onChange={onChange}
+      />
+      {on && st && !st.soundprintAvailable && (
+        <Alert tone="info">{t("Soundprint isn't running or doesn't offer DJ analysis yet, so tracks wait to be analysed. Update the Soundprint container and turn on Soundprint analysis above.")}</Alert>
+      )}
+      {st && (on || st.analyzed > 0) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted" data-testid="smart-mixes-status">
+          <span>
+            {tn("{analyzed} of {count} track analysed", "{analyzed} of {count} tracks analysed", st.total, { analyzed: st.analyzed })}
+            {st.running && st.runTotal ? ` · ${t("Analysing now ({done} of {total})", { done: st.progress ?? 0, total: st.runTotal })}` : ""}
+          </span>
+          {on && (
+            <Button size="sm" onClick={() => run.mutate()} disabled={!st.soundprintAvailable || st.running} loading={run.isPending}>
+              <Play className="size-4" /> {t("Analyse new tracks now")}
+            </Button>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
