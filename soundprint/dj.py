@@ -110,10 +110,11 @@ def tempo_segments(beat_times: np.ndarray, bpm: float, first: float, duration: f
     return segments if len(segments) <= 16 else segments[:1]
 
 
-def on_the_beat(y: np.ndarray, sr: int, offset: float, period: float, duration: float) -> float:
+def on_the_beat(y: np.ndarray, sr: int, offset: float, period: float, duration: float, low_y: np.ndarray | None = None) -> float:
     """Trackers sometimes lock onto the off-beats (hi-hats between the kicks). Kicks carry the
-    beat, so the grid is moved half a beat when the kick band is stronger there."""
-    low = librosa.onset.onset_strength(y=lowpass(y, sr), sr=sr, hop_length=HOP)
+    beat, so the grid is moved half a beat when the kick band is stronger there. `low_y` is
+    the kick band (lowpass(y, sr)) when the caller has it already."""
+    low = librosa.onset.onset_strength(y=lowpass(y, sr) if low_y is None else low_y, sr=sr, hop_length=HOP)
 
     def strength(start):
         times = np.arange(start, duration, period)
@@ -126,12 +127,12 @@ def on_the_beat(y: np.ndarray, sr: int, offset: float, period: float, duration: 
     return shifted if strength(shifted) > 1.15 * strength(offset) else offset
 
 
-def downbeat_phase(beats: np.ndarray, y: np.ndarray, sr: int) -> int:
+def downbeat_phase(beats: np.ndarray, y: np.ndarray, sr: int, low_y: np.ndarray | None = None) -> int:
     """Which of every four beats is the bar's first: the one with the most low-end punch
     (kick drums land on downbeats), helped by where the harmony changes."""
     if len(beats) < 8:
         return 0
-    low = librosa.feature.rms(y=lowpass(y, sr), hop_length=HOP)[0]
+    low = librosa.feature.rms(y=lowpass(y, sr) if low_y is None else low_y, hop_length=HOP)[0]
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=HOP)
     frames = np.clip(librosa.time_to_frames(beats, sr=sr, hop_length=HOP), 0, len(low) - 1)
     punch = low[frames]
@@ -361,7 +362,9 @@ def analyze(y: np.ndarray, sr: int = SR, vocal_probs: list[float] | None = None,
         raise RuntimeError("no steady beat")
     bpm, offset, within, _ = fit
     period = 60.0 / bpm
-    offset = on_the_beat(y, sr, offset, period, duration)
+    # The kick band, filtered once for both uses (a whole-track FFT: the slowest step).
+    low_y = lowpass(y, sr)
+    offset = on_the_beat(y, sr, offset, period, duration, low_y)
     # The grid's beats from the first audible beat to the end.
     # The grid covers the whole track, beatless intros too (offset is the first beat ≥ 0).
     # The downbeat is judged where the drums are, then carried back to the start.
@@ -369,7 +372,7 @@ def analyze(y: np.ndarray, sr: int = SR, vocal_probs: list[float] | None = None,
     beats = np.arange(first, duration, period)
     drums_from = librosa.frames_to_time(np.argmax(oenv > 0.2 * oenv.max()), sr=sr, hop_length=HOP)
     k0 = int(max(0, np.floor((drums_from - first) / period)))
-    phase = (k0 + downbeat_phase(beats[k0:], y, sr)) % BEATS_PER_BAR
+    phase = (k0 + downbeat_phase(beats[k0:], y, sr, low_y)) % BEATS_PER_BAR
     first_downbeat = float(beats[phase]) if len(beats) > phase else float(first)
     bar_len = period * BEATS_PER_BAR
     bars = np.arange(first_downbeat, duration - bar_len * 0.5, bar_len)
