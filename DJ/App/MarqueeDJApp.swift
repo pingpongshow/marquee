@@ -42,6 +42,7 @@ struct MarqueeDJApp: App {
                 Button("Mix") { app.workspace = .mix }.keyboardShortcut("1")
                 Button("Set") { app.workspace = .set }.keyboardShortcut("2")
                 Button("Autopilot") { app.workspace = .autopilot }.keyboardShortcut("3")
+                Toggle("Four Decks", isOn: Binding(get: { app.deckCount == 4 }, set: { app.deckCount = $0 ? 4 : 2 })).keyboardShortcut("4")
                 Divider()
                 Button(app.mixPaused ? "Play Mix (Space)" : "Pause Mix (Space)") { app.toggleMixPause() }.disabled(!app.canPauseMix)
                 Divider()

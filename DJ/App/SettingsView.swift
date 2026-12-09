@@ -55,6 +55,13 @@ private struct DeckSettings: View {
     var body: some View {
         @Bindable var app = app
         Form {
+            Picker("Decks", selection: $app.deckCount) {
+                Text("Two").tag(2)
+                Text("Four").tag(4)
+            }
+            .pickerStyle(.segmented)
+            Text("With four, decks C and D sit under A and B, on neither side of the crossfader until you put them on one. Autopilot mixes on A and B; C and D stay yours, to play over the top.")
+                .font(.caption).foregroundStyle(Theme.muted)
             Picker("Autopilot mix style", selection: $app.mixStyle) {
                 ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
             }
@@ -161,6 +168,7 @@ struct ShortcutsView: View {
         ("Nudge deck A (deck B with ⇧)", "← →"),
         ("Bigger browser", "Tab"),
         ("Mix / Set / Autopilot", "⌘1  ⌘2  ⌘3"),
+        ("Two or four decks", "⌘4"),
         ("New, open, save set", "⌘N  ⌘O  ⌘S"),
         ("Record", "⌘R"),
         ("AI off / Assist / Autopilot", "⌥⌘0  ⌥⌘1  ⌥⌘2"),

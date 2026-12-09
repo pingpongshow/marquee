@@ -73,6 +73,11 @@ final class DeckModel {
     var filter: Double = 0 { didSet { channel.filter.value = filter } }
     var trim: Double = 0 { didSet { channel.trim.value = trim } }
     var cue = false { didSet { channel.cue.value = cue ? 1 : 0 } }
+    /// The crossfader side: 0 A, 1 B, 2 thru (decks C and D start on thru).
+    var crossfaderSide: Int {
+        get { access(keyPath: \.crossfaderSide); return Int(channel.crossfaderSide.value) }
+        set { withMutation(keyPath: \.crossfaderSide) { channel.crossfaderSide.value = Int64(newValue) } }
+    }
     private(set) var level: Double = 0
 
     static let rollSizes: [Double] = [0.125, 0.25, 0.5, 1]
@@ -310,7 +315,12 @@ final class DeckModel {
 
     // MARK: Transport
 
-    var other: DeckModel? { app.decks.first { $0.index != index } }
+    /// The deck to sync and match keys with: the loudest other deck playing, or else another
+    /// with a track (with two decks, simply the other one).
+    var other: DeckModel? {
+        let others = app.decks.filter { $0.index != index }
+        return others.filter(\.playing).max { $0.volume < $1.volume } ?? others.first { $0.hasTrack } ?? others.first
+    }
 
     func play() {
         guard isReady else { return }

@@ -289,6 +289,8 @@ struct MixerPanel: View {
         @Bindable var app = app
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 10) {
+                // Four decks: C A | master | B D, as on a four-channel mixer.
+                if app.decks.count > 2 { channel(app.decks[2], faderInside: .trailing) }
                 channel(app.decks[0], faderInside: .trailing)
                 VStack(spacing: 6) {
                     Knob(label: "MASTER", value: $app.master, range: 0...1, reset: 0.85, colour: .white, size: 30)
@@ -298,6 +300,7 @@ struct MixerPanel: View {
                     Knob(label: "PHONES", value: $app.headphones, range: 0...1, reset: 0.8, colour: .white, size: 22)
                 }
                 channel(app.decks[1], faderInside: .leading)
+                if app.decks.count > 3 { channel(app.decks[3], faderInside: .leading) }
             }
             HStack(spacing: 6) {
                 Text("A").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.deckA)
@@ -337,6 +340,7 @@ struct MixerPanel: View {
                 .buttonStyle(DeckButton(on: d.cue, colour: .orange))
                 .help(app.engine.hasCueOutput ? "Hear deck \(d.name) in the headphones (outputs 3–4)" : "Headphone cue needs an output with four channels (an audio interface)")
                 .midi(.headphoneCue(i))
+            if app.decks.count > 2 { CrossfaderSide(deck: d) }
         }
         let fader = Fader(label: d.name, value: $d.volume, colour: colour, level: { d.level }, height: compact ? 92 : 128, onTouch: { d.touched(.volume(i)) })
             .midi(.volume(i))
@@ -345,6 +349,25 @@ struct MixerPanel: View {
             controls
             if faderInside == .trailing { fader }
         }
+    }
+}
+
+/// Which side of the crossfader a channel is on: A, thru (not on it) or B.
+struct CrossfaderSide: View {
+    let deck: DeckModel
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let side = deck.crossfaderSide
+        HStack(spacing: 1) {
+            ForEach([(0, "A"), (2, "·"), (1, "B")], id: \.0) { v, label in
+                Button { deck.crossfaderSide = v } label: {
+                    Text(label).font(.system(size: 9, weight: .bold)).frame(width: 14, height: 14)
+                }
+                .buttonStyle(DeckButton(on: side == v, colour: v == 0 ? Theme.deckA : v == 1 ? Theme.deckB : .white))
+            }
+        }
+        .help("Crossfader: deck \(deck.name) on side A, on neither (thru), or on side B")
     }
 }
 

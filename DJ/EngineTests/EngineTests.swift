@@ -145,6 +145,26 @@ final class LimiterTests: XCTestCase {
 }
 
 final class DeckTests: XCTestCase {
+    /// Four decks: C starts on neither side of the crossfader (heard wherever it is); A is on
+    /// side A, so the crossfader full over to B silences it.
+    func testCrossfaderSides() {
+        let e = MixEngine(decks: 4)
+        let sr = e.sampleRate
+        let s = (0..<Int(sr * 2)).map { Float(0.5 * sin(2 * Double.pi * 220 * Double($0) / sr)) }
+        XCTAssertEqual(e.channels[2].crossfaderSide.value, 2)
+        e.crossfader.value = 1
+        e.crossfaderCurve.value = 1
+        e.decks[2].load(TrackAudio(left: s, right: s, sampleRate: sr))
+        e.decks[2].setKeyLock(false)
+        e.decks[2].play()
+        let thru = e.renderForTesting(Int(sr / 4)).left
+        XCTAssertGreaterThan(thru.suffix(1000).map(abs).max() ?? 0, 0.2)
+        e.channels[2].crossfaderSide.value = 0
+        _ = e.renderForTesting(Int(sr / 10))
+        let left = e.renderForTesting(Int(sr / 10)).left
+        XCTAssertLessThan(left.map(abs).max() ?? 1, 0.001)
+    }
+
     /// Pausing the whole mix fades out, then holds the clock and the deck where they are;
     /// playing again carries on from there, fading in, with no jump in the sound.
     func testPauseTheWholeMix() {
