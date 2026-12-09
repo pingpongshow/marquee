@@ -100,7 +100,7 @@ public final class MixEngine: @unchecked Sendable {
     private var lastFader: [Float]
     private var lastTrim: [Float]
     private var lastMaster: Float = 0.85
-    private var limiterGain: Float = 1
+    private let limiter: Limiter
 
     private let automationLock = RenderLock()
     private var lanes: [Control: Lane] = [:]
@@ -120,6 +120,7 @@ public final class MixEngine: @unchecked Sendable {
         cL = .allocate(capacity: 1024); cR = .allocate(capacity: 1024)
         tones = Array(repeating: ChannelTone(), count: count)
         echoes = (0..<count).map { _ in Echo(seconds: 3, sampleRate: sr > 8000 ? sr : 48000) }
+        limiter = Limiter(sampleRate: sr > 8000 ? sr : 48000)
         lastFader = Array(repeating: 1, count: count)
         lastTrim = Array(repeating: 1, count: count)
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -318,19 +319,9 @@ public final class MixEngine: @unchecked Sendable {
         let mg = Float(master.value.clamped(0, 1.2))
         ramp(mL, mR, m, from: lastMaster, to: mg)
         lastMaster = mg
+        let hard = limiter.process(mL, mR, m) < 0.7
         var pk: Float = 0
-        var hard = false
-        for k in 0..<m {
-            let p = max(abs(mL[k]), abs(mR[k])) * limiterGain
-            if p > 0.97 {
-                limiterGain *= 0.97 / p
-                if limiterGain < 0.7 { hard = true }
-            } else {
-                limiterGain += (1 - limiterGain) * 0.0002
-            }
-            mL[k] *= limiterGain; mR[k] *= limiterGain
-            pk = max(pk, abs(mL[k]), abs(mR[k]))
-        }
+        for k in 0..<m { pk = max(pk, abs(mL[k]), abs(mR[k])) }
         masterPeak.value = max(Double(pk), masterPeak.value * 0.9)
         if hard { clipped.value = 1 }
         // Out: master on 1–2, headphones on 3–4.
