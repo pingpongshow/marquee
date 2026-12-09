@@ -145,6 +145,40 @@ final class LimiterTests: XCTestCase {
 }
 
 final class DeckTests: XCTestCase {
+    /// Pausing the whole mix fades out, then holds the clock and the deck where they are;
+    /// playing again carries on from there, fading in, with no jump in the sound.
+    func testPauseTheWholeMix() {
+        let e = MixEngine(decks: 2)
+        let sr = e.sampleRate
+        let s = (0..<Int(sr * 4)).map { Float(0.5 * sin(2 * Double.pi * 220 * Double($0) / sr)) }
+        e.decks[0].load(TrackAudio(left: s, right: s, sampleRate: sr))
+        e.decks[0].setKeyLock(false)
+        e.decks[0].play()
+        _ = e.renderForTesting(Int(sr / 2))
+        XCTAssertGreaterThan(e.masterPeak.value, 0.1)
+
+        e.paused.value = 1
+        let fade = e.renderForTesting(Int(sr * 0.05)).left
+        // A fade, not a cut: no step bigger than the tone itself makes, and silence at the end.
+        let maxStep = zip(fade, fade.dropFirst()).map { abs($1 - $0) }.max() ?? 0
+        XCTAssertLessThan(maxStep, Float(2 * Double.pi * 220 / sr) * 0.5 * 1.2)
+        XCTAssertEqual(fade.last ?? 1, 0)
+        XCTAssertEqual(e.frozen.value, 1)
+        let clock = e.sampleTime.value, at = e.decks[0].position.value
+        let held = e.renderForTesting(Int(sr))
+        XCTAssertTrue(held.left.allSatisfy { $0 == 0 } && held.right.allSatisfy { $0 == 0 })
+        XCTAssertEqual(e.sampleTime.value, clock)
+        XCTAssertEqual(e.decks[0].position.value, at)
+        XCTAssertEqual(e.engineTimeNow(), Double(clock))
+
+        e.paused.value = 0
+        let back = e.renderForTesting(Int(sr * 0.05)).left
+        XCTAssertEqual(e.frozen.value, 0)
+        XCTAssertEqual(back.first ?? 1, 0, accuracy: 0.01)
+        XCTAssertGreaterThan(back.suffix(200).map(abs).max() ?? 0, 0.3)
+        XCTAssertEqual(e.decks[0].position.value, at + 0.05, accuracy: 0.002)
+    }
+
     func testScheduledStartAndLoop() {
         let sr = 44100.0
         let ramp = (0..<44100).map { Float($0) / 44100 }

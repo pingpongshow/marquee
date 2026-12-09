@@ -184,7 +184,7 @@ struct MainView: View {
         }
     }
 
-    /// Deck shortcuts: A: Z play, X cue, C sync, 1–4 hot cues; B: M play, N cue, B sync, 7–0 hot
+    /// Space pauses or plays the whole mix. Deck shortcuts: A: Z play, X cue, C sync, 1–4 hot cues; B: M play, N cue, B sync, 7–0 hot
     /// cues; ← → nudge deck A (with ⇧ deck B); Tab, in Mix, makes the browser bigger.
     private func handleKey(_ e: NSEvent) -> Bool {
         guard case .ready = app.phase, e.window?.attachedSheet == nil, e.window?.isKeyWindow == true else { return false }
@@ -194,6 +194,10 @@ struct MainView: View {
         let shift = e.modifierFlags.contains(.shift)
         let a = app.decks[0], b = app.decks[1]
         switch e.keyCode {
+        case 49:
+            guard !shift, app.canPauseMix else { return false }
+            app.toggleMixPause()
+            return true
         case 123: (shift ? b : a).nudge(-1); return true
         case 124: (shift ? b : a).nudge(1); return true
         case 48:
@@ -237,6 +241,18 @@ struct MainToolbar: ToolbarContent {
         }
         ToolbarItem(placement: .principal) {
             HStack(spacing: 6) {
+                Button { app.toggleMixPause() } label: {
+                    Label(app.mixPaused ? "Play" : "Pause", systemImage: app.mixPaused ? "play.fill" : "pause.fill")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 18)
+                }
+                .disabled(!app.canPauseMix)
+                .midi(.pauseMix)
+                .help(app.mixPaused ? "Play the mix again (Space)" : "Pause the whole mix: both decks, a transition and Autopilot (Space)")
+                if app.mixPaused {
+                    Text("Paused").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.gold)
+                        .padding(.trailing, 6)
+                }
                 LiveBPM(deck: app.liveDeck)
                     .font(.system(size: 15, weight: .semibold).monospacedDigit())
                 Text("BPM").font(.caption2).foregroundStyle(Theme.muted)
@@ -254,7 +270,9 @@ struct MainToolbar: ToolbarContent {
         ToolbarItem(placement: .primaryAction) { SetsMenu() }
         ToolbarItem(placement: .primaryAction) {
             Button { app.toggleRecording() } label: {
-                if let s = app.recordingStarted {
+                if let s = app.recordingStarted, let p = app.pausedSince {
+                    Label(formatTime(max(0, p.timeIntervalSince(s))), systemImage: "pause.circle.fill").foregroundStyle(Theme.red)
+                } else if let s = app.recordingStarted {
                     TimelineView(.periodic(from: .now, by: 1)) { tl in
                         Label(formatTime(tl.date.timeIntervalSince(s)), systemImage: "record.circle.fill").foregroundStyle(Theme.red)
                     }

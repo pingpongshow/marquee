@@ -325,6 +325,36 @@ final class AppModel {
         }
     }
 
+    // MARK: Pausing the whole mix
+
+    /// The whole mix is paused: both decks, a transition under way and Autopilot's plan hold
+    /// where they are, and carry on together when it plays again.
+    private(set) var mixPaused = false
+    private(set) var pausedSince: Date?
+
+    var canPauseMix: Bool { mixPaused || decks.contains(where: \.playing) }
+
+    func toggleMixPause() { mixPaused ? resumeMix() : pauseMix() }
+
+    func pauseMix() {
+        guard !mixPaused, decks.contains(where: \.playing) else { return }
+        mixPaused = true
+        pausedSince = Date()
+        engine.paused.value = 1
+    }
+
+    func resumeMix() {
+        guard mixPaused else { return }
+        mixPaused = false
+        engine.paused.value = 0
+        if let since = pausedSince {
+            // The recording leaves the pause out, and a set's arc waits for it.
+            if let r = recordingStarted { recordingStarted = r.addingTimeInterval(Date().timeIntervalSince(max(since, r))) }
+            autopilot.waited(since: since)
+        }
+        pausedSince = nil
+    }
+
     // MARK: Recording (DJ-8)
 
     func toggleRecording() {

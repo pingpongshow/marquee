@@ -81,6 +81,12 @@ public final class MixEngine: @unchecked Sendable {
     /// (mach ticks; 0 = not known yet).
     public let clockHost = AtomicInt(0)
     public let clockSample = AtomicInt(0)
+    /// Pauses the whole mix (1) or plays it (0). The sound fades out over a moment, then the
+    /// clock stops: the decks, scheduled starts, automation and everything planned against the
+    /// clock hold where they are, and carry on together when it's 0 again.
+    public let paused = AtomicInt(0)
+    /// 1 once the mix has faded out and the clock has stopped.
+    public let frozen = AtomicInt(0)
     /// Callbacks that took longer than the buffer allows.
     public let dropouts = AtomicInt(0)
     public let load = AtomicDouble(0)
@@ -100,6 +106,8 @@ public final class MixEngine: @unchecked Sendable {
     private var lastFader: [Float]
     private var lastTrim: [Float]
     private var lastMaster: Float = 0.85
+    /// The pause fade: 1 playing … 0 paused (audio thread).
+    private var pauseGain: Float = 1
     private let limiter: Limiter
 
     private let automationLock = RenderLock()
@@ -240,7 +248,7 @@ public final class MixEngine: @unchecked Sendable {
 
     /// Records the master output to a file (DJ-8).
     public func startRecording(to url: URL, format: RecordingFormat) throws {
-        let rec = try Recorder(url: url, format: format, sampleRate: sampleRate)
+        let rec = try Recorder(url: url, format: format, sampleRate: sampleRate, paused: frozen)
         recorder = rec
         if let s = source { rec.attach(to: s) }
     }
@@ -269,7 +277,17 @@ public final class MixEngine: @unchecked Sendable {
         var done = 0
         while done < frames {
             let m = min(maxBlock, frames - done)
+            if paused.value != 0 && pauseGain == 0 {
+                // Paused: silence, and the clock stands still.
+                if frozen.value == 0 { frozen.value = 1 }
+                for buf in out {
+                    buf.mData?.assumingMemoryBound(to: Float.self).advanced(by: done).update(repeating: 0, count: frames - done)
+                }
+                break
+            }
+            if frozen.value != 0 { frozen.value = 0 }
             renderBlock(m, out, offset: done)
+            fadeForPause(m, out, offset: done)
             done += m
         }
         let took = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
@@ -343,6 +361,38 @@ public final class MixEngine: @unchecked Sendable {
         sampleTime.add(Int64(m))
     }
 
+    /// Renders `frames` of the master (left, right) without an audio device, for tests.
+    func renderForTesting(_ frames: Int) -> (left: [Float], right: [Float]) {
+        let abl = AudioBufferList.allocate(maximumBuffers: 2)
+        defer { for b in abl { b.mData?.deallocate() }; free(abl.unsafeMutablePointer) }
+        for i in 0..<2 {
+            let p = UnsafeMutablePointer<Float>.allocate(capacity: frames)
+            p.initialize(repeating: 0, count: frames)
+            abl[i] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(frames * 4), mData: p)
+        }
+        render(frames, abl)
+        let l = abl[0].mData!.assumingMemoryBound(to: Float.self), r = abl[1].mData!.assumingMemoryBound(to: Float.self)
+        return (Array(UnsafeBufferPointer(start: l, count: frames)), Array(UnsafeBufferPointer(start: r, count: frames)))
+    }
+
+    /// Fades every output in or out as the mix pauses or plays again (25 ms, no click).
+    private func fadeForPause(_ m: Int, _ out: UnsafeMutableAudioBufferListPointer, offset: Int) {
+        let target: Float = paused.value != 0 ? 0 : 1
+        if pauseGain == target && target == 1 { return }
+        let step = Float(1 / (0.025 * sampleRate)) * (target > pauseGain ? 1 : -1)
+        var end = pauseGain
+        for buf in out {
+            guard let d = buf.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            var g = pauseGain
+            for k in offset..<(offset + m) {
+                g = step > 0 ? min(target, g + step) : max(target, g + step)
+                d[k] *= g
+            }
+            end = g
+        }
+        pauseGain = end
+    }
+
     private func ramp(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int, from a: Float, to b: Float) {
         if a == b {
             if b == 1 { return }
@@ -360,7 +410,7 @@ public final class MixEngine: @unchecked Sendable {
     /// The engine's time now, in frames, between callbacks (from the host clock).
     public func engineTimeNow() -> Double {
         let h = clockHost.value, s = clockSample.value
-        guard h > 0 else { return Double(sampleTime.value) }
+        guard h > 0, frozen.value == 0 else { return Double(sampleTime.value) }
         let ticks = Int64(bitPattern: mach_absolute_time()) - h
         let seconds = Double(ticks) * Self.tickSeconds
         return Double(s) + min(0.25, max(0, seconds)) * sampleRate
@@ -384,8 +434,11 @@ public final class MixEngine: @unchecked Sendable {
 final class Recorder: @unchecked Sendable {
     let file: AVAudioFile
     weak var node: AVAudioNode?
+    /// The engine's `frozen`: the silence while the mix is paused is left out of the recording.
+    let paused: AtomicInt
 
-    init(url: URL, format: MixEngine.RecordingFormat, sampleRate: Double) throws {
+    init(url: URL, format: MixEngine.RecordingFormat, sampleRate: Double, paused: AtomicInt) throws {
+        self.paused = paused
         var settings: [String: Any] = [AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2]
         switch format {
         case .wav:
@@ -412,6 +465,7 @@ final class Recorder: @unchecked Sendable {
                   let src = buf.floatChannelData, let dst = out.floatChannelData else { return }
             out.frameLength = buf.frameLength
             let n = Int(buf.frameLength)
+            if self.paused.value != 0, (0..<Int(buf.format.channelCount)).allSatisfy({ c in (0..<n).allSatisfy { src[c][$0] == 0 } }) { return }
             dst[0].update(from: src[0], count: n)
             dst[1].update(from: src[min(1, Int(buf.format.channelCount) - 1)], count: n)
             try? self.file.write(from: out)

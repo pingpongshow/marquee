@@ -86,6 +86,11 @@ final class Autopilot {
         status = ""
     }
 
+    /// The mix was paused from `since` until now: the set's clock (its arc) waits with it.
+    func waited(since: Date) {
+        if let s = startedAt { startedAt = s.addingTimeInterval(Date().timeIntervalSince(max(since, s))) }
+    }
+
     /// Take over: the decks stay exactly as they are; the person plays from here.
     func takeOver() {
         running = false
@@ -192,6 +197,10 @@ final class Autopilot {
 
     func tick() {
         guard running else { return }
+        if app.mixPaused {
+            status = "Paused"
+            return
+        }
         ticks += 1
         if ticks % 15 == 0 { step() }
     }

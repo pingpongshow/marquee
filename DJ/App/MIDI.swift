@@ -8,7 +8,7 @@ import SwiftUI
 enum MIDIAction: Codable, Hashable {
     case play(Int), cue(Int), sync(Int), hotCue(Int, Int), loop(Int), pitch(Int), jog(Int)
     case volume(Int), low(Int), mid(Int), high(Int), filter(Int), headphoneCue(Int)
-    case crossfader, master
+    case crossfader, master, pauseMix
 
     var name: String {
         func d(_ i: Int) -> String { "Deck \(Theme.deckName(i))" }
@@ -28,6 +28,7 @@ enum MIDIAction: Codable, Hashable {
         case let .headphoneCue(i): return "\(d(i)) headphones"
         case .crossfader: return "Crossfader"
         case .master: return "Master level"
+        case .pauseMix: return "Pause mix"
         }
     }
 }
@@ -155,6 +156,7 @@ final class MIDIController {
         case let .headphoneCue(i): if pressed || (isCC && raw > 63) { deck(i)?.cue.toggle() }
         case .crossfader: app.engine.takeOver(.crossfader); app.crossfader = value * 2 - 1
         case .master: app.master = value
+        case .pauseMix: if (pressed || (isCC && raw > 63)) && app.canPauseMix { app.toggleMixPause() }
         }
     }
 }

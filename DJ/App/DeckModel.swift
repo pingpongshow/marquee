@@ -281,6 +281,8 @@ final class DeckModel {
 
     func play() {
         guard isReady else { return }
+        // Play on a paused mix plays the mix again.
+        if app.mixPaused { app.resumeMix() }
         // With sync on and the other deck playing, start in phase on the next beat.
         if syncOn, let o = other, o.playing, let g = analysis.grid, let og = o.analysis.grid {
             sync()
@@ -297,7 +299,11 @@ final class DeckModel {
 
     func pause() { deck.pause() }
 
-    func togglePlay() { playing ? pause() : play() }
+    /// On a paused mix, play plays the mix again rather than stopping this deck.
+    func togglePlay() {
+        if app.mixPaused && playing { app.resumeMix(); return }
+        playing ? pause() : play()
+    }
 
     /// CDJ-style cue: playing → back to the cue point and stop; stopped → set it here (on the beat).
     func cueButton() {

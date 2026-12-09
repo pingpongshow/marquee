@@ -150,6 +150,7 @@ private struct AccountSettings: View {
 struct ShortcutsView: View {
     @Environment(\.dismiss) private var dismiss
     private let rows: [(String, String)] = [
+        ("Pause / play the whole mix", "Space"),
         ("Deck A play / cue / sync", "Z  X  C"),
         ("Deck B play / cue / sync", "M  N  B"),
         ("Deck A hot cues 1–4", "1 2 3 4"),
