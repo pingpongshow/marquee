@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param track 
  * @param score 
  * @param reasons Why, in the caller's language (\"In key (9A)\", \"+2% tempo\", \"Lifts the energy\").
+ * @param keyShift Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none).
  */
 @Serializable
 
@@ -48,7 +49,11 @@ data class DjSuggestion (
 
     /* Why, in the caller's language (\"In key (9A)\", \"+2% tempo\", \"Lifts the energy\"). */
     @SerialName(value = "reasons")
-    val reasons: kotlin.collections.List<kotlin.String>
+    val reasons: kotlin.collections.List<kotlin.String>,
+
+    /* Semitones to play it shifted so its key mixes (only with keyShift asked; absent = none). */
+    @SerialName(value = "keyShift")
+    val keyShift: kotlin.Int? = null
 
 ) {
 

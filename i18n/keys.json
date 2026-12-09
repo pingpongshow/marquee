@@ -9747,6 +9747,18 @@
    "server/internal/dj/suggest.go"
   ]
  },
+ "In key a semitone down ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
+ "In key a semitone up ({key})": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
  "In library": {
   "in": "android,apple,web",
   "files": [
@@ -10956,6 +10968,12 @@
   ]
  },
  "Lifts the energy": {
+  "in": "server",
+  "files": [
+   "server/internal/dj/suggest.go"
+  ]
+ },
+ "Like the tracks you asked for more of": {
   "in": "server",
   "files": [
    "server/internal/dj/suggest.go"

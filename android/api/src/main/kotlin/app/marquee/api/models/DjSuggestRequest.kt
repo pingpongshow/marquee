@@ -36,6 +36,10 @@ import kotlinx.serialization.Contextual
  * @param set The set's tracks so far (none are suggested again).
  * @param recent Tracks from recent sets (kept in the app, so sent here).
  * @param banned 
+ * @param like Tracks the person wants more like this set: suggestions lean towards their sound.
+ * @param avoid Tracks the person wants less like this set: suggestions lean away from their sound.
+ * @param keyShift The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift.
+ * @param currentShift Semitones the current track is played shifted (its key as heard).
  * @param goal 
  * @param count 
  */
@@ -57,6 +61,22 @@ data class DjSuggestRequest (
 
     @SerialName(value = "banned")
     val banned: kotlin.collections.List<kotlin.Long>? = null,
+
+    /* Tracks the person wants more like this set: suggestions lean towards their sound. */
+    @SerialName(value = "like")
+    val like: kotlin.collections.List<kotlin.Long>? = null,
+
+    /* Tracks the person wants less like this set: suggestions lean away from their sound. */
+    @SerialName(value = "avoid")
+    val avoid: kotlin.collections.List<kotlin.Long>? = null,
+
+    /* The app can play a track a semitone higher or lower to match keys: such tracks count as in key, with the shift in each suggestion's keyShift. */
+    @SerialName(value = "keyShift")
+    val keyShift: kotlin.Boolean? = null,
+
+    /* Semitones the current track is played shifted (its key as heard). */
+    @SerialName(value = "currentShift")
+    val currentShift: kotlin.Int? = null,
 
     @SerialName(value = "goal")
     val goal: DjGoal? = null,

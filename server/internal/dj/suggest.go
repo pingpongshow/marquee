@@ -43,8 +43,15 @@ type SuggestRequest struct {
 	// Set lists the set's tracks so far (oldest first); Recent tracks from recent sets;
 	// Banned tracks the person turned down. None are suggested.
 	Set, Recent, Banned []int64
-	Goal                Goal
-	Count               int
+	// Like and Avoid are tracks the person wants more, or less, like this set: suggestions
+	// lean towards or away from their sound.
+	Like, Avoid []int64
+	// KeyShift: the app can play a track a semitone higher or lower to match keys, so such
+	// tracks count as in key. CurrentShift is the semitones the current track is played shifted.
+	KeyShift     bool
+	CurrentShift int
+	Goal         Goal
+	Count        int
 }
 
 // Suggestion is a track to play next and why.
@@ -52,6 +59,8 @@ type Suggestion struct {
 	Track   Track
 	Score   float64
 	Reasons []string // in the caller's language
+	// KeyShift is the semitones to play it shifted so its key mixes (with KeyShift asked).
+	KeyShift int
 }
 
 type candidate struct {
@@ -123,10 +132,39 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 			curVec = t.Vec
 		}
 	}
+	// The sounds the person asked for more, or less, of.
+	vecs := func(ids []int64) [][]float32 {
+		var out [][]float32
+		if s.Sound == nil || s.Sound.Index == nil {
+			return out
+		}
+		for _, id := range ids {
+			if t := s.Sound.Index.Get(id); t != nil {
+				out = append(out, t.Vec)
+			}
+		}
+		return out
+	}
+	likeVecs, avoidVecs := vecs(r.Like), vecs(r.Avoid)
+	closest := func(v []float32, to [][]float32) float64 {
+		best := 0.0
+		for _, w := range to {
+			if len(w) == len(v) {
+				best = math.Max(best, cosine(v, w))
+			}
+		}
+		return best
+	}
+	// The current track's key as heard.
+	curKey := ""
+	if cur != nil {
+		curKey = shiftCamelot(cur.camelot, r.CurrentShift)
+	}
 	type scored struct {
 		c       *candidate
 		score   float64
 		reasons []reason
+		shift   int
 	}
 	var out []scored
 	for i := range cands {
@@ -147,6 +185,7 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 		}
 		var score float64
 		var why []reason
+		shift := 0
 		// Tempo (25 %).
 		if cur != nil && cur.bpm > 0 {
 			change, ok := tempoChange(cur.bpm, c.bpm)
@@ -159,8 +198,23 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 			score += 0.15
 		}
 		// Key (20 %).
-		if cur != nil && cur.camelot != "" && c.camelot != "" {
-			k, kr := keyMatch(cur.camelot, c.camelot, r.Goal.KeyChanges)
+		if cur != nil && curKey != "" && c.camelot != "" {
+			k, kr := keyMatch(curKey, c.camelot, r.Goal.KeyChanges)
+			// A semitone up or down, when that makes it mix (it costs a little: the sound changes).
+			if r.KeyShift && k < 0.85 {
+				for _, sh := range []int{1, -1} {
+					shifted := shiftCamelot(c.camelot, sh)
+					if ks, _ := keyMatch(curKey, shifted, r.Goal.KeyChanges); ks >= 0.85 && ks-0.15 > k {
+						k, shift = ks-0.15, sh
+						if sh > 0 {
+							kr = reason{key: i18n.K("In key a semitone up ({key})"), args: []any{"key", shifted}}
+						} else {
+							kr = reason{key: i18n.K("In key a semitone down ({key})"), args: []any{"key", shifted}}
+						}
+						break
+					}
+				}
+			}
 			if k < 0 {
 				continue
 			}
@@ -200,6 +254,20 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 				}
 			}
 		}
+		// More, or less, like what the person asked for.
+		if len(likeVecs) > 0 || len(avoidVecs) > 0 {
+			if t := s.Sound.Index.Get(c.id); t != nil {
+				if sim := closest(t.Vec, likeVecs); sim > 0.5 {
+					score += 0.15 * (sim - 0.5) / 0.5
+					if sim > 0.85 {
+						why = append(why, reason{key: i18n.K("Like the tracks you asked for more of")})
+					}
+				}
+				if sim := closest(t.Vec, avoidVecs); sim > 0.6 {
+					score -= 0.2 * (sim - 0.6) / 0.4
+				}
+			}
+		}
 		// The goal (10 %), and a nudge to fully analysed tracks (their beat grids are exact).
 		// Genres: a strong lean when they're preferred (with Only, the rest are left out above).
 		if wantsGenre {
@@ -229,7 +297,7 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 		if recentArtists[c.artist] {
 			score -= 0.3
 		}
-		out = append(out, scored{c, score, why})
+		out = append(out, scored{c, score, why, shift})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].score > out[j].score })
 	if len(out) > count {
@@ -257,7 +325,7 @@ func (s *Service) Suggest(ctx context.Context, r SuggestRequest) ([]Suggestion, 
 		for _, rr := range o.reasons {
 			reasons = append(reasons, i18n.T(ctx, rr.key, rr.args...))
 		}
-		res = append(res, Suggestion{Track: t, Score: math.Round(o.score*1000) / 1000, Reasons: reasons})
+		res = append(res, Suggestion{Track: t, Score: math.Round(o.score*1000) / 1000, Reasons: reasons, KeyShift: o.shift})
 	}
 	return res, nil
 }
@@ -379,6 +447,17 @@ func keyMatch(a, b, rule string) (float64, reason) {
 		return -1, reason{}
 	}
 	return 0.1, reason{}
+}
+
+// shiftCamelot is the key `semitones` higher (+) or lower (−): seven steps round the wheel
+// per semitone, the letter kept.
+func shiftCamelot(code string, semitones int) string {
+	n, l, ok := parseCamelot(code)
+	if !ok || semitones == 0 {
+		return code
+	}
+	m := ((n-1+7*semitones)%12+12)%12 + 1
+	return strconv.Itoa(m) + string(l)
 }
 
 func parseCamelot(s string) (int, byte, bool) {
