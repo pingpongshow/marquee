@@ -23,6 +23,8 @@ struct SetFile: Codable, Equatable {
     /// transitions[i] goes from tracks[i] to tracks[i + 1].
     var transitions: [SetTransition] = []
     var goal: SetGoal?
+    /// How much of each track is played (MixStyle raw value; nil: the app's choice).
+    var mixStyle: String?
 }
 
 struct SetTrack: Codable, Equatable, Identifiable {
@@ -122,8 +124,10 @@ final class SetModel {
     /// The whole set's length, counting the overlaps.
     var durationSeconds: Double {
         var total = 0.0
+        let play = MixStyle(rawValue: file.mixStyle ?? "")?.playLength
         for (i, t) in file.tracks.enumerated() {
-            total += Double(t.durationMs) / 1000
+            let d = Double(t.durationMs) / 1000
+            total += play.map { min(d, $0 + 15) } ?? d
             if i < file.transitions.count { total -= overlap(i) }
         }
         return max(0, total)
@@ -229,6 +233,11 @@ final class SetModel {
     }
 
     func setGoal(_ g: SetGoal?) { change { $0.goal = g } }
+
+    func setMixStyle(_ m: MixStyle?) {
+        guard m?.rawValue != file.mixStyle else { return }
+        change { $0.mixStyle = m?.rawValue }
+    }
 
     /// Copies a deck's pads into the set's copy for that track.
     func keepCues(from deck: DeckModel) {

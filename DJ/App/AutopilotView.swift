@@ -149,6 +149,8 @@ struct AutopilotView: View {
             if let arc = ap.arc {
                 ArcView(goal: arc, startedAt: ap.startedAt).frame(height: 110)
             }
+            Text("Mix style").font(.caption).foregroundStyle(Theme.muted)
+            MixStylePicker()
             Text("Presets").font(.caption).foregroundStyle(Theme.muted)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                 ForEach(Preset.allCases) { p in
@@ -222,5 +224,25 @@ struct ArcView: View {
             Text("\(goal.durationMinutes) min").font(.caption2).foregroundStyle(Theme.muted).padding(4)
         }
         .accessibilityLabel("Energy arc over \(goal.durationMinutes) minutes")
+    }
+}
+
+/// Full tracks, Club or Quick mix, with what it means.
+struct MixStylePicker: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Mix style", selection: $app.mixStyle) {
+                ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(app.mixStyle.explanation).font(.caption).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            if app.autopilot.running, case .set = app.autopilot.source, let m = MixStyle(rawValue: app.setModel.file.mixStyle ?? ""), m != app.mixStyle {
+                Text("The set playing uses its own style: \(m.name).").font(.caption).foregroundStyle(Theme.gold)
+            }
+        }
     }
 }

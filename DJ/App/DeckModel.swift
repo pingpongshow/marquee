@@ -45,6 +45,8 @@ final class DeckModel {
     var cuePoint: Double = 0
     private(set) var pads: [Int: Pad] = [:]
     private(set) var loopBeats: Double?
+    /// Where the track came in (for the shorter mix styles' exit point).
+    private(set) var entry: Double = 0
     /// When the track was put on the deck and how far it got (for play reporting).
     @ObservationIgnored private var furthest: Double = 0
     @ObservationIgnored private var saveCuesTask: Task<Void, Never>?
@@ -176,6 +178,7 @@ final class DeckModel {
                 self.duration = audio.duration
                 let start = seconds ?? self.analysis.cuePoints["mix_in"] ?? 0
                 self.cuePoint = start
+                self.entry = start
                 self.deck.load(audio, at: start)
                 self.deck.setKeyLock(self.keyLock)
                 self.deck.setRate(1)
@@ -210,6 +213,7 @@ final class DeckModel {
         analysis = p.analysis
         channel.trackGain.value = p.track.trackGainDb ?? 0
         cuePoint = seconds
+        entry = seconds
         deck.load(p.audio, at: seconds)
         deck.setKeyLock(keyLock)
         position = seconds
@@ -447,4 +451,10 @@ final class DeckModel {
 
     /// The pads as a set keeps them (its own copy).
     var padsForSet: [Int: Pad] { pads }
+
+    /// Where Autopilot would start mixing out of this track in the current mix style.
+    var exitPoint: Double? {
+        guard hasTrack, duration > 0 else { return nil }
+        return TransitionPlanner.exitPoint(PlannerTrack(analysis: analysis, duration: duration), entry: entry, style: app.autopilot.style)
+    }
 }

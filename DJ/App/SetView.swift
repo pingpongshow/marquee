@@ -293,6 +293,11 @@ struct SetInspector: View {
 
     @ViewBuilder private func goalInspector(_ set: SetModel) -> some View {
         Text("The set").font(.headline)
+        Picker("Mix style", selection: Binding(get: { MixStyle(rawValue: set.file.mixStyle ?? "") }, set: { set.setMixStyle($0) })) {
+            Text("The app's choice (\(app.mixStyle.name))").tag(MixStyle?.none)
+            ForEach(MixStyle.allCases) { Text($0.name).tag(MixStyle?.some($0)) }
+        }
+        .help("How much of each track is played when Autopilot plays this set")
         if let g = set.file.goal {
             Text(g.explanation.isEmpty ? "An energy arc over \(g.durationMinutes) minutes." : g.explanation).foregroundStyle(Theme.muted)
             if !g.genres.isEmpty { Text(g.genres.joined(separator: ", ")).font(.caption) }
@@ -352,6 +357,7 @@ struct BuildSetSheet: View {
     @State private var preset: Preset?
     @State private var request = ""
     @State private var seed: DJTrack?
+    @State private var style = MixStyle.full
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -365,6 +371,10 @@ struct BuildSetSheet: View {
             Picker("Length", selection: $minutes) {
                 ForEach([30, 60, 90, 120, 180, 240], id: \.self) { Text("\($0) minutes").tag($0) }
             }
+            Picker("Mix style", selection: $style) {
+                ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
+            }
+            .help(style.explanation)
             Picker("Shape", selection: $preset) {
                 Text(seed == nil ? "From my request" : "Keep its energy").tag(Preset?.none)
                 ForEach(Preset.allCases) { Text($0.name).tag(Preset?.some($0)) }
@@ -382,7 +392,7 @@ struct BuildSetSheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Build") {
                     Task {
-                        await app.autopilot.buildSet(minutes: minutes, preset: preset, request: request, from: seed)
+                        await app.autopilot.buildSet(minutes: minutes, preset: preset, request: request, from: seed, style: style)
                         dismiss()
                     }
                 }
@@ -393,6 +403,7 @@ struct BuildSetSheet: View {
         .padding(22)
         .frame(width: 480)
         .onAppear {
+            style = app.mixStyle
             seed = app.buildSeed
             if seed == nil { preset = .warmUp }
         }

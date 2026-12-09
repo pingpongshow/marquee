@@ -53,6 +53,12 @@ final class Autopilot {
 
     init(app: AppModel) { self.app = app }
 
+    /// The mix style in use: a playing set's own, or the app's.
+    var style: MixStyle {
+        if running, case .set = source, let m = MixStyle(rawValue: app.setModel.file.mixStyle ?? "") { return m }
+        return app.mixStyle
+    }
+
     // MARK: Control
 
     func start(_ source: Source = .goal) {
@@ -256,7 +262,8 @@ final class Autopilot {
         }
         let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
         let inn = PlannerTrack(analysis: p.analysis, duration: p.audio.duration)
-        guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars) else {
+        guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars,
+                                                    style: style, entry: live.entry) else {
             return
         }
         if let moves, !moves.isEmpty { tp.moves = moves }
@@ -280,7 +287,8 @@ final class Autopilot {
         incoming.load(prepared: p, at: p.analysis.cuePoints["mix_in"] ?? 0)
         let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
         if let tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value,
-                                           incoming: PlannerTrack(analysis: p.analysis, duration: p.audio.duration)) {
+                                           incoming: PlannerTrack(analysis: p.analysis, duration: p.audio.duration),
+                                           style: style, entry: live.entry) {
             app.message("Next: \(next.track.title). Mix in at \(formatTime(tp.outStart)) on deck \(live.name): \(tp.reason).")
         }
         played(next)
@@ -354,7 +362,9 @@ final class Autopilot {
     /// Writes a whole set from a goal, for editing, saving and playing later. With a starting
     /// track the set opens with it and each next track follows on from the one before; with no
     /// shape or request it keeps the starting track's energy.
-    func buildSet(minutes: Int, preset: Preset?, request: String?, from seed: DJTrack? = nil) async {
+    func buildSet(minutes: Int, preset: Preset?, request: String?, from seed: DJTrack? = nil, style: MixStyle? = nil) async {
+        let style = style ?? app.mixStyle
+        func played(_ t: DJTrack) -> Double { max(45, style.playLength.map { min($0 + 15, t.durationSeconds - 45) } ?? (t.durationSeconds - 45)) }
         thinking = true
         defer { thinking = false }
         let seed = seed?.playable == true ? seed : nil
@@ -386,7 +396,7 @@ final class Autopilot {
             }
         }
         var tracks: [DJTrack] = seed.map { [$0] } ?? []
-        var elapsed = seed.map { max(60, $0.durationSeconds - 45) } ?? 0
+        var elapsed = seed.map(played) ?? 0
         var current = seed?.id
         while elapsed < Double(goal.durationMinutes) * 60, tracks.count < 200 {
             var g = base
@@ -396,7 +406,7 @@ final class Autopilot {
                   let pick = s.first(where: { $0.track.playable }) else { break }
             tracks.append(pick.track)
             current = pick.track.id
-            elapsed += max(60, pick.track.durationSeconds - 45)
+            elapsed += played(pick.track)
         }
         guard tracks.count > (seed == nil ? 0 : 1) else {
             app.message(seed == nil ? "No tracks fit that goal." : "No tracks follow on from \(seed!.title) yet: try again once more of the library is analysed.")
@@ -407,6 +417,7 @@ final class Autopilot {
         app.setModel.rename(name)
         app.setModel.add(tracks)
         app.setModel.setGoal(goal)
+        app.setModel.setMixStyle(style)
         app.workspace = .set
         app.message("A \(tracks.count)-track set: edit it, save it, play it.")
     }
