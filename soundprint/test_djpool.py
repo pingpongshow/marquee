@@ -31,6 +31,19 @@ def analyse(path, once_marker=""):
     return path
 
 
+def beats(seed):
+    """librosa's beat tracker (numba-compiled and cached), and where this worker's cache is."""
+    import numpy as np
+    import librosa
+    import numba
+
+    sr = 22050
+    t = np.arange(sr * 12) / sr
+    y = (np.sin(2 * np.pi * 60 * t) * (np.mod(t + seed * 0.01, 0.5) < 0.05)).astype(np.float32)
+    _, b = librosa.beat.beat_track(y=y, sr=sr)
+    return len(b), numba.config.CACHE_DIR
+
+
 def refuse_to_start():
     raise SystemExit(1)
 
@@ -66,7 +79,7 @@ class WorkersTest(unittest.TestCase):
         w.run(double, 1)  # workers started
         out = together(w, ["bad", "a", "b", "c"])
         self.assertIsInstance(out["bad"], RuntimeError)
-        self.assertIn("crashed on this file", str(out["bad"]))
+        self.assertIn("crashes the analysis", str(out["bad"]))
         for p in "abc":
             self.assertEqual(out[p], p, f"{p} was in the pool when it died, and should be analysed again")
         self.assertEqual([w.run(analyse, p) for p in "de"], ["d", "e"])
@@ -87,7 +100,50 @@ class WorkersTest(unittest.TestCase):
 
     def test_workers_that_cant_start_mean_retry(self):
         with self.assertRaises(Retry):
-            self.workers(1, initializer=refuse_to_start).run(double, 1)
+            self.workers(1, initializer="test_djpool:refuse_to_start").run(double, 1)
+
+
+class NumbaCacheTest(unittest.TestCase):
+    """Workers started together that wrote one numba cache corrupted it, and every worker
+    started after crashed on every track. Each has its own now."""
+
+    def test_workers_started_together_then_more(self):
+        try:
+            import librosa  # noqa: F401
+        except ImportError:
+            self.skipTest("librosa isn't installed")
+        shared = tempfile.mkdtemp()
+        old = os.environ.get("NUMBA_CACHE_DIR")
+        os.environ["NUMBA_CACHE_DIR"] = shared  # as in the container
+        self.addCleanup(lambda: os.environ.__setitem__("NUMBA_CACHE_DIR", old) if old else os.environ.pop("NUMBA_CACHE_DIR", None))
+        for _ in range(2):  # a first pool, then a new one as after a restart
+            w = Workers(6)
+            try:
+                out = together_fn(w, beats, range(12))
+            finally:
+                w.shutdown()
+            for seed, r in out.items():
+                self.assertIsInstance(r, tuple, f"task {seed}: {r!r}")
+                self.assertGreater(r[0], 10)
+                self.assertTrue(r[1].startswith(w.folder), r[1])
+        self.assertEqual(os.listdir(shared), [], "the shared cache is never written")
+
+
+def together_fn(w, fn, args):
+    out = {}
+
+    def one(a):
+        try:
+            out[a] = w.run(fn, a)
+        except Exception as e:  # noqa: BLE001
+            out[a] = e
+
+    threads = [threading.Thread(target=one, args=(a,)) for a in args]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(300)
+    return out
 
 
 if __name__ == "__main__":

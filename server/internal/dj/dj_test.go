@@ -563,7 +563,8 @@ func TestSuggestWithKeyShift(t *testing.T) {
 func TestSoundprintTroubleIsRetried(t *testing.T) {
 	ctx := context.Background()
 	d := library(t)
-	if _, err := d.Exec(`INSERT INTO dj_analysis (item_id, file_id, version, error) VALUES (2, 2, 'dj#1+ast', 'A child process terminated abruptly, the process pool is not usable anymore')`); err != nil {
+	if _, err := d.Exec(`INSERT INTO dj_analysis (item_id, file_id, version, error) VALUES (2, 2, 'dj#1+ast', 'A child process terminated abruptly, the process pool is not usable anymore'),
+		(6, 6, 'dj#1+ast', 'the analysis crashed on this file')`); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -602,9 +603,9 @@ func TestSoundprintTroubleIsRetried(t *testing.T) {
 		t.Errorf("message %q", msg)
 	}
 	var ok2, rows45 int
-	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE item_id = 2 AND error IS NULL AND bpm = 124`).Scan(&ok2)
+	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE item_id IN (2, 6) AND error IS NULL AND bpm = 124`).Scan(&ok2)
 	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE item_id IN (4, 5)`).Scan(&rows45)
-	if ok2 != 1 || rows45 != 0 {
+	if ok2 != 2 || rows45 != 0 {
 		t.Errorf("track 2 analysed again: %d; rows kept for 4 and 5: %d", ok2, rows45)
 	}
 	if st := s.Status(ctx); st.Failed != 1 {

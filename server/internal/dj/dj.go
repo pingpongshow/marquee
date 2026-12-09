@@ -274,10 +274,12 @@ feed:
 const maxRetries = 50
 
 // transientSQL matches a stored failure that was Soundprint's trouble, not the file's: a worker
-// process that crashed (which used to fail every track after it), or a decoder that couldn't
-// start. Those tracks count as not analysed yet, and are tried again.
+// process that crashed (which used to fail every track after it), a decoder that couldn't
+// start, or "the analysis crashed on this file" from Soundprint 1.15.1, whose workers crashed on
+// every track (a shared numba cache; a file that really crashes it now says "this file crashes
+// the analysis" and stays failed). Those tracks count as not analysed yet, and are tried again.
 func transientSQL(col string) string {
-	return "(" + col + " LIKE '%process pool%' OR " + col + " LIKE '%Resource temporarily unavailable%')"
+	return "(" + col + " LIKE '%process pool%' OR " + col + " LIKE '%Resource temporarily unavailable%' OR " + col + " = 'the analysis crashed on this file')"
 }
 
 // transient is transientSQL for a message just received.
