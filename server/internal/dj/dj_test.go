@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,5 +306,49 @@ func TestSuggest(t *testing.T) {
 		if g.Track.ID == 2 {
 			t.Error("banned track suggested")
 		}
+	}
+}
+
+// Soundprint's estimates (from an excerpt) run higher than the DJ analysis's whole-track
+// energies; each is placed among its own kind, so an unanalysed track isn't shown as intense
+// just because its estimate is measured differently.
+func TestEnergyLevelsBySource(t *testing.T) {
+	ctx := context.Background()
+	d := library(t)
+	s := &Service{DB: d, Enabled: func() bool { return true }}
+	for i := 1; i <= 6; i++ {
+		// Estimates 0.70–0.95; DJ energies 0.20–0.45 for tracks 1–3.
+		if _, err := d.Exec(`INSERT INTO soundprint (item_id, file_id, model, bpm, musical_key, mode, energy) VALUES (?, ?, 'm', 120, 'A', 'minor', ?)`,
+			i, i, 0.65+0.05*float64(i)); err != nil {
+			t.Fatal(err)
+		}
+		if i <= 3 {
+			if _, err := d.Exec(`INSERT INTO dj_analysis (item_id, file_id, version, bpm, energy) VALUES (?, ?, 'v', 120, ?)`, i, i, 0.15+0.1*float64(i)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tr, err := s.Get(ctx, items.Unrestricted, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tr.Estimated || tr.Energy == nil || *tr.Energy > 0.7 || *tr.Energy < 0.5 {
+		t.Fatalf("track 4's estimate should sit in the middle of the estimates, got %v (estimated %v)", tr.Energy, tr.Estimated)
+	}
+	tr, _ = s.Get(ctx, items.Unrestricted, 3)
+	if tr.Estimated || tr.Energy == nil || *tr.Energy != 1 {
+		t.Fatalf("track 3 has the highest DJ energy, got %v", tr.Energy)
+	}
+	// A level range picks each kind by its own scale: the top third.
+	list, _, err := s.List(ctx, Query{Access: items.Unrestricted, EnergyMin: 0.67, Sort: "energy", Desc: true, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, x := range list {
+		ids = append(ids, x.ID)
+	}
+	if !slices.Contains(ids, 3) || slices.Contains(ids, 1) || slices.Contains(ids, 4) {
+		t.Fatalf("energy ≥ 0.67 should hold track 3 and the top estimates, not tracks 1 or 4: %v", ids)
 	}
 }

@@ -55,10 +55,21 @@ type Service struct {
 	prio   []int64
 	wake   chan struct{}
 
+	// Raw energies, sorted, for 0–1 levels: the DJ analysis's (whole tracks) and Soundprint's
+	// rougher estimate (an excerpt from the middle). The two are measured differently, so each
+	// is placed among its own kind.
 	energyMu sync.Mutex
-	energies []float64 // every analysed track's raw energy, sorted (for 0–1 levels)
-	energyAt time.Time
+	energies map[energySource][]float64
+	energyAt map[energySource]time.Time
 }
+
+// energySource says which measurement a raw energy is.
+type energySource int
+
+const (
+	djEnergy energySource = iota // the DJ analysis
+	spEnergy                     // Soundprint's estimate, before the DJ analysis
+)
 
 // Status is what the app and Settings show.
 type Status struct {
@@ -427,10 +438,10 @@ func (s *Service) DeleteCues(ctx context.Context) error {
 	return err
 }
 
-// EnergyLevel places a raw energy among the library's analysed tracks: 0 = calmest, 1 =
-// most intense. Raw energies hardly differ across mastered music, so levels compare.
-func (s *Service) EnergyLevel(ctx context.Context, raw float64) float64 {
-	es := s.sortedEnergies(ctx)
+// EnergyLevel places a raw energy among the library's tracks measured the same way: 0 =
+// calmest, 1 = most intense. Raw energies hardly differ across mastered music, so levels compare.
+func (s *Service) EnergyLevel(ctx context.Context, raw float64, src energySource) float64 {
+	es := s.sortedEnergies(ctx, src)
 	if len(es) < 2 {
 		return math.Max(0, math.Min(1, raw))
 	}
@@ -438,25 +449,54 @@ func (s *Service) EnergyLevel(ctx context.Context, raw float64) float64 {
 	return float64(i) / float64(len(es)-1)
 }
 
-// RawEnergy is EnergyLevel's inverse: the raw energy at a level.
-func (s *Service) RawEnergy(ctx context.Context, level float64) float64 {
-	es := s.sortedEnergies(ctx)
+// RawEnergy is EnergyLevel's inverse: the raw energy at a level, for a minimum (atLeast:
+// the first track at or above the level) or a maximum (the last at or below it).
+func (s *Service) RawEnergy(ctx context.Context, level float64, src energySource, atLeast bool) float64 {
+	es := s.sortedEnergies(ctx, src)
 	if len(es) < 2 {
 		return level
 	}
-	i := int(math.Round(math.Max(0, math.Min(1, level)) * float64(len(es)-1)))
-	return es[i]
+	f := math.Max(0, math.Min(1, level)) * float64(len(es)-1)
+	if atLeast {
+		f = math.Ceil(f - 1e-9)
+	} else {
+		f = math.Floor(f + 1e-9)
+	}
+	return es[int(f)]
 }
 
-func (s *Service) sortedEnergies(ctx context.Context) []float64 {
+// energyCalibration maps Soundprint's estimates onto the DJ analysis's scale (raw*a + b),
+// matching their 10th and 90th percentiles, so lists sorted by energy mix the two fairly.
+func (s *Service) energyCalibration(ctx context.Context) (a, b float64) {
+	dj, sp := s.sortedEnergies(ctx, djEnergy), s.sortedEnergies(ctx, spEnergy)
+	if len(dj) < 20 || len(sp) < 20 {
+		return 1, 0
+	}
+	q := func(es []float64, f float64) float64 { return es[int(f*float64(len(es)-1))] }
+	dl, dh, sl, sh := q(dj, 0.1), q(dj, 0.9), q(sp, 0.1), q(sp, 0.9)
+	if sh-sl < 1e-9 {
+		return 1, 0
+	}
+	a = (dh - dl) / (sh - sl)
+	return a, dl - sl*a
+}
+
+func (s *Service) sortedEnergies(ctx context.Context, src energySource) []float64 {
 	s.energyMu.Lock()
 	defer s.energyMu.Unlock()
-	if s.energies != nil && time.Since(s.energyAt) < 10*time.Minute {
-		return s.energies
+	if s.energies == nil {
+		s.energies, s.energyAt = map[energySource][]float64{}, map[energySource]time.Time{}
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT energy FROM dj_analysis WHERE energy IS NOT NULL`)
+	if es, ok := s.energies[src]; ok && time.Since(s.energyAt[src]) < 10*time.Minute {
+		return es
+	}
+	q := `SELECT energy FROM dj_analysis WHERE energy IS NOT NULL AND error IS NULL`
+	if src == spEnergy {
+		q = `SELECT energy FROM soundprint WHERE energy IS NOT NULL AND error IS NULL`
+	}
+	rows, err := s.DB.QueryContext(ctx, q)
 	if err != nil {
-		return s.energies
+		return s.energies[src]
 	}
 	defer rows.Close()
 	es := []float64{}
@@ -467,7 +507,7 @@ func (s *Service) sortedEnergies(ctx context.Context) []float64 {
 		}
 	}
 	sort.Float64s(es)
-	s.energies, s.energyAt = es, time.Now()
+	s.energies[src], s.energyAt[src] = es, time.Now()
 	return es
 }
 

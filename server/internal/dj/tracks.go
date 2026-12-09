@@ -86,6 +86,7 @@ type Track struct {
 	Energy    *float64
 	Estimated bool
 	rawEnergy *float64
+	energyOf  energySource
 }
 
 // Playable reports whether the app can load the track (see the function Playable).
@@ -136,11 +137,11 @@ const trackFrom = ` FROM items i LEFT JOIN items p ON p.id = i.parent_id LEFT JO
 func (s *Service) scanTrack(ctx context.Context, r interface{ Scan(...any) error }) (Track, error) {
 	var t Track
 	var genres string
-	var dBPM, dEnergy, spBPM, spEnergy, gain sql.NullFloat64
+	var dBPM, dEnergy, spBPM, spE, gain sql.NullFloat64
 	var spKey, spMode string
 	err := r.Scan(&t.ID, &t.AlbumID, &t.ArtistID, &t.FileID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Year, &genres,
 		&t.ArtworkID, &t.Container, &t.Codec, &t.BitrateKbps, &t.SampleRate, &t.BitDepth, &gain, &t.MusicBrainzID,
-		&t.Analysis, &dBPM, &t.Key, &t.Camelot, &dEnergy, &spBPM, &spKey, &spMode, &spEnergy)
+		&t.Analysis, &dBPM, &t.Key, &t.Camelot, &dEnergy, &spBPM, &spKey, &spMode, &spE)
 	if err != nil {
 		return t, err
 	}
@@ -172,13 +173,13 @@ func (s *Service) scanTrack(ctx context.Context, r interface{ Scan(...any) error
 			t.Camelot = Camelot(spKey, spMode)
 			t.Estimated = true
 		}
-		if spEnergy.Valid {
-			t.rawEnergy = &spEnergy.Float64
+		if spE.Valid {
+			t.rawEnergy, t.energyOf = &spE.Float64, spEnergy
 			t.Estimated = true
 		}
 	}
 	if t.rawEnergy != nil {
-		lvl := s.EnergyLevel(ctx, *t.rawEnergy)
+		lvl := s.EnergyLevel(ctx, *t.rawEnergy, t.energyOf)
 		t.Energy = &lvl
 	}
 	return t, nil
@@ -222,14 +223,15 @@ func (s *Service) where(ctx context.Context, q Query) (string, []any) {
 			args = append(args, strings.ToUpper(c))
 		}
 	}
-	energy := "COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, sp.energy)"
+	// Each energy against the level's raw value in its own measurement.
+	djOK := "(d.file_id = f.id AND d.error IS NULL AND d.energy IS NOT NULL)"
 	if q.EnergyMin > 0 {
-		conds = append(conds, energy+" >= ?")
-		args = append(args, s.RawEnergy(ctx, q.EnergyMin))
+		conds = append(conds, "(CASE WHEN "+djOK+" THEN d.energy >= ? ELSE sp.energy >= ? END)")
+		args = append(args, s.RawEnergy(ctx, q.EnergyMin, djEnergy, true), s.RawEnergy(ctx, q.EnergyMin, spEnergy, true))
 	}
 	if q.EnergyMax > 0 && q.EnergyMax < 1 {
-		conds = append(conds, energy+" <= ?")
-		args = append(args, s.RawEnergy(ctx, q.EnergyMax))
+		conds = append(conds, "(CASE WHEN "+djOK+" THEN d.energy <= ? ELSE sp.energy <= ? END)")
+		args = append(args, s.RawEnergy(ctx, q.EnergyMax, djEnergy, false), s.RawEnergy(ctx, q.EnergyMax, spEnergy, false))
 	}
 	if q.Genre != "" {
 		conds = append(conds, `EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id WHERE t.kind = 'genre'
@@ -274,7 +276,7 @@ func (s *Service) List(ctx context.Context, q Query) ([]Track, int, error) {
 	order := map[string]string{
 		"title": "i.sort_title", "artist": "COALESCE(NULLIF(i.artist_credit, ''), g.sort_title, g.title)", "album": "p.sort_title",
 		"bpm": "COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.bpm END, sp.bpm)", "key": "d.camelot",
-		"energy":   "COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, sp.energy)",
+		"energy":   "", // below: Soundprint's estimates brought onto the DJ analysis's scale
 		"duration": "COALESCE(i.duration_ms, f.duration_ms)", "added": "i.added_at",
 	}[q.Sort]
 	if order == "" {
@@ -283,6 +285,10 @@ func (s *Service) List(ctx context.Context, q Query) ([]Track, int, error) {
 	dir := " ASC"
 	if q.Desc {
 		dir = " DESC"
+	}
+	if q.Sort == "energy" {
+		a, b := s.energyCalibration(ctx)
+		order = fmt.Sprintf("COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, sp.energy * %g + %g)", a, b)
 	}
 	if q.Sort == "key" {
 		// Camelot order: 1A, 1B, 2A … 12B.
@@ -360,7 +366,7 @@ func (s *Service) Detail(ctx context.Context, acc items.Access, userID, id int64
 		json.Unmarshal([]byte(voc.String), &d.Vocals)
 		json.Unmarshal([]byte(cues.String), &d.CuePoints)
 		for _, e := range decodeCurve(curve) {
-			d.EnergyCurve = append(d.EnergyCurve, float32(s.EnergyLevel(ctx, float64(e))))
+			d.EnergyCurve = append(d.EnergyCurve, float32(s.EnergyLevel(ctx, float64(e), djEnergy)))
 		}
 	}
 	c, err := s.UserCues(ctx, userID, id)
