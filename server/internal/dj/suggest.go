@@ -255,7 +255,7 @@ func (s *Service) candidates(ctx context.Context, acc items.Access) ([]candidate
 	ac, args := acc.Clause()
 	rows, err := s.DB.QueryContext(ctx, `SELECT i.id, COALESCE(i.grandparent_id, 0),
 			COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.bpm END, sp.bpm, 0),
-			COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, sp.energy, 0),
+			CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.energy END, COALESCE(sp.energy, 0),
 			COALESCE(CASE WHEN d.file_id = f.id AND d.error IS NULL THEN d.camelot END, ''),
 			COALESCE(sp.musical_key, ''), COALESCE(sp.mode, ''), COALESCE(d.vocals, ''), COALESCE(i.duration_ms, f.duration_ms, 0),
 			COALESCE(i.year, p.year, 0), d.file_id = f.id AND d.error IS NULL,
@@ -272,7 +272,9 @@ func (s *Service) candidates(ctx context.Context, acc items.Access) ([]candidate
 		var spKey, spMode, vocals, genres string
 		var dur int64
 		var ready sql.NullBool
-		if err := rows.Scan(&c.id, &c.artist, &c.bpm, &c.energy, &c.camelot, &spKey, &spMode, &vocals, &dur, &c.year, &ready, &genres); err != nil {
+		var dE sql.NullFloat64
+		var spE float64
+		if err := rows.Scan(&c.id, &c.artist, &c.bpm, &dE, &spE, &c.camelot, &spKey, &spMode, &vocals, &dur, &c.year, &ready, &genres); err != nil {
 			return nil, err
 		}
 		c.ready = ready.Valid && ready.Bool
@@ -282,7 +284,11 @@ func (s *Service) candidates(ctx context.Context, acc items.Access) ([]candidate
 				c.camelot = Camelot(spKey, spMode)
 			}
 		}
-		c.energy = s.EnergyLevel(ctx, c.energy)
+		if dE.Valid {
+			c.energy = s.EnergyLevel(ctx, dE.Float64, djEnergy)
+		} else {
+			c.energy = s.EnergyLevel(ctx, spE, spEnergy)
+		}
 		if vocals != "" && dur > 0 {
 			var spans []Span
 			if json.Unmarshal([]byte(vocals), &spans) == nil {
