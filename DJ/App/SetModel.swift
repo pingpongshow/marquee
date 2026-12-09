@@ -240,8 +240,10 @@ final class SetModel {
 
     // MARK: Files
 
-    func new() {
-        guard confirmDiscard() else { return }
+    /// Starts an empty set; false if the person kept the open one (cancelled saving it).
+    @discardableResult
+    func new() -> Bool {
+        guard confirmDiscard() else { return false }
         file = SetFile()
         file.serverID = app.session.server?.id
         file.serverName = app.session.server?.name
@@ -251,6 +253,7 @@ final class SetModel {
         redoStack = []
         missing = []
         selection = nil
+        return true
     }
 
     /// Asks before throwing away unsaved changes (never while audio plays: the decks matter more).

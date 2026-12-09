@@ -143,6 +143,9 @@ struct TrackTable: View {
                     Button("Load on deck \(d.name)") { app.load(t, preferring: d) }.disabled(!t.playable || d.playing)
                 }
             }
+            if let t = tracks.first, tracks.count == 1, t.playable {
+                Button("Build a set from this track…") { app.buildSet(from: t) }
+            }
             Button("Add to set") { app.setModel.add(tracks) }
             if !app.library.serverCrates.isEmpty {
                 Menu("Add to crate") {
@@ -248,6 +251,7 @@ struct SuggestionsPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold.opacity(0.25), lineWidth: 1))
         .draggable(AppModel.dragPrefix + String(t.id))
         .contextMenu {
+            Button("Build a set from this track…") { app.buildSet(from: t) }
             Button("Add to set") { app.setModel.add([t]) }
             Button("Never suggest") { app.history.ban(t.id); app.refreshSuggestions() }
         }

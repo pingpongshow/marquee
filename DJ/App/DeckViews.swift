@@ -115,6 +115,7 @@ struct DeckPanel: View {
                 }
                 if let t = deck.track {
                     Button("Add to set") { app.setModel.add([t]) }
+                    Button("Build a set from this track…") { app.buildSet(from: t) }
                     Button("Eject") { deck.eject() }.disabled(deck.playing)
                 }
             } label: {

@@ -62,6 +62,14 @@ final class AppModel {
     @ObservationIgnored private var recordingURL: URL?
     @ObservationIgnored private var tracklist: [(Double, String)] = []
     var browserLarge = false
+    /// The Build with AI sheet, and the track it starts from (nil: AI picks the first).
+    var buildingSet = false
+    var buildSeed: DJTrack?
+
+    func buildSet(from t: DJTrack?) {
+        buildSeed = t?.playable == true ? t : nil
+        buildingSet = true
+    }
 
     // Settings.
     var quantize = UserDefaults.standard.object(forKey: "quantize") as? Bool ?? true { didSet { UserDefaults.standard.set(quantize, forKey: "quantize") } }
