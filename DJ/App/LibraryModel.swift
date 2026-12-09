@@ -132,7 +132,7 @@ final class LibraryModel {
     func compatible(_ t: DJTrack) -> Bool {
         guard let live = app?.liveDeck, live.hasTrack, live.track?.id != t.id, let lb = live.bpm, let tb = t.bpm, t.playable else { return false }
         guard let r = Sync.rate(leaderBPM: lb, followerBPM: tb), abs(r - 1) <= 0.06 else { return false }
-        return Camelot.compatible(live.analysis.camelot ?? live.track?.camelot, t.camelot)
+        return Camelot.compatible(live.key, t.camelot)
     }
 
     var visibleTracks: [DJTrack] { compatibleOnly ? tracks.filter(compatible) : tracks }

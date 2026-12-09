@@ -59,6 +59,9 @@ private struct DeckSettings: View {
                 ForEach(MixStyle.allCases) { Text($0.name).tag($0) }
             }
             Text(app.mixStyle.explanation).font(.caption).foregroundStyle(Theme.muted)
+            Toggle("Autopilot can shift a track's key a semitone to mix in key", isOn: $app.keyShifting)
+            Text("Many more tracks then mix in key. The tempo stays the same; the track sounds a semitone higher or lower.")
+                .font(.caption).foregroundStyle(Theme.muted)
             Toggle("Quantise: play, cues and loops land on the beat", isOn: $app.quantize)
             Toggle("Synced starts wait for the next bar (not just the beat)", isOn: $app.quantizeBars)
             Picker("Waveform colours", selection: $app.waveformStyle) {

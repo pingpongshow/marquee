@@ -22,9 +22,16 @@ final class Autopilot {
         let track: DJTrack
         var reasons: [String]
         var setIndex: Int?
+        /// The key shift the server expects it to be played with (the transition decides).
+        var keyShift = 0
+        /// Chosen by the person (Play next), not by Autopilot.
+        var chosen = false
         var id: Int64 { track.id }
-        static func == (a: Planned, b: Planned) -> Bool { a.track.id == b.track.id && a.reasons == b.reasons }
+        static func == (a: Planned, b: Planned) -> Bool { a.track.id == b.track.id && a.reasons == b.reasons && a.keyShift == b.keyShift }
     }
+
+    /// How many tracks Autopilot keeps planned ahead.
+    static let planned = 4
 
     @ObservationIgnored unowned let app: AppModel
     private(set) var running = false
@@ -54,6 +61,15 @@ final class Autopilot {
     @ObservationIgnored private var filling = false
     /// Bumped by a re-plan: a suggestion asked for before it is dropped.
     @ObservationIgnored private var fillGeneration = 0
+    /// Steering this set: tracks whose sound the person wants more, or less, of; and tracks
+    /// turned down for now ("Something else", "Don't play this now"), not suggested again.
+    private(set) var liked: [DJTrack] = []
+    private(set) var avoided: [DJTrack] = []
+    @ObservationIgnored private var declined: Set<Int64> = []
+
+    /// Autopilot mixes between decks A and B; C and D stay yours.
+    private var decks: [DeckModel] { Array(app.decks.prefix(2)) }
+    private func partner(of d: DeckModel) -> DeckModel? { decks.first { $0.index != d.index } }
 
     init(app: AppModel) { self.app = app }
 
@@ -67,6 +83,7 @@ final class Autopilot {
 
     func start(_ source: Source = .goal) {
         self.source = source
+        if !running { liked = []; avoided = []; declined = [] }
         running = true
         startedAt = startedAt ?? Date()
         if case .set = source {
@@ -160,9 +177,90 @@ final class Autopilot {
     }
 
     func remove(_ id: Int64) {
+        guard !(queue.first?.id == id && firstLocked) else { app.message("That one is already mixing in."); return }
         if queue.first?.id == id { cancelPlan() }
+        declined.insert(id)
         queue.removeAll { $0.id == id }
         fill()
+    }
+
+    // MARK: Steering
+
+    /// The first planned track is past changing: its transition is under way or starts within 10 s.
+    private var firstLocked: Bool {
+        guard let s = planStart else { return false }
+        return s <= app.engine.sampleTime.value + Int64(app.engine.sampleRate * 10)
+    }
+
+    /// Plays a track next (from the browser, or moved up from the list): after the transition
+    /// already under way, if there is one.
+    func playNext(_ t: DJTrack) {
+        guard t.playable else { app.message("\(t.title): the DJ app can't play \(t.format) files."); return }
+        guard liveDeck?.track?.id != t.id else { return }
+        let old = queue.first { $0.id == t.id }
+        if queue.first?.id == t.id { return }
+        queue.removeAll { $0.id == t.id }
+        let at = firstLocked ? min(1, queue.count) : 0
+        if at == 0 { cancelPlan() }
+        var p = old ?? Planned(track: t, reasons: ["You chose this"])
+        p.chosen = true
+        queue.insert(p, at: at)
+        declined.remove(t.id)
+        // Keep the list to its length: Autopilot's own last picks give way.
+        while queue.count > Self.planned, let i = queue.lastIndex(where: { !$0.chosen }), i > at { queue.remove(at: i) }
+        prepare(t)
+        app.message("Next\(at == 1 ? " after this transition" : ""): \(t.title)")
+    }
+
+    /// Moves a planned track one place up (−1) or down (+1).
+    func move(_ id: Int64, by delta: Int) {
+        guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + delta
+        guard queue.indices.contains(j), !((i == 0 || j == 0) && firstLocked) else { return }
+        if i == 0 || j == 0 { cancelPlan() }
+        queue.swapAt(i, j)
+        for p in queue.prefix(2) { prepare(p.track) }
+    }
+
+    /// Replaces a planned track, in its place, with another that follows on from the one before.
+    func somethingElse(_ id: Int64) {
+        guard let i = queue.firstIndex(where: { $0.id == id }), !(i == 0 && firstLocked) else { return }
+        if i == 0 { cancelPlan() }
+        declined.insert(id)
+        let before = i > 0 ? queue[i - 1] : nil
+        queue.remove(at: i)
+        let gen = fillGeneration
+        Task {
+            let after = before?.track.id ?? liveDeck?.track?.id
+            let shift = before?.keyShift ?? liveDeck?.keyShift ?? 0
+            if let p = try? await suggestion(after: after, shift: shift, position: i), running, gen == fillGeneration, !taken(p.track) {
+                queue.insert(p, at: min(i, queue.count))
+                prepare(p.track)
+            } else {
+                fill()
+            }
+        }
+    }
+
+    /// More of this sound for the rest of the set (or less of it): the plan after what's
+    /// already mixing is made again.
+    func moreLike(_ t: DJTrack) {
+        avoided.removeAll { $0.id == t.id }
+        if !liked.contains(where: { $0.id == t.id }) { liked.append(t) }
+        replan()
+    }
+
+    func lessLike(_ t: DJTrack) {
+        liked.removeAll { $0.id == t.id }
+        if !avoided.contains(where: { $0.id == t.id }) { avoided.append(t) }
+        if queue.contains(where: { $0.id == t.id }) { declined.insert(t.id) }
+        replan()
+    }
+
+    func forgetTaste(_ id: Int64) {
+        liked.removeAll { $0.id == id }
+        avoided.removeAll { $0.id == id }
+        replan()
     }
 
     /// The goal changed: keep what's already mixing, plan the rest again.
@@ -170,9 +268,10 @@ final class Autopilot {
         guard running else { return }
         if case .set(.asWritten) = source { return }
         if case .set(.guide) = source { return }
-        let keep = planStart.flatMap { $0 <= app.engine.sampleTime.value + Int64(app.engine.sampleRate * 10) ? queue.first : nil }
+        let keep = firstLocked ? queue.first : nil
         if keep == nil { cancelPlan() }
-        queue = keep.map { [$0] } ?? []
+        // What the person chose stays; Autopilot's own picks are made again.
+        queue = (keep.map { [$0] } ?? []) + queue.dropFirst(keep == nil ? 0 : 1).filter(\.chosen)
         // A suggestion still on its way was asked for the old plan: it's dropped when it comes.
         fillGeneration += 1
         filling = false
@@ -207,10 +306,10 @@ final class Autopilot {
 
     func trackEnded(_ d: DeckModel) {
         guard running else { return }
-        if planStart == nil { startNext(on: d.other ?? d) }
+        if planStart == nil { startNext(on: partner(of: d) ?? d) }
     }
 
-    private var liveDeck: DeckModel? { app.decks.filter(\.playing).max { $0.volume < $1.volume } }
+    private var liveDeck: DeckModel? { decks.filter(\.playing).max { $0.volume < $1.volume } }
 
     private func step() {
         guard running else { return }
@@ -254,7 +353,7 @@ final class Autopilot {
         d.load(prepared: p, at: start)
         d.volume = 1; d.low = 0; d.mid = 0; d.high = 0; d.filter = 0
         app.crossfader = 0
-        if let o = d.other { o.volume = 0 }
+        if let o = partner(of: d) { o.volume = 0 }
         d.play()
         played(first)
         queue.removeFirst()
@@ -271,7 +370,7 @@ final class Autopilot {
     /// Plans and schedules the transition from the live deck into the next track.
     private func schedule(lead: Double, preferredBars: Int?) {
         guard let live = liveDeck, let a = live.track, let next = queue.first, let p = prepared[next.id] else { return }
-        guard let incoming = app.decks.first(where: { $0.index != live.index }), !incoming.playing else { return }
+        guard let incoming = partner(of: live), !incoming.playing else { return }
         var bars = preferredBars
         var moves: Set<TransitionPlan.Move>?
         var t: SetTransition?
@@ -291,6 +390,12 @@ final class Autopilot {
         if let i = t?.inStart { tp.inStart = i }
         incoming.load(prepared: p, at: tp.inStart)
         incoming.low = 0; incoming.mid = 0; incoming.high = 0; incoming.filter = 0
+        // Harmonic mixing: a semitone up or down when that makes the keys mix (not for a set
+        // played exactly as written).
+        if app.keyShifting, source != .set(.asWritten), let outKey = live.key, let inKey = incoming.baseKey,
+           let s = Camelot.shift(toMix: inKey, with: outKey, limit: 1) {
+            incoming.keyShift = s
+        }
         guard let start = app.engine.perform(tp, from: live.index, to: incoming.index) else { return }
         plan = tp
         planStart = start
@@ -302,7 +407,7 @@ final class Autopilot {
     /// Guide mode: the next set track goes on the idle deck at its mix-in, and you mix.
     private func guideNext(after live: DeckModel) {
         guard let next = queue.first, let p = prepared[next.id],
-              let incoming = app.decks.first(where: { $0.index != live.index }), !incoming.playing,
+              let incoming = partner(of: live), !incoming.playing,
               incoming.track?.id != next.id else { return }
         incoming.load(prepared: p, at: p.analysis.cuePoints["mix_in"] ?? 0)
         let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
@@ -333,41 +438,51 @@ final class Autopilot {
         var songs = playedSongs
         for p in queue { songs.insert(Self.song(p.track), recording: p.track.musicBrainzId) }
         for d in app.decks { if let x = d.track { songs.insert(Self.song(x), recording: x.musicBrainzId) } }
-        return playedThisSet.contains(t.id) || queue.contains { $0.id == t.id } || app.decks.contains { $0.track?.id == t.id }
+        return playedThisSet.contains(t.id) || declined.contains(t.id) || queue.contains { $0.id == t.id } || app.decks.contains { $0.track?.id == t.id }
             || songs.contains(Self.song(t), recording: t.musicBrainzId)
     }
 
-    /// Keeps three tracks planned, one suggestion at a time. (Two asked at once, from the same
+    /// The next track after `after` (played `shift` semitones off its key), for place `position`
+    /// in the plan: the goal at that time, the set so far and what the person steered.
+    private func suggestion(after: Int64?, shift: Int, position: Int) async throws -> Planned? {
+        var goal = baseGoal
+        app.applyMusic(&goal)
+        let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(position + 1) * 4
+        if let arc {
+            goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
+        } else if energyNudge != 0, let e = liveDeck?.track?.energy {
+            goal.energy = (e + energyNudge).clamped(0, 1)
+        }
+        let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id } + Array(declined)
+        let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 8,
+                                              like: liked.map(\.id), avoid: avoided.map(\.id), keyShift: app.keyShifting, currentShift: shift)
+        guard let pick = s.first(where: { $0.track.playable && !taken($0.track) }) else { return nil }
+        return Planned(track: pick.track, reasons: pick.reasons, keyShift: pick.keyShift ?? 0)
+    }
+
+    /// Keeps four tracks planned, one suggestion at a time. (Two asked at once, from the same
     /// set so far, could both come back with the same track: it then played twice.) Each pick
     /// is checked against the set as it is when the suggestion arrives.
     private func fill() {
-        guard running, !filling, queue.count < 3 else { return }
+        guard running, !filling, queue.count < Self.planned else { return }
         if case .set(.asWritten) = source { return }
         if case .set(.guide) = source { return }
         filling = true
         let gen = fillGeneration
         Task {
             defer { if gen == fillGeneration { filling = false } }
-            while running, gen == fillGeneration, queue.count < 3 {
+            while running, gen == fillGeneration, queue.count < Self.planned {
                 let after = queue.last?.track.id ?? liveDeck?.track?.id
-                var goal = baseGoal
-                app.applyMusic(&goal)
-                let minutesAhead = (startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60 + Double(queue.count + 1) * 4
-                if let arc {
-                    goal.energy = (arc.energy(at: minutesAhead) + energyNudge).clamped(0, 1)
-                } else if energyNudge != 0, let e = liveDeck?.track?.energy {
-                    goal.energy = (e + energyNudge).clamped(0, 1)
-                }
-                let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id }
+                let shift = queue.last?.keyShift ?? liveDeck?.keyShift ?? 0
                 do {
-                    let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 8)
+                    let p = try await suggestion(after: after, shift: shift, position: queue.count)
                     guard running, gen == fillGeneration else { return }
-                    guard let pick = s.first(where: { $0.track.playable && !taken($0.track) }) else {
+                    guard let p, !taken(p.track) else {
                         if queue.isEmpty { status = "Nothing left that fits the goal" }
                         return
                     }
-                    queue.append(Planned(track: pick.track, reasons: pick.reasons))
-                    prepare(pick.track)
+                    queue.append(p)
+                    prepare(p.track)
                 } catch {
                     status = "Server unreachable: playing on with what's downloaded"
                     return

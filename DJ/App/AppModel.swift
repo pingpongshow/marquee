@@ -82,6 +82,10 @@ final class AppModel {
         didSet { UserDefaults.standard.set(recordingFormat.rawValue, forKey: "recordingFormat") }
     }
     var largerText = UserDefaults.standard.bool(forKey: "largerText") { didSet { UserDefaults.standard.set(largerText, forKey: "largerText") } }
+    /// Autopilot may play a track a semitone higher or lower so its key mixes (on by default).
+    var keyShifting = UserDefaults.standard.object(forKey: "keyShifting") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(keyShifting, forKey: "keyShifting"); autopilot.musicChanged() }
+    }
     var crossfaderSharp = UserDefaults.standard.bool(forKey: "crossfaderSharp") {
         didSet { UserDefaults.standard.set(crossfaderSharp, forKey: "crossfaderSharp"); engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0 }
     }
@@ -423,9 +427,14 @@ final class AppModel {
 
     static let dragPrefix = "marquee-dj-track:"
 
+    /// The track a drag carries, if it's one.
+    func draggedTrack(_ items: [String]) -> DJTrack? {
+        guard let s = items.first, s.hasPrefix(Self.dragPrefix), let id = Int64(s.dropFirst(Self.dragPrefix.count)) else { return nil }
+        return knownTrack(id)
+    }
+
     func dropTrack(_ items: [String], on d: DeckModel) -> Bool {
-        guard let s = items.first, s.hasPrefix(Self.dragPrefix), let id = Int64(s.dropFirst(Self.dragPrefix.count)),
-              let t = knownTrack(id) else { return false }
+        guard let t = draggedTrack(items) else { return false }
         if d.playing {
             message("Deck \(d.name) is playing: pause it first.")
             return false

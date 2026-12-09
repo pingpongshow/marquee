@@ -144,6 +144,7 @@ struct TrackTable: View {
                 }
             }
             if let t = tracks.first, tracks.count == 1, t.playable {
+                if app.autopilot.running { Button("Play next in Autopilot") { app.autopilot.playNext(t) } }
                 Button("Build a set from this track…") { app.buildSet(from: t) }
             }
             Button("Add to set") { app.setModel.add(tracks) }
@@ -254,6 +255,7 @@ struct SuggestionsPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold.opacity(0.25), lineWidth: 1))
         .draggable(AppModel.dragPrefix + String(t.id))
         .contextMenu {
+            if app.autopilot.running { Button("Play next in Autopilot") { app.autopilot.playNext(t) } }
             Button("Build a set from this track…") { app.buildSet(from: t) }
             Button("Add to set") { app.setModel.add([t]) }
             Button("Never suggest") { app.history.ban(t.id); app.refreshSuggestions() }

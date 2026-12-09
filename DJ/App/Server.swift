@@ -99,8 +99,12 @@ extension AppSession {
         return try? ok.body.json
     }
 
-    func suggest(current: Int64?, set: [Int64], recent: [Int64], banned: [Int64], goal: DJGoal?, count: Int = 12) async throws -> [DJSuggestion] {
-        let body = Components.Schemas.DjSuggestRequest(current: current, set: set, recent: Array(recent.prefix(2000)), banned: banned, goal: goal, count: count)
+    func suggest(current: Int64?, set: [Int64], recent: [Int64], banned: [Int64], goal: DJGoal?, count: Int = 12,
+                 like: [Int64] = [], avoid: [Int64] = [], keyShift: Bool = false, currentShift: Int = 0) async throws -> [DJSuggestion] {
+        let body = Components.Schemas.DjSuggestRequest(current: current, set: set, recent: Array(recent.prefix(2000)), banned: banned,
+                                                       like: like.isEmpty ? nil : Array(like.suffix(50)), avoid: avoid.isEmpty ? nil : Array(avoid.suffix(50)),
+                                                       keyShift: keyShift ? true : nil, currentShift: currentShift == 0 ? nil : currentShift,
+                                                       goal: goal, count: count)
         return try await dj.suggestDjTracks(body: .json(body)).ok.body.json.items
     }
 
@@ -154,26 +158,6 @@ extension DJDetail {
 }
 
 /// Camelot wheel colours (each key always shown with its code too).
-enum Camelot {
-    static func number(_ code: String?) -> Int? {
-        guard let code, code.count >= 2 else { return nil }
-        return Int(code.dropLast())
-    }
-
-    /// Hue round the wheel, 1 → red … 12.
-    static func hue(_ code: String?) -> Double? {
-        guard let n = number(code) else { return nil }
-        return Double((n - 1) % 12) / 12
-    }
-
-    /// Mixes well with: the same key, one step either way, the relative key.
-    static func compatible(_ a: String?, _ b: String?) -> Bool {
-        guard let a, let b, let na = number(a), let nb = number(b), let la = a.last, let lb = b.last else { return false }
-        let step = ((nb - na) % 12 + 12) % 12
-        return (na == nb) || (la == lb && (step == 1 || step == 11))
-    }
-}
-
 /// Whole tracks downloaded to a local cache, so a playing deck never depends on the network
 /// (DJ-5). The originals are stored as they arrive and never changed.
 @MainActor
