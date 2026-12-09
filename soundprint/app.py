@@ -25,8 +25,9 @@ import base64
 import logging
 import os
 import subprocess
+import multiprocessing
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import librosa
 import numpy as np
@@ -213,7 +214,7 @@ def analyze_one(path: str, with_features: bool = True):
 @app.get("/health")
 def health():
     return {"model": ANALYSIS_ID, "models": ANALYSIS_IDS, "traits": TRAITS_ID, "speech": SPEECH_ID, "dj": DJ_ID, "device": device,
-            "dims": CLAP_DIMS, "loaded": {"clap": clap.loaded, "music": claps["music"].loaded, "traits": ast.loaded,
+            "djWorkers": DJ_WORKERS, "dims": CLAP_DIMS, "loaded": {"clap": clap.loaded, "music": claps["music"].loaded, "traits": ast.loaded,
                                           "docs": docs.loaded, "speech": whisper.loaded}}
 
 
@@ -490,24 +491,45 @@ def vocal_probabilities(path: str, d: float) -> tuple[list[float], float]:
     return probs, window
 
 
+# The DJ analysis's CPU work runs in worker processes (see dj.py), as many as the machine has
+# threads less two unless DJ_WORKERS says otherwise, at low priority. The server keeps enough
+# tracks coming to keep them busy (it reads djWorkers from /health). Started on first use.
+DJ_WORKERS = max(1, int(env("DJ_WORKERS", "0")) or (os.cpu_count() or 4) - 2)
+_dj_pool: ProcessPoolExecutor | None = None
+_dj_pool_mu = threading.Lock()
+# Each track's vocals (FFmpeg excerpts and the GPU) are heard in a thread while other tracks are
+# analysed, so there are threads for twice the workers.
+dj_threads = ThreadPoolExecutor(max_workers=DJ_WORKERS * 2)
+
+
+def dj_pool() -> ProcessPoolExecutor:
+    global _dj_pool
+    with _dj_pool_mu:
+        if _dj_pool is None:
+            # One thread each for numpy and numba in the workers: the parallelism is the workers.
+            for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
+                os.environ.setdefault(k, "1")
+            _dj_pool = ProcessPoolExecutor(max_workers=DJ_WORKERS, mp_context=multiprocessing.get_context("spawn"),
+                                           initializer=dj_analysis.worker_init)
+            log.info("DJ analysis: %d worker processes", DJ_WORKERS)
+        return _dj_pool
+
+
 def dj_one(path: str) -> dict:
     d = duration(path)
     if d <= 0:
         raise RuntimeError("unreadable file")
-    y = decode(path, 0, d + 1, dj_analysis.SR)
     probs, window = vocal_probabilities(path, d)
-    r = dj_analysis.analyze(y, dj_analysis.SR, probs, window)
-    r["path"] = path
-    return r
+    return dj_pool().submit(dj_analysis.analyze_file, path, d, probs, window, FFMPEG).result()
 
 
 @app.post("/dj_analyze")
 def dj_analyze(req: DJRequest):
-    """The DJ app's analysis of up to 8 whole tracks (see dj.py): the beat grid, key, energy
+    """The DJ app's analysis of up to 64 whole tracks (see dj.py): the beat grid, key, energy
     per bar, sections, vocals and mix points. Failures are reported per file."""
-    if len(req.paths) > 8:
-        raise HTTPException(400, "at most 8 paths per request")
-    jobs = {p: decoders.submit(dj_one, p) for p in req.paths}
+    if len(req.paths) > 64:
+        raise HTTPException(400, "at most 64 paths per request")
+    jobs = {p: dj_threads.submit(dj_one, p) for p in req.paths}
     results = []
     for p, job in jobs.items():
         try:

@@ -396,3 +396,41 @@ def analyze(y: np.ndarray, sr: int = SR, vocal_probs: list[float] | None = None,
         "vocals": vocals,
         "cuePoints": cue_points(parts, audible_bar(y, sr, bars), bar_len, duration),
     }
+
+
+# ---- Worker processes (app.py's pool) ----
+#
+# The analysis is numpy and librosa on the CPU, much of it holding Python's interpreter lock,
+# so threads barely run side by side. app.py runs it in a pool of processes instead, started
+# fresh ("spawn": nothing of the parent's GPU state is copied) and importing only this module.
+# They run at low priority, so the server's streaming and transcoding always come first.
+
+
+def worker_init(nice: int = 10) -> None:
+    """Runs once in each worker process."""
+    import os
+
+    try:
+        os.nice(nice)
+    except OSError:
+        pass
+
+
+def decode_whole(path: str, seconds: float, sr: int, ffmpeg: str = "ffmpeg") -> np.ndarray:
+    """The whole track as mono float32, decoded exactly as app.decode(path, 0, seconds, sr) does."""
+    import subprocess
+
+    cmd = [ffmpeg, "-v", "error", "-ss", "0.00", "-t", f"{seconds:.2f}", "-i", path,
+           "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "pipe:1"]
+    out = subprocess.run(cmd, capture_output=True, timeout=120)
+    if out.returncode != 0:
+        raise RuntimeError(out.stderr.decode(errors="replace").strip()[:300])
+    return np.frombuffer(out.stdout, dtype=np.float32)
+
+
+def analyze_file(path: str, duration: float, vocal_probs: list[float], vocal_window: float, ffmpeg: str = "ffmpeg") -> dict:
+    """Decodes and analyses one track (in a worker process): what app.dj_one did in a thread."""
+    y = decode_whole(path, duration + 1, SR, ffmpeg)
+    r = analyze(y, SR, vocal_probs, vocal_window)
+    r["path"] = path
+    return r

@@ -132,6 +132,18 @@ func (s *Service) analysisVersion(ctx context.Context) (string, error) {
 	return h.DJ, nil
 }
 
+// djWorkers is how many tracks the sidecar analyses at once (0 when it doesn't say).
+func (s *Service) djWorkers(ctx context.Context) int {
+	if s.Client == nil {
+		return 0
+	}
+	h, err := s.Client.Health(ctx)
+	if err != nil {
+		return 0
+	}
+	return h.DJWorkers
+}
+
 // Analysing reports whether tracks are analysed: while the DJ app or smart mixes are on.
 func (s *Service) Analysing() bool {
 	return (s.Enabled != nil && s.Enabled()) || (s.SmartMixes != nil && s.SmartMixes())
@@ -179,26 +191,67 @@ func (s *Service) Analyze(ctx context.Context) (string, error) {
 		s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM dj_analysis WHERE error IS NULL`).Scan(&n)
 		return fmt.Sprintf("All %d tracks analysed", n), nil
 	}
-	slog.Info("dj analysis starting", "tracks", len(todo), "version", version)
-	start := time.Now()
-	analysed, failed := 0, 0
+	// A few tracks per request, with enough requests at once to keep the sidecar's workers busy
+	// (twice as many tracks as workers, so each next track's vocals are heard while others are
+	// analysed). An older sidecar, which doesn't say, gets one request at a time as before.
 	const batch = 4
+	inFlight := 1
+	if w := s.djWorkers(ctx); w > 0 {
+		inFlight = max(1, (2*w+batch-1)/batch)
+	}
+	slog.Info("dj analysis starting", "tracks", len(todo), "version", version, "requests", inFlight)
+	start := time.Now()
+	analysed, failed, done := 0, 0, 0
+	var (
+		mu       sync.Mutex
+		firstErr error
+		wg       sync.WaitGroup
+	)
+	work, cancel := context.WithCancel(ctx)
+	defer cancel()
+	chunks := make(chan []pending)
+	for range inFlight {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for c := range chunks {
+				a, f, err := s.analyzeChunk(work, c)
+				mu.Lock()
+				if err != nil && firstErr == nil && work.Err() == nil {
+					firstErr = fmt.Errorf("after %d tracks: %w", analysed, err)
+					cancel()
+				}
+				analysed, failed, done = analysed+a, failed+f, done+len(c)
+				s.mu.Lock()
+				s.done = done
+				s.mu.Unlock()
+				mu.Unlock()
+			}
+		}()
+	}
+	stopped := false
+feed:
 	for i := 0; i < len(todo); i += batch {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
 		if !s.Analysing() {
-			return fmt.Sprintf("Stopped (turned off) after %d tracks", analysed), nil
+			stopped = true
+			break
 		}
-		a, f, err := s.analyzeChunk(ctx, todo[i:min(i+batch, len(todo))])
-		if err != nil {
-			return "", fmt.Errorf("after %d tracks: %w", analysed, err)
+		select {
+		case chunks <- todo[i:min(i+batch, len(todo))]:
+		case <-work.Done():
+			break feed
 		}
-		analysed += a
-		failed += f
-		s.mu.Lock()
-		s.done = min(i+batch, len(todo))
-		s.mu.Unlock()
+	}
+	close(chunks)
+	wg.Wait()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if firstErr != nil {
+		return "", firstErr
+	}
+	if stopped {
+		return fmt.Sprintf("Stopped (turned off) after %d tracks", analysed), nil
 	}
 	s.forgetEnergies()
 	msg := fmt.Sprintf("Analysed %d tracks in %s", analysed, time.Since(start).Round(time.Second))
