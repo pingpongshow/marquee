@@ -39,6 +39,23 @@ final class LibraryModel {
     var compatibleOnly = false
     /// The track selected in the browser (for "Replace with…" in the set).
     var selectionHint: Int64?
+    /// The browser's selected tracks (a controller's browse knob moves it).
+    var selection = Set<Int64>() { didSet { selectionHint = selection.count == 1 ? selection.first : nil } }
+
+    /// Moves the selection `delta` tracks down (up when negative).
+    func browse(by delta: Int) {
+        let list = visibleTracks
+        guard !list.isEmpty, delta != 0 else { return }
+        let i = selection.first.flatMap { id in list.firstIndex { $0.id == id } } ?? -1
+        let j = max(0, min(list.count - 1, i + delta))
+        selection = [list[j].id]
+    }
+
+    /// Loads the selected track on a deck (−1: the deck that's free).
+    func loadSelected(on deck: Int) {
+        guard let app, let id = selection.first, let t = app.knownTrack(id) else { return }
+        if deck < 0 { app.load(t) } else if app.decks.indices.contains(deck) { app.load(t, preferring: app.decks[deck]) }
+    }
 
     private(set) var tracks: [DJTrack] = []
     private(set) var total = 0

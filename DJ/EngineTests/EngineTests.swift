@@ -545,3 +545,37 @@ final class KeyShiftTests: XCTestCase {
         XCTAssertEqual(d.position.value, 3, accuracy: 0.05)
     }
 }
+
+final class ScratchTests: XCTestCase {
+    func testScratchFollowsThePlatter() {
+        let sr = 44100.0
+        let ramp = (0..<Int(sr * 10)).map { Float($0) / Float(sr * 10) }
+        let d = Deck(index: 0, sampleRate: sr)
+        d.load(TrackAudio(left: ramp, right: ramp, sampleRate: sr), at: 5)
+        d.setKeyLock(false)
+        d.play()
+        let l = UnsafeMutablePointer<Float>.allocate(capacity: 512), r = UnsafeMutablePointer<Float>.allocate(capacity: 512)
+        defer { l.deallocate(); r.deallocate() }
+        var now: Int64 = 0
+        func run(_ seconds: Double) { for _ in 0..<Int(seconds * sr / 512) { d.render(now: now, l: l, r: r, n: 512); now += 512 } }
+        run(0.5)
+        XCTAssertEqual(d.position.value, 5.5, accuracy: 0.02)
+        // Touched: the record stops under the hand.
+        d.scratch(true)
+        run(0.3)
+        let held = d.position.value
+        XCTAssertEqual(held, 5.5, accuracy: 0.05)
+        // Pushed half a second forward, then pulled a second back.
+        d.scratchMove(0.5)
+        run(0.3)
+        XCTAssertEqual(d.position.value, held + 0.5, accuracy: 0.01)
+        d.scratchMove(-1)
+        run(0.3)
+        XCTAssertEqual(d.position.value, held - 0.5, accuracy: 0.01)
+        // Let go: it plays on from there.
+        d.scratch(false)
+        run(0.5)
+        XCTAssertEqual(d.position.value, held, accuracy: 0.03)
+        XCTAssertEqual(d.isPlaying.value, 1)
+    }
+}

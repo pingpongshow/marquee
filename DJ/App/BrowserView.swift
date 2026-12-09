@@ -85,7 +85,6 @@ struct SourceList: View {
 
 struct TrackTable: View {
     @Environment(AppModel.self) private var app
-    @State private var selection = Set<Int64>()
 
     var body: some View {
         @Bindable var lib = app.library
@@ -118,7 +117,9 @@ struct TrackTable: View {
     }
 
     private var table: some View {
-        Table(of: DJTrack.self, selection: $selection) {
+        @Bindable var lib = app.library
+        return ScrollViewReader { scroller in
+        Table(of: DJTrack.self, selection: $lib.selection) {
             TableColumn("") { t in flag(t) }.width(22)
             TableColumn("Title") { t in
                 Text(t.title).lineLimit(1).foregroundStyle(t.playable ? Color.primary : Theme.muted)
@@ -160,7 +161,8 @@ struct TrackTable: View {
         } primaryAction: { ids in
             if let id = ids.first, let t = app.knownTrack(id) { app.load(t) }
         }
-        .onChange(of: selection) { _, ids in app.library.selectionHint = ids.count == 1 ? ids.first : nil }
+        .onChange(of: lib.selection) { _, ids in if let id = ids.first, ids.count == 1 { scroller.scrollTo(id) } }
+        }
     }
 
     @ViewBuilder private func flag(_ t: DJTrack) -> some View {
