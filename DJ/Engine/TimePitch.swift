@@ -14,11 +14,13 @@ import AudioToolbox
 /// which would slide a synced deck off the beat over a track. So it's steered: what it has read
 /// is compared with what the rate asked for, and the rate it's given is trimmed (by at most 2 %,
 /// a tempo change nobody hears; the pitch stays put) to close the gap over about a second.
+///
+/// It's driven through the plain audio unit calls (render, set parameter, reset), the way
+/// these units are meant to be used from an audio thread. The AUAudioUnit wrapper passed each
+/// rate change through a message queue, and with thousands queued, releasing the unit could
+/// hang waiting on it.
 final class TimePitch {
-    private let au: AUAudioUnit
-    private let renderBlock: AURenderBlock
-    private let schedule: AUScheduleParameterBlock
-    private var pull: AURenderPullInputBlock!
+    private let unit: AudioUnit
     private let output: UnsafeMutableAudioBufferListPointer
     private let scratchL: UnsafeMutablePointer<Float>, scratchR: UnsafeMutablePointer<Float>
     private var stamp = AudioTimeStamp()
@@ -29,7 +31,7 @@ final class TimePitch {
     // Steering: frames read since the reset, what the rates asked for, and the rate then.
     private var pulled: Double = 0, asked: Double = 0, rateAtReset: Double = 1, error: Double = 0
     /// How far ahead of what's heard the unit reads, in output frames.
-    let latencyFrames: Double
+    private(set) var latencyFrames: Double
 
     // Set before each render; read by the pull block (audio thread only).
     private unowned(unsafe) var track: TrackAudio?
@@ -38,43 +40,67 @@ final class TimePitch {
     private var loop: (start: Double, end: Double)?
 
     init?(sampleRate: Double, quality: Float = 32) {
-        let desc = AudioComponentDescription(componentType: kAudioUnitType_FormatConverter, componentSubType: kAudioUnitSubType_NewTimePitch,
+        var desc = AudioComponentDescription(componentType: kAudioUnitType_FormatConverter, componentSubType: kAudioUnitSubType_NewTimePitch,
                                              componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
-        guard let au = try? AUAudioUnit(componentDescription: desc),
-              let fmt = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return nil }
-        do {
-            try au.inputBusses[0].setFormat(fmt)
-            try au.outputBusses[0].setFormat(fmt)
-            au.inputBusses[0].isEnabled = true
-            au.maximumFramesToRender = 4096
-            try au.allocateRenderResources()
-        } catch { return nil }
-        // More overlap is cleaner and costs more; 32 is the unit's best.
-        au.parameterTree?.parameter(withAddress: AUParameterAddress(kNewTimePitchParam_Smoothness))?.value = quality
-        au.parameterTree?.parameter(withAddress: AUParameterAddress(kNewTimePitchParam_Rate))?.value = 1
-        self.au = au
+        guard let component = AudioComponentFindNext(nil, &desc) else { return nil }
+        var made: AudioUnit?
+        guard AudioComponentInstanceNew(component, &made) == noErr, let unit = made else { return nil }
+        // Stereo, 32-bit float, one buffer per channel, in and out.
+        var fmt = AudioStreamBasicDescription(mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM,
+                                              mFormatFlags: kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved,
+                                              mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2,
+                                              mBitsPerChannel: 32, mReserved: 0)
+        var maxFrames: UInt32 = 4096
+        let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        guard AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &fmt, size) == noErr,
+              AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &fmt, size) == noErr,
+              AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &maxFrames, 4) == noErr else {
+            AudioComponentInstanceDispose(unit)
+            return nil
+        }
+        self.unit = unit
         self.sampleRate = sampleRate
-        renderBlock = au.renderBlock
-        schedule = au.scheduleParameterBlock
-        latencyFrames = au.latency * sampleRate
         output = AudioBufferList.allocate(maximumBuffers: 2)
         scratchL = .allocate(capacity: 4096); scratchR = .allocate(capacity: 4096)
         stamp.mFlags = .sampleTimeValid
-        pull = { [unowned self] _, _, count, _, input in
-            let abl = UnsafeMutableAudioBufferListPointer(input)
+        // The unit asks for the track through this, with `self` as its context.
+        var callback = AURenderCallbackStruct(inputProc: { context, _, _, _, frames, data in
+            guard let data else { return kAudioUnitErr_InvalidParameter }
+            let me = Unmanaged<TimePitch>.fromOpaque(context).takeUnretainedValue()
+            let abl = UnsafeMutableAudioBufferListPointer(data)
             guard abl.count >= 2, let l = abl[0].mData?.assumingMemoryBound(to: Float.self),
                   let r = abl[1].mData?.assumingMemoryBound(to: Float.self) else { return kAudioUnitErr_InvalidParameter }
-            self.fill(l, r, Int(count))
+            me.fill(l, r, Int(frames))
             return noErr
+        }, inputProcRefCon: nil)
+        var latency: Float64 = 0
+        var latencySize = UInt32(MemoryLayout<Float64>.size)
+        AudioUnitGetProperty(unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0, &latency, &latencySize)
+        latencyFrames = latency * sampleRate
+        callback.inputProcRefCon = Unmanaged.passUnretained(self).toOpaque()
+        guard AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &callback,
+                                   UInt32(MemoryLayout<AURenderCallbackStruct>.size)) == noErr,
+              AudioUnitInitialize(unit) == noErr else {
+            return nil // fully set up by now, so deinit releases it all
+        }
+        // More overlap is cleaner and costs more; 32 is the unit's best.
+        AudioUnitSetParameter(unit, kNewTimePitchParam_Smoothness, kAudioUnitScope_Global, 0, quality, 0)
+        AudioUnitSetParameter(unit, kNewTimePitchParam_Rate, kAudioUnitScope_Global, 0, 1, 0)
+        // Initialising can change the latency it reports.
+        latencySize = UInt32(MemoryLayout<Float64>.size)
+        if AudioUnitGetProperty(unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0, &latency, &latencySize) == noErr {
+            latencyFrames = latency * sampleRate
         }
     }
 
     deinit {
+        AudioUnitUninitialize(unit)
+        AudioComponentInstanceDispose(unit)
         output.unsafeMutablePointer.deallocate()
         scratchL.deallocate(); scratchR.deallocate()
     }
 
-    private func fill(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) {
+    fileprivate func fill(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) {
         guard let t = track else {
             l.update(repeating: 0, count: n); r.update(repeating: 0, count: n)
             return
@@ -100,12 +126,12 @@ final class TimePitch {
     private func give(_ value: Double) {
         guard abs(value - given) > 1e-6 else { return }
         given = value
-        schedule(AUEventSampleTimeImmediate, 0, AUParameterAddress(kNewTimePitchParam_Rate), AUValue(value))
+        AudioUnitSetParameter(unit, kNewTimePitchParam_Rate, kAudioUnitScope_Global, 0, AudioUnitParameterValue(value), 0)
     }
 
     /// Starts afresh so the next output is `a` at `position` (source frames), on time.
     func reset(_ a: TrackAudio, at position: Double, rate: Double, loop: (start: Double, end: Double)?) {
-        au.reset()
+        AudioUnitReset(unit, kAudioUnitScope_Global, 0)
         self.rate = rate
         given = 0
         give(rate)
@@ -137,7 +163,7 @@ final class TimePitch {
         output[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(count * 4), mData: l)
         output[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(count * 4), mData: r)
         var flags = AudioUnitRenderActionFlags()
-        let status = renderBlock(&flags, &stamp, AUAudioFrameCount(count), 0, output.unsafeMutablePointer, pull)
+        let status = AudioUnitRender(unit, &flags, &stamp, 0, UInt32(count), output.unsafeMutablePointer)
         // Kept small: the unit's own clock loses precision past a few million samples.
         stamp.mSampleTime += Double(count)
         if stamp.mSampleTime >= 1_048_576 { stamp.mSampleTime = 0 }
