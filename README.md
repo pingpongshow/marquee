@@ -87,6 +87,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 - Daily mixes from your listening, artist bios, smart playlists, favourites, synced lyrics, gapless playback, crossfade (with smart mixes on, it skips silence and starts on the bar, and mixes follow on in tempo and key), an equaliser, a queue the Apple apps remember after they're closed, and **Your Year in Music**.
 - Loudness levelling on every track (ReplayGain tags, or measured on the server).
 - Scrobbling to ListenBrainz and Last.fm.
+- **Marquee DJ (optional):** a separate Mac app for mixing your library like a DJ, on two or four decks with beat-sync, key lock and key shifting, hot cues, loops and rolls, a mixer, ready-made mappings for popular controllers, recording, and sets you save and edit. AI can suggest what mixes next or DJ a whole set on **Autopilot**, which you can steer while it plays. It's off until an admin turns it on (Settings → Music → DJ app). See the [Marquee DJ guide](guide/dj-app.md).
 
 ### Discover and personalise
 - **Muse for movies:** "90s sci-fi with time travel" or "acclaimed war films I haven't seen" finds matches in your library.
@@ -119,6 +120,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 | **Apple TV** | Top Shelf, Quick Connect sign-in, remote-controllable. |
 | **Android phone and tablet** | Downloads, Android Auto, Chromecast. |
 | **Android TV** | A D-pad interface with the same features as phones, remote-controllable. |
+| **Marquee DJ (Mac, optional)** | A separate DJ app: two or four decks, beat-sync, a mixer, controllers, sets, recording, and an AI that suggests or DJs on Autopilot. See the [guide](guide/dj-app.md). |
 
 ## Screenshots
 
@@ -271,6 +273,7 @@ Download the apps from the [latest release](https://github.com/pingpongshow/marq
 | **iPhone / iPad** | `Marquee-iOS-<version>-unsigned.ipa` is unsigned. Install it with a sideloading tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), signed with your Apple ID, or build it yourself in Xcode ([see below](#building-from-source)). |
 | **Apple TV** | `Marquee-tvOS-<version>-unsigned.ipa`: install with Sideloadly, or build in Xcode. |
 | **Mac** | `Marquee-macOS-<version>.dmg`: signed and notarised, so open it and drag Marquee to Applications. |
+| **Marquee DJ (optional)** | A Mac disk image in releases that include it; open it and drag Marquee DJ to Applications. It needs the DJ app turned on on the server: see the [Marquee DJ guide](guide/dj-app.md). |
 
 The apps find the server on your network automatically, or you can type its address (for example `192.168.1.20:32500`). On a TV, sign in with **Quick Connect**: the TV shows a code that you approve from your phone or the web.
 
@@ -410,6 +413,7 @@ Browsers only allow Chromecast from HTTPS pages, so casting works from the iPhon
 | Web | Node 24 | `cd web && npm ci && npm run gen:api && npm run build` (the output is embedded in the server) |
 | iPhone, iPad, Apple TV | Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) | `cd apple && scripts/fetch-cast-sdk.sh && scripts/gen-api.sh && xcodegen generate`, then open `Marquee.xcodeproj`, set your team and run |
 | Android | JDK 17, Android SDK 35 | `cd android && scripts/gen-api.sh && ./gradlew :app:assembleRelease` |
+| Marquee DJ (Mac) | Xcode 26, XcodeGen | `cd apple && scripts/gen-api.sh && cd ../DJ && xcodegen generate`, then open `MarqueeDJ.xcodeproj`, set your team and run (macOS 15 or later) |
 
 The API is defined in [`api/openapi.yaml`](api/openapi.yaml); the server stubs and every client are generated from it, so API changes start there.
 
@@ -424,6 +428,7 @@ The API is defined in [`api/openapi.yaml`](api/openapi.yaml); the server stubs a
 | `web/` | React web app, built into the server |
 | `apple/` | iPhone, iPad and Apple TV apps (SwiftUI, `MarqueeKit` package) |
 | `android/` | Android phone, tablet and TV app (Kotlin, Jetpack Compose) |
+| `DJ/` | Marquee DJ, the optional Mac DJ app (SwiftUI, an audio engine in `DJ/Engine`) |
 | `soundprint/` | Music analysis and text-embedding service (Python) |
 | `deploy/` | Dockerfile, compose files and example settings |
 | `guide/` | The user guide: install, setup and every setting |
