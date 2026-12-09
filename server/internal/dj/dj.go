@@ -94,7 +94,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	}
 	st.AIAvailable = s.AI != nil && s.AI.Enabled()
 	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM items WHERE type = 'track'`).Scan(&st.Total)
-	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE error IS NULL), COUNT(*) FILTER (WHERE error IS NOT NULL) FROM dj_analysis`).Scan(&st.Analyzed, &st.Failed)
+	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE error IS NULL), COUNT(*) FILTER (WHERE error IS NOT NULL AND NOT `+transientSQL("error")+`) FROM dj_analysis`).Scan(&st.Analyzed, &st.Failed)
 	st.Unsupported = s.unsupportedCount(ctx)
 	s.mu.Lock()
 	st.Running, st.Progress, st.RunTotal = s.running, s.done, s.total
@@ -201,7 +201,7 @@ func (s *Service) Analyze(ctx context.Context) (string, error) {
 	}
 	slog.Info("dj analysis starting", "tracks", len(todo), "version", version, "requests", inFlight)
 	start := time.Now()
-	analysed, failed, done := 0, 0, 0
+	analysed, failed, retry, done := 0, 0, 0, 0
 	var (
 		mu       sync.Mutex
 		firstErr error
@@ -215,8 +215,12 @@ func (s *Service) Analyze(ctx context.Context) (string, error) {
 		go func() {
 			defer wg.Done()
 			for c := range chunks {
-				a, f, err := s.analyzeChunk(work, c)
+				a, f, r, err := s.analyzeChunk(work, c)
 				mu.Lock()
+				retry += r
+				if err == nil && retry > maxRetries {
+					err = fmt.Errorf("%w: its analysis keeps failing (%d tracks left for the next run)", ErrUnavailable, retry)
+				}
 				if err != nil && firstErr == nil && work.Err() == nil {
 					firstErr = fmt.Errorf("after %d tracks: %w", analysed, err)
 					cancel()
@@ -258,18 +262,38 @@ feed:
 	if failed > 0 {
 		msg += fmt.Sprintf(" (%d unreadable)", failed)
 	}
-	slog.Info("dj analysis finished", "analysed", analysed, "failed", failed, "took", time.Since(start).Round(time.Second))
+	if retry > 0 {
+		msg += fmt.Sprintf(" (%d left for the next run)", retry)
+	}
+	slog.Info("dj analysis finished", "analysed", analysed, "failed", failed, "retry", retry, "took", time.Since(start).Round(time.Second))
 	return msg, nil
 }
 
+// maxRetries is how many tracks a run leaves for later, because Soundprint had trouble rather
+// than the file, before it stops: Soundprint isn't well, and the next run tries again.
+const maxRetries = 50
+
+// transientSQL matches a stored failure that was Soundprint's trouble, not the file's: a worker
+// process that crashed (which used to fail every track after it), or a decoder that couldn't
+// start. Those tracks count as not analysed yet, and are tried again.
+func transientSQL(col string) string {
+	return "(" + col + " LIKE '%process pool%' OR " + col + " LIKE '%Resource temporarily unavailable%')"
+}
+
+// transient is transientSQL for a message just received.
+func transient(msg string) bool {
+	return strings.Contains(msg, "process pool") || strings.Contains(msg, "Resource temporarily unavailable")
+}
+
 // pendingTracks lists tracks without a current analysis (all of them, or only ids), newest
-// first. A failed track is tried again only when the analysis version changes.
+// first. A failed track is tried again only when the analysis version changes, unless it
+// failed because of Soundprint (transientSQL).
 func (s *Service) pendingTracks(ctx context.Context, version string, ids []int64) ([]pending, error) {
 	q := `SELECT i.id, f.id, f.path FROM items i
 		JOIN media_versions v ON v.item_id = i.id JOIN media_files f ON f.version_id = v.id AND f.part_index = 0
 		LEFT JOIN dj_analysis d ON d.item_id = i.id
 		WHERE i.type = 'track' AND f.available = 1
-		  AND (d.item_id IS NULL OR d.file_id != f.id OR d.version != ?)`
+		  AND (d.item_id IS NULL OR d.file_id != f.id OR d.version != ? OR ` + transientSQL("d.error") + `)`
 	args := []any{version}
 	if ids != nil {
 		if len(ids) == 0 {
@@ -298,8 +322,10 @@ func (s *Service) pendingTracks(ctx context.Context, version string, ids []int64
 }
 
 // analyzeChunk has the sidecar hear a few tracks and stores the results. Only the sidecar
-// going away is an error; a file it can't read is stored as failed.
-func (s *Service) analyzeChunk(ctx context.Context, chunk []pending) (analysed, failed int, err error) {
+// going away is an error; a file it can't read is stored as failed. A track the sidecar had
+// trouble with itself (it says retry, or the error is transient) isn't stored: it's counted in
+// retry and tried again next run.
+func (s *Service) analyzeChunk(ctx context.Context, chunk []pending) (analysed, failed, retry int, err error) {
 	paths := make([]string, len(chunk))
 	for j, p := range chunk {
 		paths[j] = p.path
@@ -308,19 +334,22 @@ func (s *Service) analyzeChunk(ctx context.Context, chunk []pending) (analysed, 
 	if err != nil {
 		if _, herr := s.Client.Health(ctx); herr != nil || len(chunk) == 1 {
 			if len(chunk) == 1 && herr == nil {
+				if transient(err.Error()) {
+					return 0, 0, 1, nil
+				}
 				s.storeFailure(ctx, chunk[0], version, err.Error())
-				return 0, 1, nil
+				return 0, 1, 0, nil
 			}
-			return 0, 0, fmt.Errorf("%w: %v", ErrUnavailable, err)
+			return 0, 0, 0, fmt.Errorf("%w: %v", ErrUnavailable, err)
 		}
 		for _, p := range chunk { // one bad file can fail a batch: try them one by one
-			a, f, err := s.analyzeChunk(ctx, []pending{p})
+			a, f, r, err := s.analyzeChunk(ctx, []pending{p})
 			if err != nil {
-				return analysed, failed, err
+				return analysed, failed, retry, err
 			}
-			analysed, failed = analysed+a, failed+f
+			analysed, failed, retry = analysed+a, failed+f, retry+r
 		}
-		return analysed, failed, nil
+		return analysed, failed, retry, nil
 	}
 	for j, raw := range results {
 		if j >= len(chunk) {
@@ -330,23 +359,28 @@ func (s *Service) analyzeChunk(ctx context.Context, chunk []pending) (analysed, 
 		if err := json.Unmarshal(raw, &r); err != nil {
 			r.Error = "unreadable analysis"
 		}
+		if r.Retry || (r.Error != "" && transient(r.Error)) {
+			retry++
+			continue
+		}
 		if r.Error != "" || r.BPM <= 0 {
 			s.storeFailure(ctx, chunk[j], version, nonEmpty(r.Error, "no beat found"))
 			failed++
 			continue
 		}
 		if err := s.store(ctx, chunk[j], version, r); err != nil {
-			return analysed, failed, err
+			return analysed, failed, retry, err
 		}
 		analysed++
 	}
-	return analysed, failed, nil
+	return analysed, failed, retry, nil
 }
 
 // Result is the sidecar's analysis of one track (soundprint/dj.py).
 type Result struct {
 	Path          string    `json:"path"`
 	Error         string    `json:"error"`
+	Retry         bool      `json:"retry"` // Soundprint's trouble, not the file's: try again later
 	BPM           float64   `json:"bpm"`
 	BPMConfidence float64   `json:"bpmConfidence"`
 	BeatGrid      BeatGrid  `json:"beatGrid"`
@@ -478,7 +512,7 @@ func (s *Service) RunPriority(ctx context.Context) {
 			if err != nil || len(todo) == 0 {
 				continue
 			}
-			if _, _, err := s.analyzeChunk(ctx, todo); err != nil {
+			if _, _, _, err := s.analyzeChunk(ctx, todo); err != nil {
 				slog.Warn("dj priority analysis", "item", id, "err", err)
 			}
 			s.forgetEnergies()

@@ -25,9 +25,8 @@ import base64
 import logging
 import os
 import subprocess
-import multiprocessing
 import threading
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
 import librosa
 import numpy as np
@@ -38,6 +37,7 @@ from transformers import (ASTFeatureExtractor, ASTForAudioClassification, AutoMo
                           ClapConfig, ClapModel, ClapProcessor, WhisperForConditionalGeneration, WhisperProcessor)
 
 import dj as dj_analysis
+from djpool import Retry, Workers
 import speech
 import traits as trait_classes
 from idle import IdleModel, start_reaper
@@ -495,24 +495,10 @@ def vocal_probabilities(path: str, d: float) -> tuple[list[float], float]:
 # threads less two unless DJ_WORKERS says otherwise, at low priority. The server keeps enough
 # tracks coming to keep them busy (it reads djWorkers from /health). Started on first use.
 DJ_WORKERS = max(1, int(env("DJ_WORKERS", "0")) or (os.cpu_count() or 4) - 2)
-_dj_pool: ProcessPoolExecutor | None = None
-_dj_pool_mu = threading.Lock()
+dj_workers = Workers(DJ_WORKERS, initializer=dj_analysis.worker_init)
 # Each track's vocals (FFmpeg excerpts and the GPU) are heard in a thread while other tracks are
 # analysed, so there are threads for twice the workers.
 dj_threads = ThreadPoolExecutor(max_workers=DJ_WORKERS * 2)
-
-
-def dj_pool() -> ProcessPoolExecutor:
-    global _dj_pool
-    with _dj_pool_mu:
-        if _dj_pool is None:
-            # One thread each for numpy and numba in the workers: the parallelism is the workers.
-            for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
-                os.environ.setdefault(k, "1")
-            _dj_pool = ProcessPoolExecutor(max_workers=DJ_WORKERS, mp_context=multiprocessing.get_context("spawn"),
-                                           initializer=dj_analysis.worker_init)
-            log.info("DJ analysis: %d worker processes", DJ_WORKERS)
-        return _dj_pool
 
 
 def dj_one(path: str) -> dict:
@@ -520,7 +506,7 @@ def dj_one(path: str) -> dict:
     if d <= 0:
         raise RuntimeError("unreadable file")
     probs, window = vocal_probabilities(path, d)
-    return dj_pool().submit(dj_analysis.analyze_file, path, d, probs, window, FFMPEG).result()
+    return dj_workers.run(dj_analysis.analyze_file, path, d, probs, window, FFMPEG)
 
 
 @app.post("/dj_analyze")
@@ -534,6 +520,9 @@ def dj_analyze(req: DJRequest):
     for p, job in jobs.items():
         try:
             results.append(job.result())
+        except Retry as e:
+            results.append({"path": p, "error": str(e)[:300], "retry": True})
         except Exception as e:  # noqa: BLE001 — report per file, keep the batch going
-            results.append({"path": p, "error": str(e)[:300]})
+            # A decoder that couldn't start for want of resources is worth another go later.
+            results.append({"path": p, "error": str(e)[:300], "retry": "Resource temporarily unavailable" in str(e)})
     return {"model": DJ_ID, "results": results}
