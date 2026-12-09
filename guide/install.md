@@ -296,6 +296,7 @@ You rarely need to change these: the image and compose file set them. Everything
 | Variable | Default | Purpose |
 |---|---|---|
 | `IDLE_UNLOAD_MINUTES` | `5` | Frees the models from memory after this many idle minutes. |
+| `SOUNDPRINT_DJ_WORKERS` | the CPU's threads less two | How many tracks the DJ analysis works on at once. It runs at low priority, so streaming and transcoding come first; set it lower to leave more of the CPU free. |
 
 **Compose `.env` settings** (these only feed the compose file)
 

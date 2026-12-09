@@ -41,6 +41,9 @@ type Health struct {
 	Speech string `json:"speech"`
 	// DJ is the DJ analysis id (DJ-2); empty from a sidecar without it.
 	DJ string `json:"dj"`
+	// DJWorkers is how many tracks the sidecar's DJ analysis works on at once; 0 from an older
+	// sidecar, which analyses a request's tracks side by side in threads.
+	DJWorkers int `json:"djWorkers"`
 }
 
 // ModelID is the analysis id of a sound model by name ("" when the sidecar doesn't offer it).

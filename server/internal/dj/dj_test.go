@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"marquee/internal/db"
 	"marquee/internal/items"
@@ -447,5 +449,69 @@ func TestMixPoints(t *testing.T) {
 	}
 	if _, ok := mixPoints(20000, 120, g, curve[:10], nil, 6); ok {
 		t.Error("points for a 20-second track")
+	}
+}
+
+// With a sidecar that has workers, tracks go to it several requests at once, and every track
+// is analysed (once).
+func TestAnalyzeInParallel(t *testing.T) {
+	ctx := context.Background()
+	d := library(t)
+	for i := 8; i <= 60; i++ {
+		for _, q := range []string{
+			fmt.Sprintf(`INSERT INTO items (id, library_id, type, parent_id, grandparent_id, title, sort_title, duration_ms) VALUES (%d, 1, 'track', 200, 100, 'T%d', 't%d', 300000)`, i, i, i),
+			fmt.Sprintf(`INSERT INTO media_versions (id, item_id) VALUES (%d, %d)`, i, i),
+			fmt.Sprintf(`INSERT INTO media_files (id, version_id, library_id, path, size, mtime, container, audio_codec, duration_ms) VALUES (%d, %d, 1, '/music/%d.mp3', 1, 1, 'mp3', 'mp3', 300000)`, i, i, i),
+		} {
+			if _, err := d.Exec(q); err != nil {
+				t.Fatal(q, err)
+			}
+		}
+	}
+	var mu sync.Mutex
+	now, most, seen := 0, 0, map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			json.NewEncoder(w).Encode(map[string]any{"model": "m", "dj": "dj#1+ast", "djWorkers": 8})
+			return
+		}
+		var req struct{ Paths []string }
+		json.NewDecoder(r.Body).Decode(&req)
+		mu.Lock()
+		now++
+		most = max(most, now)
+		for _, p := range req.Paths {
+			seen[p]++
+		}
+		mu.Unlock()
+		time.Sleep(30 * time.Millisecond)
+		mu.Lock()
+		now--
+		mu.Unlock()
+		var results []map[string]any
+		for _, p := range req.Paths {
+			results = append(results, map[string]any{"path": p, "bpm": 124, "key": "A minor", "camelot": "8A",
+				"beatGrid": map[string]any{"firstDownbeatMs": 0, "beatsPerBar": 4}})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"model": "dj#1+ast", "results": results})
+	}))
+	t.Cleanup(srv.Close)
+	s := &Service{DB: d, Client: &soundprint.Client{BaseURL: srv.URL}, Enabled: func() bool { return true }}
+	msg, err := s.Analyze(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if most < 2 {
+		t.Errorf("at most %d requests at once; want several", most)
+	}
+	for p, n := range seen {
+		if n != 1 {
+			t.Errorf("%s analysed %d times", p, n)
+		}
+	}
+	var stored int
+	d.QueryRow(`SELECT COUNT(*) FROM dj_analysis WHERE error IS NULL`).Scan(&stored)
+	if stored != len(seen) || len(seen) < 55 {
+		t.Errorf("%d stored of %d sent (%s)", stored, len(seen), msg)
 	}
 }

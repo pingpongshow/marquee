@@ -103,3 +103,27 @@ def test_too_short():
 def test_rises_tells_a_build_from_a_jump():
     assert dj.rises(np.linspace(0.2, 0.7, 8), 0.7)
     assert not dj.rises(np.array([0.16] * 7 + [0.33]), 0.67)
+
+
+@pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="needs FFmpeg")
+def test_worker_process_matches(tmp_path):
+    """A track analysed in a worker process (as app.py's pool does, started with spawn) gives
+    exactly what analysing the same decode in this process gives."""
+    import multiprocessing
+    import wave
+    from concurrent.futures import ProcessPoolExecutor
+
+    y = synth(minutes=0.5)
+    path = tmp_path / "t.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    d = len(y) / SR
+    probs = [0.1, 0.9, 0.2]
+    here = dj.analyze(dj.decode_whole(str(path), d + 1, SR), SR, probs, 10.0)
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"), initializer=dj.worker_init) as pool:
+        there = pool.submit(dj.analyze_file, str(path), d, probs, 10.0).result()
+    assert there.pop("path") == str(path)
+    assert there == here
