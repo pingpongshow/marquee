@@ -31,6 +31,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_OPTIMIZATION_LEVEL: -O
         SKIP_INSTALL: YES
+    # `xcodebuild test -scheme DJEngine` runs the engine's tests.
+    scheme:
+      testTargets: [DJEngineTests]
   DJEngineTests:
     type: bundle.unit-test
     platform: macOS

@@ -4,12 +4,82 @@ import MarqueeAPI
 import MarqueeKit
 import Observation
 
-/// A crate: the app's own list of tracks, kept on this Mac and never synced (plan 4.2).
+/// A crate: the app's own list of tracks, kept on this Mac and never synced (plan 4.2). A smart
+/// crate has rules instead, and fills itself with the tracks that match them (DJ-5).
 struct Crate: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var serverID: String?
     var trackIDs: [Int64]
+    var rules: CrateRules?
+
+    var isSmart: Bool { rules != nil }
+}
+
+/// What a smart crate holds. The server does the matching, except for the length and the
+/// tracks played this session, which the app leaves out itself.
+struct CrateRules: Codable, Hashable {
+    /// Title, artist or album contains this.
+    var text = ""
+    var bpmMin: Double?
+    var bpmMax: Double?
+    /// Camelot keys (8A, 9A…); empty: any key.
+    var keys: [String] = []
+    /// Energy levels 1–10.
+    var energyMin = 1
+    var energyMax = 10
+    var genre = ""
+    /// Longest length, in minutes (nil: any).
+    var maxMinutes: Double?
+    var analysedOnly = false
+    var skipPlayed = false
+
+    /// The rules as a query to the server, over the browser's sort.
+    func query(sort: TrackSort, descending: Bool, limit: Int = 500, offset: Int? = nil) -> TrackQuery {
+        var q = TrackQuery(sort: sort.api, desc: descending, limit: limit, offset: offset)
+        let t = text.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty { q.q = t }
+        if let v = bpmMin, v > 0 { q.bpmMin = v }
+        if let v = bpmMax, v > 0 { q.bpmMax = v }
+        if !keys.isEmpty { q.camelot = keys.joined(separator: ",") }
+        // Level L covers energies above (L−1)/10 up to L/10; 0 and 1 mean no limit.
+        if energyMin > 1 { q.energyMin = Double(energyMin - 1) / 10 + 0.0001 }
+        if energyMax < 10 { q.energyMax = Double(energyMax) / 10 }
+        let g = genre.trimmingCharacters(in: .whitespaces)
+        if !g.isEmpty { q.genre = g }
+        if analysedOnly { q.analysed = true }
+        q.playable = true
+        return q
+    }
+
+    /// The rules the server can't apply (and the text, when the browser's search took the
+    /// server's text match).
+    func keeps(_ t: DJTrack, played: Set<Int64>) -> Bool {
+        let want = text.trimmingCharacters(in: .whitespaces)
+        if !want.isEmpty && ![t.title, t.artist, t.album].contains(where: { $0.localizedCaseInsensitiveContains(want) }) { return false }
+        if let m = maxMinutes, m > 0, t.durationSeconds > m * 60 { return false }
+        if skipPlayed && played.contains(t.id) { return false }
+        return true
+    }
+
+    /// "120–128 BPM · 8A 9A · energy 6–10", for the list.
+    var summary: String {
+        var parts: [String] = []
+        switch (bpmMin, bpmMax) {
+        case let (a?, b?): parts.append("\(Int(a))–\(Int(b)) BPM")
+        case let (a?, nil): parts.append("\(Int(a))+ BPM")
+        case let (nil, b?): parts.append("up to \(Int(b)) BPM")
+        default: break
+        }
+        if !keys.isEmpty { parts.append(keys.joined(separator: " ")) }
+        if energyMin > 1 || energyMax < 10 { parts.append("energy \(energyMin)–\(energyMax)") }
+        if !genre.isEmpty { parts.append(genre) }
+        if !text.isEmpty { parts.append("“\(text)”") }
+        if let m = maxMinutes { parts.append("up to \(Int(m)) min") }
+        if analysedOnly { parts.append("analysed") }
+        if skipPlayed { parts.append("not played this session") }
+        return parts.isEmpty ? "All playable tracks" : parts.joined(separator: " · ")
+    }
 }
 
 enum LibrarySource: Hashable {
@@ -109,8 +179,17 @@ final class LibraryModel {
                 tracks = try await fetch(ids: entries.map(\.item.id), query: q)
                 total = tracks.count
             case let .crate(id):
-                tracks = try await fetch(ids: crates.first { $0.id == id }?.trackIDs ?? [], query: q)
-                total = tracks.count
+                if let rules = crates.first(where: { $0.id == id })?.rules {
+                    var rq = rules.query(sort: sort, descending: descending)
+                    if let s = q.q { rq.q = s }
+                    let r = try await app.session.djTracks(rq)
+                    guard gen == generation else { return }
+                    tracks = r.items
+                    total = r.total
+                } else {
+                    tracks = try await fetch(ids: crates.first { $0.id == id }?.trackIDs ?? [], query: q)
+                    total = tracks.count
+                }
             }
         } catch {
             guard gen == generation else { return }
@@ -137,12 +216,27 @@ final class LibraryModel {
     }
 
     func loadMore() async {
-        guard let app, source == .library, tracks.count < total, !loading else { return }
+        guard let app, tracks.count < total, !loading else { return }
+        var q: TrackQuery
+        switch source {
+        case .library:
+            q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
+            if !search.isEmpty { q.q = search }
+        case let .crate(id):
+            guard let rules = crates.first(where: { $0.id == id })?.rules else { return }
+            q = rules.query(sort: sort, descending: descending, offset: tracks.count)
+            if !search.isEmpty { q.q = search }
+        default: return
+        }
         loading = true
         defer { loading = false }
-        var q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
-        if !search.isEmpty { q.q = search }
         if let r = try? await app.session.djTracks(q) { tracks += r.items }
+    }
+
+    /// How many tracks rules match (for the editor), or nil if the server can't say.
+    func count(_ rules: CrateRules) async -> Int? {
+        guard let app else { return nil }
+        return try? await app.session.djTracks(rules.query(sort: .added, descending: true, limit: 1)).total
     }
 
     /// Mixes with the track playing: tempo within 6 % (or half/double) and a compatible key.
@@ -152,7 +246,20 @@ final class LibraryModel {
         return Camelot.compatible(live.key, t.camelot)
     }
 
-    var visibleTracks: [DJTrack] { compatibleOnly ? tracks.filter(compatible) : tracks }
+    var visibleTracks: [DJTrack] {
+        var list = tracks
+        if case let .crate(id) = source, let rules = crates.first(where: { $0.id == id })?.rules {
+            let played = Set(app?.history.current ?? [])
+            list = list.filter { rules.keeps($0, played: played) }
+        }
+        return compatibleOnly ? list.filter(compatible) : list
+    }
+
+    /// The smart crate being shown, if any.
+    var smartCrate: Crate? {
+        guard case let .crate(id) = source else { return nil }
+        return crates.first { $0.id == id && $0.isSmart }
+    }
 
     // MARK: Crates
 
@@ -178,8 +285,26 @@ final class LibraryModel {
         return c
     }
 
-    func add(_ ids: [Int64], to crate: UUID) {
+    /// A new smart crate, shown at once.
+    @discardableResult
+    func newSmartCrate(_ name: String, rules: CrateRules) -> Crate {
+        let c = Crate(name: name.isEmpty ? "Smart crate" : name, serverID: app?.session.server?.id, trackIDs: [], rules: rules)
+        crates.append(c)
+        saveCrates()
+        source = .crate(c.id)
+        return c
+    }
+
+    func update(_ crate: UUID, name: String, rules: CrateRules) {
         guard let i = crates.firstIndex(where: { $0.id == crate }) else { return }
+        crates[i].name = name.isEmpty ? crates[i].name : name
+        crates[i].rules = rules
+        saveCrates()
+        if source == .crate(crate) { Task { await reload() } }
+    }
+
+    func add(_ ids: [Int64], to crate: UUID) {
+        guard let i = crates.firstIndex(where: { $0.id == crate }), !crates[i].isSmart else { return }
         for id in ids where !crates[i].trackIDs.contains(id) { crates[i].trackIDs.append(id) }
         saveCrates()
         if source == .crate(crate) { Task { await reload() } }

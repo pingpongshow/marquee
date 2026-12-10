@@ -7,6 +7,8 @@ import SwiftUI
 struct DeckPanel: View {
     @Bindable var deck: DeckModel
     var compact = false
+    /// The performance layout: bigger readouts, buttons and pads.
+    var large = false
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -19,6 +21,7 @@ struct DeckPanel: View {
                     pads
                     loops
                     rollsAndJumps
+                    effect
                 }
                 pitchFader(colour)
             }
@@ -46,7 +49,7 @@ struct DeckPanel: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(deck.track?.title ?? "No track").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(deck.track?.title ?? "No track").font(.system(size: large ? 20 : 14, weight: .semibold)).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(deck.track?.artist ?? "Drag a track here, or double-click one").foregroundStyle(Theme.muted).lineLimit(1)
                     if deck.cuesMayBeOff { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).help("The file changed since your cues were set: they may be off") }
@@ -55,13 +58,13 @@ struct DeckPanel: View {
                             .help("The server is analysing this track; sync uses a rough tempo until then")
                     }
                 }
-                .font(.system(size: 12))
+                .font(.system(size: large ? 14 : 12))
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 0) {
-                TimeLeft(deck: deck)
+                TimeLeft(deck: deck, size: large ? 40 : 24)
                 HStack(spacing: 6) {
-                    LiveBPM(deck: deck).font(.system(size: 18, weight: .semibold).monospacedDigit())
+                    LiveBPM(deck: deck).font(.system(size: large ? 28 : 18, weight: .semibold).monospacedDigit())
                     Text("BPM").font(.system(size: 9)).foregroundStyle(Theme.muted)
                     KeyChip(code: deck.key, estimated: deck.analysis.estimated, shift: deck.keyShift)
                 }
@@ -69,29 +72,32 @@ struct DeckPanel: View {
         }
     }
 
+    /// The transport buttons' height.
+    private var tall: CGFloat { large ? 46 : 34 }
+
     private func transport(_ colour: Color) -> some View {
         HStack(spacing: 6) {
             Button { deck.cueButton() } label: {
-                Text("CUE").font(.system(size: 12, weight: .bold)).frame(width: 52, height: 34)
+                Text("CUE").font(.system(size: 12, weight: .bold)).frame(width: 52, height: tall)
             }
             .buttonStyle(DeckButton(on: false, colour: .orange))
             .help("Cue: set the cue point here (stopped), or go back to it (playing)")
             .midi(.cue(deck.index))
             Button { deck.togglePlay() } label: {
-                Image(systemName: deck.playing ? "pause.fill" : "play.fill").font(.system(size: 16, weight: .bold)).frame(width: 52, height: 34)
+                Image(systemName: deck.playing ? "pause.fill" : "play.fill").font(.system(size: 16, weight: .bold)).frame(width: 52, height: tall)
             }
             .buttonStyle(DeckButton(on: deck.playing, colour: .green))
             .help(deck.playing ? "Pause" : "Play")
             .accessibilityLabel(deck.playing ? "Pause deck \(deck.name)" : "Play deck \(deck.name)")
             .midi(.play(deck.index))
             Button { deck.syncOn ? (deck.syncOn = false) : deck.sync() } label: {
-                Text("SYNC").font(.system(size: 11, weight: .bold)).frame(width: 46, height: 34)
+                Text("SYNC").font(.system(size: 11, weight: .bold)).frame(width: 46, height: tall)
             }
             .buttonStyle(DeckButton(on: deck.syncOn, colour: colour))
             .help("Match tempo and phase to the other deck")
             .midi(.sync(deck.index))
             Button { deck.keyLock.toggle() } label: {
-                Image(systemName: "lock.fill").font(.system(size: 11)).frame(width: 30, height: 34)
+                Image(systemName: "lock.fill").font(.system(size: 11)).frame(width: 30, height: tall)
             }
             .buttonStyle(DeckButton(on: deck.keyLock, colour: .white))
             .help("Key lock: keep the pitch when the tempo changes")
@@ -126,7 +132,7 @@ struct DeckPanel: View {
     /// Key shift: a semitone down or up, and Match (the smallest shift that mixes with the other deck).
     private var keyShift: some View {
         HStack(spacing: 2) {
-            Button { deck.keyShift -= 1 } label: { Image(systemName: "minus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 34) }
+            Button { deck.keyShift -= 1 } label: { Image(systemName: "minus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: tall) }
                 .buttonStyle(DeckButton(on: false, colour: .white))
                 .help("Key down a semitone (the tempo stays)")
                 .midi(.keyDown(deck.index))
@@ -135,12 +141,12 @@ struct DeckPanel: View {
                     Text("KEY").font(.system(size: 8, weight: .bold))
                     Text(deck.keyShift == 0 ? "±0" : String(format: "%+d", deck.keyShift)).font(.system(size: 11, weight: .bold).monospacedDigit())
                 }
-                .frame(width: 32, height: 34)
+                .frame(width: 32, height: tall)
             }
             .buttonStyle(DeckButton(on: deck.keyShift != 0, colour: .purple))
             .help(deck.keyShift == 0 ? "Match key: shift this track so its key mixes with the other deck's" : "Back to the track's own key")
             .midi(.keyMatch(deck.index))
-            Button { deck.keyShift += 1 } label: { Image(systemName: "plus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 34) }
+            Button { deck.keyShift += 1 } label: { Image(systemName: "plus").font(.system(size: 9, weight: .bold)).frame(width: 18, height: tall) }
                 .buttonStyle(DeckButton(on: false, colour: .white))
                 .help("Key up a semitone (the tempo stays)")
                 .midi(.keyUp(deck.index))
@@ -157,7 +163,7 @@ struct DeckPanel: View {
                         Text("\(slot)").font(.system(size: 11, weight: .bold))
                         if pad?.loopBeats != nil { Image(systemName: "repeat").font(.system(size: 7)) }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 26)
+                    .frame(maxWidth: .infinity, minHeight: large ? 38 : 26)
                 }
                 .buttonStyle(PadButton(colour: Theme.pads[slot - 1], set: pad != nil))
                 .help(pad == nil ? "Set hot cue \(slot) here" : "Hot cue \(slot) at \(formatTime(pad!.seconds)) (right-click to delete)")
@@ -222,7 +228,51 @@ struct DeckPanel: View {
         }
     }
 
-    private func beatsLabel(_ b: Double) -> String { b < 1 ? "1/\(Int((1 / b).rounded()))" : "\(Int(b))" }
+    private func beatsLabel(_ b: Double) -> String {
+        if b == 0.75 { return "3/4" }
+        return b < 1 ? "1/\(Int((1 / b).rounded()))" : "\(Int(b))"
+    }
+
+    /// The beat effect: which, its length in beats, how much, and on (DJ-5).
+    private var effect: some View {
+        HStack(spacing: 4) {
+            Text("FX").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+            Menu {
+                ForEach(FXKind.allCases) { k in
+                    Button { deck.fxKind = k } label: {
+                        Text(k.name)
+                        if deck.fxKind == k { Image(systemName: "checkmark") }
+                    }
+                }
+            } label: {
+                Text(deck.fxKind.name).font(.system(size: 11, weight: .semibold))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 74)
+            .help("Choose the effect")
+            .midi(.fxSelect(deck.index))
+            if !deck.fxKind.beatChoices.isEmpty {
+                Button { deck.fxBeatsStep(-1) } label: { Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
+                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Shorter").midi(.fxBeatsDown(deck.index))
+                Text(beatsLabel(deck.fxBeats)).font(.system(size: 11, weight: .semibold).monospacedDigit()).frame(minWidth: 30)
+                    .help(deck.fxKind == .echo ? "The echo's delay, in beats" : deck.fxKind == .gate ? "How often the gate chops, in beats" : "How long one sweep takes, in beats")
+                Button { deck.fxBeatsStep(1) } label: { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
+                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Longer").midi(.fxBeatsUp(deck.index))
+            }
+            Spacer(minLength: 0)
+            Slider(value: $deck.fxDepth, in: 0...1)
+                .controlSize(.mini)
+                .frame(width: compact ? 60 : 90)
+                .help("Depth: \(deck.fxKind.depthName.lowercased())")
+                .midi(.fxDepth(deck.index))
+            Button { deck.fxOn.toggle() } label: {
+                Text("ON").font(.system(size: 10, weight: .bold)).frame(minWidth: 30, minHeight: 20)
+            }
+            .buttonStyle(DeckButton(on: deck.fxOn, colour: .mint))
+            .help(deck.fxOn ? "Turn the \(deck.fxKind.name.lowercased()) off\(deck.fxKind.hasTail ? " (its tail rings out)" : "")" : "Turn the \(deck.fxKind.name.lowercased()) on, locked to the beat")
+            .midi(.fxOn(deck.index))
+        }
+    }
 
     private func pitchFader(_ colour: Color) -> some View {
         VStack(spacing: 4) {
@@ -377,9 +427,10 @@ struct CrossfaderSide: View {
 
 struct TimeLeft: View {
     let deck: DeckModel
+    var size: CGFloat = 24
     var body: some View {
         Text(formatTime(deck.timeLeft, negative: true))
-            .font(.system(size: 24, weight: .semibold).monospacedDigit())
+            .font(.system(size: size, weight: .semibold).monospacedDigit())
             .foregroundStyle(deck.hasTrack && deck.timeLeft < 30 && deck.playing ? Theme.red : .white)
             .accessibilityLabel("Time left \(formatTime(deck.timeLeft))")
     }

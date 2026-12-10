@@ -6,9 +6,9 @@ import MarqueeKit
 import Observation
 
 enum Workspace: String, CaseIterable, Identifiable {
-    case mix, set, autopilot
+    case mix, set, autopilot, prep
     var id: String { rawValue }
-    var name: String { ["mix": "Mix", "set": "Set", "autopilot": "Autopilot"][rawValue]! }
+    var name: String { ["mix": "Mix", "set": "Set", "autopilot": "Autopilot", "prep": "Prep"][rawValue]! }
 }
 
 enum AIMode: String, CaseIterable, Identifiable {
@@ -48,7 +48,11 @@ final class AppModel {
     private(set) var autopilot: Autopilot!
     private(set) var midi: MIDIController!
 
-    var workspace: Workspace = .mix
+    var workspace: Workspace = .mix {
+        didSet { if workspace != .mix && performance { performance = false } }
+    }
+    /// The deck track prep works on (DJ-6).
+    var prepDeck = 0
     var aiMode: AIMode = .off {
         didSet {
             if aiMode == .autopilot { autopilot.start() } else if oldValue == .autopilot { autopilot.stop() }
@@ -71,6 +75,30 @@ final class AppModel {
     @ObservationIgnored private var recordingURL: URL?
     @ObservationIgnored private var tracklist: [(Double, String)] = []
     var browserLarge = false
+    /// The performance layout (DJ-5): full screen, the waveforms large and in high contrast, the
+    /// decks and mixer below, the browser only while Tab holds it open.
+    var performance = false {
+        didSet {
+            guard performance != oldValue else { return }
+            if performance { workspace = .mix; browserLarge = false }
+            setFullScreen(performance)
+        }
+    }
+    /// Whether the performance layout put the window in full screen (so leaving it does too).
+    @ObservationIgnored private var enteredFullScreen = false
+
+    private func setFullScreen(_ on: Bool) {
+        guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" && $0.isVisible })
+            ?? NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
+        let isFull = w.styleMask.contains(.fullScreen)
+        if on && !isFull {
+            enteredFullScreen = true
+            w.toggleFullScreen(nil)
+        } else if !on && isFull && enteredFullScreen {
+            enteredFullScreen = false
+            w.toggleFullScreen(nil)
+        }
+    }
     /// The Build with AI sheet, and the track it starts from (nil: AI picks the first).
     var buildingSet = false
     var buildSeed: DJTrack?
@@ -454,7 +482,9 @@ final class AppModel {
     }
 
     func load(_ t: DJTrack, preferring d: DeckModel? = nil) {
-        guard let target = d ?? idleDeck else { return }
+        // In track prep, a track goes on the deck being prepared.
+        let prep = workspace == .prep && decks.indices.contains(prepDeck) ? decks[prepDeck] : nil
+        guard let target = d ?? prep ?? idleDeck else { return }
         if target.playing {
             message(decks.count == 2 ? "Both decks are playing." : "Deck \(target.name) is playing.")
             return

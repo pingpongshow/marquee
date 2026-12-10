@@ -13,6 +13,7 @@ enum MIDIAction: Codable, Hashable {
     case cueMix, browse, loadSelected(Int)
     case jumpBack(Int), jumpForward(Int), roll(Int, Int), loopHalve(Int), loopDouble(Int)
     case crossfader, master, pauseMix
+    case fxOn(Int), fxDepth(Int), fxSelect(Int), fxBeatsDown(Int), fxBeatsUp(Int)
 
     var isPitch: Bool { if case .pitch = self { true } else { false } }
 
@@ -53,6 +54,11 @@ enum MIDIAction: Codable, Hashable {
         case .crossfader: return "Crossfader"
         case .master: return "Master level"
         case .pauseMix: return "Pause mix"
+        case let .fxOn(i): return "\(d(i)) effect on"
+        case let .fxDepth(i): return "\(d(i)) effect depth"
+        case let .fxSelect(i): return "\(d(i)) next effect"
+        case let .fxBeatsDown(i): return "\(d(i)) effect shorter"
+        case let .fxBeatsUp(i): return "\(d(i)) effect longer"
         }
     }
 }
@@ -321,6 +327,11 @@ final class MIDIController {
         case .crossfader: app.engine.takeOver(.crossfader); app.crossfader = value * 2 - 1
         case .master: app.master = value
         case .pauseMix: if (pressed || (isCC && raw > 63)) && app.canPauseMix { app.toggleMixPause() }
+        case let .fxOn(i): if pressed || (isCC && raw > 63) { deck(i)?.fxOn.toggle() }
+        case let .fxDepth(i): deck(i)?.fxDepth = value
+        case let .fxSelect(i): if pressed || (isCC && raw > 63) { deck(i)?.fxNext() }
+        case let .fxBeatsDown(i): if pressed || (isCC && raw > 63) { deck(i)?.fxBeatsStep(-1) }
+        case let .fxBeatsUp(i): if pressed || (isCC && raw > 63) { deck(i)?.fxBeatsStep(1) }
         }
     }
 }

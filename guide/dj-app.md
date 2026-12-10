@@ -11,10 +11,13 @@ The app is in English for now.
 - [Install and sign in](#install-and-sign-in)
 - [The window](#the-window)
 - [Decks](#decks)
+- [Effects](#effects)
 - [The mixer](#the-mixer)
 - [Pausing the whole mix](#pausing-the-whole-mix)
 - [The browser](#the-browser)
 - [AI: Off, Assist and Autopilot](#ai-off-assist-and-autopilot)
+- [Track prep](#track-prep)
+- [Performance layout](#performance-layout)
 - [Sets](#sets)
 - [Recording](#recording)
 - [Controllers](#controllers)
@@ -58,11 +61,14 @@ If the DJ app is off on the server, or you don't have permission, the app says s
 
 ## The window
 
-Three workspaces, in the toolbar on the left or with ⌘1, ⌘2 and ⌘3:
+Four workspaces, in the toolbar on the left or with ⌘1, ⌘2, ⌘3 and ⌘5:
 
 - **Mix:** the decks, the mixer, the waveforms and the browser.
 - **Set:** your set documents, to build and edit (see [Sets](#sets)).
 - **Autopilot:** what's playing and why, what's next, the goal, and big controls (see [Autopilot](#autopilot)).
+- **Prep:** one track large, to set its beat grid and cues before you play it (see [Track prep](#track-prep)).
+
+The button beside the workspaces (or ⇧⌘P) opens the [performance layout](#performance-layout).
 
 The toolbar also has:
 
@@ -125,6 +131,23 @@ Keys use the Camelot wheel: the same number, one number either side, or the same
 - Autopilot mixes on decks A and B only. C and D stay yours: you can play loops or acapellas over an Autopilot set.
 - Going back to two decks stops and empties C and D.
 
+## Effects
+
+Each deck has a beat effect, in the **FX** row under its loops. Choose it, set its length, turn **Depth** up or down and press **ON**. The effect follows the deck's beat grid, so it stays in time as the tempo changes.
+
+| Effect | Length | Depth |
+|---|---|---|
+| **Echo** | The delay, ⅛ to 4 beats | How loud the repeats are and how long they go on |
+| **Reverb** | — | How big and loud the room is |
+| **Flanger** | One sweep, 1 to 32 beats, starting on the bar | How much of the sweep you hear |
+| **Phaser** | One sweep, 1 to 32 beats | How much of the sweep you hear |
+| **Gate** | How often it chops, 1/16 to 1 beat | How far it closes |
+| **Crush** | — | How rough it gets (fewer bits and samples) |
+
+- **Tails:** the effect comes after the channel fader. Turn an echo or reverb off, or pull the fader down, and its tail rings out, which makes a clean exit from a track.
+- **Changing the length** of an echo while it plays bends the repeats to the new time, like tape, instead of clicking.
+- **Controllers:** the effect's on button, depth, next effect, and shorter and longer can all be learned (right-click → **Learn MIDI**). Each deck keeps its effect, length and depth on this Mac.
+
 ## The mixer
 
 Each channel has:
@@ -156,6 +179,16 @@ At the bottom of Mix: your library, with search (title, artist or album), sort, 
 - **Crates** on the left are your own lists for this Mac. Make one with **New crate** and drag tracks onto it. Recent sets are listed there too.
 - **Tab** makes the browser bigger, and Tab again puts it back.
 - Right-click a track to load it on a deck, add it to the set, build a set from it, play it next in Autopilot, or **Never suggest** it.
+
+### Smart crates
+
+A smart crate fills itself from rules instead of you dragging tracks onto it. **New smart crate…** under **Crates** opens its rules:
+
+- **Tempo** from and to (BPM), **energy** from and to (1–10), any of the 24 **keys**, a **genre**, and text the title, artist or album contains.
+- **At most** a number of minutes long, **only tracks with a full analysis**, and **leave out tracks played this session**.
+- The editor shows how many tracks match as you change the rules.
+
+A smart crate keeps up with your library: new tracks that match appear in it, and the browser's search and sort work on it as on everything else. Its rules show above the list, with **Edit rules…**. You can't drag tracks onto a smart crate. Smart crates are saved on this Mac with your other crates.
 
 ## AI: Off, Assist and Autopilot
 
@@ -189,7 +222,30 @@ While it plays:
 | **⋯ → Never play this** | Never plays this track again and mixes out of it now. |
 | **Take over** | Stops Autopilot. The decks keep playing exactly as they are, and you mix from there. |
 
+**On the waveforms:** the transition Autopilot has planned shows in gold on both decks before it starts. A box marks where it runs on each track, labelled with what it does and how far away it is ("Bass swap · Echo out · 16 bars · in 8 bars"). Lines inside it show the moves: the fader solid, the bass dashed, the filter dotted, and a mark where an echo catches the outgoing track. The overview shows the box on the whole track. When a set plays **as a guide**, the transition it suggests shows the same way with a dashed outline, for you to mix.
+
 In **Up next**, each track's **⋯** menu has **Play next**, **Move up**, **Move down**, **Something else** (swaps it for another track that follows on, in its place), **More like this**, **Less like this**, **Don't play this now**, **Never play this** and **Add to set**. To play a track of your own choosing next, drag it from the browser onto Up next, or right-click it and choose **Play next in Autopilot**. What you choose stays when the plan is made again. Changes never touch a transition that's already under way.
+
+## Track prep
+
+**Prep** (⌘5) shows one deck's track large, to get it ready before a set. Pick the deck at the top, and double-click a track in the browser below to load it there. Your corrections are saved on the server with your cues, so they're the same on every Mac, and they're used on the decks, by sync and by Autopilot.
+
+- **Tempo:** type one, **TAP** along with the beat (four taps or more), halve it or double it (**÷2**, **×2**) when the analysis heard half or double time, or nudge it by 0.01 or 0.1 BPM. Setting a tempo gives the track a steady grid at that tempo.
+- **Downbeat here:** bar 1 starts at the playhead. Put the playhead on the first kick of a bar and press it. With your own tempo the grid runs exactly through that point; with the analysed beats, it counts the bars from the nearest beat.
+- **Move:** slides the whole grid 1 or 10 ms earlier or later.
+- **Metronome:** clicks on every beat of the grid, higher on the bar. If it sits on the kicks all through the track, the grid is right.
+- **Back to the analysis** forgets your tempo, downbeat and nudges for this track.
+- **Hot cues:** all eight as a list. Click a pad to set or go to it, name it ("Drop", "Vocal in"), **Move here** to the playhead, or delete it.
+- **Moving about:** play and cue, a beat or a bar either way, **Mix-in**, and zoom (the slider on the waveform). Drag the waveform to scrub while stopped.
+
+A deck playing out can be prepared too, but what you change is heard, and a yellow note says so.
+
+## Performance layout
+
+For playing out: **⇧⌘P**, **Mix → Performance Layout**, or the button beside the workspaces. The window goes full screen, the waveforms take the top half in high contrast (stronger beat and bar lines, a wider playhead, larger section names), and the decks and mixer sit below with bigger buttons, pads and readouts.
+
+- **Tab** brings up the browser and puts it away again.
+- **Esc** (or ⇧⌘P again) leaves the performance layout and full screen.
 
 ## Sets
 
@@ -253,7 +309,7 @@ The makers don't publish MIDI lists for these models, so the mappings follow the
 
 ### Any other controller
 
-Right-click any control in the window (a button, knob, fader, pad, or the toolbar's pause button) and choose **Learn MIDI**, then move the control on your controller. **Settings → MIDI** lists your mappings and the last control moved, and the trash button removes one. Mappings are saved on this Mac.
+Right-click any control in the window (a button, knob, fader, pad, an effect control, or the toolbar's pause button) and choose **Learn MIDI**, then move the control on your controller. **Settings → MIDI** lists your mappings and the last control moved, and the trash button removes one. Mappings are saved on this Mac.
 
 ## Keyboard shortcuts
 
@@ -267,9 +323,11 @@ Deck keys work wherever you are, except while typing in a text field. **Help →
 | 1 2 3 4 | Deck A hot cues 1–4 |
 | 7 8 9 0 | Deck B hot cues 1–4 |
 | ← → | Nudge deck A (with ⇧, deck B) |
-| Tab | Bigger browser (in Mix) |
+| Tab | Bigger browser (in Mix); in the performance layout, show or hide it |
 | ⌘1 ⌘2 ⌘3 | Mix, Set, Autopilot |
+| ⌘5 | Track prep |
 | ⌘4 | Two or four decks |
+| ⇧⌘P | Performance layout (Esc leaves it) |
 | ⌘N ⌘O ⌘S | New, open, save a set |
 | ⌘Z ⇧⌘Z | Undo, redo (in a set) |
 | ⌘R | Start or stop recording |
@@ -293,6 +351,7 @@ Plays count in your Marquee history once a track has been heard for more than 30
 - **"The DJ app isn't turned on for this server"** or **"You don't have permission"**: see [Turn it on on the server](#turn-it-on-on-the-server), then click **Check again**.
 - **"The DJ app can't play … files"**: the track is in a format the app doesn't play (Ogg, Opus, WMA and others). Marquee never converts files, so use another copy of the track.
 - **A track shows Analysing for a long time**: check **Settings → Music → DJ app** on the server. If it says Soundprint isn't running or doesn't offer DJ analysis, update and start the Soundprint container.
-- **Sync drifts or the beats look off**: the beat grid can be moved 10 ms at a time in the deck's **⋯** menu. Your correction is saved with your cues.
+- **Sync drifts or the beats look off**: fix the grid in [Track prep](#track-prep): set the tempo, put the downbeat on the first kick, and check it with the metronome. For a quick fix during a mix, the deck's **⋯** menu moves the grid 10 ms at a time. Your corrections are saved with your cues.
+- **The tempo is double or half what it should be**: **÷2** or **×2** in [Track prep](#track-prep).
 - **The sound drops out** (the load dot turns red): close other heavy apps, or use fewer key-shifted or key-locked decks at once.
 - **A controller's tempo fader works backwards**: **Settings → MIDI → Reverse tempo faders**.

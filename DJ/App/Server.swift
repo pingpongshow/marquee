@@ -136,24 +136,28 @@ extension DJTrack {
 
 extension DJDetail {
     /// The engine's view of the analysis, with the person's grid nudge.
+    /// The server's beat grid, without the person's corrections (nil until analysed).
+    var analysedGrid: BeatGrid? {
+        guard value1.analysis == .ready, let g = value2.beatGrid else { return nil }
+        return BeatGrid(firstBeat: g.firstBeatMs / 1000, firstDownbeat: g.firstDownbeatMs / 1000, beatsPerBar: g.beatsPerBar,
+                        segments: g.segments.map { .init(start: Double($0.startMs) / 1000, bpm: $0.bpm) })
+    }
+
     var analysis: TrackAnalysis {
         let v = value2
-        var grid: BeatGrid?
-        if let g = v.beatGrid {
-            grid = BeatGrid(firstBeat: g.firstBeatMs / 1000, firstDownbeat: g.firstDownbeatMs / 1000, beatsPerBar: g.beatsPerBar,
-                            segments: g.segments.map { .init(start: Double($0.startMs) / 1000, bpm: $0.bpm) },
-                            offset: (v.cues?.gridOffsetMs ?? 0) / 1000)
-        }
+        let personBPM = v.cues?.gridBpm
+        let grid = BeatGrid.corrected(analysedGrid, bpm: personBPM, downbeat: v.cues?.gridDownbeatMs.map { $0 / 1000 },
+                                      offset: (v.cues?.gridOffsetMs ?? 0) / 1000)
         let sections: [Section] = (v.sections ?? []).compactMap { s in
             guard let k = Section.Kind(rawValue: s.kind.rawValue) else { return nil }
             return Section(start: Double(s.startMs) / 1000, end: Double(s.endMs) / 1000, kind: k, bars: s.bars)
         }
         var points: [String: Double] = [:]
         for p in v.cuePoints ?? [] { points[p.kind.rawValue] = Double(p.ms) / 1000 }
-        return TrackAnalysis(bpm: value1.bpm, grid: value1.analysis == .ready ? grid : nil, camelot: value1.camelot, energy: value1.energy,
+        return TrackAnalysis(bpm: personBPM ?? value1.bpm, grid: grid, camelot: value1.camelot, energy: value1.energy,
                              sections: sections, vocals: (v.vocals ?? []).map { Span(start: Double($0.startMs) / 1000, end: Double($0.endMs) / 1000) },
                              cuePoints: points, energyCurve: (v.energyCurve ?? []).map(Float.init),
-                             estimated: value1.analysis != .ready)
+                             estimated: value1.analysis != .ready && personBPM == nil)
     }
 }
 

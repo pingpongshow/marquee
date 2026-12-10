@@ -31,6 +31,13 @@ final class DeckModel {
     private(set) var state: TrackState = .empty
     /// When the person's cues were set on another version of the file.
     private(set) var cuesMayBeOff = false
+    /// The person's tempo and downbeat from track prep (DJ-6); nil: the analysis's. The downbeat
+    /// is in the track's time before the grid nudge.
+    private(set) var gridBPM: Double?
+    private(set) var gridDownbeat: Double?
+    /// The server's grid without the person's corrections (for "Back to the analysis").
+    @ObservationIgnored private var analysedGrid: BeatGrid?
+    private var taps: [Date] = []
 
     // Updated ~30 times a second from the engine.
     private(set) var position: Double = 0
@@ -80,11 +87,49 @@ final class DeckModel {
     }
     private(set) var level: Double = 0
 
+    // The beat effect (DJ-5), kept per deck on this Mac.
+    var fxKind: FXKind = .echo {
+        didSet {
+            channel.fxKind.value = Int64(fxKind.rawValue)
+            if !fxKind.beatChoices.isEmpty && !fxKind.beatChoices.contains(fxBeats) { fxBeats = fxKind.defaultBeats }
+            UserDefaults.standard.set(fxKind.rawValue, forKey: "fx.\(index).kind")
+        }
+    }
+    var fxOn = false { didSet { channel.fxOn.value = fxOn ? 1 : 0 } }
+    var fxDepth: Double = 0.5 {
+        didSet { channel.fxDepth.value = fxDepth; UserDefaults.standard.set(fxDepth, forKey: "fx.\(index).depth") }
+    }
+    var fxBeats: Double = 0.5 {
+        didSet { channel.fxBeats.value = fxBeats; UserDefaults.standard.set(fxBeats, forKey: "fx.\(index).beats") }
+    }
+
     static let rollSizes: [Double] = [0.125, 0.25, 0.5, 1]
 
     init(index: Int, app: AppModel) {
         self.index = index
         self.app = app
+        let d = UserDefaults.standard
+        fxKind = FXKind(rawValue: d.integer(forKey: "fx.\(index).kind")) ?? .echo
+        fxDepth = d.object(forKey: "fx.\(index).depth") as? Double ?? 0.5
+        fxBeats = d.object(forKey: "fx.\(index).beats") as? Double ?? fxKind.defaultBeats
+        if !fxKind.beatChoices.isEmpty && !fxKind.beatChoices.contains(fxBeats) { fxBeats = fxKind.defaultBeats }
+        channel.fxKind.value = Int64(fxKind.rawValue)
+        channel.fxDepth.value = fxDepth
+        channel.fxBeats.value = fxBeats
+    }
+
+    /// The effect's length one step shorter (−1) or longer (+1).
+    func fxBeatsStep(_ delta: Int) {
+        let c = fxKind.beatChoices
+        guard !c.isEmpty else { return }
+        let i = c.firstIndex(of: fxBeats) ?? c.firstIndex { $0 >= fxBeats } ?? 0
+        fxBeats = c[max(0, min(c.count - 1, i + delta))]
+    }
+
+    /// The next effect (a controller's select button).
+    func fxNext() {
+        let all = FXKind.allCases
+        fxKind = all[((all.firstIndex(of: fxKind) ?? 0) + 1) % all.count]
     }
 
     var name: String { Theme.deckName(index) }
@@ -154,6 +199,14 @@ final class DeckModel {
         let r = deck.rate.value
         let pc = (r - 1) * 100
         if abs(pc - pitch) > 0.001 { pitch = pc }
+        // The beat the effect locks to: the grid's, from the 8-bar phrase the playhead is in.
+        if let g = analysis.grid {
+            channel.fxBeatLength.value = 60 / g.bpm(at: p)
+            channel.fxBarStart.value = g.time(ofBar: (g.bar(at: p) / 8).rounded(.down) * 8)
+        } else {
+            channel.fxBeatLength.value = 60 / max(40, analysis.bpm ?? track?.bpm ?? 120)
+            channel.fxBarStart.value = 0
+        }
     }
 
     /// The person moved a control: it leaves the automation.
@@ -181,6 +234,9 @@ final class DeckModel {
         cuePoint = 0
         furthest = 0
         cuesMayBeOff = false
+        gridBPM = nil
+        gridDownbeat = nil
+        analysedGrid = nil
         keyShift = 0
         duration = t.durationSeconds
         position = 0
@@ -247,6 +303,9 @@ final class DeckModel {
         loopBeats = nil
         furthest = 0
         keyShift = 0
+        gridBPM = nil
+        gridDownbeat = nil
+        analysedGrid = nil
         if let d = p.detail { apply(d) }
         analysis = p.analysis
         channel.trackGain.value = p.track.trackGainDb ?? 0
@@ -276,6 +335,9 @@ final class DeckModel {
 
     private func apply(_ d: DJDetail) {
         analysis = d.analysis
+        analysedGrid = d.analysedGrid
+        gridBPM = d.value2.cues?.gridBpm
+        gridDownbeat = d.value2.cues?.gridDownbeatMs.map { $0 / 1000 }
         pads = [:]
         if let c = d.value2.cues {
             cuesMayBeOff = c.fileChanged == true
@@ -569,12 +631,96 @@ final class DeckModel {
         saveCues()
     }
 
+    // MARK: Track prep (DJ-6)
+
+    /// Whether the grid is the person's (a tempo or downbeat they set, or a nudge).
+    var gridIsCorrected: Bool { gridBPM != nil || gridDownbeat != nil || (analysis.grid?.offset ?? 0) != 0 }
+
+    /// The track's own tempo by its grid (not the playing rate).
+    var trackBPM: Double? { analysis.grid?.bpm(at: position) ?? analysis.bpm ?? track?.bpm }
+
+    /// A steady tempo for the whole track, through the downbeat (theirs, or the analysed one, or
+    /// the beat nearest the playhead).
+    func setGridTempo(_ bpm: Double) {
+        guard isReady else { return }
+        let offset = analysis.grid?.offset ?? 0
+        if gridDownbeat == nil {
+            gridDownbeat = analysis.grid.map { $0.time(ofBar: 0) - offset } ?? position
+        }
+        gridBPM = ((bpm * 100).rounded() / 100).clamped(20, 300)
+        rebuildGrid()
+    }
+
+    /// Bars count from here. With the person's tempo the grid runs exactly through the
+    /// playhead; with the analysed beats, from the beat nearest it.
+    func setDownbeat(at t: Double) {
+        guard isReady else { return }
+        let offset = analysis.grid?.offset ?? 0
+        if gridBPM != nil || analysis.grid == nil {
+            if analysis.grid == nil { gridBPM = analysis.bpm ?? track?.bpm ?? 120 }
+            gridDownbeat = max(0, t - offset)
+        } else if let g = analysis.grid {
+            gridDownbeat = g.nearestBeat(t) - offset
+        }
+        rebuildGrid()
+    }
+
+    /// Tap tempo: the average of the last taps (a pause of two seconds starts again).
+    func tap() {
+        let now = Date()
+        if let last = taps.last, now.timeIntervalSince(last) > 2 { taps = [] }
+        taps.append(now)
+        taps = Array(taps.suffix(9))
+        guard taps.count >= 4, let first = taps.first, let last = taps.last else { return }
+        let beat = last.timeIntervalSince(first) / Double(taps.count - 1)
+        guard beat > 0.2, beat < 2 else { return }
+        setGridTempo(60 / beat)
+    }
+
+    var tapCount: Int { taps.count }
+
+    /// Back to the analysis: no tempo, downbeat or nudge of theirs.
+    func resetGridToAnalysis() {
+        gridBPM = nil
+        gridDownbeat = nil
+        taps = []
+        analysis.grid = analysedGrid
+        analysis.bpm = analysedGrid?.mainBPM ?? track?.bpm
+        saveCues()
+    }
+
+    private func rebuildGrid() {
+        let offset = analysis.grid?.offset ?? 0
+        analysis.grid = BeatGrid.corrected(analysedGrid, bpm: gridBPM, downbeat: gridDownbeat, offset: offset)
+        if let b = gridBPM { analysis.bpm = b }
+        if syncOn { sync() }
+        saveCues()
+    }
+
+    /// Names a hot cue (track prep).
+    func renamePad(_ slot: Int, _ name: String) {
+        guard var p = pads[slot] else { return }
+        let n = String(name.prefix(60))
+        p.name = n.isEmpty ? nil : n
+        pads[slot] = p
+        saveCues()
+    }
+
+    /// Moves a hot cue to the playhead (on the beat, with quantise on).
+    func movePad(_ slot: Int) {
+        guard isReady, var p = pads[slot] else { return }
+        p.seconds = app.quantize ? (analysis.grid?.nearestBeat(position) ?? position) : position
+        pads[slot] = p
+        saveCues()
+    }
+
     private func saveCues() {
         guard let t = track else { return }
         let cues: [DJCue] = pads.sorted { $0.key < $1.key }.map { slot, p in
             DJCue(slot: slot, ms: p.seconds * 1000, kind: p.loopBeats == nil ? .hot : .loop, lengthBeats: p.loopBeats, colour: nil, name: p.name)
         }
-        let body = DJCues(cues: cues, gridOffsetMs: (analysis.grid?.offset ?? 0) * 1000, fileChanged: nil)
+        let body = DJCues(cues: cues, gridOffsetMs: (analysis.grid?.offset ?? 0) * 1000, gridBpm: gridBPM,
+                          gridDownbeatMs: gridDownbeat.map { $0 * 1000 }, fileChanged: nil)
         let session = app.session
         saveCuesTask?.cancel()
         saveCuesTask = Task { [weak self] in

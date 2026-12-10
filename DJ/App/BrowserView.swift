@@ -29,6 +29,8 @@ struct SourceList: View {
     @Environment(AppModel.self) private var app
     @State private var newCrate = ""
     @State private var renaming: UUID?
+    /// The smart crate being edited (a new one: a crate with no id in the list yet).
+    @State private var editing: Crate?
 
     var body: some View {
         @Bindable var lib = app.library
@@ -46,20 +48,30 @@ struct SourceList: View {
             }
             Section("Crates") {
                 ForEach(lib.serverCrates) { c in
-                    Label(c.name, systemImage: "shippingbox").lineLimit(1).tag(LibrarySource.crate(c.id))
+                    Label(c.name, systemImage: c.isSmart ? "gearshape.2" : "shippingbox").lineLimit(1).tag(LibrarySource.crate(c.id))
+                        .help(c.rules?.summary ?? "")
                         .dropDestination(for: String.self) { items, _ in
+                            guard !c.isSmart else { return false }
                             let ids = items.compactMap { $0.hasPrefix(AppModel.dragPrefix) ? Int64($0.dropFirst(AppModel.dragPrefix.count)) : nil }
                             lib.add(ids, to: c.id)
                             return !ids.isEmpty
                         }
                         .contextMenu {
+                            if c.isSmart { Button("Edit rules…") { editing = c } }
                             Button("Delete crate") { lib.delete(c.id) }
                         }
                 }
                 HStack {
                     TextField("New crate", text: $newCrate).textFieldStyle(.plain).onSubmit(addCrate)
                     Button(action: addCrate) { Image(systemName: "plus") }.buttonStyle(.borderless).disabled(newCrate.isEmpty)
+                        .help("A crate you fill by dragging tracks onto it")
                 }
+                Button { editing = Crate(name: "", trackIDs: [], rules: CrateRules()) } label: {
+                    Label("New smart crate…", systemImage: "gearshape.2")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.muted)
+                .help("A crate that fills itself from rules: tempo, key, energy, genre, length")
             }
             if !app.setModel.recents.isEmpty {
                 Section("Recent sets") {
@@ -74,6 +86,7 @@ struct SourceList: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
+        .sheet(item: $editing) { c in SmartCrateEditor(crate: c) }
     }
 
     private func addCrate() {
@@ -85,6 +98,7 @@ struct SourceList: View {
 
 struct TrackTable: View {
     @Environment(AppModel.self) private var app
+    @State private var editingSmart: Crate?
 
     var body: some View {
         @Bindable var lib = app.library
@@ -106,6 +120,17 @@ struct TrackTable: View {
                 Text("\(lib.total)").foregroundStyle(Theme.muted).font(.caption.monospacedDigit())
             }
             .padding(8)
+            if let c = lib.smartCrate, let rules = c.rules {
+                HStack(spacing: 6) {
+                    Image(systemName: "gearshape.2").foregroundStyle(Theme.muted)
+                    Text(rules.summary).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer()
+                    Button("Edit rules…") { editingSmart = c }.buttonStyle(.borderless)
+                }
+                .font(.system(size: 11))
+                .padding(.horizontal, 8)
+                .padding(.bottom, 6)
+            }
             Divider()
             if let e = lib.error {
                 ContentUnavailableView("Couldn't load the music", systemImage: "exclamationmark.triangle", description: Text(e))
@@ -114,6 +139,7 @@ struct TrackTable: View {
             }
         }
         .font(.system(size: app.largerText ? 14 : 12))
+        .sheet(item: $editingSmart) { c in SmartCrateEditor(crate: c) }
     }
 
     private var table: some View {
@@ -149,12 +175,12 @@ struct TrackTable: View {
                 Button("Build a set from this track…") { app.buildSet(from: t) }
             }
             Button("Add to set") { app.setModel.add(tracks) }
-            if !app.library.serverCrates.isEmpty {
+            if app.library.serverCrates.contains(where: { !$0.isSmart }) {
                 Menu("Add to crate") {
-                    ForEach(app.library.serverCrates) { c in Button(c.name) { app.library.add(Array(ids), to: c.id) } }
+                    ForEach(app.library.serverCrates.filter { !$0.isSmart }) { c in Button(c.name) { app.library.add(Array(ids), to: c.id) } }
                 }
             }
-            if case let .crate(id) = app.library.source {
+            if case let .crate(id) = app.library.source, app.library.smartCrate == nil {
                 Button("Remove from crate") { app.library.remove(Array(ids), from: id) }
             }
             Button("Never suggest") { for id in ids { app.history.ban(id) } }
@@ -262,5 +288,130 @@ struct SuggestionsPanel: View {
             Button("Add to set") { app.setModel.add([t]) }
             Button("Never suggest") { app.history.ban(t.id); app.refreshSuggestions() }
         }
+    }
+}
+
+/// A smart crate's rules (DJ-5): what the server matches, the length and session rules the app
+/// applies, and how many tracks match as they change.
+struct SmartCrateEditor: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let crate: Crate
+    @State private var name = ""
+    @State private var rules = CrateRules()
+    @State private var matches: Int?
+    @State private var counting: Task<Void, Never>?
+
+    private var isNew: Bool { !app.library.crates.contains { $0.id == crate.id } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(isNew ? "New smart crate" : "Edit \(crate.name)").font(.title3.weight(.semibold))
+            Form {
+                TextField("Name", text: $name, prompt: Text("e.g. Peak time house"))
+                TextField("Title, artist or album contains", text: $rules.text)
+                LabeledContent("Tempo") {
+                    HStack {
+                        TextField("from", value: $rules.bpmMin, format: .number).frame(width: 60)
+                        Text("to")
+                        TextField("to", value: $rules.bpmMax, format: .number).frame(width: 60)
+                        Text("BPM").foregroundStyle(Theme.muted)
+                    }
+                    .labelsHidden()
+                }
+                LabeledContent("Energy") {
+                    HStack {
+                        Stepper("\(rules.energyMin)", value: $rules.energyMin, in: 1...rules.energyMax)
+                        Text("to")
+                        Stepper("\(rules.energyMax)", value: $rules.energyMax, in: rules.energyMin...10)
+                        Text("of 10").foregroundStyle(Theme.muted)
+                    }
+                }
+                LabeledContent("Keys") { keys }
+                Picker("Genre", selection: $rules.genre) {
+                    Text("Any").tag("")
+                    if !rules.genre.isEmpty && !(app.genres?.genres.contains { $0.name == rules.genre } ?? false) {
+                        Text(rules.genre).tag(rules.genre)
+                    }
+                    ForEach(app.genres?.genres ?? [], id: \.name) { g in Text("\(g.name) (\(g.tracks))").tag(g.name) }
+                }
+                LabeledContent("Length") {
+                    HStack {
+                        Toggle("At most", isOn: Binding(get: { rules.maxMinutes != nil }, set: { rules.maxMinutes = $0 ? 8 : nil }))
+                        if let m = rules.maxMinutes {
+                            Stepper("\(Int(m)) minutes", value: Binding(get: { m }, set: { rules.maxMinutes = $0 }), in: 1...60)
+                        }
+                    }
+                }
+                Toggle("Only tracks with a full analysis (beat grid)", isOn: $rules.analysedOnly)
+                Toggle("Leave out tracks played this session", isOn: $rules.skipPlayed)
+            }
+            .formStyle(.grouped)
+            HStack {
+                if let m = matches {
+                    Text("\(m) track\(m == 1 ? "" : "s") match\(m == 1 ? "es" : "")\(rules.maxMinutes != nil || rules.skipPlayed ? " (before the length and session rules)" : "")")
+                        .foregroundStyle(Theme.muted)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(isNew ? "Create" : "Save") { save() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 560, height: 640)
+        .onAppear {
+            name = crate.name
+            rules = crate.rules ?? CrateRules()
+            if app.genres == nil && !app.genresLoaded { Task { await app.loadGenres() } }
+            recount()
+        }
+        .onChange(of: rules) { _, _ in recount() }
+    }
+
+    /// The 24 keys round the Camelot wheel: minor (A) above, major (B) below.
+    private var keys: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(["A", "B"], id: \.self) { letter in
+                HStack(spacing: 3) {
+                    ForEach(1...12, id: \.self) { n in
+                        let code = "\(n)\(letter)"
+                        let on = rules.keys.contains(code)
+                        Button {
+                            if on { rules.keys.removeAll { $0 == code } } else { rules.keys.append(code) }
+                        } label: {
+                            Text(code).font(.system(size: 10, weight: .semibold).monospacedDigit()).frame(width: 24, height: 18)
+                        }
+                        .buttonStyle(DeckButton(on: on, colour: Theme.key(code)))
+                    }
+                }
+            }
+            Text(rules.keys.isEmpty ? "Any key" : "Click a key again to leave it out").font(.caption).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func recount() {
+        counting?.cancel()
+        let r = rules
+        counting = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            matches = nil
+            let n = await app.library.count(r)
+            guard !Task.isCancelled else { return }
+            matches = n
+        }
+    }
+
+    private func save() {
+        var r = rules
+        if let a = r.bpmMin, let b = r.bpmMax, a > b { (r.bpmMin, r.bpmMax) = (b, a) }
+        if isNew {
+            app.library.newSmartCrate(name.trimmingCharacters(in: .whitespaces), rules: r)
+        } else {
+            app.library.update(crate.id, name: name.trimmingCharacters(in: .whitespaces), rules: r)
+        }
+        dismiss()
     }
 }

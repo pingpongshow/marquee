@@ -44,6 +44,9 @@ final class Autopilot {
     private(set) var planStart: Int64?
     private(set) var planFrom = 0
     private(set) var planTo = 1
+    /// Guide mode: the transition Autopilot suggests for you to mix (not scheduled), from deck
+    /// `from` into `to`. Shown on the waveforms like a scheduled one.
+    private(set) var suggested: (plan: TransitionPlan, from: Int, to: Int)?
     private(set) var thinking = false
     private(set) var status = ""
     /// The set's goal: an energy arc over time (from a preset or the AI service), and the
@@ -100,6 +103,7 @@ final class Autopilot {
     func stop() {
         running = false
         cancelPlan()
+        suggested = nil
         status = ""
     }
 
@@ -302,6 +306,11 @@ final class Autopilot {
         }
         ticks += 1
         if ticks % 15 == 0 { step() }
+        // A suggested transition is gone once its mix is over.
+        if let s = suggested, app.decks.indices.contains(s.from) {
+            let d = app.decks[s.from]
+            if !d.hasTrack || d.position > s.plan.outStart + s.plan.length * d.deck.rate.value + 1 { suggested = nil }
+        }
     }
 
     func trackEnded(_ d: DeckModel) {
@@ -415,6 +424,7 @@ final class Autopilot {
                                            incoming: PlannerTrack(analysis: p.analysis, duration: p.audio.duration),
                                            style: style, entry: live.entry) {
             app.message("Next: \(next.track.title). Mix in at \(formatTime(tp.outStart)) on deck \(live.name): \(tp.reason).")
+            suggested = (tp, live.index, incoming.index)
         }
         played(next)
         queue.removeFirst()

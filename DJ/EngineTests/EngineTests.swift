@@ -579,3 +579,121 @@ final class ScratchTests: XCTestCase {
         XCTAssertEqual(d.isPlaying.value, 1)
     }
 }
+
+final class EffectTests: XCTestCase {
+    private func engine(_ seconds: Double = 4) -> (MixEngine, Double) {
+        let e = MixEngine(decks: 2)
+        let sr = e.sampleRate
+        let s = (0..<Int(sr * seconds)).map { Float(0.5 * sin(2 * Double.pi * 220 * Double($0) / sr)) }
+        e.decks[0].load(TrackAudio(left: s, right: s, sampleRate: sr))
+        e.decks[0].setKeyLock(false)
+        e.channels[0].fxBeatLength.value = 0.5   // 120 BPM
+        e.channels[0].fxBarStart.value = 0
+        return (e, sr)
+    }
+
+    /// An echo turned on and the fader pulled down: the repeats ring on, then die away.
+    func testEchoRingsOutAfterTheFader() {
+        let (e, sr) = engine()
+        e.channels[0].fxKind.value = Int64(FXKind.echo.rawValue)
+        e.channels[0].fxBeats.value = 0.5
+        e.channels[0].fxDepth.value = 0.5
+        e.channels[0].fxOn.value = 1
+        e.decks[0].play()
+        _ = e.renderForTesting(Int(sr))
+        e.channels[0].volume.value = 0
+        e.channels[0].fxOn.value = 0
+        _ = e.renderForTesting(Int(sr * 0.05))
+        let after = e.renderForTesting(Int(sr * 0.5)).left
+        XCTAssertGreaterThan(after.map(abs).max() ?? 0, 0.02, "the echo should still be heard")
+        _ = e.renderForTesting(Int(sr * 6))
+        let later = e.renderForTesting(Int(sr * 0.5)).left
+        XCTAssertLessThan(later.map(abs).max() ?? 1, 0.001, "and then die away")
+    }
+
+    /// The gate at a quarter beat, fully closed: silent for the second half of each step,
+    /// starting on the beat.
+    func testGateChopsOnTheBeat() {
+        let (e, sr) = engine()
+        e.channels[0].fxKind.value = Int64(FXKind.gate.rawValue)
+        e.channels[0].fxBeats.value = 0.25
+        e.channels[0].fxDepth.value = 1
+        e.channels[0].fxOn.value = 1
+        e.decks[0].play()
+        _ = e.renderForTesting(Int(sr * 0.5))  // one beat: from 0.5 s, steps of 0.125 s
+        let out = e.renderForTesting(Int(sr * 0.125)).left
+        let open = out[Int(sr * 0.01)..<Int(sr * 0.05)].map(abs).max() ?? 0
+        let shut = out[Int(sr * 0.075)..<Int(sr * 0.12)].map(abs).max() ?? 1
+        XCTAssertGreaterThan(open, 0.3)
+        XCTAssertLessThan(shut, 0.01)
+    }
+
+    /// Every effect, on and off, stays finite and doesn't blow up.
+    func testEveryEffectStaysSane() {
+        for k in FXKind.allCases {
+            let (e, sr) = engine(3)
+            e.channels[0].fxKind.value = Int64(k.rawValue)
+            e.channels[0].fxBeats.value = k.defaultBeats
+            e.channels[0].fxDepth.value = 1
+            e.channels[0].fxOn.value = 1
+            e.decks[0].play()
+            let on = e.renderForTesting(Int(sr))
+            e.channels[0].fxOn.value = 0
+            let off = e.renderForTesting(Int(sr))
+            for v in on.left + on.right + off.left + off.right {
+                XCTAssertTrue(v.isFinite, k.name)
+                XCTAssertLessThanOrEqual(abs(v), 1.01, k.name)
+            }
+            XCTAssertGreaterThan(off.left.suffix(1000).map(abs).max() ?? 0, 0.2, "\(k.name): the dry track comes back")
+        }
+    }
+}
+
+final class TrackPrepTests: XCTestCase {
+    private var analysed: BeatGrid { BeatGrid(firstBeat: 0.4, firstDownbeat: 1.4, segments: [.init(start: 0.4, bpm: 120)]) }
+
+    /// A tempo of the person's own: a steady grid through their downbeat, counted back to the start.
+    func testTempoRunsThroughTheDownbeat() {
+        let g = BeatGrid.corrected(analysed, bpm: 125, downbeat: 10, offset: 0)!
+        XCTAssertEqual(g.bpm(at: 30), 125, accuracy: 1e-9)
+        XCTAssertEqual(g.time(ofBar: g.bar(at: 10).rounded()), 10, accuracy: 1e-6)
+        XCTAssertEqual(g.bar(at: 10).truncatingRemainder(dividingBy: 1), 0, accuracy: 1e-6)
+        XCTAssertLessThan(g.firstBeat, 60 / 125.0 + 1e-9)
+        XCTAssertGreaterThanOrEqual(g.firstBeat, 0)
+    }
+
+    /// Only a downbeat: the analysed beats stay, and bars count from it.
+    func testDownbeatOnlyMovesTheBars() {
+        let g = BeatGrid.corrected(analysed, bpm: nil, downbeat: 1.9, offset: 0)!
+        XCTAssertEqual(g.time(ofBeat: 3), analysed.time(ofBeat: 3), accuracy: 1e-9)
+        XCTAssertEqual(g.bar(at: 1.9), 0, accuracy: 1e-9)
+        XCTAssertEqual(analysed.bar(at: 1.4), 0, accuracy: 1e-9)
+    }
+
+    /// The nudge moves the corrected grid too, and nothing set leaves the analysis as it was.
+    func testOffsetAndNoCorrection() {
+        let g = BeatGrid.corrected(analysed, bpm: 125, downbeat: 10, offset: 0.02)!
+        XCTAssertEqual(g.time(ofBar: g.bar(at: 10.02).rounded()), 10.02, accuracy: 1e-6)
+        XCTAssertEqual(BeatGrid.corrected(analysed, bpm: nil, downbeat: nil, offset: 0), analysed)
+        XCTAssertNil(BeatGrid.corrected(nil, bpm: nil, downbeat: 3, offset: 0))
+    }
+
+    /// The metronome clicks on the beats: at 120 BPM, a click every half second.
+    func testMetronomeClicksOnTheBeat() {
+        let e = MixEngine(decks: 2)
+        let sr = e.sampleRate
+        e.decks[0].load(TrackAudio(left: [Float](repeating: 0, count: Int(sr * 3)), right: [Float](repeating: 0, count: Int(sr * 3)), sampleRate: sr))
+        e.decks[0].setKeyLock(false)
+        e.channels[0].fxBeatLength.value = 0.5
+        e.channels[0].fxBarStart.value = 0
+        e.channels[0].metronome.value = 1
+        e.decks[0].play()
+        let out = e.renderForTesting(Int(sr * 2)).left
+        // Loud just after each beat (0.5, 1.0, 1.5 s), quiet between them.
+        for beat in [0.5, 1.0, 1.5] {
+            let at = Int(beat * sr)
+            XCTAssertGreaterThan(out[at..<(at + Int(sr * 0.01))].map(abs).max() ?? 0, 0.1, "click at \(beat)")
+            XCTAssertLessThan(out[(at + Int(sr * 0.2))..<(at + Int(sr * 0.25))].map(abs).max() ?? 1, 0.01, "quiet after \(beat)")
+        }
+    }
+}
