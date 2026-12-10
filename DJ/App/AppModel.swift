@@ -459,7 +459,7 @@ final class AppModel {
 
     /// Tracks the window knows about, by id (for drops).
     func knownTrack(_ id: Int64) -> DJTrack? {
-        library.tracks.first { $0.id == id } ?? suggestions.first { $0.track.id == id }?.track
+        library.track(id) ?? suggestions.first { $0.track.id == id }?.track
             ?? autopilot.queue.first { $0.id == id }?.track ?? setModel.info[id]
     }
 

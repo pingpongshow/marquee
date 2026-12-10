@@ -117,7 +117,13 @@ struct TrackTable: View {
                 .frame(width: 100)
                 Button { lib.descending.toggle() } label: { Image(systemName: lib.descending ? "arrow.down" : "arrow.up") }
                     .buttonStyle(.borderless)
-                Text("\(lib.total)").foregroundStyle(Theme.muted).font(.caption.monospacedDigit())
+                if lib.filling {
+                    ProgressView().controlSize(.mini)
+                    Text("\(lib.tracks.count) of \(lib.total)").foregroundStyle(Theme.muted).font(.caption.monospacedDigit())
+                        .help("Loading the rest of the list")
+                } else {
+                    Text("\(lib.total)").foregroundStyle(Theme.muted).font(.caption.monospacedDigit())
+                }
             }
             .padding(8)
             if let c = lib.smartCrate, let rules = c.rules {
@@ -144,12 +150,14 @@ struct TrackTable: View {
 
     private var table: some View {
         @Bindable var lib = app.library
+        let visible = lib.visibleTracks
+        let lastID = visible.last?.id
         return ScrollViewReader { scroller in
         Table(of: DJTrack.self, selection: $lib.selection) {
             TableColumn("") { t in flag(t) }.width(22)
             TableColumn("Title") { t in
                 Text(t.title).lineLimit(1).foregroundStyle(t.playable ? Color.primary : Theme.muted)
-                    .onAppear { if t.id == app.library.tracks.last?.id { Task { await app.library.loadMore() } } }
+                    .onAppear { if t.id == lastID { Task { await app.library.loadMore() } } }
             }
             TableColumn("Artist") { t in Text(t.artist).lineLimit(1).foregroundStyle(Theme.muted) }
             TableColumn("BPM") { t in
@@ -159,7 +167,7 @@ struct TrackTable: View {
             TableColumn("Energy") { t in energy(t) }.width(52)
             TableColumn("Time") { t in Text(formatTime(t.durationSeconds)).monospacedDigit().foregroundStyle(Theme.muted) }.width(44)
         } rows: {
-            ForEach(app.library.visibleTracks) { t in
+            ForEach(visible) { t in
                 TableRow(t).draggable(AppModel.dragPrefix + String(t.id))
             }
         }

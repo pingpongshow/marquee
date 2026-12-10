@@ -240,7 +240,7 @@ struct SetInspector: View {
             Text("This track isn't on the server any more. Select a track in the browser and replace it.")
                 .font(.caption).foregroundStyle(.yellow)
         }
-        if let sel = app.library.tracks.first(where: { $0.playable && $0.id != st.itemID && app.library.selectionHint == $0.id }) {
+        if let id = app.library.selectionHint, id != st.itemID, let sel = app.knownTrack(id), sel.playable {
             Button("Replace with \(sel.title)") { set.replace(at: i, with: sel) }
         }
         Text("Notes").font(.caption).foregroundStyle(Theme.muted)

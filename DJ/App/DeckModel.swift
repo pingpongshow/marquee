@@ -47,12 +47,16 @@ final class DeckModel {
     var syncOn = false
     var keyLock = true { didSet { deck.setKeyLock(keyLock) } }
     /// Semitones the track plays higher (+) or lower (−), keeping its tempo (harmonic mixing).
-    var keyShift = 0 {
-        didSet {
-            keyShift = min(6, max(-6, keyShift))
-            deck.setKeyShift(keyShift)
+    /// Kept to ±6 here, not in a didSet: with @Observable, a didSet that assigns its own
+    /// property calls itself without end (it crashed the app on every track load).
+    var keyShift: Int {
+        get { shiftSemitones }
+        set {
+            shiftSemitones = min(6, max(-6, newValue))
+            deck.setKeyShift(shiftSemitones)
         }
     }
+    private(set) var shiftSemitones = 0
     /// Pitch fader in percent of the range (±8 % by default).
     var pitchRange: Double = 8
     private(set) var pitch: Double = 0
