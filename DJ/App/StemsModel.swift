@@ -51,6 +51,10 @@ final class StemsModel {
     private(set) var lastSpeed: Double?
     /// A whole set's stems being made ahead (kept on disk): how far it has got.
     private(set) var setProgress: (done: Int, total: Int)?
+    /// The tracks of the last set whose stems were all made, to show it's ready.
+    private(set) var setReady: [Int64] = []
+    @ObservationIgnored private var setIDs: [Int64] = []
+    @ObservationIgnored private var setFailed = false
 
     private struct Job {
         let id: Int64
@@ -127,6 +131,9 @@ final class StemsModel {
         guard canPrepareSet else { return }
         var seen = Set<Int64>()
         setQueue = ids.filter { seen.insert($0).inserted }
+        setIDs = ids
+        setFailed = false
+        setReady = []
         setProgress = (0, setQueue.count)
         run()
     }
@@ -134,15 +141,23 @@ final class StemsModel {
     func stopSet() {
         setQueue.removeAll()
         setProgress = nil
+        setReady = []
     }
 
     private func prepareForSet(_ id: Int64) async {
         defer {
-            if let p = setProgress { setProgress = p.done + 1 >= p.total ? nil : (p.done + 1, p.total) }
+            if let p = setProgress {
+                if p.done + 1 >= p.total {
+                    setProgress = nil
+                    if !setFailed { setReady = setIDs }
+                } else {
+                    setProgress = (p.done + 1, p.total)
+                }
+            }
         }
         var track = app.knownTrack(id)
         if track == nil { track = try? await app.session.djTrack(id).value1 }
-        guard let t = track, t.playable, canPrepareSet else { return }
+        guard let t = track, t.playable, canPrepareSet else { setFailed = true; return }
         let key = "\(t.id)-\(t.fileId ?? 0)"
         if storedDir(key) != nil || ready[id] != nil { return }
         do {
@@ -151,9 +166,11 @@ final class StemsModel {
             let audio = try await Task.detached(priority: .utility) { try TrackAudio.decode(url: url, sampleRate: sr) }.value
             keys[id] = key
             await handle(Job(id: id, key: key, audio: audio, priority: 1000))
+            if case .failed = states[id] { setFailed = true }
             // On disk now; memory is for what's playing.
             if !wanted.contains(id) { ready[id] = nil; states[id] = nil }
         } catch {
+            setFailed = true
             app.message("Stems for \(t.title): \(error.localizedDescription)")
         }
     }

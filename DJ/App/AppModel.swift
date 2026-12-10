@@ -366,6 +366,9 @@ final class AppModel {
             do {
                 suggestions = try await session.suggest(current: current, set: inSet, recent: history.recent, banned: history.banned, goal: goal)
             } catch {
+                // A newer request replaced this one: nothing went wrong.
+                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled,
+                      (error as NSError).code != NSURLErrorCancelled, !"\(error)".contains("Code=-999") else { return }
                 message("Suggestions: \(error.localizedDescription)")
             }
         }
