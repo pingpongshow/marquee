@@ -44,6 +44,10 @@ final class Autopilot {
     private(set) var planStart: Int64?
     private(set) var planFrom = 0
     private(set) var planTo = 1
+    /// Whether the scheduled plan could use stems, and the bars it was asked for (to plan it
+    /// again once both tracks' stems are ready).
+    @ObservationIgnored private var planHadStems = false
+    @ObservationIgnored private var planBars: Int?
     /// Guide mode: the transition Autopilot suggests for you to mix (not scheduled), from deck
     /// `from` into `to`. Shown on the waveforms like a scheduled one.
     private(set) var suggested: (plan: TransitionPlan, from: Int, to: Int)?
@@ -291,6 +295,8 @@ final class Autopilot {
             app.engine.channels[planFrom].low.value = 0
             app.engine.channels[planFrom].filter.value = 0
             app.engine.channels[planFrom].echoSend.value = 0
+            // A stem plan set the incoming deck's stems to their starting levels.
+            for c in [planFrom, planTo] where app.decks.indices.contains(c) { app.decks[c].stemLevels = [1, 1, 1, 1] }
         }
         plan = nil
         planStart = nil
@@ -340,6 +346,11 @@ final class Autopilot {
             } else {
                 schedule(lead: 4, preferredBars: nil)
             }
+        } else if !planHadStems, !firstLocked, let next = queue.first, stemsReady(live, next.id) {
+            // Planned before the stems were ready: plan it again with them.
+            let bars = planBars
+            cancelPlan()
+            schedule(lead: 4, preferredBars: bars)
         }
         updateStatus(live)
     }
@@ -376,6 +387,11 @@ final class Autopilot {
         if let i = p.setIndex { setIndex = i }
     }
 
+    /// Whether stem moves can be planned: the playing track and the next both have stems.
+    private func stemsReady(_ live: DeckModel, _ next: Int64) -> Bool {
+        app.stems.isOn && live.hasStems && app.stems.state(next) == .ready
+    }
+
     /// Plans and schedules the transition from the live deck into the next track.
     private func schedule(lead: Double, preferredBars: Int?) {
         guard let live = liveDeck, let a = live.track, let next = queue.first, let p = prepared[next.id] else { return }
@@ -391,7 +407,7 @@ final class Autopilot {
         let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
         let inn = PlannerTrack(analysis: p.analysis, duration: p.audio.duration)
         // Stem moves only when both tracks have their stems (DJ-10).
-        let stems = app.stems.isOn && live.hasStems && app.stems.state(next.id) == .ready
+        let stems = stemsReady(live, next.id)
         guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars,
                                                     style: style, entry: live.entry, stems: stems) else {
             return
@@ -417,6 +433,8 @@ final class Autopilot {
         guard let start = app.engine.perform(tp, from: live.index, to: incoming.index) else { return }
         plan = tp
         planStart = start
+        planHadStems = stems
+        planBars = preferredBars
         planFrom = live.index
         planTo = incoming.index
         _ = a

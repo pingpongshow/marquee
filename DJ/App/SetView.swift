@@ -61,6 +61,10 @@ struct SetView: View {
                 Text("Stems \(p.done + 1) of \(p.total)").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
                 Button { stems.stopSet() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).help("Stop preparing stems")
             }
+        } else if !set.isEmpty, stems.canPrepareSet, stems.setReady == set.file.tracks.map(\.itemID) {
+            Label("Stems Ready", systemImage: "checkmark.circle.fill")
+                .font(.caption).foregroundStyle(Theme.muted)
+                .help("Every track of this set has its stems on disk")
         } else {
             Button("Prepare Stems") { stems.prepareSet(set.file.tracks.map(\.itemID)) }
                 .disabled(set.isEmpty || !stems.canPrepareSet)
