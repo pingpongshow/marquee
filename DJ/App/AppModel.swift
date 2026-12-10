@@ -47,6 +47,8 @@ final class AppModel {
     private(set) var setModel: SetModel!
     private(set) var autopilot: Autopilot!
     private(set) var midi: MIDIController!
+    /// Stems separated on this Mac (DJ-10).
+    private(set) var stems: StemsModel!
 
     var workspace: Workspace = .mix {
         didSet { if workspace != .mix && performance { performance = false } }
@@ -193,6 +195,7 @@ final class AppModel {
         setModel = SetModel(app: self)
         autopilot = Autopilot(app: self)
         midi = MIDIController(app: self)
+        stems = StemsModel(app: self)
         library.app = self
         engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0
         reloadOutputs()
@@ -320,6 +323,7 @@ final class AppModel {
     // MARK: Events from decks
 
     func deckLoaded(_ d: DeckModel) {
+        stems.want(d)
         if aiMode != .off { refreshSuggestions() }
         if let t = d.track, recordingStarted != nil, d.playing || decks.allSatisfy({ !$0.playing }) {
             addToTracklist(t)

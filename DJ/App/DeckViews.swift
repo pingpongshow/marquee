@@ -18,6 +18,7 @@ struct DeckPanel: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 8) {
                     transport(colour)
+                    if app.stems.isOn { stems(colour) }
                     pads
                     loops
                     rollsAndJumps
@@ -127,6 +128,48 @@ struct DeckPanel: View {
             .frame(width: 26)
             .help("Grid, pitch range, eject")
         }
+    }
+
+    /// Stems (DJ-10): each on or off (⌥-click: only that one); greyed until they're ready.
+    private func stems(_ colour: Color) -> some View {
+        let state = app.stems.state(deck.track?.id)
+        let ready = deck.hasStems
+        return HStack(spacing: 4) {
+            Text("STEMS").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted).frame(width: 38, alignment: .leading)
+            ForEach(Stem.shown) { s in
+                let on = deck.stemLevel(s) > 0.5
+                Button {
+                    NSEvent.modifierFlags.contains(.option) ? deck.soloStem(s) : deck.toggleStem(s)
+                } label: {
+                    Text(s.name.uppercased()).font(.system(size: 10, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: large ? 30 : 22)
+                        .overlay(alignment: .bottom) {
+                            // A partial level (automation, a MIDI knob) shows as a bar.
+                            let v = deck.stemLevel(s)
+                            if v > 0.02 && v < 0.98 { GeometryReader { g in Rectangle().fill(colour).frame(width: g.size.width * v, height: 2) }.frame(height: 2) }
+                        }
+                }
+                .buttonStyle(DeckButton(on: ready && on, colour: Theme.stem(s)))
+                .opacity(ready ? 1 : 0.45)
+                .help(ready ? "\(s.name): click to mute or bring back, ⌥-click to hear only this. \(deck.track.map(app.stems.source) ?? "")"
+                            : "\(s.name): when the stems are ready")
+                .midi(.stemMute(deck.index, s.rawValue))
+            }
+            Group {
+                switch state {
+                case let .separating(p)?: Text("\(Int(p * 100))%")
+                case .waiting?: Image(systemName: "hourglass")
+                case .loading?: ProgressView().controlSize(.mini)
+                case let .failed(m)?: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).help(m)
+                default: EmptyView()
+                }
+            }
+            .font(.system(size: 10).monospacedDigit())
+            .foregroundStyle(Theme.muted)
+            .frame(width: 30)
+            .help(state == .waiting ? "Stems: waiting their turn" : "Stems: separating on this Mac")
+        }
+        .disabled(deck.track == nil)
     }
 
     /// Key shift: a semitone down or up, and Match (the smallest shift that mixes with the other deck).

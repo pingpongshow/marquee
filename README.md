@@ -87,7 +87,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 - Daily mixes from your listening, artist bios, smart playlists, favourites, synced lyrics, gapless playback, crossfade (with smart mixes on, it skips silence and starts on the bar, and mixes follow on in tempo and key), an equaliser, a queue the Apple apps remember after they're closed, and **Your Year in Music**.
 - Loudness levelling on every track (ReplayGain tags, or measured on the server).
 - Scrobbling to ListenBrainz and Last.fm.
-- **Marquee DJ (optional):** a separate Mac app for mixing your library like a DJ, on two or four decks with beat-sync, key lock and key shifting, hot cues, loops and rolls, beat-synced effects, a mixer, ready-made mappings for popular controllers, recording, and sets you save and edit. Track prep fixes beat grids and names cues, smart crates fill themselves from rules, and a full-screen performance layout is made for playing out. AI can suggest what mixes next or DJ a whole set on **Autopilot**, which you can steer while it plays. It's off until an admin turns it on (Settings → Music → DJ app). See the [Marquee DJ guide](guide/dj-app.md).
+- **Marquee DJ (optional):** a separate Mac app for mixing your library like a DJ, on two or four decks with beat-sync, key lock and key shifting, hot cues, loops and rolls, beat-synced effects, a mixer, ready-made mappings for popular controllers, recording, and sets you save and edit. Track prep fixes beat grids and names cues, stems (vocals, melody, bass and drums) are separated on the Mac for the tracks about to play, smart crates fill themselves from rules, and a full-screen performance layout is made for playing out. AI can suggest what mixes next or DJ a whole set on **Autopilot**, which you can steer while it plays. It's off until an admin turns it on (Settings → Music → DJ app). See the [Marquee DJ guide](guide/dj-app.md).
 
 ### Discover and personalise
 - **Muse for movies:** "90s sci-fi with time travel" or "acclaimed war films I haven't seen" finds matches in your library.
@@ -120,7 +120,7 @@ Marquee organises the films, shows, music and recordings already on your disks a
 | **Apple TV** | Top Shelf, Quick Connect sign-in, remote-controllable. |
 | **Android phone and tablet** | Downloads, Android Auto, Chromecast. |
 | **Android TV** | A D-pad interface with the same features as phones, remote-controllable. |
-| **Marquee DJ (Mac, optional)** | A separate DJ app: two or four decks, beat-sync, a mixer, beat effects, controllers, track prep, smart crates, sets, recording, and an AI that suggests or DJs on Autopilot. See the [guide](guide/dj-app.md). |
+| **Marquee DJ (Mac, optional)** | A separate DJ app: two or four decks, beat-sync, a mixer, beat effects, stems, controllers, track prep, smart crates, sets, recording, and an AI that suggests or DJs on Autopilot. See the [guide](guide/dj-app.md). |
 
 ## Screenshots
 

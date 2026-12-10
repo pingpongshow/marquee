@@ -368,6 +368,22 @@ struct PlanOnDeck {
                          at: CGPoint(x: lx + 3, y: min(y1 - 4, max(y0 + 4, ly))), anchor: .leading)
             }
         }
+        // Stems (DJ-10): each stem's level as a thin line in its colour, labelled where it ends up.
+        for s in Stem.shown {
+            guard let pts = lanes[.stem(deck, s)], pts.count > 1 else { continue }
+            var path = Path()
+            let shown = pts.filter { $0.0 <= plan.length + 0.01 }
+            for (i, (t, v)) in shown.enumerated() {
+                let p = CGPoint(x: x(start + t * rate), y: y1 - CGFloat(v) * (y1 - y0) + CGFloat(s.rawValue))
+                i == 0 ? path.move(to: p) : path.addLine(to: p)
+            }
+            ctx.stroke(path, with: .color(Theme.stem(s).opacity(0.9)), style: StrokeStyle(lineWidth: 1.2))
+            if let change = shown.dropFirst().first(where: { $0.1 != shown.first?.1 }) {
+                let lx = x(start + change.0 * rate)
+                ctx.draw(Text(s.name.uppercased()).font(.system(size: 7, weight: .heavy)).foregroundColor(Theme.stem(s)),
+                         at: CGPoint(x: lx + 3, y: y1 - CGFloat(change.1) * (y1 - y0) - 6), anchor: .leading)
+            }
+        }
         // The echo: a mark where it catches the outgoing track.
         if let echo = lanes[.echo(deck)], let on = echo.first(where: { $0.1 > 0 }) {
             let ex = x(start + on.0 * rate)

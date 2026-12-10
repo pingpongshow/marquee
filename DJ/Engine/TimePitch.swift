@@ -38,6 +38,7 @@ final class TimePitch {
 
     // Set before each render; read by the pull block (audio thread only).
     private unowned(unsafe) var track: TrackAudio?
+    private unowned(unsafe) var mix: StemMix?
     /// The next source frame to feed (fractional only through rate changes), and the loop.
     private(set) var feed: Double = 0
     private var loop: (start: Double, end: Double)?
@@ -113,7 +114,12 @@ final class TimePitch {
             if let lp = loop, p >= lp.end, lp.end > lp.start { p = lp.start + (p - lp.start).truncatingRemainder(dividingBy: lp.end - lp.start) }
             let i = Int(p)
             if i >= 0 && i < t.frames {
-                l[k] = t.left[i]; r[k] = t.right[i]
+                if let m = mix, m.on {
+                    (l[k], r[k]) = m.read(t, i)
+                    m.advance()
+                } else {
+                    l[k] = t.left[i]; r[k] = t.right[i]
+                }
             } else {
                 l[k] = 0; r[k] = 0
             }
@@ -140,7 +146,7 @@ final class TimePitch {
     }
 
     /// Starts afresh so the next output is `a` at `position` (source frames), on time.
-    func reset(_ a: TrackAudio, at position: Double, rate: Double, loop: (start: Double, end: Double)?) {
+    func reset(_ a: TrackAudio, mix: StemMix? = nil, at position: Double, rate: Double, loop: (start: Double, end: Double)?) {
         AudioUnitReset(unit, kAudioUnitScope_Global, 0)
         self.rate = rate
         given = 0
@@ -151,17 +157,18 @@ final class TimePitch {
         var left = Int((2 * latencyFrames).rounded())
         while left > 0 {
             let m = min(4096, left)
-            guard render(a, rate: rate, loop: loop, l: scratchL, r: scratchR, count: m) else { return }
+            guard render(a, mix: mix, rate: rate, loop: loop, l: scratchL, r: scratchR, count: m) else { return }
             left -= m
         }
     }
 
     /// Renders `count` frames (at most 4096) at `rate` into l/r. Returns false if the unit failed
     /// (the deck then falls back to its own stretcher).
-    func render(_ a: TrackAudio, rate newRate: Double, loop: (start: Double, end: Double)?, l: UnsafeMutablePointer<Float>,
+    func render(_ a: TrackAudio, mix: StemMix? = nil, rate newRate: Double, loop: (start: Double, end: Double)?, l: UnsafeMutablePointer<Float>,
                 r: UnsafeMutablePointer<Float>, count: Int) -> Bool {
         guard count > 0 else { return true }
         track = a
+        self.mix = mix
         self.loop = loop
         rate = newRate
         // How far ahead of the asked-for reading it is (its read-ahead grows with the rate), smoothed
@@ -178,6 +185,7 @@ final class TimePitch {
         stamp.mSampleTime += Double(count)
         if stamp.mSampleTime >= 1_048_576 { stamp.mSampleTime = 0 }
         track = nil
+        self.mix = nil
         // The unit may have rendered into buffers of its own.
         if let o = output[0].mData, o != UnsafeMutableRawPointer(l) { l.update(from: o.assumingMemoryBound(to: Float.self), count: count) }
         if let o = output[1].mData, o != UnsafeMutableRawPointer(r) { r.update(from: o.assumingMemoryBound(to: Float.self), count: count) }

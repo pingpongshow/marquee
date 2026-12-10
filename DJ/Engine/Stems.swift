@@ -1,0 +1,173 @@
+import AVFoundation
+import Foundation
+
+/// The four parts a track is separated into (DJ-10), in the separation model's order.
+public enum Stem: Int, CaseIterable, Codable, Sendable, Identifiable {
+    case drums, bass, other, vocals
+
+    public var id: Int { rawValue }
+
+    public var name: String {
+        switch self {
+        case .drums: "Drums"
+        case .bass: "Bass"
+        case .other: "Melody"
+        case .vocals: "Vocals"
+        }
+    }
+
+    /// The order the interface shows them in, top to bottom.
+    public static let shown: [Stem] = [.vocals, .other, .bass, .drums]
+}
+
+/// A track's stems at the engine's sample rate, exactly as long as the track (so its beat
+/// grid and cues fit them unchanged). 16-bit, with 6 dB of headroom (16-bit floats aren't
+/// available on Intel Macs): a 5-minute track's stems take about 230 MB at 48 kHz.
+public final class StemAudio: @unchecked Sendable {
+    public let frames: Int
+    public let sampleRate: Double
+    /// (stem × 2 + channel) × frames + frame.
+    let data: UnsafeMutableBufferPointer<Int16>
+    /// A sample's value is `Int16 / scale` (±2 at most).
+    static let scale: Float = 16383
+
+    @inline(__always) static func encode(_ x: Float) -> Int16 { Int16(max(-32767, min(32767, (x * scale).rounded()))) }
+    @inline(__always) static func decode(_ v: Int16) -> Float { Float(v) * (1 / scale) }
+
+    public var bytes: Int { data.count * 2 }
+
+    public init(frames: Int, sampleRate: Double) {
+        self.frames = max(1, frames)
+        self.sampleRate = sampleRate
+        data = .allocate(capacity: self.frames * 8)
+        data.initialize(repeating: 0)
+    }
+
+    deinit { data.deallocate() }
+
+    /// One channel (0 left, 1 right) of one stem, as stored.
+    func channel(_ s: Stem, _ c: Int) -> UnsafeMutableBufferPointer<Int16> {
+        UnsafeMutableBufferPointer(rebasing: data[(s.rawValue * 2 + c) * frames ..< (s.rawValue * 2 + c + 1) * frames])
+    }
+
+    /// One sample of one stem's channel.
+    public func sample(_ s: Stem, _ c: Int, _ i: Int) -> Float { Self.decode(data[(s.rawValue * 2 + c) * frames + i]) }
+
+    /// Fills one stem's channel from `x` (as much of it as fits).
+    func fill(_ s: Stem, _ c: Int, from x: UnsafeBufferPointer<Float>) {
+        let dst = channel(s, c)
+        for i in 0..<min(dst.count, x.count) { dst[i] = Self.encode(x[i]) }
+    }
+}
+
+extension StemAudio {
+    /// A stem's file name in a track's stems folder.
+    public static func file(_ s: Stem) -> String { "\(s.name.lowercased()).flac" }
+
+    /// Writes the stems as four 16-bit stereo FLAC files (one per stem, at their rate) in
+    /// `dir`, replacing what's there; written beside it first, so it's never half done.
+    public func write(to dir: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let tmp = dir.deletingLastPathComponent().appending(path: ".\(dir.lastPathComponent)-\(UUID().uuidString)")
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatFLAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2]
+        let chunk = 65536
+        for stem in Stem.allCases {
+            let f = try AVAudioFile(forWriting: tmp.appending(path: Self.file(stem)), settings: settings, commonFormat: .pcmFormatInt16, interleaved: false)
+            guard let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(chunk)),
+                  let ch = buf.int16ChannelData else { throw TrackAudio.DecodeError.unreadable("memory") }
+            let l = channel(stem, 0), r = channel(stem, 1)
+            var at = 0
+            while at < frames {
+                let n = min(chunk, frames - at)
+                for i in 0..<n {
+                    ch[0][i] = Int16(max(-32767, min(32767, (Self.decode(l[at + i]) * 32767).rounded())))
+                    ch[1][i] = Int16(max(-32767, min(32767, (Self.decode(r[at + i]) * 32767).rounded())))
+                }
+                buf.frameLength = AVAudioFrameCount(n)
+                try f.write(from: buf)
+                at += n
+            }
+            f.close()
+        }
+        try? fm.removeItem(at: dir)
+        try fm.moveItem(at: tmp, to: dir)
+    }
+
+    /// Stems read back from `dir`, fitted to the track `a` as it's decoded now.
+    public static func read(_ dir: URL, like a: TrackAudio) throws -> StemAudio {
+        let s = StemAudio(frames: a.frames, sampleRate: a.sampleRate)
+        for stem in Stem.allCases {
+            let t = try TrackAudio.decode(url: dir.appending(path: file(stem)), sampleRate: a.sampleRate)
+            // Written at this rate they're exactly as long; from another, within a few frames.
+            guard abs(t.frames - a.frames) <= 8 else { throw TrackAudio.DecodeError.unreadable("stems don't match the track") }
+            s.fill(stem, 0, from: UnsafeBufferPointer(t.left))
+            s.fill(stem, 1, from: UnsafeBufferPointer(t.right))
+        }
+        return s
+    }
+}
+
+/// How a deck reads its track when it has stems: each stem at its own level (audio thread).
+/// With every level at 1 it reads the track itself, untouched. Otherwise it plays
+/// `track × mean + Σ stem × (level − mean)`: the stems at their levels, plus what the
+/// separation left in no stem at their average level, so all at 0 is silence.
+final class StemMix {
+    /// Set by the deck under its lock; the deck keeps the stems alive.
+    unowned(unsafe) var stems: StemAudio?
+    private(set) var level = SIMD4<Float>(repeating: 1)
+    private var target = SIMD4<Float>(repeating: 1)
+    /// Whether the levels make any difference (stems, and a level not at 1).
+    private(set) var on = false
+    /// A level change glides over about 10 ms, so a mute doesn't click.
+    private let step: Float
+
+    init(sampleRate: Double) { step = Float(1 - exp(-1 / (0.01 * sampleRate))) }
+
+    func attach(_ s: StemAudio?) {
+        stems = s
+        level = SIMD4(repeating: 1)
+        update()
+    }
+
+    func setTarget(_ t: SIMD4<Float>) {
+        guard t != target else { return }
+        target = t
+        update()
+    }
+
+    private func update() {
+        let one = SIMD4<Float>(repeating: 1)
+        on = stems != nil && (level != one || target != one)
+    }
+
+    /// One frame of the track (left, right) as the stems' levels make it.
+    @inline(__always) func read(_ a: TrackAudio, _ i: Int) -> (Float, Float) {
+        guard on, let s = stems, i < s.frames, i >= 0 else { return (a.left[i], a.right[i]) }
+        let g = level
+        let mean = (g[0] + g[1] + g[2] + g[3]) * 0.25
+        let d = g - mean
+        let f = s.frames
+        let p = s.data.baseAddress!
+        let sl = SIMD4<Float>(Float(p[i]), Float(p[2 * f + i]), Float(p[4 * f + i]), Float(p[6 * f + i]))
+        let sr = SIMD4<Float>(Float(p[f + i]), Float(p[3 * f + i]), Float(p[5 * f + i]), Float(p[7 * f + i]))
+        let k = 1 / StemAudio.scale
+        let l: Float = a.left[i] * mean + (d * sl).sum() * k
+        let r: Float = a.right[i] * mean + (d * sr).sum() * k
+        return (l, r)
+    }
+
+    /// Moves the levels on by `n` frames towards their targets.
+    @inline(__always) func advance(_ n: Int = 1) {
+        guard on, level != target else { return }
+        if n == 1 {
+            level += (target - level) * step
+        } else {
+            level = target + (level - target) * Float(pow(Double(1 - step), Double(n)))
+        }
+        let gap = target - level
+        if (gap * gap).max() < 0.0005 * 0.0005 { level = target; update() }
+    }
+}

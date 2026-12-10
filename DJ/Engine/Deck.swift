@@ -34,6 +34,9 @@ public final class Deck: @unchecked Sendable {
     private var scratching = false
     private var scratchTarget: Double = 0
     private var scratchSpeed: Double = 0
+    /// The track's stems, if it has been separated (DJ-10), and how they're mixed.
+    private var stemAudio: StemAudio?
+    let mix: StemMix
 
     // Read by the interface without the lock.
     public let position = AtomicDouble(0)      // seconds, of what's heard
@@ -51,12 +54,15 @@ public final class Deck: @unchecked Sendable {
     /// The key shift in semitones (see `setKeyShift`).
     public let keyShift = AtomicInt(0)
     private let startAtValue = AtomicInt(-1)                               // -1 = none
+    /// 1 when the track on the deck has its stems.
+    public let hasStems = AtomicInt(0)
 
     init(index: Int, sampleRate: Double) {
         self.index = index
         self.sampleRate = sampleRate
         stretcher = Stretcher(sampleRate: sampleRate)
         timePitch = TimePitch(sampleRate: sampleRate)
+        mix = StemMix(sampleRate: sampleRate)
     }
 
     // MARK: Interface
@@ -66,9 +72,13 @@ public final class Deck: @unchecked Sendable {
     /// Puts a track on the deck, stopped, at `at` seconds.
     public func load(_ a: TrackAudio?, at seconds: Double = 0) {
         var old: TrackAudio?
+        var oldStems: StemAudio?
         lock.lock {
             old = audio
+            oldStems = stemAudio
             audio = a
+            stemAudio = nil
+            mix.attach(nil)
             playing = false
             startAt = nil
             stopAt = nil
@@ -79,12 +89,34 @@ public final class Deck: @unchecked Sendable {
         loopEnd.value = 0
         startAtValue.value = -1
         old = nil // released here, not on the audio thread
-        _ = old
+        oldStems = nil
+        _ = (old, oldStems)
+        hasStems.value = 0
         position.value = seconds
         isPlaying.value = 0
         duration.value = a?.duration ?? 0
         ended.value = 0
     }
+
+    /// Gives the track on the deck its stems (or takes them away with nil). Only if `a` is still
+    /// the track on the deck and the stems are as long as it; returns whether they were given.
+    @discardableResult
+    public func setStems(_ s: StemAudio?, for a: TrackAudio) -> Bool {
+        var old: StemAudio?
+        let done: Bool = lock.lock {
+            guard audio === a, s == nil || s!.frames == a.frames else { return false }
+            old = stemAudio
+            stemAudio = s
+            mix.attach(s)
+            return true
+        }
+        if done { hasStems.value = s == nil ? 0 : 1 }
+        old = nil // released here, not on the audio thread
+        _ = old
+        return done
+    }
+
+    public var stems: StemAudio? { lock.lock { stemAudio } }
 
     public func play() {
         lock.lock {
@@ -231,11 +263,13 @@ public final class Deck: @unchecked Sendable {
 
     /// Renders `n` frames starting at engine time `now` into l/r (overwrites). Silent when the
     /// interface holds the lock.
-    func render(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int) {
+    func render(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int,
+                stems levels: SIMD4<Float> = SIMD4(repeating: 1)) {
         // The interface holds the lock only for a few instructions, so try again for a moment
         // (a few microseconds at most) before giving up on the block: a skipped block is a gap.
         for _ in 0..<2000 {
             let done: Bool? = lock.tryLock {
+                mix.setTarget(levels)
                 renderLocked(now: now, l: l, r: r, n: n)
                 return true
             }
@@ -291,15 +325,15 @@ public final class Deck: @unchecked Sendable {
         if stretch, let tp = timePitch {
             // The key shift, plus the pitch a record would have at this tempo when key lock is off.
             tp.setPitch(Float(keyShiftValue * 100) + (keyLockOn ? 0 : Float(1200 * log2(rateValue))))
-            if stretchNeedsReset { tp.reset(a, at: pos, rate: rateValue, loop: loopRange); stretchNeedsReset = false }
-            if !tp.render(a, rate: rateValue, loop: loopRange, l: ol, r: or, count: count) {
+            if stretchNeedsReset { tp.reset(a, mix: mix, at: pos, rate: rateValue, loop: loopRange); stretchNeedsReset = false }
+            if !tp.render(a, mix: mix, rate: rateValue, loop: loopRange, l: ol, r: or, count: count) {
                 timePitch = nil // fall back to the stretcher from the next block
                 stretchNeedsReset = true
             }
             pos = wrap(pos + Double(count) * rateValue)
         } else if stretch {
             if stretchNeedsReset { stretcher.reset(at: pos); stretchNeedsReset = false }
-            stretcher.render(a, rate: rateValue, l: ol, r: or, count: count, wrap: wrap)
+            stretcher.render(a, mix: mix, rate: rateValue, l: ol, r: or, count: count, wrap: wrap)
             // The playhead moves on at the rate; the stretcher reads a little ahead of it.
             pos = wrap(pos + Double(count) * rateValue)
         } else {
@@ -312,8 +346,15 @@ public final class Deck: @unchecked Sendable {
                 let f = Float(p - Double(k))
                 // Cubic (Catmull-Rom) interpolation.
                 let k0 = max(0, k - 1), k2 = min(frames - 1, k + 1), k3 = min(frames - 1, k + 2)
-                ol[i] = cubic(a.left[k0], a.left[k], a.left[k2], a.left[k3], f)
-                or[i] = cubic(a.right[k0], a.right[k], a.right[k2], a.right[k3], f)
+                if mix.on {
+                    let s0 = mix.read(a, k0), s1 = mix.read(a, k), s2 = mix.read(a, k2), s3 = mix.read(a, k3)
+                    ol[i] = cubic(s0.0, s1.0, s2.0, s3.0, f)
+                    or[i] = cubic(s0.1, s1.1, s2.1, s3.1, f)
+                    mix.advance()
+                } else {
+                    ol[i] = cubic(a.left[k0], a.left[k], a.left[k2], a.left[k3], f)
+                    or[i] = cubic(a.right[k0], a.right[k], a.right[k2], a.right[k3], f)
+                }
                 pos = wrap(p + rateValue)
             }
         }
@@ -369,8 +410,10 @@ extension Deck {
             let k = Int(pos)
             let f = Float(pos - Double(k))
             let k0 = max(0, k - 1), k2 = min(a.frames - 1, k + 1), k3 = min(a.frames - 1, k + 2)
-            l[i] = cubic(a.left[k0], a.left[k], a.left[k2], a.left[k3], f)
-            r[i] = cubic(a.right[k0], a.right[k], a.right[k2], a.right[k3], f)
+            let s0 = mix.read(a, k0), s1 = mix.read(a, k), s2 = mix.read(a, k2), s3 = mix.read(a, k3)
+            l[i] = cubic(s0.0, s1.0, s2.0, s3.0, f)
+            r[i] = cubic(s0.1, s1.1, s2.1, s3.1, f)
+            mix.advance()
         }
     }
 }

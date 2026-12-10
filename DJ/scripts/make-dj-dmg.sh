@@ -25,6 +25,10 @@ ARCHIVE="$OUT/MarqueeDJ.xcarchive"
 STAGE="$OUT/dmg"
 
 cd "$DJ_DIR"
+if [ ! -d Models/HTDemucs.mlpackage ]; then
+  echo "error: no stems model. Make it first: python DJ/scripts/make-stems-model.py (see the script for its packages)." >&2
+  exit 1
+fi
 xcodegen generate >/dev/null
 
 BUILT_VERSION="$(xcodebuild -project MarqueeDJ.xcodeproj -scheme MarqueeDJ -showBuildSettings 2>/dev/null | awk -F' = ' '/ MARKETING_VERSION = /{print $2; exit}')"

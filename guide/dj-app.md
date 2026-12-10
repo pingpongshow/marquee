@@ -12,6 +12,7 @@ The app is in English for now.
 - [The window](#the-window)
 - [Decks](#decks)
 - [Effects](#effects)
+- [Stems](#stems)
 - [The mixer](#the-mixer)
 - [Pausing the whole mix](#pausing-the-whole-mix)
 - [The browser](#the-browser)
@@ -148,6 +149,22 @@ Each deck has a beat effect, in the **FX** row under its loops. Choose it, set i
 - **Changing the length** of an echo while it plays bends the repeats to the new time, like tape, instead of clicking.
 - **Controllers:** the effect's on button, depth, next effect, and shorter and longer can all be learned (right-click → **Learn MIDI**). Each deck keeps its effect, length and depth on this Mac.
 
+## Stems
+
+Stems split a track into its **vocals**, **melody**, **bass** and **drums**, so you can mute or bring back each one on its own. Marquee DJ makes them on your Mac, on its graphics chip, with the Demucs model: a 4-minute track takes about 8 seconds on an M2 Max. Nothing is sent to the server or added to your library.
+
+- **Which tracks:** the tracks on the decks, then the ones Autopilot has lined up next, in the order they'll play. A deck plays the track as normal until its stems are ready, and the **STEMS** row under its transport shows how far along they are.
+- **Muting:** click **VOCALS**, **MELODY**, **BASS** or **DRUMS** to mute that part, and again to bring it back. ⌥-click one to hear only that part, and ⌥-click it again for all of them. A muted part fades out over a hundredth of a second, so it doesn't click. Loading a new track brings all four back.
+- **Controllers:** each stem's on/off and its level can be learned (right-click → **Learn MIDI**), so a knob can fade a part in and out.
+- **Quality:** stems are new audio worked out from the track, so they're never better than the original. Hover over a stem button to see what they were made from, for example "Stems from MP3, about 320 kbps". With all four on, the deck plays the original track, untouched.
+- **A whole set:** **Prepare Stems** at the top of a set makes the stems for every track in it, one after another, and keeps them on disk, so they're ready when the set plays.
+
+**Settings → Stems** turns stems off, and sets how long they're kept:
+
+- **Only while they're needed:** in memory while a track is on a deck or lined up next, and made again if it comes back.
+- **Until Marquee DJ quits** (the default): kept on the Mac as FLAC (about 70 MB a track) so a track that comes back has them at once, and removed when the app quits.
+- **In a folder:** kept in a folder you choose, such as one on an external drive, one folder per track, up to the size you set. The longest unused go first when it's full.
+
 ## The mixer
 
 Each channel has:
@@ -203,6 +220,7 @@ Pick the AI mode in the toolbar.
 **Start Autopilot** (in the Autopilot workspace, or AI → Autopilot) picks tracks towards the goal and mixes each one in, to the beat, on decks A and B.
 
 - **How it plans:** it keeps four tracks planned ahead and downloads them early, so it plays on if the server drops out. Each transition is planned to land on phrase boundaries, using moves such as a long blend, a bass swap, a filter sweep, an echo out or a cut.
+- **With stems:** when both tracks have their [stems](#stems), Autopilot mixes with them. In a **stem blend** the incoming track starts with its drums alone, its melody comes in by the middle, the basslines swap there, and the outgoing drums drop out by three quarters of the way. When both tracks are singing, a **vocal swap** takes the outgoing vocals out as the incoming ones come in, instead of shortening the mix.
 - **The goal:** pick a preset (**Warm-up, Peak time, Cool-down, All night**), or **Tell the DJ** in your own words, for example "an hour of deep house, then build to disco classics". Requests in words need Marquee's AI service (**Settings → AI** on the server). The energy arc shows where the set is now.
 - **Music:** limits or leans the picks towards genre families (Electronic, Pop, Rock, Hip-hop, R&B & soul, Disco & funk, and more) and your library's own genres.
 - **Mix style:**
@@ -222,7 +240,7 @@ While it plays:
 | **⋯ → Never play this** | Never plays this track again and mixes out of it now. |
 | **Take over** | Stops Autopilot. The decks keep playing exactly as they are, and you mix from there. |
 
-**On the waveforms:** the transition Autopilot has planned shows in gold on both decks before it starts. A box marks where it runs on each track, labelled with what it does and how far away it is ("Bass swap · Echo out · 16 bars · in 8 bars"). Lines inside it show the moves: the fader solid, the bass dashed, the filter dotted, and a mark where an echo catches the outgoing track. The overview shows the box on the whole track. When a set plays **as a guide**, the transition it suggests shows the same way with a dashed outline, for you to mix.
+**On the waveforms:** the transition Autopilot has planned shows in gold on both decks before it starts. A box marks where it runs on each track, labelled with what it does and how far away it is ("Bass swap · Echo out · 16 bars · in 8 bars"). Lines inside it show the moves: the fader solid, the bass dashed, the filter dotted, each stem as a thin line in its colour, and a mark where an echo catches the outgoing track. The overview shows the box on the whole track. When a set plays **as a guide**, the transition it suggests shows the same way with a dashed outline, for you to mix.
 
 In **Up next**, each track's **⋯** menu has **Play next**, **Move up**, **Move down**, **Something else** (swaps it for another track that follows on, in its place), **More like this**, **Less like this**, **Don't play this now**, **Never play this** and **Add to set**. To play a track of your own choosing next, drag it from the browser onto Up next, or right-click it and choose **Play next in Autopilot**. What you choose stays when the plan is made again. Changes never touch a transition that's already under way.
 
@@ -343,6 +361,8 @@ Choose any output the Mac offers in the toolbar or **Settings → Audio**: the b
 ## Storage and playing offline
 
 Tracks are downloaded whole before they play, so a playing deck never depends on the network. They're kept in a cache on the Mac, 20 GB by default. **Settings → Storage** shows how much is used, changes the limit and clears it. Autopilot keeps its next tracks downloaded, so it plays on if the server drops out. It just can't choose new tracks until the server is back.
+
+Stems are kept as **Settings → Stems** says (see [Stems](#stems)), separately from the downloaded tracks.
 
 Plays count in your Marquee history once a track has been heard for more than 30 seconds.
 

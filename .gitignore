@@ -45,3 +45,4 @@ deploy/empty-plex/
 
 # Copies of i18n/*.json embedded in the server (go generate ./internal/i18n, deploy/Dockerfile).
 server/internal/i18n/catalogs/*.json
+DJ/Models/

@@ -336,6 +336,42 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(p.reason.contains("drop lands"), p.reason)
     }
 
+    func testStemBlendBringsDrumsFirstAndSwapsBasslines() {
+        let a = track(), b = track(bpm: 124)
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, stems: true)!
+        XCTAssertEqual(p.bars, 16)
+        XCTAssertTrue(p.moves.contains(.stems))
+        XCTAssertFalse(p.moves.contains(.bassSwap))
+        let lanes = p.lanes(a: 0, b: 1)
+        let bar = 4 * p.beat
+        func at(_ c: Control, _ t: Double) -> Double { Lane(lanes[c]!.map { (Int64($0.0 * 1000), $0.1) }).value(at: Int64(t * 1000))! }
+        // Bar 1: only the incoming drums.
+        XCTAssertEqual(at(.stem(1, .drums), bar), 1)
+        XCTAssertEqual(at(.stem(1, .bass), bar), 0)
+        XCTAssertEqual(at(.stem(1, .other), bar), 0)
+        XCTAssertEqual(at(.stem(1, .vocals), bar), 0)
+        // After bar 8: the basslines have swapped, with no EQ kill.
+        XCTAssertEqual(at(.stem(1, .bass), 8 * bar + 0.01), 1)
+        XCTAssertEqual(at(.stem(0, .bass), 8 * bar + 0.01), 0)
+        XCTAssertNil(lanes[.low(0)])
+        // By bar 12 the outgoing drums are gone; once it has stopped, its stems are back up.
+        XCTAssertEqual(at(.stem(0, .drums), 12 * bar + 0.01), 0)
+        XCTAssertEqual(at(.stem(0, .drums), p.length + 1), 1)
+    }
+
+    func testStemsSwapVocalsRatherThanShortenTheMix() {
+        let a = dropTrack(vocals: [Span(start: 60, end: 120)]), b = dropTrack(vocals: [Span(start: 10, end: 60)])
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .quick, entry: 0.2, stems: true)!
+        XCTAssertEqual(p.bars, 16)
+        XCTAssertTrue(p.moves.isSuperset(of: [.stems, .vocalSwap]))
+        XCTAssertTrue(p.reason.contains("vocals swapped"), p.reason)
+        let lanes = p.lanes(a: 0, b: 1)
+        // The incoming vocals stay out until the outgoing ones are gone.
+        let outGone = lanes[.stem(0, .vocals)]!.first { $0.1 == 0 }!.0
+        let inStarts = lanes[.stem(1, .vocals)]!.first { $0.1 > 0 }!.0
+        XCTAssertLessThanOrEqual(outGone, inStarts)
+    }
+
     func testShortStylesKeepVocalsApart() {
         let a = dropTrack(vocals: [Span(start: 60, end: 120)]), b = dropTrack(vocals: [Span(start: 10, end: 60)])
         let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .quick, entry: 0.2)!

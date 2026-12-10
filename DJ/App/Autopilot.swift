@@ -390,11 +390,20 @@ final class Autopilot {
         }
         let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
         let inn = PlannerTrack(analysis: p.analysis, duration: p.audio.duration)
+        // Stem moves only when both tracks have their stems (DJ-10).
+        let stems = app.stems.isOn && live.hasStems && app.stems.state(next.id) == .ready
         guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars,
-                                                    style: style, entry: live.entry) else {
+                                                    style: style, entry: live.entry, stems: stems) else {
             return
         }
-        if let moves, !moves.isEmpty { tp.moves = moves }
+        if let moves, !moves.isEmpty {
+            tp.moves = moves
+            if !stems && moves.contains(where: \.needsStems) {
+                // Written with stems that aren't ready: the EQ bass swap instead.
+                tp.moves.subtract([.stems, .vocalSwap])
+                tp.moves.insert(tp.bars >= 8 ? .bassSwap : .blend)
+            }
+        }
         if preferredBars == nil, let o = t?.outStart, o > live.position + 2 { tp.outStart = o }
         if let i = t?.inStart { tp.inStart = i }
         incoming.load(prepared: p, at: tp.inStart)
@@ -510,6 +519,7 @@ final class Autopilot {
                 let p = try await app.prepare(t)
                 prepared[t.id] = p
                 preparedIDs.insert(t.id)
+                app.stems.prepare(p.track, audio: p.audio, order: queue.firstIndex { $0.id == t.id } ?? queue.count)
                 // Keep memory in check: only what's queued or on a deck.
                 let keep = Set(queue.map(\.id) + app.decks.compactMap { $0.track?.id })
                 for k in prepared.keys where !keep.contains(k) { prepared[k] = nil; preparedIDs.remove(k) }
