@@ -11,7 +11,7 @@ packages:
     path: ../apple/MarqueeKit
 settings:
   base:
-    MARKETING_VERSION: "1.16.0"
+    MARKETING_VERSION: "1.16.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
