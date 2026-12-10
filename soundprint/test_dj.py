@@ -127,3 +127,12 @@ def test_worker_process_matches(tmp_path):
         there = pool.submit(dj.analyze_file, str(path), d, probs, 10.0).result()
     assert there.pop("path") == str(path)
     assert there == here
+
+
+def test_long_tracks_are_refused():
+    dj.check_length(14 * 60)
+    with pytest.raises(RuntimeError, match="longer than 15 minutes"):
+        dj.check_length(15 * 60 + 1)
+    with pytest.raises(RuntimeError, match="longer than 20 minutes"):
+        dj.check_length(21 * 60, 20)
+    dj.check_length(3 * 3600, 0)  # 0: every length

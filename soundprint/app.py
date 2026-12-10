@@ -499,12 +499,15 @@ dj_workers = Workers(DJ_WORKERS, initializer="dj:worker_init")
 # Each track's vocals (FFmpeg excerpts and the GPU) are heard in a thread while other tracks are
 # analysed, so there are threads for twice the workers.
 dj_threads = ThreadPoolExecutor(max_workers=DJ_WORKERS * 2)
+# Longer tracks aren't analysed for DJ (see dj.MAX_MINUTES); 0 analyses every length.
+DJ_MAX_MINUTES = float(env("DJ_MAX_MINUTES", str(dj_analysis.MAX_MINUTES)))
 
 
 def dj_one(path: str) -> dict:
     d = duration(path)
     if d <= 0:
         raise RuntimeError("unreadable file")
+    dj_analysis.check_length(d, DJ_MAX_MINUTES)
     probs, window = vocal_probabilities(path, d)
     return dj_workers.run(dj_analysis.analyze_file, path, d, probs, window, FFMPEG)
 
