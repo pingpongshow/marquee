@@ -36,15 +36,23 @@ public final class Channel: @unchecked Sendable {
     public let peak = AtomicDouble(0)
     /// Which side of the crossfader the channel is on: 0 left (A), 1 right (B), 2 neither (thru).
     public let crossfaderSide = AtomicInt(2)
+    /// Each stem's level 0…1 (DJ-10), in `Stem` order; heard only when the track has stems.
+    public let stems: [AtomicDouble] = Stem.allCases.map { _ in AtomicDouble(1) }
+
+    var stemLevels: SIMD4<Float> {
+        SIMD4(Float(stems[0].value), Float(stems[1].value), Float(stems[2].value), Float(stems[3].value)).clamped(lowerBound: .zero, upperBound: .one)
+    }
 }
 
 /// Automatable controls (DJ-8): what transitions and sets move.
 public enum Control: Hashable, Codable, Sendable {
     case volume(Int), low(Int), mid(Int), high(Int), filter(Int), echo(Int), crossfader
+    /// A stem's level on a deck (DJ-10).
+    case stem(Int, Stem)
 
     var deck: Int? {
         switch self {
-        case let .volume(d), let .low(d), let .mid(d), let .high(d), let .filter(d), let .echo(d): d
+        case let .volume(d), let .low(d), let .mid(d), let .high(d), let .filter(d), let .echo(d), let .stem(d, _): d
         case .crossfader: nil
         }
     }
@@ -246,6 +254,7 @@ public final class MixEngine: @unchecked Sendable {
         case let .high(d): channels[d].high
         case let .filter(d): channels[d].filter
         case let .echo(d): channels[d].echoSend
+        case let .stem(d, s): channels[d].stems[s.rawValue]
         case .crossfader: crossfader
         }
     }
@@ -337,7 +346,7 @@ public final class MixEngine: @unchecked Sendable {
                 continue
             }
             let before = decks[i].position.value
-            decks[i].render(now: now, l: l, r: r, n: m)
+            decks[i].render(now: now, l: l, r: r, n: m, stems: ch.stemLevels)
             if ch.metronome.value != 0 || clicks[i].env > 0.001 { click(i, l, r, m, from: before) }
             tones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
             tones[i].process(l, r, m)

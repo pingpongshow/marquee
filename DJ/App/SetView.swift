@@ -39,6 +39,7 @@ struct SetView: View {
             Button { set.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!set.canUndo).help("Undo")
             Button { set.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!set.canRedo).help("Redo")
             Button("Build with AI…") { app.buildSet(from: nil) }
+            if app.stems.isOn { stemsButton(set) }
             Menu("Play") {
                 Button("As written") { play(.asWritten) }
                 Button("As a guide (you mix)") { play(.guide) }
@@ -49,6 +50,24 @@ struct SetView: View {
             .help("As written: Autopilot plays every track and transition. As a guide: the next track goes on the free deck and you mix. Adapted: Autopilot follows the set but may change it")
         }
         .padding(.horizontal, 6)
+    }
+
+    /// Stems for the whole set, made ahead on this Mac and kept on disk (DJ-10).
+    @ViewBuilder private func stemsButton(_ set: SetModel) -> some View {
+        let stems = app.stems!
+        if let p = stems.setProgress {
+            HStack(spacing: 4) {
+                ProgressView(value: Double(p.done), total: Double(max(1, p.total))).frame(width: 60)
+                Text("Stems \(p.done + 1) of \(p.total)").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
+                Button { stems.stopSet() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).help("Stop preparing stems")
+            }
+        } else {
+            Button("Prepare Stems") { stems.prepareSet(set.file.tracks.map(\.itemID)) }
+                .disabled(set.isEmpty || !stems.canPrepareSet)
+                .help(stems.canPrepareSet
+                      ? "Separate every track of the set into stems now, on this Mac, and keep them on disk so they're ready when it plays"
+                      : "Stems for a set are kept on disk: in Settings → Stems, keep them until Marquee DJ quits or in a folder")
+        }
     }
 
     private func play(_ how: Autopilot.SetPlay) {

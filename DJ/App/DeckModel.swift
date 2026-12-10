@@ -90,6 +90,12 @@ final class DeckModel {
         set { withMutation(keyPath: \.crossfaderSide) { channel.crossfaderSide.value = Int64(newValue) } }
     }
     private(set) var level: Double = 0
+    /// Each stem's level 0…1 (DJ-10), in `Stem` order: heard once the track has its stems.
+    var stemLevels: [Double] = [1, 1, 1, 1] {
+        didSet { for (i, v) in stemLevels.enumerated() { channel.stems[i].value = v } }
+    }
+    /// Whether the track on the deck has its stems.
+    private(set) var hasStems = false
 
     // The beat effect (DJ-5), kept per deck on this Mac.
     var fxKind: FXKind = .echo {
@@ -184,6 +190,8 @@ final class DeckModel {
         if pl != playing { playing = pl }
         let lv = channel.peak.value
         if abs(lv - level) > 0.01 { level = lv }
+        let st = deck.hasStems.value != 0
+        if st != hasStems { hasStems = st }
         furthest = max(furthest, p)
         if deck.ended.value != 0 {
             deck.ended.value = 0
@@ -194,6 +202,9 @@ final class DeckModel {
             func follow(_ a: AtomicDouble, _ v: inout Double) { if abs(a.value - v) > 0.002 { v = a.value } }
             var vv = volume, l = low, m = mid, h = high, f = filter
             follow(channel.volume, &vv); follow(channel.low, &l); follow(channel.mid, &m); follow(channel.high, &h); follow(channel.filter, &f)
+            var sl = stemLevels
+            for i in 0..<4 { follow(channel.stems[i], &sl[i]) }
+            if sl != stemLevels { stemLevels = sl }
             if vv != volume { volume = vv }
             if l != low { low = l }
             if m != mid { mid = m }
@@ -215,6 +226,23 @@ final class DeckModel {
 
     /// The person moved a control: it leaves the automation.
     func touched(_ c: Control) { app.engine.takeOver(c) }
+
+    func stemLevel(_ s: Stem) -> Double { stemLevels[s.rawValue] }
+
+    /// Sets a stem's level (the person moved it: it leaves the automation).
+    func setStem(_ s: Stem, _ v: Double) {
+        touched(.stem(index, s))
+        stemLevels[s.rawValue] = min(1, max(0, v))
+    }
+
+    /// Mutes a stem, or brings it back.
+    func toggleStem(_ s: Stem) { setStem(s, stemLevel(s) > 0.5 ? 0 : 1) }
+
+    /// Only this stem (the others muted), or all back when it's already alone.
+    func soloStem(_ s: Stem) {
+        let alone = Stem.allCases.allSatisfy { ($0 == s) == (stemLevel($0) > 0.5) }
+        for o in Stem.allCases { setStem(o, alone || o == s ? 1 : 0) }
+    }
 
     // MARK: Loading
 
@@ -242,6 +270,7 @@ final class DeckModel {
         gridDownbeat = nil
         analysedGrid = nil
         keyShift = 0
+        stemLevels = [1, 1, 1, 1]
         duration = t.durationSeconds
         position = 0
         state = .downloading(0)
@@ -307,6 +336,7 @@ final class DeckModel {
         loopBeats = nil
         furthest = 0
         keyShift = 0
+        stemLevels = [1, 1, 1, 1]
         gridBPM = nil
         gridDownbeat = nil
         analysedGrid = nil

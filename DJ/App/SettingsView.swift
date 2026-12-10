@@ -11,6 +11,7 @@ struct SettingsView: View {
             AudioSettings().tabItem { Label("Audio", systemImage: "hifispeaker") }
             DeckSettings().tabItem { Label("Decks", systemImage: "dial.medium") }
             StorageSettings().tabItem { Label("Storage", systemImage: "internaldrive") }
+            StemSettings().tabItem { Label("Stems", systemImage: "square.3.layers.3d") }
             MIDISettings().tabItem { Label("MIDI", systemImage: "pianokeys") }
             AccountSettings().tabItem { Label("Account", systemImage: "person.crop.circle") }
         }
@@ -101,6 +102,65 @@ private struct StorageSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { used = TrackCache.shared.usedBytes }
+    }
+}
+
+/// Stems (DJ-10): separated on this Mac for what's about to play, and how long they're kept.
+private struct StemSettings: View {
+    @Environment(AppModel.self) private var app
+    @State private var used = 0
+
+    var body: some View {
+        @Bindable var stems = app.stems
+        Form {
+            Toggle("Separate stems on this Mac", isOn: $stems.enabled).disabled(!stems.available)
+            if !stems.available {
+                Text("This copy of the app was built without the stems model.").font(.caption).foregroundStyle(.yellow)
+            }
+            Text("Each track on a deck, and those Autopilot lines up, is split into vocals, melody, bass and drums on this Mac's graphics chip, about 30 times faster than it plays. Nothing is sent to the server or added to your library.")
+                .font(.caption).foregroundStyle(Theme.muted)
+            Picker("Keep stems", selection: $stems.keep) {
+                ForEach(StemsModel.Keep.allCases) { Text($0.name).tag($0) }
+            }
+            if stems.keep == .folder {
+                LabeledContent("Folder") {
+                    HStack {
+                        Text(stems.folder?.path ?? "None chosen").lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.muted)
+                        Button("Choose…") { choose() }
+                    }
+                }
+                Picker("Use up to", selection: $stems.folderLimitGB) {
+                    ForEach([5.0, 10, 20, 50, 100, 200], id: \.self) { Text("\(Int($0)) GB").tag($0) }
+                }
+            }
+            Text(caption).font(.caption).foregroundStyle(Theme.muted)
+            if stems.keep != .memory {
+                LabeledContent("Stems on disk", value: ByteCountFormatter.string(fromByteCount: Int64(used), countStyle: .file))
+            }
+            if let s = stems.lastSpeed {
+                LabeledContent("Last track separated", value: String(format: "%.0f× faster than it plays", s))
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { used = stems.diskUse() }
+        .onChange(of: stems.keep) { _, _ in used = stems.diskUse() }
+    }
+
+    private var caption: String {
+        switch app.stems.keep {
+        case .memory: "Stems are held in memory only while a track is on a deck or lined up next, and made again if it comes back."
+        case .untilQuit: "Stems are kept on this Mac (about 70 MB a track, as FLAC) so a track that comes back loads them at once, and removed when Marquee DJ quits."
+        case .folder: "Stems are kept in this folder as FLAC (about 70 MB a track), one folder per track, so a set you play again has them at once. The longest unused go first when it's full."
+        }
+    }
+
+    private func choose() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = "Keep Stems Here"
+        if p.runModal() == .OK, let u = p.url { app.stems.folder = u; used = app.stems.diskUse() }
     }
 }
 

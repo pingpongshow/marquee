@@ -31,6 +31,11 @@ public enum Sync {
 public struct TransitionPlan: Codable, Sendable, Hashable {
     public enum Move: String, Codable, Sendable, CaseIterable {
         case blend, bassSwap, filter, echoOut, cut
+        /// With both tracks' stems (DJ-10): the incoming drums first, its melody by the middle,
+        /// the basslines swapped there (stems, not EQ), the outgoing drums out by three quarters.
+        case stems
+        /// With stems: the outgoing vocals out as the incoming ones come in, so they never clash.
+        case vocalSwap
 
         public var name: String {
             switch self {
@@ -39,8 +44,13 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             case .filter: "Filter out"
             case .echoOut: "Echo out"
             case .cut: "Cut"
+            case .stems: "Stem blend"
+            case .vocalSwap: "Vocal swap"
             }
         }
+
+        /// Whether the move needs both tracks' stems.
+        public var needsStems: Bool { self == .stems || self == .vocalSwap }
     }
 
     /// Seconds into the outgoing track where it starts (a downbeat), and into the incoming one.
@@ -79,7 +89,29 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             return out
         }
         let half = (d / 2 / (4 * bt)).rounded(.down) * 4 * bt // the bar nearest the middle
-        if moves.contains(.bassSwap) {
+        if moves.contains(.stems) {
+            // Bars nearest a quarter and three quarters of the way.
+            let quarter = max(4 * bt, (d / 4 / (4 * bt)).rounded(.down) * 4 * bt)
+            let late = max(half + 4 * bt, (d * 0.75 / (4 * bt)).rounded(.down) * 4 * bt)
+            func stem(_ deck: Int, _ s: Stem) -> Control { .stem(deck, s) }
+            // The incoming track: its drums alone, then its melody, then its bass at the middle.
+            out[.volume(b)] = [(0, 0), (quarter, 1)]
+            out[.low(b)] = [(0, 0)]
+            out[stem(b, .drums)] = [(0, 1)]
+            out[stem(b, .other)] = [(0, 0), (quarter, 0), (half, 1)]
+            out[stem(b, .bass)] = [(0, 0), (half - bt / 2, 0), (half, 1)]
+            // Its vocals once the outgoing ones are gone (vocal swap), or from the middle.
+            out[stem(b, .vocals)] = moves.contains(.vocalSwap) ? [(0, 0), (half, 0), (half + bt, 1)] : [(0, 0), (half - bt, 0), (half, 1)]
+            // The outgoing track: its bass out at the middle, its drums by three quarters, the
+            // rest with the fader; its stems back up once it has stopped, for its next track.
+            let after = d + 0.3
+            out[stem(a, .bass)] = [(0, 1), (half - bt / 2, 1), (half, 0), (after, 0), (after + 0.01, 1)]
+            out[stem(a, .drums)] = [(0, 1), (late - bt, 1), (late, 0), (after, 0), (after + 0.01, 1)]
+            if moves.contains(.vocalSwap) {
+                out[stem(a, .vocals)] = [(0, 1), (half - bt, 1), (half, 0), (after, 0), (after + 0.01, 1)]
+            }
+            out[.volume(a)] = [(0, 1), (late, 1), (d, 0)]
+        } else if moves.contains(.bassSwap) {
             out[.low(b)] = [(0, -1), (half - bt / 2, -1), (half, 0)]
             out[.low(a)] = [(0, 0), (half - bt / 2, 0), (half, -1)]
             out[.volume(b)] = [(0, 0), (half * 0.75, 0.8), (half, 1)]
@@ -186,7 +218,7 @@ public enum TransitionPlanner {
 
     public static func plan(outgoing a: PlannerTrack, at aPosition: Double, rate aRate: Double,
                             incoming b: PlannerTrack, lead: Double = 4, bars preferred: Int? = nil,
-                            style: MixStyle = .full, entry: Double? = nil) -> TransitionPlan? {
+                            style: MixStyle = .full, entry: Double? = nil, stems: Bool = false) -> TransitionPlan? {
         let earliest = aPosition + lead * max(0.5, aRate)
         let entry = entry ?? a.analysis.cuePoints["mix_in"] ?? 0
         guard let ga = a.analysis.grid, let gb = b.analysis.grid, !a.analysis.estimated, !b.analysis.estimated else {
@@ -249,19 +281,27 @@ public enum TransitionPlanner {
             if s >= gb.firstDownbeat - 0.01 { inStart = s; dropLands = true }
         }
         alignDrop()
-        // The shorter styles keep two singers apart: a short mix with an echo out.
-        var vocalsApart = false
-        if style != .full, preferred == nil {
+        // Two singers at once: with stems, their vocals swap at the middle; without, the
+        // shorter styles keep them apart with a short mix and an echo out.
+        var vocalsApart = false, vocalSwap = false
+        do {
             let inLen = Double(bars) * 60 / gb.bpm(at: inStart) * Double(gb.beatsPerBar)
             func sung(_ x: TrackAnalysis, _ lo: Double, _ hi: Double) -> Bool { x.vocals.contains { $0.start < hi && $0.end > lo } }
             if sung(a.analysis, outStart, outStart + Double(bars) * barSec) && sung(b.analysis, inStart, inStart + inLen) {
-                bars = 4
-                vocalsApart = true
-                alignDrop()
+                if stems {
+                    vocalSwap = true
+                } else if style != .full, preferred == nil {
+                    bars = 4
+                    vocalsApart = true
+                    alignDrop()
+                }
             }
         }
         var moves: Set<TransitionPlan.Move> = []
-        if bars >= 8 { moves.insert(.bassSwap) } else { moves.insert(.blend) }
+        if stems {
+            moves.insert(.stems)
+            if vocalSwap { moves.insert(.vocalSwap) }
+        } else if bars >= 8 { moves.insert(.bassSwap) } else { moves.insert(.blend) }
         if vocalsApart { moves.insert(.echoOut) }
         if bars >= 16 { moves.insert(.filter) }
         let end = outStart + Double(bars) * barSec
@@ -281,6 +321,8 @@ public enum TransitionPlanner {
             why += " on the next phrase"
         }
         if moves.contains(.bassSwap) { why += ", bass swap at bar \(bars / 2)" }
+        if moves.contains(.stems) { why += ", stems: its drums first, basslines swapped at bar \(bars / 2)" }
+        if vocalSwap { why += ", vocals swapped so they don't clash" }
         if moves.contains(.filter) { why += ", filter out" }
         if moves.contains(.echoOut) { why += vocalsApart ? ", echo out to keep the vocals apart" : ", echo out" }
         if dropLands { why += ", its drop lands as the mix ends" }
@@ -325,6 +367,7 @@ public extension MixEngine {
         // Set the incoming channel's starting values now, so it comes in quietly.
         if let v = lanes[.volume(b)]?.points.first?.v { channels[b].volume.value = v }
         if let v = lanes[.low(b)]?.points.first?.v { channels[b].low.value = v }
+        for s in Stem.allCases { channels[b].stems[s.rawValue].value = lanes[.stem(b, s)]?.points.first?.v ?? 1 }
         channels[b].filter.value = 0
         automate(lanes)
         let end = start + Int64((p.length + 0.1) * sampleRate)

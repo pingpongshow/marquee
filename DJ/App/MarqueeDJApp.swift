@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if app.recordingStarted != nil { app.toggleRecording() }
         }
         app.engine.stop()
+        app.stems.clearSession()
         return .terminateNow
     }
 }

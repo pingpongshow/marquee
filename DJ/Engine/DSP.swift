@@ -188,11 +188,11 @@ final class Stretcher {
 
     /// Fills `count` frames, moving `analysis` on by `rate` per frame. Loops are applied by the deck
     /// through `wrap`, which maps a source position into the loop.
-    func render(_ a: TrackAudio, rate: Double, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, count: Int,
+    func render(_ a: TrackAudio, mix: StemMix? = nil, rate: Double, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, count: Int,
                 wrap: (Double) -> Double) {
         var i = 0
         while i < count {
-            if outIndex >= outCount { synthesize(a, rate: rate, wrap: wrap) }
+            if outIndex >= outCount { synthesize(a, mix: mix, rate: rate, wrap: wrap) }
             let take = min(count - i, outCount - outIndex)
             (l + i).update(from: outL + outIndex, count: take)
             (r + i).update(from: outR + outIndex, count: take)
@@ -203,13 +203,24 @@ final class Stretcher {
 
     private func sample(_ buf: UnsafeMutableBufferPointer<Float>, _ i: Int) -> Float { i >= 0 && i < buf.count ? buf[i] : 0 }
 
-    private func synthesize(_ a: TrackAudio, rate: Double, wrap: (Double) -> Double) {
+    private func synthesize(_ a: TrackAudio, mix: StemMix?, rate: Double, wrap: (Double) -> Double) {
         analysis = wrap(analysis)
         let start = bestStart(a, around: Int(analysis.rounded()))
-        for k in 0..<n {
-            let w = window[k]
-            accL[k] += sample(a.left, start + k) * w
-            accR[k] += sample(a.right, start + k) * w
+        if let mix, mix.on {
+            for k in 0..<n {
+                let w = window[k], i = start + k
+                guard i >= 0 && i < a.frames else { continue }
+                let (sl, sr) = mix.read(a, i)
+                accL[k] += sl * w
+                accR[k] += sr * w
+            }
+            mix.advance(hop)
+        } else {
+            for k in 0..<n {
+                let w = window[k]
+                accL[k] += sample(a.left, start + k) * w
+                accR[k] += sample(a.right, start + k) * w
+            }
         }
         outL.update(from: accL, count: hop)
         outR.update(from: accR, count: hop)

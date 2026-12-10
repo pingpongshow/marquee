@@ -18,6 +18,15 @@ enum Theme {
     static let deckD = Color(red: 1.0, green: 0.70, blue: 0.30)
     static func deck(_ i: Int) -> Color { [deckA, deckB, deckC, deckD][min(max(i, 0), 3)] }
     static func deckName(_ i: Int) -> String { ["A", "B", "C", "D"][min(i, 3)] }
+    /// A colour per stem (DJ-10), the same everywhere.
+    static func stem(_ s: Stem) -> Color {
+        switch s {
+        case .vocals: Color(red: 0.98, green: 0.45, blue: 0.62)
+        case .other: Color(red: 0.55, green: 0.62, blue: 1.0)
+        case .bass: Color(red: 0.98, green: 0.72, blue: 0.25)
+        case .drums: Color(red: 0.35, green: 0.85, blue: 0.6)
+        }
+    }
 
     /// Camelot wheel colour.
     static func key(_ code: String?) -> Color {
