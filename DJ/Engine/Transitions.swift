@@ -36,6 +36,15 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
         case stems
         /// With stems: the outgoing vocals out as the incoming ones come in, so they never clash.
         case vocalSwap
+        /// A mashup (DJ-10): the incoming vocals alone over the outgoing track's music, in time
+        /// and in key, then the beats and basslines swap and the incoming track plays on.
+        case mashupIn
+        /// A mashup the other way: the outgoing vocals carry on over the incoming track's music.
+        case mashupOut
+        /// Not a transition: another track's vocals over the playing track for a while, on a
+        /// third deck, then the playing track carries on as it was (Autopilot's mashups
+        /// within tracks).
+        case interlude
 
         public var name: String {
             switch self {
@@ -46,11 +55,20 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             case .cut: "Cut"
             case .stems: "Stem blend"
             case .vocalSwap: "Vocal swap"
+            case .mashupIn: "Mashup in"
+            case .mashupOut: "Mashup out"
+            case .interlude: "Mashup"
             }
         }
 
         /// Whether the move needs both tracks' stems.
-        public var needsStems: Bool { self == .stems || self == .vocalSwap }
+        public var needsStems: Bool { ![.blend, .bassSwap, .filter, .echoOut, .cut].contains(self) }
+
+        /// Whether it's a mashup.
+        public var isMashup: Bool { self == .mashupIn || self == .mashupOut || self == .interlude }
+
+        /// The moves a set's transition can be given (an interlude isn't a transition).
+        public static var transitions: [Move] { allCases.filter { $0 != .interlude } }
     }
 
     /// Seconds into the outgoing track where it starts (a downbeat), and into the incoming one.
@@ -88,12 +106,58 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             out[.low(b)] = [(0, 0)]
             return out
         }
+        func stem(_ deck: Int, _ s: Stem) -> Control { .stem(deck, s) }
+        // Its stems back up once a deck has stopped, for its next track.
+        let after = d + 0.3
+        func back(_ pts: [(Double, Double)]) -> [(Double, Double)] { pts + [(after, pts.last!.1), (after + 0.01, 1)] }
+        let swap = Double(TransitionPlanner.swapBars * 4) * bt
+        if moves.contains(.interlude) {
+            // The other track's vocals alone, echoing out as they end; the playing track's own
+            // vocals out meanwhile.
+            out[.volume(b)] = [(0, 0), (0.03, 1), (d - 0.02, 1), (d, 0)]
+            out[.low(b)] = [(0, 0)]
+            for s in [Stem.drums, .bass, .other] { out[stem(b, s)] = [(0, 0)] }
+            out[stem(b, .vocals)] = [(0, 1)]
+            out[.echo(b)] = [(0, 0), (d - bt, 0), (d - bt * 0.75, 0.7), (d, 0.7), (d + 0.05, 0)]
+            out[stem(a, .vocals)] = [(0, 1), (0.02, 0), (d, 0), (d + 0.02, 1)]
+            return out
+        }
+        if moves.contains(.mashupIn) {
+            // Its vocals alone over the outgoing music (whose own vocals go); for the last bars
+            // the beats and basslines swap and its melody comes up as the outgoing one fades.
+            let m = d - swap
+            out[.volume(b)] = [(0, 0), (0.03, 1)]
+            out[.low(b)] = [(0, 0)]
+            out[stem(b, .vocals)] = [(0, 1)]
+            out[stem(b, .drums)] = [(0, 0), (m - 0.02, 0), (m, 1)]
+            out[stem(b, .bass)] = [(0, 0), (m - 0.02, 0), (m, 1)]
+            out[stem(b, .other)] = [(0, 0), (m, 0), (m + 8 * bt, 1)]
+            out[stem(a, .vocals)] = back([(0, 1), (0.02, 0)])
+            out[stem(a, .drums)] = back([(0, 1), (m - 0.02, 1), (m, 0)])
+            out[stem(a, .bass)] = back([(0, 1), (m - 0.02, 1), (m, 0)])
+            out[.volume(a)] = [(0, 1), (m, 1), (d, 0)]
+            return out
+        }
+        if moves.contains(.mashupOut) {
+            // Its music comes in under the outgoing track, whose beat and bass give way to it
+            // after a few bars; the outgoing vocals carry on over it, then its own come in.
+            out[.volume(b)] = [(0, 0), (swap, 1)]
+            out[.low(b)] = [(0, 0)]
+            out[stem(b, .drums)] = [(0, 1)]
+            out[stem(b, .other)] = [(0, 1)]
+            out[stem(b, .bass)] = [(0, 0), (swap - 0.02, 0), (swap, 1)]
+            out[stem(b, .vocals)] = [(0, 0), (d - 0.02, 0), (d, 1)]
+            out[stem(a, .drums)] = back([(0, 1), (swap - 0.02, 1), (swap, 0)])
+            out[stem(a, .bass)] = back([(0, 1), (swap - 0.02, 1), (swap, 0)])
+            out[stem(a, .other)] = back([(0, 1), (swap, 1), (swap + 8 * bt, 0)])
+            out[.volume(a)] = [(0, 1), (d - bt / 2, 1), (d, 0)]
+            return out
+        }
         let half = (d / 2 / (4 * bt)).rounded(.down) * 4 * bt // the bar nearest the middle
         if moves.contains(.stems) {
             // Bars nearest a quarter and three quarters of the way.
             let quarter = max(4 * bt, (d / 4 / (4 * bt)).rounded(.down) * 4 * bt)
             let late = max(half + 4 * bt, (d * 0.75 / (4 * bt)).rounded(.down) * 4 * bt)
-            func stem(_ deck: Int, _ s: Stem) -> Control { .stem(deck, s) }
             // The incoming track: its drums alone, then its melody, then its bass at the middle.
             out[.volume(b)] = [(0, 0), (quarter, 1)]
             out[.low(b)] = [(0, 0)]
@@ -104,7 +168,6 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             out[stem(b, .vocals)] = moves.contains(.vocalSwap) ? [(0, 0), (half, 0), (half + bt, 1)] : [(0, 0), (half - bt, 0), (half, 1)]
             // The outgoing track: its bass out at the middle, its drums by three quarters, the
             // rest with the fader; its stems back up once it has stopped, for its next track.
-            let after = d + 0.3
             out[stem(a, .bass)] = [(0, 1), (half - bt / 2, 1), (half, 0), (after, 0), (after + 0.01, 1)]
             out[stem(a, .drums)] = [(0, 1), (late - bt, 1), (late, 0), (after, 0), (after + 0.01, 1)]
             if moves.contains(.vocalSwap) {
@@ -209,6 +272,102 @@ public enum TransitionPlanner {
         return best.t
     }
 
+    /// Bars a mashup takes to swap the beats (DJ-10).
+    public static let swapBars = 4
+    /// How far apart two tempos can be for a mashup: further, and a voice sounds stretched.
+    public static let mashupTempo = 0.06
+
+    /// The key shift, within `limit` semitones, that lets vocals in key `vocals` sit over music
+    /// in `key`; nil when they'd clash.
+    public static func mashupShift(_ vocals: String?, over key: String?, limit: Int) -> Int? {
+        guard let vocals, let key, let s = Camelot.shift(toMix: vocals, with: key, limit: max(1, limit)), abs(s) <= limit else { return nil }
+        return s
+    }
+
+    /// A track's sung phrases of at least 8 bars starting between `from` and `to`: where each
+    /// starts (on its bar) and how many whole bars it lasts. Spans less than a bar apart count
+    /// as one.
+    public static func vocalPhrases(_ x: TrackAnalysis, from: Double = 0, to: Double = .infinity) -> [(start: Double, bars: Int)] {
+        guard let g = x.grid else { return [] }
+        let barSec = 60 / g.mainBPM * Double(g.beatsPerBar)
+        var spans: [Span] = []
+        for v in x.vocals.sorted(by: { $0.start < $1.start }) {
+            if let last = spans.last, v.start - last.end < barSec { spans[spans.count - 1].end = max(last.end, v.end) } else { spans.append(v) }
+        }
+        return spans.compactMap { v in
+            guard v.start >= from - 0.5, v.start < to else { return nil }
+            let bar = (g.bar(at: v.start) + 0.1).rounded(.down)
+            let n = Int((g.bar(at: v.end) - bar).rounded(.down))
+            return n >= 8 ? (g.time(ofBar: bar), n) : nil
+        }
+    }
+
+    /// A mashup for a transition (DJ-10), when the tempos are close: the incoming track's first
+    /// long vocal over the outgoing music, then the beats swap; or else the outgoing track's
+    /// vocal, starting near its mix-out, carrying on over the incoming music.
+    private static func mashup(_ a: PlannerTrack, _ ga: BeatGrid, _ b: PlannerTrack, _ gb: BeatGrid, outStart: Double, inStart: Double,
+                               earliest: Double, entry: Double, barSec: Double, rate: Double, beat: Double, style: MixStyle,
+                               short: Bool) -> TransitionPlan? {
+        let most = short || style == .quick ? 8 : 16
+        let inBar = 60 / gb.bpm(at: inStart) * Double(gb.beatsPerBar)
+        func fits(_ s: Double, _ n: Int) -> Bool { s >= earliest && s + Double(n) * barSec <= a.duration - barSec / 2 }
+        let tempo = abs(rate - 1) > 0.005 ? String(format: ", %+.1f%% tempo", (rate - 1) * 100) : ""
+        // Its vocals over this track's music, from where they first come in.
+        let from = b.analysis.cuePoints["mix_in"] ?? gb.firstDownbeat
+        for v in vocalPhrases(b.analysis, from: from, to: b.duration * 0.66) {
+            let n = min(most, v.bars >= 16 ? 16 : 8)
+            guard fits(outStart, n + swapBars), v.start + Double(n + swapBars + 8) * inBar < b.duration else { continue }
+            return TransitionPlan(outStart: outStart, inStart: v.start, bars: n + swapBars, moves: [.mashupIn], incomingRate: rate,
+                                  beat: beat, beatMatched: true,
+                                  reason: "Mashup: its vocals over this track for \(n) bars, then the beats swap" + tempo)
+        }
+        // This track's vocals carrying on over its music: a vocal starting near the mix-out.
+        let notBefore = max(earliest, entry + (style.playLength ?? 0) * 0.5)
+        let near = vocalPhrases(a.analysis, from: notBefore, to: a.duration)
+            .map { v in (start: ga.time(ofBar: ga.bar(at: v.start).rounded() - Double(swapBars)), bars: min(most, v.bars >= 16 ? 16 : 8)) }
+            .filter { fits($0.start, $0.bars + swapBars) && abs($0.start - outStart) <= 24 * barSec }
+            .min { abs($0.start - outStart) < abs($1.start - outStart) }
+        if let near, inStart + Double(near.bars + swapBars + 8) * inBar < b.duration {
+            return TransitionPlan(outStart: near.start, inStart: inStart, bars: near.bars + swapBars, moves: [.mashupOut], incomingRate: rate,
+                                  beat: beat, beatMatched: true,
+                                  reason: "Mashup: these vocals carry on over its music for \(near.bars) bars" + tempo)
+        }
+        return nil
+    }
+
+    /// A mashup within a track (DJ-10): `c`'s longest vocal over the playing track `a` for 16
+    /// bars (8 in a quick mix, or when 16 don't fit), on an 8-bar phrase at least `lead`
+    /// seconds ahead that ends 8 bars before `before` (where a's transition starts), where `a`
+    /// sings least and is at its fullest; nil when nothing fits.
+    public static func interlude(over a: PlannerTrack, at aPosition: Double, rate aRate: Double, before: Double,
+                                 vocals c: PlannerTrack, lead: Double = 15, style: MixStyle = .club) -> TransitionPlan? {
+        guard let ga = a.analysis.grid, let gc = c.analysis.grid, !a.analysis.estimated, !c.analysis.estimated else { return nil }
+        let bpmA = ga.bpm(at: max(aPosition, ga.firstBeat)) * aRate
+        let beat = 60 / bpmA
+        let barSec = beat * aRate * Double(ga.beatsPerBar)
+        let most = style == .quick ? 8 : 16
+        for v in vocalPhrases(c.analysis).sorted(by: { $0.bars > $1.bars }) {
+            guard let rate = Sync.rate(leaderBPM: bpmA, followerBPM: gc.bpm(at: v.start)), abs(rate - 1) <= mashupTempo else { continue }
+            for n in Set([min(most, v.bars >= 16 ? 16 : 8), 8]).sorted(by: >) {
+                var best: (t: Double, score: Double)?
+                var t = ga.nextPhrase(after: aPosition + lead * aRate, bars: 8)
+                while t + Double(n + 8) * barSec <= before {
+                    let end = t + Double(n) * barSec
+                    let sung = a.analysis.vocals.reduce(0.0) { $0 + max(0, min($1.end, end) - max($1.start, t)) }
+                    let kind = a.analysis.section(at: t + barSec)?.kind
+                    let score = sung + (kind == .drop || kind == .body ? 0 : 4 * barSec)
+                    if best.map({ score < $0.score }) ?? true { best = (t, score) }
+                    t = ga.nextPhrase(after: t + barSec / 2, bars: 8)
+                }
+                if let best {
+                    return TransitionPlan(outStart: best.t, inStart: v.start, bars: n, moves: [.interlude], incomingRate: rate, beat: beat,
+                                          beatMatched: true, reason: "Mashup: its vocals over this track for \(n) bars")
+                }
+            }
+        }
+        return nil
+    }
+
     /// Camelot keys that mix: the same, one step round the wheel, or the relative key.
     static func keysMix(_ a: String?, _ b: String?) -> Bool {
         guard let a, let b, let na = Int(a.dropLast()), let nb = Int(b.dropLast()), let la = a.last, let lb = b.last else { return false }
@@ -218,7 +377,8 @@ public enum TransitionPlanner {
 
     public static func plan(outgoing a: PlannerTrack, at aPosition: Double, rate aRate: Double,
                             incoming b: PlannerTrack, lead: Double = 4, bars preferred: Int? = nil,
-                            style: MixStyle = .full, entry: Double? = nil, stems: Bool = false) -> TransitionPlan? {
+                            style: MixStyle = .full, entry: Double? = nil, stems: Bool = false,
+                            mashups: Bool = false) -> TransitionPlan? {
         let earliest = aPosition + lead * max(0.5, aRate)
         let entry = entry ?? a.analysis.cuePoints["mix_in"] ?? 0
         guard let ga = a.analysis.grid, let gb = b.analysis.grid, !a.analysis.estimated, !b.analysis.estimated else {
@@ -281,6 +441,13 @@ public enum TransitionPlanner {
             if s >= gb.firstDownbeat - 0.01 { inStart = s; dropLands = true }
         }
         alignDrop()
+        // A mashup, when the caller has found the keys fit: not for full tracks, whose mixes
+        // stay over the outro and intro.
+        if stems, mashups, style != .full, abs(rate - 1) <= mashupTempo,
+           let m = mashup(a, ga, b, gb, outStart: outStart, inStart: inStart, earliest: earliest, entry: entry, barSec: barSec,
+                          rate: rate, beat: beat, style: style, short: (preferred ?? 16) < 12) {
+            return m
+        }
         // Two singers at once: with stems, their vocals swap at the middle; without, the
         // shorter styles keep them apart with a short mix and an echo out.
         var vocalsApart = false, vocalSwap = false
@@ -352,16 +519,17 @@ public extension MixEngine {
         let wait = (p.outStart - aPos) / max(0.01, decks[a].rate.value)
         guard wait >= 0 || p.moves.contains(.cut) && wait > -0.05 else { return nil }
         let start = now + Int64(max(0, wait) * sampleRate)
+        let interlude = p.moves.contains(.interlude)
         decks[b].setRate(p.incomingRate)
         decks[b].setKeyLock(true)
         decks[b].schedulePlay(atSample: start, from: p.inStart)
-        channels[a].echoDelay.value = p.beat * 0.75
+        channels[interlude ? b : a].echoDelay.value = p.beat * 0.75
         var lanes: [Control: Lane] = [:]
         for (c, pts) in p.lanes(a: a, b: b) {
             lanes[c] = Lane(pts.map { (start + Int64($0.0 * sampleRate), $0.1) })
         }
         // The crossfader to the middle over a beat, so both faders are heard.
-        if abs(crossfader.value) > 0.01 {
+        if !interlude, abs(crossfader.value) > 0.01 {
             lanes[.crossfader] = Lane([(start - Int64(p.beat * sampleRate), crossfader.value), (start, 0)])
         }
         // Set the incoming channel's starting values now, so it comes in quietly.
@@ -371,7 +539,8 @@ public extension MixEngine {
         channels[b].filter.value = 0
         automate(lanes)
         let end = start + Int64((p.length + 0.1) * sampleRate)
-        decks[a].scheduleStop(atSample: end + (p.moves.contains(.cut) ? 0 : Int64(0.05 * sampleRate)))
+        // A mashup within a track stops its own deck; a transition, the outgoing one.
+        decks[interlude ? b : a].scheduleStop(atSample: end + (p.moves.contains(.cut) ? 0 : Int64(0.05 * sampleRate)))
         return start
     }
 }

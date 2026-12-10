@@ -155,6 +155,15 @@ struct DeckPanel: View {
                             : "\(s.name): when the stems are ready")
                 .midi(.stemMute(deck.index, s.rawValue))
             }
+            let mashing = deck.mashupOver != nil || deck.mashupWhenReady
+            Button { deck.mashup() } label: {
+                Text("MASHUP").font(.system(size: 10, weight: .bold)).frame(width: 58).frame(minHeight: large ? 30 : 22)
+            }
+            .buttonStyle(DeckButton(on: mashing, colour: Theme.gold))
+            .opacity(ready || mashing ? 1 : 0.45)
+            .help(mashing ? "Mashup on: click to bring every stem back on both decks"
+                          : "Mashup: this track's vocals alone over the other deck's music (its vocals out), in time and in key, coming in on its next phrase")
+            .midi(.mashup(deck.index))
             Group {
                 switch state {
                 case let .separating(p)?: Text("\(Int(p * 100))%")

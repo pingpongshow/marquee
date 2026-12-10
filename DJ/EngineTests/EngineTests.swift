@@ -302,13 +302,13 @@ final class PlannerTests: XCTestCase {
 
     /// A 6-minute 128 BPM track with two drops: intro 0–16, build 16–24, drop 24–56,
     /// breakdown 56–72, drop 72–104, body 104–176, outro 176–192 (bars).
-    private func dropTrack(vocals: [Span] = []) -> PlannerTrack {
-        let bar = 4 * 60 / 128.0
+    private func dropTrack(vocals: [Span] = [], bpm: Double = 128) -> PlannerTrack {
+        let bar = 4 * 60 / bpm
         let t = { (b: Int) in 0.2 + Double(b) * bar }
-        let grid = BeatGrid(firstBeat: 0.2, firstDownbeat: 0.2, segments: [.init(start: 0.2, bpm: 128)])
+        let grid = BeatGrid(firstBeat: 0.2, firstDownbeat: 0.2, segments: [.init(start: 0.2, bpm: bpm)])
         let parts: [(Int, Int, Section.Kind)] = [(0, 16, .intro), (16, 24, .build), (24, 56, .drop), (56, 72, .breakdown),
                                                  (72, 104, .drop), (104, 176, .body), (176, 192, .outro)]
-        let a = TrackAnalysis(bpm: 128, grid: grid, camelot: "8A", energy: 0.7,
+        let a = TrackAnalysis(bpm: bpm, grid: grid, camelot: "8A", energy: 0.7,
                               sections: parts.map { Section(start: t($0.0), end: t($0.1), kind: $0.2, bars: $0.1 - $0.0) },
                               vocals: vocals, cuePoints: ["mix_in": 0.2, "mix_out": t(176)])
         return PlannerTrack(analysis: a, duration: t(192) + 2)
@@ -370,6 +370,86 @@ final class PlannerTests: XCTestCase {
         let outGone = lanes[.stem(0, .vocals)]!.first { $0.1 == 0 }!.0
         let inStarts = lanes[.stem(1, .vocals)]!.first { $0.1 > 0 }!.0
         XCTAssertLessThanOrEqual(outGone, inStarts)
+    }
+
+    /// Bar `b` of a 128 BPM `dropTrack`, in seconds.
+    private func at128(_ b: Int) -> Double { 0.2 + Double(b) * 4 * 60 / 128.0 }
+
+    private func value(_ lanes: [Control: [(Double, Double)]], _ c: Control, _ t: Double) -> Double {
+        Lane(lanes[c]!.map { (Int64($0.0 * 1000), $0.1) }).value(at: Int64(t * 1000))!
+    }
+
+    /// A mashup (DJ-10): the incoming track's first long vocal alone over the outgoing music,
+    /// the outgoing vocals out; then the beats and basslines swap and the incoming track plays on.
+    func testMashupBringsTheIncomingVocalsOverTheOutgoingMusic() {
+        let a = dropTrack(), b = dropTrack(vocals: [Span(start: at128(24) + 0.3, end: at128(56))])
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2, stems: true, mashups: true)!
+        XCTAssertEqual(p.moves, [.mashupIn])
+        XCTAssertEqual(p.bars, 20)
+        XCTAssertEqual(p.inStart, at128(24), accuracy: 1e-6, "from the bar its vocal starts on")
+        XCTAssertTrue(p.reason.contains("Mashup"), p.reason)
+        let lanes = p.lanes(a: 0, b: 1), bar = 4 * p.beat
+        // For 16 bars: its vocals alone, over the outgoing drums, bass and melody without their vocals.
+        XCTAssertEqual(value(lanes, .stem(1, .vocals), bar), 1)
+        for s in [Stem.drums, .bass, .other] { XCTAssertEqual(value(lanes, .stem(1, s), bar), 0) }
+        XCTAssertEqual(value(lanes, .stem(0, .vocals), bar), 0)
+        XCTAssertEqual(value(lanes, .stem(0, .drums), 15 * bar), 1)
+        // Then the beats and basslines swap.
+        XCTAssertEqual(value(lanes, .stem(1, .drums), 16 * bar + 0.01), 1)
+        XCTAssertEqual(value(lanes, .stem(0, .bass), 16 * bar + 0.01), 0)
+        // Once the outgoing track has stopped, its stems are back up for its next track.
+        XCTAssertEqual(value(lanes, .stem(0, .vocals), p.length + 1), 1)
+    }
+
+    /// The other way: the outgoing track's next vocal carries on over the incoming music.
+    func testMashupCarriesTheOutgoingVocalsOver() {
+        let a = dropTrack(vocals: [Span(start: at128(108), end: at128(132))]), b = dropTrack()
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2, stems: true, mashups: true)!
+        XCTAssertEqual(p.moves, [.mashupOut])
+        XCTAssertEqual(p.outStart, at128(104), accuracy: 1e-6, "four bars before its vocal, for the beats to swap")
+        XCTAssertEqual(p.bars, 20)
+        let lanes = p.lanes(a: 0, b: 1), bar = 4 * p.beat
+        XCTAssertNil(lanes[.stem(0, .vocals)], "its vocals carry on")
+        XCTAssertEqual(value(lanes, .stem(0, .drums), 5 * bar), 0)
+        XCTAssertEqual(value(lanes, .stem(1, .bass), 5 * bar), 1)
+        XCTAssertEqual(value(lanes, .stem(1, .vocals), 19 * bar), 0, "the incoming vocals wait")
+        XCTAssertEqual(value(lanes, .stem(1, .vocals), p.length + 0.01), 1)
+    }
+
+    /// No mashup where a voice would sound stretched, or for full tracks, or without stems.
+    func testMashupsOnlyWhenTheyFit() {
+        let v = [Span(start: at128(24), end: at128(56))]
+        let far = TransitionPlanner.plan(outgoing: dropTrack(), at: 30, rate: 1, incoming: dropTrack(vocals: v, bpm: 120),
+                                         style: .club, entry: 0.2, stems: true, mashups: true)!
+        XCTAssertFalse(far.moves.contains(where: \.isMashup), "6.7 % apart")
+        XCTAssertTrue(far.moves.contains(.stems))
+        let full = TransitionPlanner.plan(outgoing: dropTrack(), at: 30, rate: 1, incoming: dropTrack(vocals: v), stems: true, mashups: true)!
+        XCTAssertFalse(full.moves.contains(where: \.isMashup))
+        let noStems = TransitionPlanner.plan(outgoing: dropTrack(), at: 30, rate: 1, incoming: dropTrack(vocals: v), style: .club, entry: 0.2, mashups: true)!
+        XCTAssertFalse(noStems.moves.contains(where: \.isMashup))
+        XCTAssertEqual(TransitionPlanner.mashupShift("8A", over: "10A", limit: 2), 2)
+        XCTAssertNil(TransitionPlanner.mashupShift("8A", over: "5B", limit: 2))
+        XCTAssertNil(TransitionPlanner.mashupShift("8A", over: "10A", limit: 0))
+    }
+
+    /// A mashup within a track: another track's longest vocal for 16 bars, where the playing
+    /// track doesn't sing and is at its fullest, ending well before its transition.
+    func testInterludeWhereTheTrackDoesntSing() {
+        let a = dropTrack(vocals: [Span(start: at128(24), end: at128(56))])
+        let c = dropTrack(vocals: [Span(start: at128(8), end: at128(14)), Span(start: at128(72) + 0.2, end: at128(104))])
+        let p = TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(104), vocals: c)!
+        XCTAssertEqual(p.moves, [.interlude])
+        XCTAssertEqual(p.bars, 16)
+        XCTAssertEqual(p.outStart, at128(72), accuracy: 1e-6, "the second drop: no vocals of its own")
+        XCTAssertEqual(p.inStart, at128(72), accuracy: 1e-6, "the long vocal, not the short one")
+        let lanes = p.lanes(a: 0, b: 2), bar = 4 * p.beat
+        XCTAssertEqual(value(lanes, .stem(2, .vocals), bar), 1)
+        XCTAssertEqual(value(lanes, .stem(2, .drums), bar), 0)
+        XCTAssertEqual(value(lanes, .stem(0, .vocals), bar), 0)
+        XCTAssertEqual(value(lanes, .stem(0, .vocals), p.length + 0.1), 1)
+        XCTAssertNil(lanes[.volume(0)], "the playing track carries on as it was")
+        // No room before the transition: none.
+        XCTAssertNil(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(36), vocals: c))
     }
 
     func testShortStylesKeepVocalsApart() {
@@ -731,5 +811,26 @@ final class TrackPrepTests: XCTestCase {
             XCTAssertGreaterThan(out[at..<(at + Int(sr * 0.01))].map(abs).max() ?? 0, 0.1, "click at \(beat)")
             XCTAssertLessThan(out[(at + Int(sr * 0.2))..<(at + Int(sr * 0.25))].map(abs).max() ?? 1, 0.01, "quiet after \(beat)")
         }
+    }
+}
+
+final class InterludeEngineTests: XCTestCase {
+    /// A mashup within a track plays the third deck and stops it, leaving the playing deck playing.
+    func testInterludeStopsItsOwnDeck() {
+        let e = MixEngine(decks: 3)
+        let sr = e.sampleRate
+        let s = (0..<Int(sr * 20)).map { Float(0.3 * sin(2 * Double.pi * 220 * Double($0) / sr)) }
+        e.decks[0].load(TrackAudio(left: s, right: s, sampleRate: sr))
+        e.decks[2].load(TrackAudio(left: s, right: s, sampleRate: sr))
+        e.decks[0].play()
+        let p = TransitionPlan(outStart: 0.5, inStart: 2, bars: 1, moves: [.interlude], incomingRate: 1, beat: 0.25, beatMatched: true, reason: "")
+        XCTAssertNotNil(e.perform(p, from: 0, to: 2))
+        _ = e.renderForTesting(Int(sr * 0.8))
+        XCTAssertEqual(e.decks[2].isPlaying.value, 1)
+        XCTAssertEqual(e.channels[0].stems[Stem.vocals.rawValue].value, 0)
+        _ = e.renderForTesting(Int(sr * 1.5))
+        XCTAssertEqual(e.decks[2].isPlaying.value, 0)
+        XCTAssertEqual(e.decks[0].isPlaying.value, 1)
+        XCTAssertEqual(e.channels[0].stems[Stem.vocals.rawValue].value, 1)
     }
 }

@@ -285,6 +285,19 @@ struct SuggestionsPanel: View {
                 .font(.system(size: 10.5))
                 .foregroundStyle(Theme.gold.opacity(0.85))
                 .lineLimit(2)
+            // Its vocals would sit over the playing track (DJ-10).
+            if app.canMashup(t) {
+                HStack(spacing: 6) {
+                    Label("Its vocals fit over this track", systemImage: "waveform.badge.plus")
+                        .font(.system(size: 10.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Button("Mashup") { app.mashup(t) }
+                        .buttonStyle(DeckButton(on: false, colour: Theme.gold))
+                        .font(.system(size: 11, weight: .semibold))
+                        .disabled(app.idleDeck?.playing ?? true)
+                        .help("Load it on the free deck and bring in its vocals alone over the playing track, in time and in key, on the next phrase")
+                }
+            }
         }
         .padding(7)
         .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panel2))

@@ -192,6 +192,11 @@ final class DeckModel {
         if abs(lv - level) > 0.01 { level = lv }
         let st = deck.hasStems.value != 0
         if st != hasStems { hasStems = st }
+        // A mashup asked for before the stems were ready.
+        if mashupWhenReady, hasStems, let o = other, o.playing, o.hasStems {
+            mashupWhenReady = false
+            mashup()
+        }
         furthest = max(furthest, p)
         if deck.ended.value != 0 {
             deck.ended.value = 0
@@ -238,6 +243,80 @@ final class DeckModel {
     /// Mutes a stem, or brings it back.
     func toggleStem(_ s: Stem) { setStem(s, stemLevel(s) > 0.5 ? 0 : 1) }
 
+    // MARK: Mashups (DJ-10)
+
+    /// The deck whose music this one's vocals are mashed up over, or nil.
+    private(set) var mashupOver: Int?
+    /// A mashup asked for before this track's (or the other deck's) stems were ready.
+    var mashupWhenReady = false
+
+    /// Mashup: this track's vocals alone over the other deck's music (its own vocals out), in
+    /// time and in key, starting on the other deck's next phrase if this deck isn't playing.
+    /// Pressed again, both decks get all their stems back.
+    func mashup() {
+        if mashupOver != nil || mashupWhenReady {
+            endMashup()
+            return
+        }
+        guard hasTrack else { return }
+        guard let o = other, o.hasTrack, o.playing else {
+            app.message("Mashup: play a track on the other deck first, then this one's vocals go over it.")
+            return
+        }
+        guard hasStems, o.hasStems else {
+            mashupWhenReady = true
+            app.message("Mashup: as soon as \(hasStems ? "deck \(o.name)'s" : "this track's") stems are ready.")
+            return
+        }
+        guard let mine = analysis.grid?.bpm(at: position) ?? analysis.bpm, let theirs = o.bpm,
+              let r = Sync.rate(leaderBPM: theirs, followerBPM: mine) else {
+            app.message("Mashup: the tempos are too far apart.")
+            return
+        }
+        if abs(r - 1) > TransitionPlanner.mashupTempo {
+            app.message(String(format: "Mashup: %+.0f%% tempo, so the vocals may sound stretched.", (r - 1) * 100))
+        }
+        keyLock = true
+        if let k = baseKey, let ok = o.key {
+            if let s = TransitionPlanner.mashupShift(k, over: ok, limit: 2) {
+                keyShift = s
+            } else {
+                app.message("Mashup: \(k) and \(ok) clash, even shifted, so the vocals may sound off-key.")
+            }
+        }
+        sync()
+        guard syncOn else { return }
+        for s in Stem.allCases { setStem(s, s == .vocals ? 1 : 0) }
+        o.setStem(.vocals, 0)
+        if volume < 0.1 { volume = 1 }
+        mashupOver = o.index
+        if !playing { startOnPhrase(over: o) }
+    }
+
+    func endMashup() {
+        mashupWhenReady = false
+        guard let o = mashupOver else { return }
+        mashupOver = nil
+        for s in Stem.allCases { setStem(s, 1) }
+        if app.allDecks.indices.contains(o) { app.allDecks[o].setStem(.vocals, 1) }
+    }
+
+    /// Cues this track's next long vocal (or its first) and starts it on the other deck's next
+    /// 4-bar phrase, or its next bar when that's a long way off.
+    private func startOnPhrase(over o: DeckModel) {
+        guard let g = analysis.grid, let og = o.analysis.grid else { play(); return }
+        let from = (TransitionPlanner.vocalPhrases(analysis, from: max(0, position - 1)).first
+            ?? TransitionPlanner.vocalPhrases(analysis).first)?.start ?? g.time(ofBar: g.bar(at: position).rounded())
+        let now = app.engine.sampleTime.value
+        let oPos = app.engine.position(of: o.index, atSample: now)
+        let rate = max(0.01, o.deck.rate.value)
+        var next = og.nextPhrase(after: oPos + 0.3 * rate, bars: 4)
+        if (next - oPos) / rate > 12 { next = og.nextPhrase(after: oPos + 0.3 * rate, bars: 1) }
+        cuePoint = from
+        deck.seek(from)
+        deck.schedulePlay(atSample: now + Int64((next - oPos) / rate * app.engine.sampleRate), from: from)
+    }
+
     /// Only this stem (the others muted), or all back when it's already alone.
     func soloStem(_ s: Stem) {
         let alone = Stem.allCases.allSatisfy { ($0 == s) == (stemLevel($0) > 0.5) }
@@ -271,6 +350,8 @@ final class DeckModel {
         analysedGrid = nil
         keyShift = 0
         stemLevels = [1, 1, 1, 1]
+        mashupOver = nil
+        mashupWhenReady = false
         duration = t.durationSeconds
         position = 0
         state = .downloading(0)
@@ -337,6 +418,8 @@ final class DeckModel {
         furthest = 0
         keyShift = 0
         stemLevels = [1, 1, 1, 1]
+        mashupOver = nil
+        mashupWhenReady = false
         gridBPM = nil
         gridDownbeat = nil
         analysedGrid = nil
