@@ -28,6 +28,11 @@ HOP = 512
 BEATS_PER_BAR = 4
 PHRASE_BARS = 8
 
+# Tracks longer than this aren't analysed (app.py's DJ_MAX_MINUTES changes it). Analysing an
+# hour-long recording takes 10–15 GB, and a few at once ran a server out of memory; a DJ
+# doesn't mix those anyway.
+MAX_MINUTES = 15.0
+
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
@@ -429,6 +434,12 @@ def decode_whole(path: str, seconds: float, sr: int, ffmpeg: str = "ffmpeg") -> 
     if out.returncode != 0:
         raise RuntimeError(out.stderr.decode(errors="replace").strip()[:300])
     return np.frombuffer(out.stdout, dtype=np.float32)
+
+
+def check_length(seconds: float, max_minutes: float = MAX_MINUTES) -> None:
+    """Refuses a track too long to analyse, before anything is decoded."""
+    if max_minutes > 0 and seconds > max_minutes * 60:
+        raise RuntimeError(f"longer than {max_minutes:g} minutes, so not analysed for DJ")
 
 
 def analyze_file(path: str, duration: float, vocal_probs: list[float], vocal_window: float, ffmpeg: str = "ffmpeg") -> dict:

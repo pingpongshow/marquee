@@ -297,6 +297,7 @@ You rarely need to change these: the image and compose file set them. Everything
 |---|---|---|
 | `IDLE_UNLOAD_MINUTES` | `5` | Frees the models from memory after this many idle minutes. |
 | `SOUNDPRINT_DJ_WORKERS` | the CPU's threads less two | How many tracks the DJ analysis works on at once. It runs at low priority, so streaming and transcoding come first; set it lower to leave more of the CPU free. |
+| `SOUNDPRINT_DJ_MAX_MINUTES` | `15` | Tracks longer than this many minutes aren't analysed for the DJ app and smart mixes. Analysing a long recording takes 10–15 GB of memory. `0` analyses every length. |
 
 **Compose `.env` settings** (these only feed the compose file)
 
