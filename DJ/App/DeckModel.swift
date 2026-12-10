@@ -305,18 +305,24 @@ final class DeckModel {
     /// 4-bar phrase, or its next bar when that's a long way off.
     private func startOnPhrase(over o: DeckModel) {
         guard let g = analysis.grid, let og = o.analysis.grid else { play(); return }
-        // Where it's sung, from its stems (much finer than the server's analysis).
+        // Its next whole vocal section (or its first), from its stems, on the other deck's next
+        // 4-bar phrase (its next bar when that's a long way off), with a bar's lead-in for the
+        // pickup.
         let sung = app.stems.analysis(analysis, of: track?.id)
-        let from = (TransitionPlanner.vocalPhrases(sung, from: max(0, position - 1)).first
-            ?? TransitionPlanner.vocalPhrases(sung).first)?.start ?? g.time(ofBar: g.bar(at: position).rounded())
+        let bar = (TransitionPlanner.vocalSections(sung, from: max(0, position - 1), most: 64, clean: false).first
+            ?? TransitionPlanner.vocalSections(sung, most: 64, clean: false).first)?.bar ?? g.bar(at: position).rounded()
         let now = app.engine.sampleTime.value
         let oPos = app.engine.position(of: o.index, atSample: now)
         let rate = max(0.01, o.deck.rate.value)
-        var next = og.nextPhrase(after: oPos + 0.3 * rate, bars: 4)
-        if (next - oPos) / rate > 12 { next = og.nextPhrase(after: oPos + 0.3 * rate, bars: 1) }
-        cuePoint = from
-        deck.seek(from)
-        deck.schedulePlay(atSample: now + Int64((next - oPos) / rate * app.engine.sampleRate), from: from)
+        let oBar = 60 / og.bpm(at: oPos) * Double(og.beatsPerBar)
+        var next = og.nextPhrase(after: oPos + oBar + 0.3 * rate, bars: 4)
+        if (next - oPos) / rate > 12 + oBar / rate { next = og.nextPhrase(after: oPos + oBar + 0.3 * rate, bars: 1) }
+        // A bar of the other deck before its phrase, in this track's seconds.
+        let leadIn = oBar / rate * deck.rate.value
+        let from = g.time(ofBar: bar) - leadIn
+        cuePoint = max(0, from)
+        deck.seek(max(0, from))
+        deck.schedulePlay(atSample: now + Int64(((next - oPos) / rate - oBar / rate) * app.engine.sampleRate), from: from)
     }
 
     /// Only this stem (the others muted), or all back when it's already alone.

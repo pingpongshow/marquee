@@ -231,11 +231,17 @@ final class StemVocalsTests: XCTestCase {
         for (stem, x) in [(Stem.drums, wave(0.3, 0.05)), (.other, wave(0.2, 0.11)), (.vocals, vocals)] {
             x.withUnsafeBufferPointer { s.fill(stem, 0, from: $0); s.fill(stem, 1, from: $0) }
         }
+        // Line by line: the breath splits them, and the ad-lib is a line of its own.
         let spans = s.vocalSpans(grid: grid)
-        XCTAssertEqual(spans.count, 1, "\(spans)")
+        XCTAssertEqual(spans.count, 3, "\(spans)")
         XCTAssertEqual(spans.first?.start ?? 0, 8 * 4 * beat, accuracy: 0.01)
-        XCTAssertEqual(spans.first?.end ?? 0, 24 * 4 * beat, accuracy: 0.01)
-        XCTAssertEqual(TransitionPlanner.vocalPhrases(TrackAnalysis(bpm: bpm, grid: grid, vocals: spans)).first?.bars, 16)
+        XCTAssertEqual(spans.first?.end ?? 0, 16 * 4 * beat, accuracy: 0.01)
+        XCTAssertEqual(spans[1].end, 24 * 4 * beat, accuracy: 0.01)
+        // Joined into one section across the breath.
+        let x = TrackAnalysis(bpm: bpm, grid: grid, vocals: spans)
+        XCTAssertEqual(TransitionPlanner.vocalPhrases(x).first?.bars, 16)
+        XCTAssertEqual(TransitionPlanner.vocalSections(x, most: 32).first?.bar, 8)
+        XCTAssertEqual(TransitionPlanner.vocalSections(x, most: 32).first?.bars, 16)
 
         // An instrumental: only bleed, nothing sung.
         let quiet = StemAudio(frames: frames, sampleRate: sr)

@@ -177,8 +177,9 @@ extension StemAudio {
     /// Where the track is sung (DJ-10), heard in its vocal stem beat by beat: a beat counts when
     /// its vocals are within 16 dB of the whole mix there, within 24 dB of the track's loudest
     /// sung beats and above −45 dBFS (so what the separation leaves of other parts doesn't).
-    /// Stretches are joined across gaps of up to a bar, and those shorter than a bar left out.
-    /// Much finer than the server's analysis, which hears vocals in 10-second windows.
+    /// Each span is a line: beats joined across gaps of up to two beats, and those shorter than
+    /// two beats left out (vocalPhrases joins lines into sections). Much finer than the server's
+    /// analysis, which hears vocals in 10-second windows.
     public func vocalSpans(grid g: BeatGrid) -> [Span] {
         let duration = Double(frames) / sampleRate
         let first = max(g.beat(at: 0), 0).rounded(.up), last = g.beat(at: duration).rounded(.down)
@@ -209,18 +210,17 @@ extension StemAudio {
         let levels = beats.map(\.vocal).sorted()
         let loud = levels[Int(Double(levels.count - 1) * 0.95)]
         let floor = max(loud - 24, -45)
-        let beatsPerBar = Double(g.beatsPerBar)
         var spans: [Span] = []
         var lastBeat = -Double.infinity
         for (i, x) in beats.enumerated() where x.vocal >= floor && x.vocal >= x.mix - 16 {
-            if let s = spans.last, Double(i) - lastBeat <= beatsPerBar + 1 {
+            if let s = spans.last, Double(i) - lastBeat <= 3 {
                 spans[spans.count - 1] = Span(start: s.start, end: x.t1)
             } else {
                 spans.append(Span(start: x.t0, end: x.t1))
             }
             lastBeat = Double(i)
         }
-        let bar = 60 / g.mainBPM * beatsPerBar
-        return spans.filter { $0.end - $0.start >= bar - 0.01 }
+        let beat = 60 / g.mainBPM
+        return spans.filter { $0.end - $0.start >= 2 * beat - 0.01 }
     }
 }
