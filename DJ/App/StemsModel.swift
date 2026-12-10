@@ -91,6 +91,35 @@ final class StemsModel {
 
     func state(_ id: Int64?) -> State? { id.flatMap { states[$0] } }
 
+    // MARK: Where tracks are sung
+
+    /// Where each track with stems is sung, from its vocal stem: much finer than the server's
+    /// analysis, so mashups and vocal swaps use it once the stems are made.
+    @ObservationIgnored private var vocalSpans: [Int64: [Span]] = [:]
+    @ObservationIgnored private var findingVocals: Set<Int64> = []
+
+    /// Where a track is sung, from its stems, if they're ready and it's been worked out (it
+    /// starts now otherwise, off the main thread, and is there a moment later).
+    func vocals(_ id: Int64, grid: BeatGrid?) -> [Span]? {
+        if let v = vocalSpans[id] { return v }
+        guard let grid, let s = ready[id], !findingVocals.contains(id) else { return nil }
+        findingVocals.insert(id)
+        Task {
+            let v = await Task.detached(priority: .userInitiated) { s.vocalSpans(grid: grid) }.value
+            findingVocals.remove(id)
+            if ready[id] === s { vocalSpans[id] = v }
+        }
+        return nil
+    }
+
+    /// A track's analysis with where it's sung from its stems, once they're ready.
+    func analysis(_ a: TrackAnalysis, of id: Int64?) -> TrackAnalysis {
+        guard let id, !a.estimated, let v = vocals(id, grid: a.grid) else { return a }
+        var x = a
+        x.vocals = v
+        return x
+    }
+
     // MARK: Asking for stems
 
     /// A deck has a track: its stems first.
@@ -168,7 +197,7 @@ final class StemsModel {
             await handle(Job(id: id, key: key, audio: audio, priority: 1000))
             if case .failed = states[id] { setFailed = true }
             // On disk now; memory is for what's playing.
-            if !wanted.contains(id) { ready[id] = nil; states[id] = nil }
+            if !wanted.contains(id) { ready[id] = nil; states[id] = nil; vocalSpans[id] = nil }
         } catch {
             setFailed = true
             app.message("Stems for \(t.title): \(error.localizedDescription)")
@@ -268,6 +297,7 @@ final class StemsModel {
         for d in app.allDecks where d.track?.id == id {
             if let a = d.deck.track, a.frames == s.frames, a.sampleRate == s.sampleRate, d.deck.stems !== s {
                 d.deck.setStems(s, for: a)
+                if !d.analysis.estimated { _ = vocals(id, grid: d.analysis.grid) }
             }
         }
     }
@@ -279,6 +309,7 @@ final class StemsModel {
         for id in ready.keys.sorted(by: { (used[$0] ?? .distantPast) < (used[$1] ?? .distantPast) }) where total > memoryBudget && !w.contains(id) {
             total -= ready[id]?.bytes ?? 0
             ready[id] = nil
+            vocalSpans[id] = nil
             states[id] = nil
         }
     }
@@ -291,6 +322,7 @@ final class StemsModel {
         for d in app.allDecks { if let a = d.deck.track { d.deck.setStems(nil, for: a) } }
         ready.removeAll()
         states.removeAll()
+        vocalSpans.removeAll()
     }
 
     // MARK: On disk

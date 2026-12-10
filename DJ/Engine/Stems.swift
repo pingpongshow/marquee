@@ -145,7 +145,8 @@ final class StemMix {
 
     /// One frame of the track (left, right) as the stems' levels make it.
     @inline(__always) func read(_ a: TrackAudio, _ i: Int) -> (Float, Float) {
-        guard on, let s = stems, i < s.frames, i >= 0 else { return (a.left[i], a.right[i]) }
+        guard i >= 0, i < a.frames else { return (0, 0) }
+        guard on, let s = stems, i < s.frames else { return (a.left[i], a.right[i]) }
         let g = level
         let mean = (g[0] + g[1] + g[2] + g[3]) * 0.25
         let d = g - mean
@@ -169,5 +170,57 @@ final class StemMix {
         }
         let gap = target - level
         if (gap * gap).max() < 0.0005 * 0.0005 { level = target; update() }
+    }
+}
+
+extension StemAudio {
+    /// Where the track is sung (DJ-10), heard in its vocal stem beat by beat: a beat counts when
+    /// its vocals are within 16 dB of the whole mix there, within 24 dB of the track's loudest
+    /// sung beats and above −45 dBFS (so what the separation leaves of other parts doesn't).
+    /// Stretches are joined across gaps of up to a bar, and those shorter than a bar left out.
+    /// Much finer than the server's analysis, which hears vocals in 10-second windows.
+    public func vocalSpans(grid g: BeatGrid) -> [Span] {
+        let duration = Double(frames) / sampleRate
+        let first = max(g.beat(at: 0), 0).rounded(.up), last = g.beat(at: duration).rounded(.down)
+        guard last - first >= 8 else { return [] }
+        let chans = Stem.allCases.flatMap { [channel($0, 0), channel($0, 1)] }
+        let vl = channel(.vocals, 0), vr = channel(.vocals, 1)
+        func db(_ x: Double) -> Float { Float(10 * log10(max(x, 1e-18))) }
+        var beats: [(t0: Double, t1: Double, vocal: Float, mix: Float)] = []
+        var b = first
+        while b < last {
+            let t0 = g.time(ofBeat: b), t1 = g.time(ofBeat: b + 1)
+            let i0 = max(0, Int(t0 * sampleRate)), i1 = min(frames, Int(t1 * sampleRate))
+            b += 1
+            guard i1 > i0 + 16 else { continue }
+            var v = 0.0, m = 0.0
+            // Every fourth sample is plenty for a level.
+            for i in stride(from: i0, to: i1, by: 4) {
+                let vs = Float(vl[i]) + Float(vr[i])
+                var l: Float = 0, r: Float = 0
+                for s in 0..<4 { l += Float(chans[s * 2][i]); r += Float(chans[s * 2 + 1][i]) }
+                v += Double(vs * vs) * 0.25
+                m += Double(l * l + r * r) * 0.5
+            }
+            let n = Double((i1 - i0 + 3) / 4) * Double(Self.scale * Self.scale)
+            beats.append((t0, t1, db(v / n), db(m / n)))
+        }
+        guard !beats.isEmpty else { return [] }
+        let levels = beats.map(\.vocal).sorted()
+        let loud = levels[Int(Double(levels.count - 1) * 0.95)]
+        let floor = max(loud - 24, -45)
+        let beatsPerBar = Double(g.beatsPerBar)
+        var spans: [Span] = []
+        var lastBeat = -Double.infinity
+        for (i, x) in beats.enumerated() where x.vocal >= floor && x.vocal >= x.mix - 16 {
+            if let s = spans.last, Double(i) - lastBeat <= beatsPerBar + 1 {
+                spans[spans.count - 1] = Span(start: s.start, end: x.t1)
+            } else {
+                spans.append(Span(start: x.t0, end: x.t1))
+            }
+            lastBeat = Double(i)
+        }
+        let bar = 60 / g.mainBPM * beatsPerBar
+        return spans.filter { $0.end - $0.start >= bar - 0.01 }
     }
 }

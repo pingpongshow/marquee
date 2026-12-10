@@ -168,7 +168,7 @@ Stems split a track into its **vocals**, **melody**, **bass** and **drums**, so 
 
 ## Mashups
 
-A mashup puts one track's vocals over another track's music, in time and in key. It needs both tracks' [stems](#stems), and works best when the tempos are within about 6 % (further apart, a voice sounds stretched) and the keys fit within two semitones.
+A mashup puts one track's vocals over another track's music, in time and in key. It needs both tracks' [stems](#stems) (where a track is sung is heard in its vocal stem, beat by beat), and works best when the tempos are within about 6 % (further apart, a voice sounds stretched) and the keys fit within two semitones.
 
 - **By hand:** play a track on one deck, load another on the other deck and press its **MASHUP** button (at the end of its STEMS row). Its tempo is synced and its key shifted to fit, its vocals play alone with the playing track's vocals muted, and if it isn't playing it starts from its next long vocal on the playing deck's next 4-bar phrase. Press **MASHUP** again to bring every stem back on both decks. It can be learned on a controller like the stem buttons.
 - **In Assist:** a suggestion whose vocals would fit over the playing track shows **Its vocals fit over this track** and a **Mashup** button. It loads the track on the free deck and starts the mashup as soon as its stems are ready.

@@ -450,6 +450,9 @@ final class PlannerTests: XCTestCase {
         XCTAssertNil(lanes[.volume(0)], "the playing track carries on as it was")
         // No room before the transition: none.
         XCTAssertNil(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(36), vocals: c))
+        // A vocal in double time: its 16 bars are 8 of this track's.
+        let fast = dropTrack(vocals: [Span(start: 30, end: 30 + 16 * 4 * 60 / 256.0 + 0.1)], bpm: 256)
+        XCTAssertEqual(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(104), vocals: fast)?.bars, 8)
     }
 
     func testShortStylesKeepVocalsApart() {
@@ -832,5 +835,29 @@ final class InterludeEngineTests: XCTestCase {
         XCTAssertEqual(e.decks[2].isPlaying.value, 0)
         XCTAssertEqual(e.decks[0].isPlaying.value, 1)
         XCTAssertEqual(e.channels[0].stems[Stem.vocals.rawValue].value, 1)
+    }
+
+    /// A vocal that starts at the very top of its track is lined up from the bar before it,
+    /// before the track's first sample: silence until it starts, with or without its stems.
+    func testStartBeforeTheTrackIsSilentUntilItStarts() {
+        let sr = 48000.0, n = Int(sr * 2)
+        let a = TrackAudio(left: [Float](repeating: 0.5, count: n), right: [Float](repeating: 0.5, count: n), sampleRate: sr)
+        for stems in [false, true] {
+            let d = Deck(index: 0, sampleRate: sr)
+            d.load(a, at: -0.25)
+            if stems { XCTAssertTrue(d.setStems(StemAudio(frames: n, sampleRate: sr), for: a)) }
+            d.play()
+            var l = [Float](repeating: 1, count: 512), r = l, heard = [Float]()
+            for b in 0..<40 {
+                l.withUnsafeMutableBufferPointer { lp in r.withUnsafeMutableBufferPointer { rp in
+                    d.render(now: Int64(b * 512), l: lp.baseAddress!, r: rp.baseAddress!, n: 512,
+                             stems: stems ? SIMD4(0, 0, 0, 1) : SIMD4(repeating: 1))
+                } }
+                heard += l
+            }
+            XCTAssertEqual(heard[..<Int(0.24 * sr)].map(abs).max(), 0, "silent before the track starts")
+            XCTAssertGreaterThan(heard[Int(0.3 * sr)...].map(abs).max() ?? 0, stems ? -1 : 0.4)
+            XCTAssertGreaterThan(d.position.value, 0.15)
+        }
     }
 }
