@@ -132,6 +132,11 @@ final class AppModel {
     var mixStyle = MixStyle(rawValue: UserDefaults.standard.string(forKey: "mixStyle") ?? "") ?? .full {
         didSet { UserDefaults.standard.set(mixStyle.rawValue, forKey: "mixStyle") }
     }
+    /// Mashups in Autopilot (DJ-10): at transitions, or within tracks as well (a set's own
+    /// choice wins while it plays).
+    var mashups = MashupMode(rawValue: UserDefaults.standard.string(forKey: "mashups") ?? "") ?? .off {
+        didSet { UserDefaults.standard.set(mashups.rawValue, forKey: "mashups"); autopilot.musicChanged() }
+    }
     // What the AI plays (genre families and genres; empty: all music), only or preferred.
     var musicFamilies: [GenreFamily] = (UserDefaults.standard.stringArray(forKey: "musicFamilies") ?? []).compactMap(GenreFamily.init(rawValue:)) {
         didSet { UserDefaults.standard.set(musicFamilies.map(\.rawValue), forKey: "musicFamilies"); musicChanged() }
@@ -342,6 +347,23 @@ final class AppModel {
     /// The deck you'd mix out of: the one playing loudest.
     var liveDeck: DeckModel? {
         decks.filter { $0.playing }.max { $0.volume < $1.volume } ?? decks.first { $0.hasTrack }
+    }
+
+    /// Whether a track's vocals could go over the playing deck's music (DJ-10): tempos within
+    /// 6 %, and keys that fit within two semitones.
+    func canMashup(_ t: DJTrack) -> Bool {
+        guard stems.isOn, let live = liveDeck, live.playing, live.track?.id != t.id, let theirs = live.bpm, let mine = t.bpm,
+              let r = Sync.rate(leaderBPM: theirs, followerBPM: mine), abs(r - 1) <= TransitionPlanner.mashupTempo else { return false }
+        return TransitionPlanner.mashupShift(t.camelot, over: live.key, limit: 2) != nil
+    }
+
+    /// Loads a track on the free deck and mashes its vocals over the playing deck once its
+    /// stems are ready.
+    func mashup(_ t: DJTrack) {
+        guard let d = idleDeck, !d.playing else { return }
+        load(t, preferring: d)
+        if d.track?.id == t.id { d.mashupWhenReady = true }
+        message("Mashup: \(t.title)'s vocals go over deck \(liveDeck?.name ?? "A") once its stems are ready.")
     }
 
     var idleDeck: DeckModel? {

@@ -212,6 +212,10 @@ enum TransitionNames {
         case "filter": "filter sweep"
         case "echoOut": "echo out"
         case "cut": "cut"
+        case "stems": "stem blend"
+        case "vocalSwap": "vocal swap"
+        case "mashupIn": "mashup in"
+        case "mashupOut": "mashup out"
         default: raw
         }
     }
@@ -296,7 +300,7 @@ struct SetInspector: View {
         }
         Text("Moves").font(.caption).foregroundStyle(Theme.muted)
         let current = Set(tr.moves ?? [])
-        ForEach(TransitionPlan.Move.allCases, id: \.self) { m in
+        ForEach(TransitionPlan.Move.transitions, id: \.self) { m in
             Toggle(TransitionNames.name(m.rawValue).capitalized, isOn: Binding(get: { current.contains(m.rawValue) }, set: { on in
                 set.setTransition(i) { t in
                     var s = Set(t.moves ?? [])
@@ -305,6 +309,8 @@ struct SetInspector: View {
                 }
             }))
             .toggleStyle(.checkbox)
+            .help(m == .mashupIn ? "The next track's vocals alone over this one's music, then the beats swap (with stems, when the tempos are close)"
+                  : m == .mashupOut ? "This track's vocals carry on over the next one's music (with stems, when the tempos are close)" : m.name)
         }
         Text("No moves chosen: Autopilot picks them from the two tracks.").font(.caption).foregroundStyle(Theme.muted)
         Text("Notes").font(.caption).foregroundStyle(Theme.muted)
@@ -323,6 +329,11 @@ struct SetInspector: View {
             ForEach(MixStyle.allCases) { Text($0.name).tag(MixStyle?.some($0)) }
         }
         .help("How much of each track is played when Autopilot plays this set")
+        Picker("Mashups", selection: Binding(get: { MashupMode(rawValue: set.file.mashups ?? "") }, set: { set.setMashups($0) })) {
+            Text("The app's choice (\(app.mashups.name))").tag(MashupMode?.none)
+            ForEach(MashupMode.allCases) { Text($0.name).tag(MashupMode?.some($0)) }
+        }
+        .help("Mashups when Autopilot plays this set: at transitions, or within tracks as well (with stems, and Club or Quick mix)")
         if let g = set.file.goal {
             Text(g.explanation.isEmpty ? "An energy arc over \(g.durationMinutes) minutes." : g.explanation).foregroundStyle(Theme.muted)
             if !g.genres.isEmpty { Text(g.genres.joined(separator: ", ")).font(.caption) }

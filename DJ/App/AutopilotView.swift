@@ -186,6 +186,8 @@ struct AutopilotView: View {
             MusicButton()
             Text("Mix style").font(.caption).foregroundStyle(Theme.muted)
             MixStylePicker()
+            Text("Mashups").font(.caption).foregroundStyle(Theme.muted)
+            MashupPicker()
             Text("Presets").font(.caption).foregroundStyle(Theme.muted)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                 ForEach(Preset.allCases) { p in
@@ -259,6 +261,30 @@ struct ArcView: View {
             Text("\(goal.durationMinutes) min").font(.caption2).foregroundStyle(Theme.muted).padding(4)
         }
         .accessibilityLabel("Energy arc over \(goal.durationMinutes) minutes")
+    }
+}
+
+/// Mashups off, at transitions, or throughout (DJ-10), with what it means.
+struct MashupPicker: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Mashups", selection: $app.mashups) {
+                ForEach(MashupMode.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(!app.stems.isOn)
+            Text(!app.stems.isOn ? "Mashups need stems: turn them on in Settings → Stems."
+                 : app.mashups != .off && app.autopilot.style == .full ? "\(app.mashups.explanation) Not with Full tracks: choose Club or Quick mix."
+                 : app.mashups.explanation)
+                .font(.caption).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            if app.autopilot.running, case .set = app.autopilot.source, let m = MashupMode(rawValue: app.setModel.file.mashups ?? ""), m != app.mashups {
+                Text("The set playing has its own: \(m.name).").font(.caption).foregroundStyle(Theme.gold)
+            }
+        }
     }
 }
 

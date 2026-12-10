@@ -25,6 +25,8 @@ struct SetFile: Codable, Equatable {
     var goal: SetGoal?
     /// How much of each track is played (MixStyle raw value; nil: the app's choice).
     var mixStyle: String?
+    /// Mashups while it plays (MashupMode raw value; nil: the app's choice).
+    var mashups: String?
 }
 
 struct SetTrack: Codable, Equatable, Identifiable {
@@ -237,6 +239,11 @@ final class SetModel {
     func setMixStyle(_ m: MixStyle?) {
         guard m?.rawValue != file.mixStyle else { return }
         change { $0.mixStyle = m?.rawValue }
+    }
+
+    func setMashups(_ m: MashupMode?) {
+        guard m?.rawValue != file.mashups else { return }
+        change { $0.mashups = m?.rawValue }
     }
 
     /// Copies a deck's pads into the set's copy for that track.

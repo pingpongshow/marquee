@@ -305,7 +305,9 @@ struct PlanOnDeck {
     @MainActor static func on(_ d: DeckModel, app: AppModel) -> PlanOnDeck? {
         guard let ap = app.autopilot as Autopilot? else { return nil }
         let p: TransitionPlan, from: Int, to: Int, scheduled: Bool
-        if let sp = ap.plan, ap.planStart != nil {
+        if let i = ap.interlude, d.index == i.from || d.index == i.deck {
+            (p, from, to, scheduled) = (i.plan, i.from, i.deck, true)
+        } else if let sp = ap.plan, ap.planStart != nil {
             (p, from, to, scheduled) = (sp, ap.planFrom, ap.planTo, true)
         } else if let s = ap.suggested {
             (p, from, to, scheduled) = (s.plan, s.from, s.to, false)
@@ -323,7 +325,9 @@ struct PlanOnDeck {
     /// What it does, for the label: "Bass swap · Echo out · 16 bars", or "In · 16 bars".
     var label: String {
         let moves = TransitionPlan.Move.allCases.filter { plan.moves.contains($0) }.map(\.name)
-        let what = outgoing ? (moves.isEmpty ? "Mix out" : moves.joined(separator: " · ")) : "Mix in"
+        let what = plan.moves.contains(.interlude) ? (outgoing ? "Mashup: vocals over this" : "Mashup: vocals")
+            : plan.moves.contains(.mashupIn) || plan.moves.contains(.mashupOut) ? (outgoing ? "Mashup out" : "Mashup in")
+            : outgoing ? (moves.isEmpty ? "Mix out" : moves.joined(separator: " · ")) : "Mix in"
         return (scheduled ? "" : "Suggested: ") + what + " · \(plan.bars) bars"
     }
 

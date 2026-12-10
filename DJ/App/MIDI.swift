@@ -15,7 +15,7 @@ enum MIDIAction: Codable, Hashable {
     case crossfader, master, pauseMix
     case fxOn(Int), fxDepth(Int), fxSelect(Int), fxBeatsDown(Int), fxBeatsUp(Int)
     /// A stem (DJ-10, `Stem` raw value): mute it or bring it back, or its level.
-    case stemMute(Int, Int), stemLevel(Int, Int)
+    case stemMute(Int, Int), stemLevel(Int, Int), mashup(Int)
 
     var isPitch: Bool { if case .pitch = self { true } else { false } }
 
@@ -63,6 +63,7 @@ enum MIDIAction: Codable, Hashable {
         case let .fxBeatsUp(i): return "\(d(i)) effect longer"
         case let .stemMute(i, s): return "\(d(i)) \(Stem(rawValue: s)?.name.lowercased() ?? "stem") on/off"
         case let .stemLevel(i, s): return "\(d(i)) \(Stem(rawValue: s)?.name.lowercased() ?? "stem") level"
+        case let .mashup(i): return "\(d(i)) mashup"
         }
     }
 }
@@ -338,6 +339,7 @@ final class MIDIController {
         case let .fxBeatsUp(i): if pressed || (isCC && raw > 63) { deck(i)?.fxBeatsStep(1) }
         case let .stemMute(i, s): if pressed || (isCC && raw > 63), let st = Stem(rawValue: s) { deck(i)?.toggleStem(st) }
         case let .stemLevel(i, s): if let st = Stem(rawValue: s) { deck(i)?.setStem(st, value) }
+        case let .mashup(i): if pressed || (isCC && raw > 63) { deck(i)?.mashup() }
         }
     }
 }

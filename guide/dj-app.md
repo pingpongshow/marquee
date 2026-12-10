@@ -13,6 +13,7 @@ The app is in English for now.
 - [Decks](#decks)
 - [Effects](#effects)
 - [Stems](#stems)
+- [Mashups](#mashups)
 - [The mixer](#the-mixer)
 - [Pausing the whole mix](#pausing-the-whole-mix)
 - [The browser](#the-browser)
@@ -165,6 +166,20 @@ Stems split a track into its **vocals**, **melody**, **bass** and **drums**, so 
 - **Until Marquee DJ quits** (the default): kept on the Mac as FLAC (about 70 MB a track) so a track that comes back has them at once, and removed when the app quits.
 - **In a folder:** kept in a folder you choose, such as one on an external drive, one folder per track, up to the size you set. The longest unused go first when it's full.
 
+## Mashups
+
+A mashup puts one track's vocals over another track's music, in time and in key. It needs both tracks' [stems](#stems), and works best when the tempos are within about 6 % (further apart, a voice sounds stretched) and the keys fit within two semitones.
+
+- **By hand:** play a track on one deck, load another on the other deck and press its **MASHUP** button (at the end of its STEMS row). Its tempo is synced and its key shifted to fit, its vocals play alone with the playing track's vocals muted, and if it isn't playing it starts from its next long vocal on the playing deck's next 4-bar phrase. Press **MASHUP** again to bring every stem back on both decks. It can be learned on a controller like the stem buttons.
+- **In Assist:** a suggestion whose vocals would fit over the playing track shows **Its vocals fit over this track** and a **Mashup** button. It loads the track on the free deck and starts the mashup as soon as its stems are ready.
+- **In Autopilot:** choose **Mashups** in the Autopilot panel, under Mix style. They're for **Club** and **Quick mix**; full tracks keep their mixes over the outro and intro.
+  - **Off:** no mashups.
+  - **Transitions:** when two tracks fit, the transition is a mashup. Either the incoming track's first long vocal comes in alone over the outgoing music for 16 bars (8 in a quick mix), then the beats and basslines swap and it plays on; or the outgoing track's next vocal carries on over the incoming music, then the incoming vocals come in. Otherwise Autopilot mixes as usual.
+  - **Throughout:** mashup transitions, and now and then a mashup within a track. On a track when the one before had none, Autopilot puts another track's longest vocal over it for 16 bars (8 in a quick mix), where the playing track doesn't sing, ending well before its transition. The vocals come from a track played earlier in the set that fits, or else one that suits the playing track and isn't played later. They play on deck C, which is hidden with two decks (with four, a free deck C or D, so leave one empty), and echo out as they end.
+- **Sets:** a set can have its own **Mashups** choice (in the set's panel, beside Mix style), and a transition can be given **Mashup in** or **Mashup out** as its moves. A set played as written gets mashups within tracks only when it asks for them itself.
+
+On the waveforms a mashup is labelled **Mashup in**, **Mashup out**, or **Mashup: vocals over this**, with each stem's level as a line in its colour.
+
 ## The mixer
 
 Each channel has:
@@ -220,7 +235,7 @@ Pick the AI mode in the toolbar.
 **Start Autopilot** (in the Autopilot workspace, or AI → Autopilot) picks tracks towards the goal and mixes each one in, to the beat, on decks A and B.
 
 - **How it plans:** it keeps four tracks planned ahead and downloads them early, so it plays on if the server drops out. Each transition is planned to land on phrase boundaries, using moves such as a long blend, a bass swap, a filter sweep, an echo out or a cut.
-- **With stems:** when both tracks have their [stems](#stems), Autopilot mixes with them. In a **stem blend** the incoming track starts with its drums alone, its melody comes in by the middle, the basslines swap there, and the outgoing drums drop out by three quarters of the way. When both tracks are singing, a **vocal swap** takes the outgoing vocals out as the incoming ones come in, instead of shortening the mix.
+- **With stems:** when both tracks have their [stems](#stems), Autopilot mixes with them. In a **stem blend** the incoming track starts with its drums alone, its melody comes in by the middle, the basslines swap there, and the outgoing drums drop out by three quarters of the way. When both tracks are singing, a **vocal swap** takes the outgoing vocals out as the incoming ones come in, instead of shortening the mix. With **Mashups** on, some transitions are [mashups](#mashups).
 - **The goal:** pick a preset (**Warm-up, Peak time, Cool-down, All night**), or **Tell the DJ** in your own words, for example "an hour of deep house, then build to disco classics". Requests in words need Marquee's AI service (**Settings → AI** on the server). The energy arc shows where the set is now.
 - **Music:** limits or leans the picks towards genre families (Electronic, Pop, Rock, Hip-hop, R&B & soul, Disco & funk, and more) and your library's own genres.
 - **Mix style:**
