@@ -5702,7 +5702,7 @@ paths:
         - { name: analysed, in: query, schema: { type: boolean } }
         - { name: sort, in: query, schema: { type: string, enum: [title, artist, album, bpm, key, energy, duration, added] } }
         - { name: desc, in: query, schema: { type: boolean } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: limit, in: query, description: "Tracks per page (the DJ app's browser loads a library in pages of up to 5,000).", schema: { type: integer, minimum: 1, maximum: 5000 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
       responses:
         "200":

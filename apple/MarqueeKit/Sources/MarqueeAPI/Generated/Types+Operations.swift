@@ -59628,6 +59628,8 @@ public enum Operations {
                 public var sort: Operations.DjTracks.Input.Query.SortPayload?
                 /// - Remark: Generated from `#/paths/dj/tracks/GET/query/desc`.
                 public var desc: Swift.Bool?
+                /// Tracks per page (the DJ app's browser loads a library in pages of up to 5,000).
+                ///
                 /// - Remark: Generated from `#/paths/dj/tracks/GET/query/limit`.
                 public var limit: Swift.Int?
                 /// - Remark: Generated from `#/paths/dj/tracks/GET/query/offset`.
@@ -59648,7 +59650,7 @@ public enum Operations {
                 ///   - analysed:
                 ///   - sort:
                 ///   - desc:
-                ///   - limit:
+                ///   - limit: Tracks per page (the DJ app's browser loads a library in pages of up to 5,000).
                 ///   - offset:
                 public init(
                     libraryId: Swift.Int64? = nil,
