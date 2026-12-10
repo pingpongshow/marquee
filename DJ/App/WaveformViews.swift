@@ -36,6 +36,10 @@ final class PlayheadClock {
 /// One deck's waveform zoomed around the playhead (the playhead in the middle).
 struct ZoomedWaveform: View {
     let deck: DeckModel
+    /// The performance layout's look: stronger grid lines, a wider playhead, larger labels.
+    var highContrast = false
+    /// Seconds across the view (nil: the app's waveform zoom).
+    var zoom: Double?
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var scale
     @State private var clock = PlayheadClock()
@@ -65,7 +69,7 @@ struct ZoomedWaveform: View {
                 dragStart = g.translation.width
             } else {
                 if dragStart == nil { dragStart = deck.position }
-                let secondsPerPoint = app.waveformZoom / 800
+                let secondsPerPoint = (zoom ?? app.waveformZoom) / 800
                 deck.seek((dragStart ?? 0) - Double(g.translation.width) * secondsPerPoint)
             }
         }.onEnded { _ in dragStart = nil })
@@ -87,7 +91,7 @@ struct ZoomedWaveform: View {
     private func snap(_ x: CGFloat) -> CGFloat { (x * scale).rounded() / scale }
 
     private func draw(ctx: inout GraphicsContext, size: CGSize, pos: Double) {
-        let span = app.waveformZoom
+        let span = zoom ?? app.waveformZoom
         let t0 = pos - span / 2
         let w = size.width, h = size.height
         let x = { (t: Double) -> CGFloat in CGFloat((t - t0) / span) * w }
@@ -99,7 +103,7 @@ struct ZoomedWaveform: View {
             let r = CGRect(x: x(s.start), y: 0, width: x(s.end) - x(s.start), height: 12)
             ctx.fill(Path(r), with: .color(Theme.section(s.kind.rawValue).opacity(0.35)))
             if r.width > 40 {
-                ctx.draw(Text(s.kind.rawValue.capitalized).font(.system(size: 9, weight: .semibold)).foregroundColor(.white.opacity(0.85)),
+                ctx.draw(Text(s.kind.rawValue.capitalized).font(.system(size: highContrast ? 11 : 9, weight: .semibold)).foregroundColor(.white.opacity(highContrast ? 1 : 0.85)),
                          at: CGPoint(x: max(r.minX + 4, 4), y: 6), anchor: .leading)
             }
         }
@@ -118,7 +122,7 @@ struct ZoomedWaveform: View {
                     let barStart = rel.truncatingRemainder(dividingBy: Double(g.beatsPerBar)) == 0
                     let phrase = rel.truncatingRemainder(dividingBy: Double(g.beatsPerBar * 8)) == 0
                     let xx = snap(x(g.time(ofBeat: b)))
-                    let op = phrase ? 0.55 : (barStart ? 0.28 : 0.1)
+                    let op = highContrast ? (phrase ? 0.9 : (barStart ? 0.5 : 0.2)) : (phrase ? 0.55 : (barStart ? 0.28 : 0.1))
                     ctx.fill(Path(CGRect(x: xx, y: 12, width: phrase ? 1.5 : 1, height: h - 12)), with: .color(.white.opacity(op)))
                     b += 1
                 }
@@ -139,7 +143,7 @@ struct ZoomedWaveform: View {
             ctx.fill(env.path(\.mid, mid: mid, amp: amp * 0.7), with: fill(cols.mid))
             ctx.fill(env.path(\.high, mid: mid, amp: amp * 0.42), with: fill(cols.high))
             ctx.fill(Path(CGRect(x: 0, y: mid - 0.25, width: w, height: 0.5)), with: .color(.white.opacity(0.18)))
-            ctx.fill(Path(CGRect(x: 0, y: 12, width: w / 2, height: h - 12)), with: .color(.black.opacity(0.3)))
+            ctx.fill(Path(CGRect(x: 0, y: 12, width: w / 2, height: h - 12)), with: .color(.black.opacity(highContrast ? 0.45 : 0.3)))
         }
         // Cue point, hot cues.
         if deck.isReady {
@@ -164,20 +168,15 @@ struct ZoomedWaveform: View {
                 ctx.draw(Text(label).font(.system(size: 8, weight: .heavy)).foregroundColor(Theme.gold),
                          at: CGPoint(x: xx + 3, y: 20), anchor: .leading)
             }
-            if let p = app.autopilot.plan, app.autopilot.planStart != nil,
-               deck.index == app.autopilot.planFrom || deck.index == app.autopilot.planTo {
-                let outgoing = deck.index == app.autopilot.planFrom
-                let start = outgoing ? p.outStart : p.inStart
-                let len = p.length * (outgoing ? deck.deck.rate.value : p.incomingRate)
-                if start + len > t0 && start < t0 + span {
-                    ctx.fill(Path(CGRect(x: x(start), y: 12, width: x(start + len) - x(start), height: h - 12)), with: .color(Theme.gold.opacity(0.10)))
-                }
+            if let plan = PlanOnDeck.on(deck, app: app) {
+                plan.draw(in: &ctx, x: x, from: t0, span: span, height: h, position: pos, grid: a.grid)
             }
         }
         // The playhead, with a soft shadow so it reads over loud passages.
         let ph = snap(w / 2)
-        ctx.fill(Path(CGRect(x: ph - 2, y: 0, width: 4, height: h)), with: .color(.black.opacity(0.35)))
-        ctx.fill(Path(CGRect(x: ph - 1, y: 0, width: 2, height: h)), with: .color(.white))
+        let pw: CGFloat = highContrast ? 3 : 2
+        ctx.fill(Path(CGRect(x: ph - pw, y: 0, width: pw * 2, height: h)), with: .color(.black.opacity(0.35)))
+        ctx.fill(Path(CGRect(x: ph - pw / 2, y: 0, width: pw, height: h)), with: .color(.white))
     }
 }
 
@@ -207,7 +206,12 @@ struct OverviewWaveform: View {
             // The last 30 seconds in red.
             let tail = CGFloat(max(0, dur - 30) / dur) * w
             ctx.fill(Path(CGRect(x: tail, y: h - 2, width: w - tail, height: 2)), with: .color(Theme.red.opacity(0.8)))
-            if app.aiMode != .off, let t = deck.exitPoint, t > deck.position {
+            if app.aiMode != .off, let plan = PlanOnDeck.on(deck, app: app) {
+                // Autopilot's transition: where it runs on the whole track.
+                let x0 = CGFloat(plan.start / dur) * w, x1 = CGFloat((plan.start + plan.length) / dur) * w
+                ctx.fill(Path(CGRect(x: x0, y: 0, width: max(2, x1 - x0), height: h)), with: .color(Theme.gold.opacity(plan.scheduled ? 0.35 : 0.2)))
+                ctx.fill(Path(CGRect(x: x0 - 1, y: 0, width: 2, height: h)), with: .color(Theme.gold))
+            } else if app.aiMode != .off, let t = deck.exitPoint, t > deck.position {
                 ctx.fill(Path(CGRect(x: CGFloat(t / dur) * w - 1, y: 0, width: 2, height: h)), with: .color(Theme.gold))
             }
             ctx.fill(Path(CGRect(x: px - 1, y: 0, width: 2, height: h)), with: .color(Theme.deck(deck.index)))
@@ -280,5 +284,95 @@ struct WaveEnvelope {
         for c in columns.reversed() { p.addLine(to: CGPoint(x: c.x, y: mid + amp * c[keyPath: band])) }
         p.closeSubpath()
         return p
+    }
+}
+
+/// Autopilot's transition as one deck sees it (DJ-9, DJ-11): where on the track it runs, what
+/// it does, and how the fader, the bass and the filter move, drawn over the waveform in gold. A
+/// scheduled transition is solid; one suggested in guide mode (for you to mix) is dashed.
+struct PlanOnDeck {
+    let plan: TransitionPlan
+    let outgoing: Bool
+    let scheduled: Bool
+    /// Where it starts on this track (seconds), and how fast the track moves while it runs.
+    let start: Double
+    let rate: Double
+    let lanes: [Control: [(Double, Double)]]
+    let deck: Int
+
+    var length: Double { plan.length * rate }
+
+    @MainActor static func on(_ d: DeckModel, app: AppModel) -> PlanOnDeck? {
+        guard let ap = app.autopilot as Autopilot? else { return nil }
+        let p: TransitionPlan, from: Int, to: Int, scheduled: Bool
+        if let sp = ap.plan, ap.planStart != nil {
+            (p, from, to, scheduled) = (sp, ap.planFrom, ap.planTo, true)
+        } else if let s = ap.suggested {
+            (p, from, to, scheduled) = (s.plan, s.from, s.to, false)
+        } else {
+            return nil
+        }
+        guard d.index == from || d.index == to, d.hasTrack else { return nil }
+        let outgoing = d.index == from
+        return PlanOnDeck(plan: p, outgoing: outgoing, scheduled: scheduled,
+                          start: outgoing ? p.outStart : p.inStart,
+                          rate: outgoing ? d.deck.rate.value : p.incomingRate,
+                          lanes: p.lanes(a: from, b: to), deck: d.index)
+    }
+
+    /// What it does, for the label: "Bass swap · Echo out · 16 bars", or "In · 16 bars".
+    var label: String {
+        let moves = TransitionPlan.Move.allCases.filter { plan.moves.contains($0) }.map(\.name)
+        let what = outgoing ? (moves.isEmpty ? "Mix out" : moves.joined(separator: " · ")) : "Mix in"
+        return (scheduled ? "" : "Suggested: ") + what + " · \(plan.bars) bars"
+    }
+
+    func draw(in ctx: inout GraphicsContext, x: (Double) -> CGFloat, from t0: Double, span: Double, height h: CGFloat,
+              position: Double, grid: BeatGrid?) {
+        let end = start + length
+        guard end > t0, start < t0 + span else { return }
+        let gold = Theme.gold
+        let x0 = x(start), x1 = x(end)
+        let top: CGFloat = 12
+        let dash: [CGFloat] = scheduled ? [] : [5, 3]
+        ctx.fill(Path(CGRect(x: x0, y: top, width: x1 - x0, height: h - top)), with: .color(gold.opacity(scheduled ? 0.12 : 0.07)))
+        var frame = Path()
+        frame.addRect(CGRect(x: x0, y: top + 0.5, width: x1 - x0, height: h - top - 1))
+        ctx.stroke(frame, with: .color(gold.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: dash))
+        // What it does, at its start; before it starts, how many bars away.
+        var head = label
+        if position < start, let g = grid {
+            let bars = Int((g.bar(at: start) - g.bar(at: position)).rounded(.up))
+            if bars > 0 { head += " · in \(bars) bar\(bars == 1 ? "" : "s")" }
+        }
+        ctx.draw(Text(head).font(.system(size: 9, weight: .bold)).foregroundColor(gold),
+                 at: CGPoint(x: max(x0, 0) + 4, y: top + 9), anchor: .leading)
+        // The moves: fader solid, bass dashed, filter dotted; each as how much of it you hear.
+        let y0 = top + 18, y1 = h - 5
+        let curves: [(Control, String, [CGFloat], (Double) -> Double)] = [
+            (.volume(deck), "FADER", [], { $0 }),
+            (.low(deck), "BASS", [4, 3], { $0 >= 0 ? 1 : 1 + $0 }),
+            (.filter(deck), "FILTER", [1, 3], { 1 - min(1, abs($0)) }),
+        ]
+        for (control, name, style, level) in curves {
+            guard let pts = lanes[control], pts.count > 1 else { continue }
+            var path = Path()
+            for (i, (t, v)) in pts.enumerated() {
+                let p = CGPoint(x: x(start + t * rate), y: y1 - CGFloat(level(v)) * (y1 - y0))
+                i == 0 ? path.move(to: p) : path.addLine(to: p)
+            }
+            ctx.stroke(path, with: .color(gold.opacity(0.9)), style: StrokeStyle(lineWidth: 1.5, dash: style))
+            if let last = pts.last {
+                let lx = x(start + last.0 * rate), ly = y1 - CGFloat(level(last.1)) * (y1 - y0)
+                ctx.draw(Text(name).font(.system(size: 7, weight: .heavy)).foregroundColor(gold.opacity(0.9)),
+                         at: CGPoint(x: lx + 3, y: min(y1 - 4, max(y0 + 4, ly))), anchor: .leading)
+            }
+        }
+        // The echo: a mark where it catches the outgoing track.
+        if let echo = lanes[.echo(deck)], let on = echo.first(where: { $0.1 > 0 }) {
+            let ex = x(start + on.0 * rate)
+            ctx.fill(Path(CGRect(x: ex - 0.5, y: top, width: 1, height: h - top)), with: .color(gold.opacity(0.8)))
+            ctx.draw(Text("ECHO").font(.system(size: 7, weight: .heavy)).foregroundColor(gold), at: CGPoint(x: ex + 3, y: h - 10), anchor: .leading)
+        }
     }
 }

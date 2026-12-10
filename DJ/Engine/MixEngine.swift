@@ -20,6 +20,18 @@ public final class Channel: @unchecked Sendable {
     public let echoSend = AtomicDouble(0)
     public let echoDelay = AtomicDouble(0.25)
     public let echoFeedback = AtomicDouble(0.55)
+    /// The beat effect (an `FXKind`), on or off, its depth 0…1 and its length in beats.
+    public let fxKind = AtomicInt(0)
+    public let fxOn = AtomicInt(0)
+    public let fxDepth = AtomicDouble(0.5)
+    public let fxBeats = AtomicDouble(0.5)
+    /// The track's beat (seconds of the track) and where an 8-bar phrase starts (track seconds),
+    /// from its beat grid, so the effect locks to the music. Set by the interface; 0 = not known.
+    public let fxBeatLength = AtomicDouble(0)
+    public let fxBarStart = AtomicDouble(0)
+    /// A click on every beat of the grid (louder on the bar), mixed into the channel, for
+    /// checking the grid in track prep.
+    public let metronome = AtomicInt(0)
     /// Post-fader peak, for the meter.
     public let peak = AtomicDouble(0)
     /// Which side of the crossfader the channel is on: 0 left (A), 1 right (B), 2 neither (thru).
@@ -105,6 +117,9 @@ public final class MixEngine: @unchecked Sendable {
     private let cL: UnsafeMutablePointer<Float>, cR: UnsafeMutablePointer<Float>
     private var tones: [ChannelTone]
     private var echoes: [Echo]
+    private var effects: [BeatFX]
+    /// The metronome's click: its phase, how loud it still is, and its pitch (audio thread).
+    private var clicks: [(phase: Double, env: Float, freq: Double)]
     private var lastFader: [Float]
     private var lastTrim: [Float]
     private var lastMaster: Float = 0.85
@@ -134,6 +149,8 @@ public final class MixEngine: @unchecked Sendable {
         cL = .allocate(capacity: 1024); cR = .allocate(capacity: 1024)
         tones = Array(repeating: ChannelTone(), count: count)
         echoes = (0..<count).map { _ in Echo(seconds: 3, sampleRate: sr > 8000 ? sr : 48000) }
+        effects = (0..<count).map { _ in BeatFX(sampleRate: sr > 8000 ? sr : 48000) }
+        clicks = Array(repeating: (0, 0, 1000), count: count)
         limiter = Limiter(sampleRate: sr > 8000 ? sr : 48000)
         lastFader = Array(repeating: 1, count: count)
         lastTrim = Array(repeating: 1, count: count)
@@ -312,13 +329,16 @@ public final class MixEngine: @unchecked Sendable {
         for i in 0..<decks.count {
             let ch = channels[i]
             let l = deckL[i], r = deckR[i]
-            // A deck with nothing on it adds nothing (decks C and D are often empty).
-            if decks[i].duration.value == 0 && ch.echoSend.value == 0 {
+            // A deck with nothing on it adds nothing (decks C and D are often empty), unless an
+            // effect's tail is still ringing.
+            if decks[i].duration.value == 0 && ch.echoSend.value == 0 && !effects[i].active {
                 lastFader[i] = 0
                 ch.peak.value *= 0.9
                 continue
             }
+            let before = decks[i].position.value
             decks[i].render(now: now, l: l, r: r, n: m)
+            if ch.metronome.value != 0 || clicks[i].env > 0.001 { click(i, l, r, m, from: before) }
             tones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
             tones[i].process(l, r, m)
             // Trim and levelling.
@@ -336,6 +356,15 @@ public final class MixEngine: @unchecked Sendable {
             let fader = v * v * (3 - 2 * v) * xf
             ramp(l, r, m, from: lastFader[i], to: fader)
             lastFader[i] = fader
+            // The beat effect, after the fader: an echo or reverb rings on when it comes down.
+            if ch.fxOn.value != 0 || effects[i].active {
+                let beatLen = ch.fxBeatLength.value > 0 ? ch.fxBeatLength.value : 0.5
+                let rate = max(0.25, decks[i].rate.value)
+                let moving = decks[i].isPlaying.value != 0 && decks[i].position.value != before
+                let phase: Double? = moving ? (before - ch.fxBarStart.value) / beatLen : nil
+                effects[i].process(l, r, m, kind: FXKind(rawValue: Int(ch.fxKind.value)) ?? .echo, on: ch.fxOn.value != 0,
+                                   depth: ch.fxDepth.value, beats: ch.fxBeats.value, beat: beatLen / rate, phase: phase)
+            }
             var pk: Float = 0
             for k in 0..<m {
                 mL[k] += l[k]; mR[k] += r[k]
@@ -372,6 +401,42 @@ public final class MixEngine: @unchecked Sendable {
             }
         }
         sampleTime.add(Int64(m))
+    }
+
+    /// Adds the metronome's clicks: a short tone on each beat the playhead crosses in this
+    /// block, an octave and a half up on the bar.
+    private func click(_ i: Int, _ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ m: Int, from before: Double) {
+        let ch = channels[i]
+        let beatLen = ch.fxBeatLength.value > 0 ? ch.fxBeatLength.value : 0.5
+        let after = decks[i].position.value
+        if ch.metronome.value != 0, decks[i].isPlaying.value != 0, after > before, after - before < 0.5 {
+            let b0 = (before - ch.fxBarStart.value) / beatLen, b1 = (after - ch.fxBarStart.value) / beatLen
+            let next = b0.rounded(.up)
+            if next < b1 || b0 == next {
+                // Where in the block the beat falls.
+                let at = Int(((next - b0) / max(1e-9, b1 - b0)) * Double(m))
+                let bar = Int(next) % 4 == 0
+                clicks[i] = (0, 0, bar ? 1600 : 1000)
+                renderClick(i, l + min(at, m), r + min(at, m), m - min(at, m), start: true)
+                return
+            }
+        }
+        renderClick(i, l, r, m, start: false)
+    }
+
+    private func renderClick(_ i: Int, _ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int, start: Bool) {
+        var c = clicks[i]
+        if start { c.env = 0.35 }
+        guard c.env > 0.001 else { return }
+        let decay = Float(exp(-1 / (0.012 * sampleRate)))
+        let step = 2 * Double.pi * c.freq / sampleRate
+        for k in 0..<n {
+            let v = Float(sin(c.phase)) * c.env
+            l[k] += v; r[k] += v
+            c.phase += step
+            c.env *= decay
+        }
+        clicks[i] = c
     }
 
     /// Renders `frames` of the master (left, right) without an audio device, for tests.

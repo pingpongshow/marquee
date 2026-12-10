@@ -113,6 +113,29 @@ public struct BeatGrid: Codable, Sendable, Hashable {
         self.init(firstBeat: firstBeat, firstDownbeat: firstBeat, segments: [Segment(start: firstBeat, bpm: bpm)])
     }
 
+    /// A steady grid at `bpm` through a downbeat (seconds), beats counted back to the start.
+    public init(bpm: Double, downbeat: Double) {
+        let beat = 60 / max(1, bpm)
+        let first = downbeat - (downbeat / beat).rounded(.down) * beat
+        self.init(firstBeat: first, firstDownbeat: downbeat, segments: [Segment(start: first, bpm: bpm)])
+    }
+
+    /// The analysed grid with a person's corrections from track prep (DJ-6): with `bpm`, a
+    /// steady grid at that tempo through their downbeat (or the analysed one); with only a
+    /// downbeat, the analysed beats with bars counted from it. `offset` nudges either. The
+    /// downbeat is in the track's time before the nudge.
+    public static func corrected(_ analysed: BeatGrid?, bpm: Double?, downbeat: Double?, offset: Double) -> BeatGrid? {
+        var g: BeatGrid?
+        if let bpm, bpm > 0 {
+            g = BeatGrid(bpm: bpm, downbeat: max(0, downbeat ?? analysed?.firstDownbeat ?? 0))
+        } else if var a = analysed {
+            if let downbeat { a.firstDownbeat = downbeat }
+            g = a
+        }
+        g?.offset = offset
+        return g
+    }
+
     /// Beat number at each segment's start (beat 0 is the first beat).
     private var starts: [(t: Double, beat: Double, bpm: Double)] {
         var out: [(Double, Double, Double)] = []

@@ -165,9 +165,11 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 0) {
             switch app.workspace {
+            case .mix where app.performance: PerformanceView()
             case .mix: MixView()
             case .set: SetView()
             case .autopilot: AutopilotView()
+            case .prep: PrepView()
             }
             StatusBar()
         }
@@ -204,6 +206,10 @@ struct MainView: View {
             guard app.workspace == .mix, !shift else { return false }
             app.browserLarge.toggle()
             return true
+        case 53:
+            guard app.performance else { return false }
+            app.performance = false
+            return true
         default: break
         }
         switch e.charactersIgnoringModifiers?.lowercased() ?? "" {
@@ -237,7 +243,13 @@ struct MainToolbar: ToolbarContent {
                 ForEach(Workspace.allCases) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
-            .help("Mix ⌘1 · Set ⌘2 · Autopilot ⌘3")
+            .help("Mix ⌘1 · Set ⌘2 · Autopilot ⌘3 · Prep ⌘5")
+        }
+        ToolbarItem(placement: .navigation) {
+            Button { app.performance.toggle() } label: {
+                Label("Performance layout", systemImage: app.performance ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+            }
+            .help(app.performance ? "Leave the performance layout (Esc)" : "Performance layout: full screen, big waveforms and decks (⇧⌘P)")
         }
         ToolbarItem(placement: .principal) {
             HStack(spacing: 6) {
@@ -380,6 +392,55 @@ struct MixView: View {
             }
             .padding(6)
         }
+    }
+}
+
+/// The performance layout (DJ-5): for playing out, full screen. The waveforms take the top half
+/// in high contrast; the decks and mixer sit below at full size; the browser comes up from the
+/// bottom while Tab holds it open. Esc (or ⇧⌘P) leaves it.
+struct PerformanceView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        GeometryReader { geo in
+            let four = app.decks.count > 2
+            let browser = app.browserLarge
+            VStack(spacing: 6) {
+                VStack(spacing: 3) {
+                    ForEach(app.decks, id: \.index) { d in OverviewWaveform(deck: d).frame(height: four ? 22 : 30) }
+                }
+                VStack(spacing: 3) {
+                    ForEach(app.decks, id: \.index) { d in ZoomedWaveform(deck: d, highContrast: true) }
+                }
+                .frame(height: geo.size.height * (browser ? 0.26 : 0.42))
+                if !browser {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(spacing: 6) {
+                            DeckPanel(deck: app.decks[0], compact: four, large: !four)
+                            if four { DeckPanel(deck: app.decks[2], compact: true) }
+                        }
+                        MixerPanel(compact: four)
+                        VStack(spacing: 6) {
+                            DeckPanel(deck: app.decks[1], compact: four, large: !four)
+                            if four { DeckPanel(deck: app.decks[3], compact: true) }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 14) {
+                        Label("Tab: browser", systemImage: "list.bullet")
+                        Label("Space: pause the mix", systemImage: "pause")
+                        Label("Esc: leave the performance layout", systemImage: "escape")
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+                } else {
+                    BrowserView()
+                }
+            }
+            .padding(8)
+        }
+        .background(Color.black)
     }
 }
 
