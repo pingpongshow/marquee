@@ -127,9 +127,14 @@ final class LibraryModel {
         if deck < 0 { app.load(t) } else if app.decks.indices.contains(deck) { app.load(t, preferring: app.decks[deck]) }
     }
 
-    private(set) var tracks: [DJTrack] = []
+    private(set) var tracks: [DJTrack] = [] { didSet { index = Dictionary(tracks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) } }
+    /// Where each track is in `tracks` (finding one in a library of 30,000 by scanning was slow).
+    @ObservationIgnored private var index: [Int64: Int] = [:]
     private(set) var total = 0
     private(set) var loading = false
+    /// The rest of a long list loading after its first page (the server sends 500 at a time).
+    private(set) var filling = false
+    @ObservationIgnored private var fillTask: Task<Void, Never>?
     private(set) var error: String?
     private(set) var playlists: [Playlist] = []
     private(set) var crates: [Crate] = []
@@ -138,7 +143,12 @@ final class LibraryModel {
 
     init() { loadCrates() }
 
+    /// A track in the list, by id.
+    func track(_ id: Int64) -> DJTrack? { index[id].map { tracks[$0] } }
+
     func clear() {
+        fillTask?.cancel()
+        generation += 1
         tracks = []
         total = 0
         playlists = []
@@ -155,6 +165,8 @@ final class LibraryModel {
 
     func reload() async {
         guard let app else { return }
+        fillTask?.cancel()
+        filling = false
         generation += 1
         let gen = generation
         loading = true
@@ -194,7 +206,51 @@ final class LibraryModel {
         } catch {
             guard gen == generation else { return }
             self.error = error.localizedDescription
+            return
         }
+        guard gen == generation else { return }
+        fill(gen)
+    }
+
+    /// Loads the rest of the library or a smart crate a page at a time, so the whole list is
+    /// there to scroll and search through rather than only what's been scrolled to.
+    private func fill(_ gen: Int) {
+        guard tracks.count < total, nextQuery() != nil else { return }
+        filling = true
+        fillTask = Task { [weak self] in
+            var failures = 0
+            while let self, gen == self.generation, !Task.isCancelled, self.tracks.count < self.total, let q = self.nextQuery() {
+                do {
+                    let r = try await self.app?.session.djTracks(q)
+                    guard gen == self.generation, !Task.isCancelled, let r else { return }
+                    // The library changed under the list (a track added or removed): stop rather than skip or repeat.
+                    if r.items.isEmpty { break }
+                    self.tracks += r.items.filter { self.index[$0.id] == nil }
+                    self.total = r.total
+                    failures = 0
+                } catch {
+                    failures += 1
+                    if failures >= 3 { break }
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+            if let self, gen == self.generation { self.filling = false }
+        }
+    }
+
+    /// The next page of the library or a smart crate (nil for lists loaded whole).
+    private func nextQuery() -> TrackQuery? {
+        var q: TrackQuery
+        switch source {
+        case .library:
+            q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
+        case let .crate(id):
+            guard let rules = crates.first(where: { $0.id == id })?.rules else { return nil }
+            q = rules.query(sort: sort, descending: descending, offset: tracks.count)
+        default: return nil
+        }
+        if !search.trimmingCharacters(in: .whitespaces).isEmpty { q.q = search }
+        return q
     }
 
     /// Tracks by id, in the given order (a playlist's or crate's).
@@ -215,22 +271,10 @@ final class LibraryModel {
         }
     }
 
+    /// Carries on loading the list if it stopped short (after a network error).
     func loadMore() async {
-        guard let app, tracks.count < total, !loading else { return }
-        var q: TrackQuery
-        switch source {
-        case .library:
-            q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
-            if !search.isEmpty { q.q = search }
-        case let .crate(id):
-            guard let rules = crates.first(where: { $0.id == id })?.rules else { return }
-            q = rules.query(sort: sort, descending: descending, offset: tracks.count)
-            if !search.isEmpty { q.q = search }
-        default: return
-        }
-        loading = true
-        defer { loading = false }
-        if let r = try? await app.session.djTracks(q) { tracks += r.items }
+        guard tracks.count < total, !loading, !filling else { return }
+        fill(generation)
     }
 
     /// How many tracks rules match (for the editor), or nil if the server can't say.
