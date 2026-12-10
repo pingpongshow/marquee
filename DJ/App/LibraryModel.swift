@@ -219,14 +219,22 @@ final class LibraryModel {
         filling = true
         fillTask = Task { [weak self] in
             var failures = 0
-            while let self, gen == self.generation, !Task.isCancelled, self.tracks.count < self.total, let q = self.nextQuery() {
+            var page = 5000
+            while let self, gen == self.generation, !Task.isCancelled, self.tracks.count < self.total, var q = self.nextQuery(),
+                  let session = self.app?.session {
+                // Each page costs the server a pass over the whole library, so large pages: a
+                // 30,000-track library comes in about seven. A server before 1.16.1 sends 100 for
+                // a page over 500, so then pages of 500 (the next starts after what came: nothing
+                // is skipped either way).
+                q.limit = page
                 do {
-                    let r = try await self.app?.session.djTracks(q)
-                    guard gen == self.generation, !Task.isCancelled, let r else { return }
-                    // The library changed under the list (a track added or removed): stop rather than skip or repeat.
+                    let r = try await session.djTracks(q)
+                    guard gen == self.generation, !Task.isCancelled else { return }
+                    // The library changed under the list (tracks removed): stop rather than loop.
                     if r.items.isEmpty { break }
                     self.tracks += r.items.filter { self.index[$0.id] == nil }
                     self.total = r.total
+                    if page > 500 && r.items.count < 500 && self.tracks.count < r.total { page = 500 }
                     failures = 0
                 } catch {
                     failures += 1

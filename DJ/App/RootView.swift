@@ -409,10 +409,11 @@ struct PerformanceView: View {
                 VStack(spacing: 3) {
                     ForEach(app.decks, id: \.index) { d in OverviewWaveform(deck: d).frame(height: four ? 22 : 30) }
                 }
+                // The waveforms take whatever the decks leave (the browser gets the rest when it's up).
                 VStack(spacing: 3) {
                     ForEach(app.decks, id: \.index) { d in ZoomedWaveform(deck: d, highContrast: true) }
                 }
-                .frame(height: geo.size.height * (browser ? 0.26 : 0.42))
+                .frame(minHeight: geo.size.height * (browser ? 0.26 : 0.36), maxHeight: browser ? geo.size.height * 0.26 : .infinity)
                 if !browser {
                     HStack(alignment: .top, spacing: 8) {
                         VStack(spacing: 6) {
@@ -426,7 +427,6 @@ struct PerformanceView: View {
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
                     HStack(spacing: 14) {
                         Label("Tab: browser", systemImage: "list.bullet")
                         Label("Space: pause the mix", systemImage: "pause")

@@ -52,7 +52,8 @@ struct PrepView: View {
                 ForEach(app.decks, id: \.index) { d in Text("Deck \(d.name)").tag(d.index) }
             }
             .pickerStyle(.segmented)
-            .frame(width: CGFloat(app.decks.count) * 78)
+            .labelsHidden()
+            .frame(width: CGFloat(app.decks.count) * 72)
             .help("The deck to prepare a track on. Double-click a track below to load it here.")
             VStack(alignment: .leading, spacing: 1) {
                 Text(deck.track?.title ?? "No track on deck \(deck.name)").font(.system(size: 16, weight: .semibold)).lineLimit(1)
@@ -85,9 +86,8 @@ struct PrepTransport: View {
             .buttonStyle(DeckButton(on: deck.playing, colour: .green))
             Divider().frame(height: 24)
             ForEach([(-4.0, "−1 bar"), (-1, "−1 beat"), (1, "+1 beat"), (4, "+1 bar")], id: \.0) { beats, label in
-                Button(label) { deck.jump(beats: beats) }
+                Button { deck.jump(beats: beats) } label: { PrepLabel(text: label, width: 58, height: 30) }
                     .buttonStyle(DeckButton(on: false, colour: .white))
-                    .font(.system(size: 11, weight: .semibold))
             }
             Spacer(minLength: 0)
             Button { deck.seek(deck.analysis.cuePoints["mix_in"] ?? 0) } label: { Text("Mix-in").font(.system(size: 11)) }
@@ -113,6 +113,11 @@ struct PrepGrid: View {
                     .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
                     .background(Capsule().fill(Theme.panel2)).foregroundStyle(Theme.muted)
                 Spacer()
+                Button("Back to the analysis") { deck.resetGridToAnalysis() }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 11))
+                    .disabled(!deck.gridIsCorrected)
+                    .help("Forget your tempo, downbeat and nudges for this track")
                 Toggle("Metronome", isOn: Binding(get: { deck.channel.metronome.value != 0 }, set: { deck.channel.metronome.value = $0 ? 1 : 0; metronome = $0 }))
                     .toggleStyle(.checkbox)
                     .help("A click on every beat of the grid (higher on the bar): if it sits on the kicks, the grid is right")
@@ -143,22 +148,21 @@ struct PrepGrid: View {
             }
             HStack(spacing: 4) {
                 Button { deck.setDownbeat(at: deck.position) } label: {
-                    Label("Downbeat here", systemImage: "1.circle").font(.system(size: 11, weight: .semibold)).frame(minHeight: 24)
+                    Label("Downbeat here", systemImage: "1.circle").font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 8).frame(minHeight: 26)
                 }
                 .buttonStyle(DeckButton(on: false, colour: Theme.deck(deck.index)))
                 .help("Bar 1 starts at the playhead: put it on the first kick of a bar. With your own tempo the grid runs exactly through it.")
                 Divider().frame(height: 20)
                 Text("Move").font(.caption).foregroundStyle(Theme.muted)
                 ForEach([-10.0, -1, 1, 10], id: \.self) { ms in
-                    Button(ms < 0 ? "◀ \(Int(-ms)) ms" : "\(Int(ms)) ms ▶") { deck.nudgeGrid(ms: ms) }
-                        .buttonStyle(DeckButton(on: false, colour: .white))
-                        .font(.system(size: 11, weight: .semibold))
+                    Button { deck.nudgeGrid(ms: ms) } label: {
+                        PrepLabel(text: ms < 0 ? "◀ \(Int(-ms)) ms" : "\(Int(ms)) ms ▶", width: 56)
+                    }
+                    .buttonStyle(DeckButton(on: false, colour: .white))
                 }
                 Spacer(minLength: 0)
-                Button("Back to the analysis") { deck.resetGridToAnalysis() }
-                    .buttonStyle(.borderless)
-                    .disabled(!deck.gridIsCorrected)
-                    .help("Forget your tempo, downbeat and nudges for this track")
             }
         }
         .disabled(!deck.isReady)
@@ -171,9 +175,8 @@ struct PrepGrid: View {
     @State private var metronome = false
 
     private func tempo(_ label: String, _ help: String, _ change: @escaping (Double) -> Double) -> some View {
-        Button(label) { if let b = deck.trackBPM { deck.setGridTempo(change(b)) } }
+        Button { if let b = deck.trackBPM { deck.setGridTempo(change(b)) } } label: { PrepLabel(text: label, width: 44) }
             .buttonStyle(DeckButton(on: false, colour: .white))
-            .font(.system(size: 11, weight: .semibold).monospacedDigit())
             .help(help.isEmpty ? "Nudge the tempo" : help)
     }
 
@@ -238,5 +241,20 @@ private struct CueName: View {
             .onChange(of: name) { _, n in if !focused { text = n } }
             .onSubmit { save(text) }
             .onChange(of: focused) { _, f in if !f && text != name { save(text) } }
+    }
+}
+
+/// A small button's label in track prep, big enough to hit.
+private struct PrepLabel: View {
+    let text: String
+    var width: CGFloat = 44
+    var height: CGFloat = 26
+
+    var body: some View {
+        Text(text).font(.system(size: 11, weight: .semibold).monospacedDigit())
+            .lineLimit(1)
+            .frame(minWidth: width, minHeight: height)
+            .padding(.horizontal, 2)
+            .contentShape(Rectangle())
     }
 }
