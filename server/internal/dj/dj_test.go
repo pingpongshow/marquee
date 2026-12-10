@@ -253,6 +253,21 @@ func TestAnalyzeListDetailAndCues(t *testing.T) {
 	if c == nil || len(c.Cues) != 2 || c.GridOffsetMs != 4 || c.FileChanged {
 		t.Fatalf("cues %+v", c)
 	}
+	if c.GridBPM != nil || c.GridDownbeatMs != nil {
+		t.Errorf("no tempo correction was saved: %+v", c)
+	}
+	// A tempo and downbeat from track prep come back as saved; a tempo out of range is refused.
+	bpm, down := 124.5, 1830.0
+	if _, err := s.SaveCues(ctx, 1, det.Track, Cues{GridBPM: &bpm, GridDownbeatMs: &down}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := s.UserCues(ctx, 1, 2); c == nil || c.GridBPM == nil || *c.GridBPM != bpm || c.GridDownbeatMs == nil || *c.GridDownbeatMs != down || len(c.Cues) != 0 {
+		t.Fatalf("grid correction %+v", c)
+	}
+	tooFast := 400.0
+	if _, err := s.SaveCues(ctx, 1, det.Track, Cues{GridBPM: &tooFast}); err == nil {
+		t.Error("tempo of 400 accepted")
+	}
 	d.Exec(`UPDATE dj_user_cues SET file_id = 999`)
 	if c, _ := s.UserCues(ctx, 1, 2); !c.FileChanged {
 		t.Error("file change not flagged")

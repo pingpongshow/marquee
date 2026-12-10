@@ -102,6 +102,12 @@ func toAPIDJCues(c *dj.Cues) *DjCues {
 		return nil
 	}
 	out := &DjCues{Cues: []DjCue{}, GridOffsetMs: ptr(float32(c.GridOffsetMs)), FileChanged: ptr(c.FileChanged)}
+	if c.GridBPM != nil {
+		out.GridBpm = ptr(float32(*c.GridBPM))
+	}
+	if c.GridDownbeatMs != nil {
+		out.GridDownbeatMs = ptr(float32(*c.GridDownbeatMs))
+	}
 	for _, q := range c.Cues {
 		out.Cues = append(out.Cues, DjCue{Slot: q.Slot, Ms: float32(q.Ms), Kind: DjCueKind(q.Kind), LengthBeats: nz(float32(q.LengthBeats)),
 			Colour: nz(q.Colour), Name: nz(q.Name)})
@@ -256,6 +262,12 @@ func (h *Handlers) SaveDjCues(ctx context.Context, req SaveDjCuesRequestObject) 
 		return nil, internal(ctx, "saveDjCues", err)
 	}
 	c := dj.Cues{GridOffsetMs: f64(req.Body.GridOffsetMs)}
+	if b := req.Body.GridBpm; b != nil {
+		c.GridBPM = ptr(float64(*b))
+	}
+	if d := req.Body.GridDownbeatMs; d != nil {
+		c.GridDownbeatMs = ptr(float64(*d))
+	}
 	for _, q := range req.Body.Cues {
 		cue := dj.Cue{Slot: q.Slot, Ms: float64(q.Ms), Kind: string(q.Kind), LengthBeats: f64(q.LengthBeats)}
 		if q.Colour != nil {

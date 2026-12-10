@@ -3499,6 +3499,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DjCues/gridOffsetMs`.
             public var gridOffsetMs: Swift.Double?
+            /// The person's tempo for the whole track (a steady grid in place of the analysed one), set in the DJ app's track prep. Absent: the analysed tempo.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjCues/gridBpm`.
+            public var gridBpm: Swift.Double?
+            /// Where the person put a downbeat (ms into the track): bars count from it, and with gridBpm the steady grid runs through it. Absent: the analysed downbeat.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjCues/gridDownbeatMs`.
+            public var gridDownbeatMs: Swift.Double?
             /// The track's file was replaced since the cues were set, so they may be off.
             ///
             /// - Remark: Generated from `#/components/schemas/DjCues/fileChanged`.
@@ -3508,19 +3516,27 @@ extension Components {
             /// - Parameters:
             ///   - cues:
             ///   - gridOffsetMs: The person's nudge of the analysed beat grid (±2000 ms).
+            ///   - gridBpm: The person's tempo for the whole track (a steady grid in place of the analysed one), set in the DJ app's track prep. Absent: the analysed tempo.
+            ///   - gridDownbeatMs: Where the person put a downbeat (ms into the track): bars count from it, and with gridBpm the steady grid runs through it. Absent: the analysed downbeat.
             ///   - fileChanged: The track's file was replaced since the cues were set, so they may be off.
             public init(
                 cues: [Components.Schemas.DjCue],
                 gridOffsetMs: Swift.Double? = nil,
+                gridBpm: Swift.Double? = nil,
+                gridDownbeatMs: Swift.Double? = nil,
                 fileChanged: Swift.Bool? = nil
             ) {
                 self.cues = cues
                 self.gridOffsetMs = gridOffsetMs
+                self.gridBpm = gridBpm
+                self.gridDownbeatMs = gridDownbeatMs
                 self.fileChanged = fileChanged
             }
             public enum CodingKeys: String, CodingKey {
                 case cues
                 case gridOffsetMs
+                case gridBpm
+                case gridDownbeatMs
                 case fileChanged
             }
         }

@@ -381,6 +381,10 @@ func (s *Service) Detail(ctx context.Context, acc items.Access, userID, id int64
 type Cues struct {
 	Cues         []Cue
 	GridOffsetMs float64
+	// GridBPM is the person's steady tempo for the whole track, and GridDownbeatMs where they
+	// put a downbeat (track prep); nil: the analysis's.
+	GridBPM        *float64
+	GridDownbeatMs *float64
 	// FileChanged: the track's file was replaced since, so the cues may be off.
 	FileChanged bool
 }
@@ -398,8 +402,8 @@ func (s *Service) UserCues(ctx context.Context, userID, itemID int64) (*Cues, er
 	var raw string
 	var fileID int64
 	var c Cues
-	err := s.DB.QueryRowContext(ctx, `SELECT cues, file_id, grid_offset_ms FROM dj_user_cues WHERE user_id = ? AND item_id = ?`,
-		userID, itemID).Scan(&raw, &fileID, &c.GridOffsetMs)
+	err := s.DB.QueryRowContext(ctx, `SELECT cues, file_id, grid_offset_ms, grid_bpm, grid_downbeat_ms FROM dj_user_cues
+		WHERE user_id = ? AND item_id = ?`, userID, itemID).Scan(&raw, &fileID, &c.GridOffsetMs, &c.GridBPM, &c.GridDownbeatMs)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -430,19 +434,27 @@ func (s *Service) SaveCues(ctx context.Context, userID int64, t Track, c Cues) (
 	if math.Abs(c.GridOffsetMs) > 2000 || math.IsNaN(c.GridOffsetMs) {
 		return nil, fmt.Errorf("%w: grid offset", ErrBadCues)
 	}
-	if len(c.Cues) == 0 && c.GridOffsetMs == 0 {
+	if b := c.GridBPM; b != nil && (math.IsNaN(*b) || *b < 20 || *b > 300) {
+		return nil, fmt.Errorf("%w: grid tempo", ErrBadCues)
+	}
+	if d := c.GridDownbeatMs; d != nil && (math.IsNaN(*d) || *d < 0) {
+		return nil, fmt.Errorf("%w: grid downbeat", ErrBadCues)
+	}
+	if len(c.Cues) == 0 && c.GridOffsetMs == 0 && c.GridBPM == nil && c.GridDownbeatMs == nil {
 		_, err := s.DB.ExecContext(ctx, `DELETE FROM dj_user_cues WHERE user_id = ? AND item_id = ?`, userID, t.ID)
 		return nil, err
 	}
 	raw, _ := json.Marshal(c.Cues)
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO dj_user_cues(user_id, item_id, file_id, cues, grid_offset_ms) VALUES (?, ?, ?, ?, ?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO dj_user_cues(user_id, item_id, file_id, cues, grid_offset_ms, grid_bpm, grid_downbeat_ms)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, item_id) DO UPDATE SET file_id = excluded.file_id, cues = excluded.cues,
-			grid_offset_ms = excluded.grid_offset_ms, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-		userID, t.ID, t.FileID, string(raw), c.GridOffsetMs)
+			grid_offset_ms = excluded.grid_offset_ms, grid_bpm = excluded.grid_bpm, grid_downbeat_ms = excluded.grid_downbeat_ms,
+			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+		userID, t.ID, t.FileID, string(raw), c.GridOffsetMs, c.GridBPM, c.GridDownbeatMs)
 	if err != nil {
 		return nil, err
 	}
-	return &Cues{Cues: c.Cues, GridOffsetMs: c.GridOffsetMs}, nil
+	return &Cues{Cues: c.Cues, GridOffsetMs: c.GridOffsetMs, GridBPM: c.GridBPM, GridDownbeatMs: c.GridDownbeatMs}, nil
 }
 
 // unsupportedCount counts tracks in formats the app can't play.

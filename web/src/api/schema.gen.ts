@@ -5886,6 +5886,10 @@ export interface components {
             cues: components["schemas"]["DjCue"][];
             /** @description The person's nudge of the analysed beat grid (±2000 ms). */
             gridOffsetMs?: number;
+            /** @description The person's tempo for the whole track (a steady grid in place of the analysed one), set in the DJ app's track prep. Absent: the analysed tempo. */
+            gridBpm?: number;
+            /** @description Where the person put a downbeat (ms into the track): bars count from it, and with gridBpm the steady grid runs through it. Absent: the analysed downbeat. */
+            gridDownbeatMs?: number;
             /** @description The track's file was replaced since the cues were set, so they may be off. */
             readonly fileChanged?: boolean;
         };
