@@ -309,8 +309,8 @@ struct SetInspector: View {
                 }
             }))
             .toggleStyle(.checkbox)
-            .help(m == .mashupIn ? "The next track's vocals alone over this one's music, then the beats swap (with stems, when the tempos are close)"
-                  : m == .mashupOut ? "This track's vocals carry on over the next one's music (with stems, when the tempos are close)" : m.name)
+            .help(m == .mashupIn ? "A whole vocal section of the next track alone over this one's music, then its own music takes over (with stems, when the tempos are close)"
+                  : m == .mashupOut ? "The next track's music takes over and this track's vocal section carries on over it (with stems, when the tempos are close)" : m.name)
         }
         Text("No moves chosen: Autopilot picks them from the two tracks.").font(.caption).foregroundStyle(Theme.muted)
         Text("Notes").font(.caption).foregroundStyle(Theme.muted)

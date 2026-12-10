@@ -385,8 +385,9 @@ final class Autopilot {
     private func updateStatus(_ live: DeckModel) {
         if let i = interlude {
             let wait = Double(i.start - app.engine.sampleTime.value) / app.engine.sampleRate
-            status = wait > 0 ? "Mashup in \(formatTime(wait)): \(i.title)'s vocals over this for \(i.plan.bars) bars"
-                              : "Mashup: \(i.title)'s vocals over this for \(i.plan.bars) bars"
+            // Its bars less the lead-in.
+            status = wait > 0 ? "Mashup in \(formatTime(wait)): \(i.title)'s vocals over this for \(i.plan.bars - 1) bars"
+                              : "Mashup: \(i.title)'s vocals over this for \(i.plan.bars - 1) bars"
         } else if interludeFinding || interludeSource != nil {
             status = "Lining up a mashup within this track"
         } else if let start = planStart, let p = plan {
@@ -547,7 +548,7 @@ final class Autopilot {
     }
 
     /// Mashups within tracks: on a track when the one before had none, another track's vocals
-    /// over it for 8 or 16 bars before its transition is planned. True while one is being lined
+    /// over it (a whole vocal section) before its transition is planned. True while one is being lined
     /// up or is still to finish: the transition waits for it.
     private func interludeStep(_ live: DeckModel) -> Bool {
         if let i = interlude {
@@ -556,15 +557,20 @@ final class Autopilot {
             return false
         }
         guard let id = live.track?.id else { return false }
+        // Too late in the track for one: its transition comes first. Even the shortest needs 6
+        // bars' lead, a bar's lead-in, its 8 bars and 8 more before the mix-out.
+        let barSec = 60 / max(1, live.bpm ?? 120) * 4 * live.deck.rate.value
+        let exit = exitPoint(live)
+        let tooLate = live.position > exit - 23 * barSec
         if interludeDecided != id {
             interludeDecided = id
             interludeGen += 1
             interludeFinding = false
             dropInterludeSource()
             tracksSinceInterlude += 1
-            guard wantsInterludes, tracksSinceInterlude >= 2, live.hasStems, freeDeck != nil else {
+            guard wantsInterludes, tracksSinceInterlude >= 2, live.hasStems, freeDeck != nil, !tooLate else {
                 if mashups == .throughout {
-                    mashupLog.notice("No mashup within \(live.track?.title ?? "", privacy: .public): wanted \(self.wantsInterludes), tracks since \(self.tracksSinceInterlude), stems \(live.hasStems), free deck \(self.freeDeck != nil)")
+                    mashupLog.notice("No mashup within \(live.track?.title ?? "", privacy: .public): wanted \(self.wantsInterludes), tracks since \(self.tracksSinceInterlude), stems \(live.hasStems), free deck \(self.freeDeck != nil), too late \(tooLate)")
                 }
                 return false
             }
@@ -572,11 +578,7 @@ final class Autopilot {
             return true
         }
         guard interludeFinding || interludeSource != nil else { return false }
-        // Too late in the track for one now: its transition comes first.
-        let barSec = 60 / max(1, live.bpm ?? 120) * 4 * live.deck.rate.value
-        let exit = exitPoint(live)
-        // It needs 6 bars' lead, its 8 or 16 bars and 8 more before the mix-out.
-        if live.position > exit - Double((style == .quick ? 8 : 16) + 14) * barSec {
+        if tooLate {
             mashupLog.notice("Mashup within \(live.track?.title ?? "", privacy: .public) given up: too close to the transition")
             interludeGen += 1
             interludeFinding = false
@@ -602,7 +604,7 @@ final class Autopilot {
             return false
         }
         interlude = (plan, start, live.index, deck.index, src.track.title)
-        mashupLog.notice("Mashup within \(live.track?.title ?? "", privacy: .public): \(src.track.title, privacy: .public)'s vocals for \(plan.bars) bars")
+        mashupLog.notice("Mashup within \(live.track?.title ?? "", privacy: .public): \(src.track.title, privacy: .public)'s vocals for \(plan.bars - 1) bars")
         tracksSinceInterlude = 0
         // Heard now: not suggested again this set.
         declined.insert(src.track.id)
@@ -621,11 +623,15 @@ final class Autopilot {
             mashupLog.notice("Mashup vocals for \(live.track?.title ?? "", privacy: .public): \(candidates.count) fit, trying \(candidates.prefix(5).map(\.title).joined(separator: ", "), privacy: .public)")
             for t in candidates.prefix(5) {
                 guard running, gen == interludeGen else { return }
-                guard let p = try? await app.prepare(t), let grid = p.analysis.grid, !p.analysis.estimated else { continue }
-                guard running, gen == interludeGen else { return }
-                // Its stems first: where it's sung is heard in them.
+                // Lined up to play in the meantime: not for its vocals now.
+                if queue.contains(where: { $0.id == t.id }) { continue }
+                // Not to be lined up to play while it's tried (from before it downloads).
                 interludeTrying = t.id
                 defer { interludeTrying = nil }
+                guard let p = try? await app.prepare(t), let grid = p.analysis.grid, !p.analysis.estimated else { continue }
+                guard running, gen == interludeGen else { return }
+                if queue.contains(where: { $0.id == t.id }) { continue }
+                // Its stems first: where it's sung is heard in them.
                 prepared[t.id] = p
                 preparedIDs.insert(t.id)
                 app.stems.prepare(p.track, audio: p.audio, order: 0)
@@ -639,7 +645,7 @@ final class Autopilot {
                 if let spans {
                     var a = p.analysis
                     a.vocals = spans
-                    if !TransitionPlanner.vocalPhrases(a).isEmpty {
+                    if !TransitionPlanner.vocalSections(a, most: style == .quick ? 16 : 32).isEmpty {
                         interludeSource = p
                         return
                     }
@@ -714,7 +720,9 @@ final class Autopilot {
         var songs = playedSongs
         for p in queue { songs.insert(Self.song(p.track), recording: p.track.musicBrainzId) }
         for d in app.decks { if let x = d.track { songs.insert(Self.song(x), recording: x.musicBrainzId) } }
+        if let v = interludeSource?.track { songs.insert(Self.song(v), recording: v.musicBrainzId) }
         return playedThisSet.contains(t.id) || declined.contains(t.id) || queue.contains { $0.id == t.id } || app.decks.contains { $0.track?.id == t.id }
+            || t.id == interludeTrying
             || songs.contains(Self.song(t), recording: t.musicBrainzId)
     }
 
@@ -729,7 +737,9 @@ final class Autopilot {
         } else if energyNudge != 0, let e = liveDeck?.track?.energy {
             goal.energy = (e + energyNudge).clamped(0, 1)
         }
+        // Not the track whose vocals go over this one, either.
         let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id } + Array(declined)
+            + [interludeSource?.track.id, interludeTrying].compactMap { $0 }
         let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 8,
                                               like: liked.map(\.id), avoid: avoided.map(\.id), keyShift: app.keyShifting, currentShift: shift)
         guard let pick = s.first(where: { $0.track.playable && !taken($0.track) }) else { return nil }
@@ -872,7 +882,7 @@ enum MashupMode: String, CaseIterable, Identifiable {
         switch self {
         case .off: "No mashups."
         case .transitions: "With stems, Club and Quick mix transitions become mashups when two tracks fit: one's vocals over the other's music, in time and in key."
-        case .throughout: "Mashups at transitions, and now and then within a track: another track's vocals over it for 8 or 16 bars."
+        case .throughout: "Mashups at transitions, and now and then within a track: a whole vocal section of another track over it."
         }
     }
 }

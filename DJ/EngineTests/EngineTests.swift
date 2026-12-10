@@ -379,41 +379,60 @@ final class PlannerTests: XCTestCase {
         Lane(lanes[c]!.map { (Int64($0.0 * 1000), $0.1) }).value(at: Int64(t * 1000))!
     }
 
-    /// A mashup (DJ-10): the incoming track's first long vocal alone over the outgoing music,
-    /// the outgoing vocals out; then the beats and basslines swap and the incoming track plays on.
+    /// A mashup (DJ-10): the incoming track's whole first vocal section alone over the outgoing
+    /// music (its vocals out), on the outgoing track's phrases, at the start of its second drop,
+    /// with a bar's lead-in; then the incoming music takes over in one go.
     func testMashupBringsTheIncomingVocalsOverTheOutgoingMusic() {
         let a = dropTrack(), b = dropTrack(vocals: [Span(start: at128(24) + 0.3, end: at128(56))])
         let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2, stems: true, mashups: true)!
         XCTAssertEqual(p.moves, [.mashupIn])
-        XCTAssertEqual(p.bars, 20)
-        XCTAssertEqual(p.inStart, at128(24), accuracy: 1e-6, "from the bar its vocal starts on")
+        XCTAssertEqual(p.bars, 34, "a bar's lead-in, the whole 32-bar section, a bar for the echo")
+        XCTAssertEqual(p.outStart, at128(71), accuracy: 1e-6, "the section lands on the second drop")
+        XCTAssertEqual(p.inStart, at128(23), accuracy: 1e-6, "a bar before the bar its vocal starts on")
         XCTAssertTrue(p.reason.contains("Mashup"), p.reason)
         let lanes = p.lanes(a: 0, b: 1), bar = 4 * p.beat
-        // For 16 bars: its vocals alone, over the outgoing drums, bass and melody without their vocals.
+        // Its vocals alone, over the outgoing music without its vocals.
         XCTAssertEqual(value(lanes, .stem(1, .vocals), bar), 1)
-        for s in [Stem.drums, .bass, .other] { XCTAssertEqual(value(lanes, .stem(1, s), bar), 0) }
+        for s in [Stem.drums, .bass, .other] { XCTAssertEqual(value(lanes, .stem(1, s), 32 * bar), 0) }
         XCTAssertEqual(value(lanes, .stem(0, .vocals), bar), 0)
-        XCTAssertEqual(value(lanes, .stem(0, .drums), 15 * bar), 1)
-        // Then the beats and basslines swap.
-        XCTAssertEqual(value(lanes, .stem(1, .drums), 16 * bar + 0.01), 1)
-        XCTAssertEqual(value(lanes, .stem(0, .bass), 16 * bar + 0.01), 0)
+        XCTAssertEqual(value(lanes, .volume(0), 32 * bar), 1)
+        // On the downbeat after the section its music takes over, the outgoing music echoing out.
+        for s in [Stem.drums, .bass, .other] { XCTAssertEqual(value(lanes, .stem(1, s), 33 * bar + 0.01), 1) }
+        XCTAssertEqual(value(lanes, .volume(0), 33 * bar + 0.05), 0)
+        XCTAssertGreaterThan(value(lanes, .echo(0), 33 * bar - 0.01), 0)
         // Once the outgoing track has stopped, its stems are back up for its next track.
         XCTAssertEqual(value(lanes, .stem(0, .vocals), p.length + 1), 1)
     }
 
-    /// The other way: the outgoing track's next vocal carries on over the incoming music.
+    /// A vocal section longer than a mashup takes is cut where a line ends, never across one.
+    func testVocalSectionsEndWhereALineDoes() {
+        let lines = [(24.0, 31.5), (32.2, 39.6), (40.1, 47.8), (48.3, 55.2), (55.6, 61.9), (62.4, 70.2)]
+        let x = dropTrack(vocals: lines.map { Span(start: at128(0) + $0.0 * 1.875, end: at128(0) + $0.1 * 1.875) }).analysis
+        let whole = TransitionPlanner.vocalSections(x, most: 64)
+        XCTAssertEqual(whole.first?.bar, 24)
+        XCTAssertEqual(whole.first?.bars, 48)
+        let cut = TransitionPlanner.vocalSections(x, most: 32)
+        XCTAssertEqual(cut.first?.bars, 24, "a pickup at 55.6 is sung across bar 56, and bar 52 mid-line; bar 48 ends a line")
+        XCTAssertEqual(TransitionPlanner.vocalSections(x, most: 16).first?.bars, 16)
+    }
+
+    /// The other way: the outgoing track's vocal section carries on over the incoming music,
+    /// which takes over as it starts; the incoming vocals come in as it ends.
     func testMashupCarriesTheOutgoingVocalsOver() {
         let a = dropTrack(vocals: [Span(start: at128(108), end: at128(132))]), b = dropTrack()
         let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2, stems: true, mashups: true)!
         XCTAssertEqual(p.moves, [.mashupOut])
-        XCTAssertEqual(p.outStart, at128(104), accuracy: 1e-6, "four bars before its vocal, for the beats to swap")
-        XCTAssertEqual(p.bars, 20)
+        XCTAssertEqual(p.outStart, at128(108), accuracy: 1e-6, "as its vocal section starts")
+        XCTAssertEqual(p.bars, 25)
         let lanes = p.lanes(a: 0, b: 1), bar = 4 * p.beat
         XCTAssertNil(lanes[.stem(0, .vocals)], "its vocals carry on")
-        XCTAssertEqual(value(lanes, .stem(0, .drums), 5 * bar), 0)
-        XCTAssertEqual(value(lanes, .stem(1, .bass), 5 * bar), 1)
-        XCTAssertEqual(value(lanes, .stem(1, .vocals), 19 * bar), 0, "the incoming vocals wait")
-        XCTAssertEqual(value(lanes, .stem(1, .vocals), p.length + 0.01), 1)
+        for s in [Stem.drums, .bass, .other] {
+            XCTAssertEqual(value(lanes, .stem(0, s), 0.1), 0)
+            XCTAssertEqual(value(lanes, .stem(1, s), 0.1), 1)
+        }
+        XCTAssertEqual(value(lanes, .stem(1, .vocals), 23 * bar), 0, "the incoming vocals wait")
+        XCTAssertEqual(value(lanes, .stem(1, .vocals), 24 * bar + 0.01), 1)
+        XCTAssertEqual(value(lanes, .volume(0), 24 * bar + 0.05), 0)
     }
 
     /// No mashup where a voice would sound stretched, or for full tracks, or without stems.
@@ -432,16 +451,17 @@ final class PlannerTests: XCTestCase {
         XCTAssertNil(TransitionPlanner.mashupShift("8A", over: "10A", limit: 0))
     }
 
-    /// A mashup within a track: another track's longest vocal for 16 bars, where the playing
-    /// track doesn't sing and is at its fullest, ending well before its transition.
+    /// A mashup within a track: another track's longest whole vocal section, with a bar's
+    /// lead-in, where the playing track doesn't sing and is at its fullest, at a section's start,
+    /// ending well before its transition.
     func testInterludeWhereTheTrackDoesntSing() {
         let a = dropTrack(vocals: [Span(start: at128(24), end: at128(56))])
         let c = dropTrack(vocals: [Span(start: at128(8), end: at128(14)), Span(start: at128(72) + 0.2, end: at128(104))])
-        let p = TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(104), vocals: c)!
+        let p = TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(176), vocals: c)!
         XCTAssertEqual(p.moves, [.interlude])
-        XCTAssertEqual(p.bars, 16)
-        XCTAssertEqual(p.outStart, at128(72), accuracy: 1e-6, "the second drop: no vocals of its own")
-        XCTAssertEqual(p.inStart, at128(72), accuracy: 1e-6, "the long vocal, not the short one")
+        XCTAssertEqual(p.bars, 33)
+        XCTAssertEqual(p.outStart, at128(71), accuracy: 1e-6, "the second drop: no vocals of its own")
+        XCTAssertEqual(p.inStart, at128(71), accuracy: 1e-6, "the long vocal, not the short one")
         let lanes = p.lanes(a: 0, b: 2), bar = 4 * p.beat
         XCTAssertEqual(value(lanes, .stem(2, .vocals), bar), 1)
         XCTAssertEqual(value(lanes, .stem(2, .drums), bar), 0)
@@ -452,7 +472,7 @@ final class PlannerTests: XCTestCase {
         XCTAssertNil(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(36), vocals: c))
         // A vocal in double time: its 16 bars are 8 of this track's.
         let fast = dropTrack(vocals: [Span(start: 30, end: 30 + 16 * 4 * 60 / 256.0 + 0.1)], bpm: 256)
-        XCTAssertEqual(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(104), vocals: fast)?.bars, 8)
+        XCTAssertEqual(TransitionPlanner.interlude(over: a, at: 30, rate: 1, before: at128(176), vocals: fast)?.bars, 9)
     }
 
     func testShortStylesKeepVocalsApart() {

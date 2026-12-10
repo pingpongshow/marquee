@@ -40,6 +40,17 @@ public final class StemSeparator: @unchecked Sendable {
 
     /// Separates `a` into stems at its own sample rate and length. `progress` gets 0…1;
     /// `cancelled` is asked between segments.
+    private static let gate = NSLock()
+    nonisolated(unsafe) private static var closing = false
+
+    /// Stops all separating for good, waiting (up to 3 seconds) for the segment on the GPU to
+    /// finish: called as the app quits.
+    public static func close() {
+        guard gate.lock(before: Date().addingTimeInterval(3)) else { return }
+        closing = true
+        gate.unlock()
+    }
+
     public func separate(_ a: TrackAudio, progress: (Double) -> Void = { _ in },
                          cancelled: () -> Bool = { false }) throws -> StemAudio {
         // The track at 44.1 kHz, normalised as Demucs does (by the mono mix's mean and spread).
@@ -76,6 +87,10 @@ public final class StemSeparator: @unchecked Sendable {
             }
             fft.spectrogram(m, m + seg, into: mag.dataPointer.assumingMemoryBound(to: Float.self))
             let result: MLFeatureProvider
+            // Never on the GPU while the app quits (it crashes in Metal as it's torn down).
+            Self.gate.lock()
+            defer { Self.gate.unlock() }
+            if Self.closing { throw Failure.cancelled }
             do {
                 result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["mix": mix, "mag": mag]))
             } catch { throw Failure.model(error.localizedDescription) }
