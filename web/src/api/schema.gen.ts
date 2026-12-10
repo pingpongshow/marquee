@@ -17779,6 +17779,7 @@ export interface operations {
                 analysed?: boolean;
                 sort?: "title" | "artist" | "album" | "bpm" | "key" | "energy" | "duration" | "added";
                 desc?: boolean;
+                /** @description Tracks per page (the DJ app's browser loads a library in pages of up to 5,000). */
                 limit?: number;
                 offset?: number;
             };

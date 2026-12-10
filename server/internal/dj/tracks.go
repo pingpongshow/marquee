@@ -266,6 +266,9 @@ const playableSQL = `(CASE LOWER(COALESCE(f.container, ''))
 	WHEN 'aiff' THEN LOWER(COALESCE(f.audio_codec, '')) LIKE 'pcm\_%' ESCAPE '\'
 	ELSE 0 END)`
 
+// MaxPage is the most tracks List returns at once.
+const MaxPage = 5000
+
 // List returns a page of tracks and how many match.
 func (s *Service) List(ctx context.Context, q Query) ([]Track, int, error) {
 	where, args := s.where(ctx, q)
@@ -294,10 +297,13 @@ func (s *Service) List(ctx context.Context, q Query) ([]Track, int, error) {
 		// Camelot order: 1A, 1B, 2A … 12B.
 		order = "CAST(RTRIM(d.camelot, 'AB') AS INTEGER)" + dir + ", d.camelot"
 	}
+	// Every page joins and sorts the whole matching library, so a few large pages load a
+	// 30,000-track library far faster than many small ones (DJ-3).
 	limit := q.Limit
-	if limit <= 0 || limit > 500 {
+	if limit <= 0 {
 		limit = 100
 	}
+	limit = min(limit, MaxPage)
 	rows, err := s.DB.QueryContext(ctx, trackSelect+trackFrom+` WHERE `+where+` ORDER BY `+order+dir+` NULLS LAST, i.id LIMIT ? OFFSET ?`,
 		append(args, limit, max(q.Offset, 0))...)
 	if err != nil {
