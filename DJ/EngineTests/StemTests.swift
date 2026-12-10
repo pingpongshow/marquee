@@ -213,3 +213,35 @@ final class StemTests: XCTestCase {
         }
     }
 }
+
+/// Where a track is sung, from its vocal stem (DJ-10).
+final class StemVocalsTests: XCTestCase {
+    func testVocalSpansFollowTheVocalStem() {
+        let sr = 8000.0, bpm = 120.0, beat = 60 / bpm
+        let frames = Int(64 * 4 * beat * sr)
+        let s = StemAudio(frames: frames, sampleRate: sr)
+        let grid = BeatGrid(firstBeat: 0, firstDownbeat: 0, segments: [.init(start: 0, bpm: bpm)])
+        func wave(_ amp: Float, _ f: Double) -> [Float] { (0..<frames).map { amp * Float(sin(Double($0) * f)) } }
+        // Drums and melody all through; a little bleed in the vocals everywhere; singing in
+        // bars 8–24, with a one-bar breath at bar 16, and a half-bar ad-lib at bar 40.
+        var vocals = wave(0.004, 0.31)
+        let sung = wave(0.25, 0.23)
+        func sing(_ from: Double, _ to: Double) { for i in Int(from * 4 * beat * sr)..<Int(to * 4 * beat * sr) { vocals[i] += sung[i] } }
+        sing(8, 16); sing(17, 24); sing(40, 40.5)
+        for (stem, x) in [(Stem.drums, wave(0.3, 0.05)), (.other, wave(0.2, 0.11)), (.vocals, vocals)] {
+            x.withUnsafeBufferPointer { s.fill(stem, 0, from: $0); s.fill(stem, 1, from: $0) }
+        }
+        let spans = s.vocalSpans(grid: grid)
+        XCTAssertEqual(spans.count, 1, "\(spans)")
+        XCTAssertEqual(spans.first?.start ?? 0, 8 * 4 * beat, accuracy: 0.01)
+        XCTAssertEqual(spans.first?.end ?? 0, 24 * 4 * beat, accuracy: 0.01)
+        XCTAssertEqual(TransitionPlanner.vocalPhrases(TrackAnalysis(bpm: bpm, grid: grid, vocals: spans)).first?.bars, 16)
+
+        // An instrumental: only bleed, nothing sung.
+        let quiet = StemAudio(frames: frames, sampleRate: sr)
+        for (stem, x) in [(Stem.drums, wave(0.3, 0.05)), (.vocals, wave(0.004, 0.31))] {
+            x.withUnsafeBufferPointer { quiet.fill(stem, 0, from: $0); quiet.fill(stem, 1, from: $0) }
+        }
+        XCTAssertEqual(quiet.vocalSpans(grid: grid), [])
+    }
+}

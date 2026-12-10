@@ -341,6 +341,13 @@ public final class Deck: @unchecked Sendable {
             let frames = a.frames
             for i in 0..<count {
                 let p = pos
+                // Before the track starts (a start lined up on a bar before its first sample):
+                // silence until it does.
+                if p < 0 {
+                    if mix.on { mix.advance() }
+                    pos = wrap(p + rateValue)
+                    continue
+                }
                 let k = Int(p)
                 if k >= frames - 1 { break }
                 let f = Float(p - Double(k))

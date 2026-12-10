@@ -348,7 +348,10 @@ public enum TransitionPlanner {
         let most = style == .quick ? 8 : 16
         for v in vocalPhrases(c.analysis).sorted(by: { $0.bars > $1.bars }) {
             guard let rate = Sync.rate(leaderBPM: bpmA, followerBPM: gc.bpm(at: v.start)), abs(rate - 1) <= mashupTempo else { continue }
-            for n in Set([min(most, v.bars >= 16 ? 16 : 8), 8]).sorted(by: >) {
+            // The phrase in this track's bars: a vocal in half time lasts twice as many, in double time half.
+            let bars = Int(Double(v.bars) * bpmA / (gc.bpm(at: v.start) * rate) + 0.01)
+            guard bars >= 8 else { continue }
+            for n in Set([min(most, bars >= 16 ? 16 : 8), 8]).sorted(by: >) {
                 var best: (t: Double, score: Double)?
                 var t = ga.nextPhrase(after: aPosition + lead * aRate, bars: 8)
                 while t + Double(n + 8) * barSec <= before {

@@ -3,6 +3,9 @@ import Foundation
 import MarqueeAPI
 import MarqueeKit
 import Observation
+import os
+
+private let mashupLog = Logger(subsystem: "app.marquee.DJ", category: "mashups")
 
 /// Fully AI mode (DJ-11), and playing sets as written or as a guide (DJ-8): keeps two or three
 /// tracks planned ahead, downloads and analyses them early, plans each transition and performs
@@ -57,6 +60,8 @@ final class Autopilot {
     /// The track lined up for the next one, while its stems are made.
     @ObservationIgnored private var interludeSource: PreparedTrack?
     @ObservationIgnored private var interludeFinding = false
+    /// The track being tried for one, while its stems are made.
+    @ObservationIgnored private var interludeTrying: Int64?
     /// The playing track a mashup within it was decided for (once a track), and how many tracks
     /// have gone by since the last one.
     @ObservationIgnored private var interludeDecided: Int64?
@@ -417,8 +422,19 @@ final class Autopilot {
 
     /// Whether stem moves can be planned: the playing track and the next both have stems.
     private func stemsReady(_ live: DeckModel, _ next: Int64) -> Bool {
-        app.stems.isOn && live.hasStems && app.stems.state(next) == .ready
+        guard app.stems.isOn, live.hasStems, app.stems.state(next) == .ready else { return false }
+        // And where both are sung, heard in their stems (a moment after they're made).
+        return sungKnown(live.track?.id, live.analysis) && sungKnown(next, prepared[next]?.analysis)
     }
+
+    /// Whether where a track is sung has been worked out from its stems (or can't be: no grid).
+    private func sungKnown(_ id: Int64?, _ a: TrackAnalysis?) -> Bool {
+        guard let id, let a, !a.estimated, a.grid != nil else { return true }
+        return app.stems.vocals(id, grid: a.grid) != nil
+    }
+
+    /// A track's analysis with where it's sung from its stems, once they're ready.
+    private func sung(_ a: TrackAnalysis, _ id: Int64?) -> TrackAnalysis { app.stems.analysis(a, of: id) }
 
     /// Plans and schedules the transition from the live deck into the next track.
     private func schedule(lead: Double, preferredBars: Int?) {
@@ -432,8 +448,8 @@ final class Autopilot {
             bars = bars ?? t?.bars
             moves = t?.moveSet
         }
-        let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
-        let inn = PlannerTrack(analysis: p.analysis, duration: p.audio.duration)
+        let out = PlannerTrack(analysis: sung(live.analysis, a.id), duration: live.duration)
+        let inn = PlannerTrack(analysis: sung(p.analysis, next.id), duration: p.audio.duration)
         // Stem moves only when both tracks have their stems (DJ-10).
         let stems = stemsReady(live, next.id)
         // A mashup when they're on (or the set asks for one) and the keys fit, shifted at most
@@ -447,6 +463,9 @@ final class Autopilot {
             return
         }
         let mashup = tp.moves.contains(where: \.isMashup)
+        if mashups != .off {
+            mashupLog.notice("Mix into \(next.track.title, privacy: .public): stems \(stems), key fits \(mashShift != nil), mashup \(mashup): \(tp.reason, privacy: .public)")
+        }
         if let moves, !moves.isEmpty, !mashup {
             tp.moves = moves.subtracting([.mashupIn, .mashupOut, .interlude])
             if tp.moves.isEmpty { tp.moves = [stems ? .stems : tp.bars >= 8 ? .bassSwap : .blend] }
@@ -486,12 +505,12 @@ final class Autopilot {
               let incoming = partner(of: live), !incoming.playing,
               incoming.track?.id != next.id else { return }
         incoming.load(prepared: p, at: p.analysis.cuePoints["mix_in"] ?? 0)
-        let out = PlannerTrack(analysis: live.analysis, duration: live.duration)
+        let out = PlannerTrack(analysis: sung(live.analysis, live.track?.id), duration: live.duration)
         let stems = stemsReady(live, next.id)
         let tryMashup = stems && mashups != .off
             && TransitionPlanner.mashupShift(p.analysis.camelot ?? next.track.camelot, over: live.key, limit: app.keyShifting ? 2 : 0) != nil
         if let tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value,
-                                           incoming: PlannerTrack(analysis: p.analysis, duration: p.audio.duration),
+                                           incoming: PlannerTrack(analysis: sung(p.analysis, next.id), duration: p.audio.duration),
                                            style: style, entry: live.entry, stems: stems, mashups: tryMashup) {
             app.message("Next: \(next.track.title). Mix in at \(formatTime(tp.outStart)) on deck \(live.name): \(tp.reason).")
             suggested = (tp, live.index, incoming.index)
@@ -543,7 +562,12 @@ final class Autopilot {
             interludeFinding = false
             dropInterludeSource()
             tracksSinceInterlude += 1
-            guard wantsInterludes, tracksSinceInterlude >= 2, live.hasStems, freeDeck != nil else { return false }
+            guard wantsInterludes, tracksSinceInterlude >= 2, live.hasStems, freeDeck != nil else {
+                if mashups == .throughout {
+                    mashupLog.notice("No mashup within \(live.track?.title ?? "", privacy: .public): wanted \(self.wantsInterludes), tracks since \(self.tracksSinceInterlude), stems \(live.hasStems), free deck \(self.freeDeck != nil)")
+                }
+                return false
+            }
             findInterludeSource(for: live)
             return true
         }
@@ -551,16 +575,21 @@ final class Autopilot {
         // Too late in the track for one now: its transition comes first.
         let barSec = 60 / max(1, live.bpm ?? 120) * 4 * live.deck.rate.value
         let exit = exitPoint(live)
-        if live.position > exit - 28 * barSec {
+        // It needs 6 bars' lead, its 8 or 16 bars and 8 more before the mix-out.
+        if live.position > exit - Double((style == .quick ? 8 : 16) + 14) * barSec {
+            mashupLog.notice("Mashup within \(live.track?.title ?? "", privacy: .public) given up: too close to the transition")
             interludeGen += 1
             interludeFinding = false
             dropInterludeSource()
             return false
         }
-        guard let src = interludeSource, app.stems.state(src.track.id) == .ready, let deck = freeDeck else { return true }
-        guard let plan = TransitionPlanner.interlude(over: PlannerTrack(analysis: live.analysis, duration: live.duration), at: live.position,
-                                                     rate: live.deck.rate.value, before: exit,
-                                                     vocals: PlannerTrack(analysis: src.analysis, duration: src.audio.duration), lead: 6, style: style) else {
+        guard let src = interludeSource, app.stems.state(src.track.id) == .ready, let deck = freeDeck,
+              sungKnown(live.track?.id, live.analysis) else { return true }
+        guard let plan = TransitionPlanner.interlude(over: PlannerTrack(analysis: sung(live.analysis, live.track?.id), duration: live.duration),
+                                                     at: live.position, rate: live.deck.rate.value, before: exit,
+                                                     vocals: PlannerTrack(analysis: sung(src.analysis, src.track.id), duration: src.audio.duration),
+                                                     lead: 6, style: style) else {
+            mashupLog.notice("No room in \(live.track?.title ?? "", privacy: .public) for \(src.track.title, privacy: .public)'s vocals")
             dropInterludeSource()
             return false
         }
@@ -573,6 +602,7 @@ final class Autopilot {
             return false
         }
         interlude = (plan, start, live.index, deck.index, src.track.title)
+        mashupLog.notice("Mashup within \(live.track?.title ?? "", privacy: .public): \(src.track.title, privacy: .public)'s vocals for \(plan.bars) bars")
         tracksSinceInterlude = 0
         // Heard now: not suggested again this set.
         declined.insert(src.track.id)
@@ -587,23 +617,50 @@ final class Autopilot {
         let gen = interludeGen
         Task {
             defer { if gen == interludeGen { interludeFinding = false } }
-            for t in await interludeCandidates(live).prefix(3) {
+            let candidates = await interludeCandidates(live)
+            mashupLog.notice("Mashup vocals for \(live.track?.title ?? "", privacy: .public): \(candidates.count) fit, trying \(candidates.prefix(5).map(\.title).joined(separator: ", "), privacy: .public)")
+            for t in candidates.prefix(5) {
                 guard running, gen == interludeGen else { return }
-                guard let p = try? await app.prepare(t), !TransitionPlanner.vocalPhrases(p.analysis).isEmpty else { continue }
+                guard let p = try? await app.prepare(t), let grid = p.analysis.grid, !p.analysis.estimated else { continue }
                 guard running, gen == interludeGen else { return }
-                interludeSource = p
+                // Its stems first: where it's sung is heard in them.
+                interludeTrying = t.id
+                defer { interludeTrying = nil }
                 prepared[t.id] = p
                 preparedIDs.insert(t.id)
                 app.stems.prepare(p.track, audio: p.audio, order: 0)
-                return
+                var spans: [Span]?
+                for _ in 0..<240 {
+                    guard running, gen == interludeGen else { forget(t.id); return }
+                    if case .failed = app.stems.state(t.id) { break }
+                    if app.stems.state(t.id) == .ready, let v = app.stems.vocals(t.id, grid: grid) { spans = v; break }
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+                if let spans {
+                    var a = p.analysis
+                    a.vocals = spans
+                    if !TransitionPlanner.vocalPhrases(a).isEmpty {
+                        interludeSource = p
+                        return
+                    }
+                }
+                mashupLog.notice("\(t.title, privacy: .public): no long vocal")
+                forget(t.id)
             }
         }
+    }
+
+    /// A track lined up for a mashup that won't be used, unless it's queued anyway.
+    private func forget(_ id: Int64) {
+        guard !queue.contains(where: { $0.id == id }) else { return }
+        prepared[id] = nil
+        preparedIDs.remove(id)
     }
 
     private func interludeCandidates(_ live: DeckModel) async -> [DJTrack] {
         let limit = app.keyShifting ? 2 : 0
         func fits(_ t: DJTrack) -> Bool {
-            guard t.playable, t.id != live.track?.id, let a = live.bpm, let b = t.bpm,
+            guard t.playable, t.id != live.track?.id, !t.title.localizedCaseInsensitiveContains("instrumental"), let a = live.bpm, let b = t.bpm,
                   let r = Sync.rate(leaderBPM: a, followerBPM: b), abs(r - 1) <= TransitionPlanner.mashupTempo else { return false }
             return TransitionPlanner.mashupShift(t.camelot, over: live.key, limit: limit) != nil
         }
@@ -611,9 +668,10 @@ final class Autopilot {
         if !earlier.isEmpty { return earlier }
         var goal = baseGoal
         app.applyMusic(&goal)
+        goal.vocals = .more
         let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id } + Array(declined)
         let s = (try? await app.session.suggest(current: live.track?.id, set: exclude, recent: app.history.recent, banned: app.history.banned,
-                                                goal: goal, count: 12, keyShift: app.keyShifting, currentShift: live.keyShift)) ?? []
+                                                goal: goal, count: 20, keyShift: app.keyShifting, currentShift: live.keyShift)) ?? []
         return s.map(\.track).filter { fits($0) && !taken($0) }
     }
 
@@ -720,7 +778,7 @@ final class Autopilot {
                 preparedIDs.insert(t.id)
                 app.stems.prepare(p.track, audio: p.audio, order: queue.firstIndex { $0.id == t.id } ?? queue.count)
                 // Keep memory in check: only what's queued or on a deck.
-                let keep = Set(queue.map(\.id) + app.decks.compactMap { $0.track?.id } + [interludeSource?.track.id].compactMap { $0 })
+                let keep = Set(queue.map(\.id) + app.decks.compactMap { $0.track?.id } + [interludeSource?.track.id, interludeTrying].compactMap { $0 })
                 for k in prepared.keys where !keep.contains(k) { prepared[k] = nil; preparedIDs.remove(k) }
             } catch {
                 app.message("\(t.title): \(error.localizedDescription)")

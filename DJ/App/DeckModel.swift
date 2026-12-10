@@ -305,8 +305,10 @@ final class DeckModel {
     /// 4-bar phrase, or its next bar when that's a long way off.
     private func startOnPhrase(over o: DeckModel) {
         guard let g = analysis.grid, let og = o.analysis.grid else { play(); return }
-        let from = (TransitionPlanner.vocalPhrases(analysis, from: max(0, position - 1)).first
-            ?? TransitionPlanner.vocalPhrases(analysis).first)?.start ?? g.time(ofBar: g.bar(at: position).rounded())
+        // Where it's sung, from its stems (much finer than the server's analysis).
+        let sung = app.stems.analysis(analysis, of: track?.id)
+        let from = (TransitionPlanner.vocalPhrases(sung, from: max(0, position - 1)).first
+            ?? TransitionPlanner.vocalPhrases(sung).first)?.start ?? g.time(ofBar: g.bar(at: position).rounded())
         let now = app.engine.sampleTime.value
         let oPos = app.engine.position(of: o.index, atSample: now)
         let rate = max(0.01, o.deck.rate.value)
