@@ -195,13 +195,25 @@ final class TrackCache {
         return dir.appending(path: "\(t.id)-\(t.fileId ?? 0).\(ext)")
     }
 
+    /// A track on this Mac plays from its own file (nothing is copied).
+    private func localFile(_ t: DJTrack) -> URL? {
+        guard t.id < 0, let u = URL(string: t.audioUrl), u.isFileURL else { return nil }
+        return u
+    }
+
     func cached(_ t: DJTrack) -> URL? {
+        if let u = localFile(t) { return FileManager.default.fileExists(atPath: u.path) ? u : nil }
         let f = file(for: t)
         return FileManager.default.fileExists(atPath: f.path) ? f : nil
     }
 
     /// The track's file, downloading it first if needed.
     func fetch(_ t: DJTrack, session: AppSession) async throws -> URL {
+        if let u = localFile(t) {
+            guard FileManager.default.fileExists(atPath: u.path) else { throw DJError("\(t.title)'s file isn't at \(u.path) any more.") }
+            guard t.playable else { throw DJError("The DJ app can't play \(t.format) files.") }
+            return u
+        }
         if let f = cached(t) {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: f.path)
             return f

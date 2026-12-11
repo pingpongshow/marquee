@@ -502,6 +502,163 @@ final class PlannerTests: XCTestCase {
         XCTAssertFalse(p.beatMatched)
         XCTAssertEqual(p.moves, [.blend])
     }
+
+    // MARK: Cutting on the one (DJ-9)
+
+    private let beat128 = 60 / 128.0
+
+    /// A busy ending with a fill landing as it ends: held through the fill and cut on that
+    /// downbeat, its last beat thrown into the echo, rather than echoed out.
+    func testDropSwapCutsOnTheOneAsTheFillLands() {
+        var a = dropTrack()
+        let b = dropTrack(), bar = 4 * beat128
+        let before = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2)!
+        XCTAssertTrue(before.moves.contains(.echoOut), "16 bars from the drop's end, ending in the body: busy")
+        XCTAssertNil(before.cutAt)
+        a.analysis.fills = [Span(start: at128(120) - 2 * beat128, end: at128(120))]
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2)!
+        XCTAssertTrue(p.moves.contains(.dropSwap), "\(p.moves)")
+        XCTAssertFalse(p.moves.contains(.echoOut))
+        XCTAssertEqual(p.cutAt!, 16 * bar, accuracy: 1e-6)
+        XCTAssertEqual(p.span, p.length, accuracy: 1e-6)
+        XCTAssertTrue(p.reason.contains("cut on the one as its fill lands"), p.reason)
+        let lanes = p.lanes(a: 0, b: 1)
+        XCTAssertEqual(value(lanes, .volume(0), 16 * bar - 2 * beat128), 0.85, accuracy: 1e-6, "held through the fill")
+        XCTAssertEqual(value(lanes, .volume(0), 16 * bar + 0.001), 0)
+        XCTAssertGreaterThan(value(lanes, .echo(0), 16 * bar - 0.1), 0, "its last beat into the echo")
+        XCTAssertEqual(value(lanes, .echo(0), 16 * bar + 0.1), 0)
+        XCTAssertEqual(value(lanes, .volume(1), 16 * bar), 1)
+    }
+
+    /// In the middle of a roll as the mix ends: held until it lands, a bar later.
+    func testDropSwapWaitsForARollToLand() {
+        var a = dropTrack()
+        a.analysis.fills = [Span(start: at128(119) + 2 * beat128, end: at128(121))]
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: dropTrack(), style: .club, entry: 0.2)!
+        XCTAssertTrue(p.moves.contains(.dropSwap))
+        XCTAssertEqual(p.cutAt!, 17 * 4 * beat128, accuracy: 1e-6)
+        XCTAssertEqual(p.span, p.cutAt!, accuracy: 1e-6, "the outgoing deck plays on to the cut")
+        XCTAssertTrue(p.reason.contains("roll lands"), p.reason)
+        XCTAssertEqual(value(p.lanes(a: 0, b: 1), .volume(0), p.cutAt! - 0.05), 0.85, accuracy: 1e-6)
+    }
+
+    /// A long roll that lands well after the end: cut on the downbeat before it starts.
+    func testDropSwapCutsBeforeALongRoll() {
+        var a = dropTrack()
+        a.analysis.fills = [Span(start: at128(118) + 2 * beat128, end: at128(124))]
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: dropTrack(), style: .club, entry: 0.2)!
+        XCTAssertTrue(p.moves.contains(.dropSwap))
+        XCTAssertEqual(p.cutAt!, 14 * 4 * beat128, accuracy: 1e-6)
+        XCTAssertTrue(p.reason.contains("before its roll"), p.reason)
+    }
+
+    /// A quiet ending (an outro) still fades, fill or not.
+    func testQuietEndingsStillFade() {
+        var a = track()
+        let bar = 4 * beat128
+        let end = a.analysis.cuePoints["mix_out"]! + 16 * bar
+        a.analysis.fills = [Span(start: end - beat128, end: end)]
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: track())!
+        XCTAssertFalse(p.moves.contains(.dropSwap))
+        XCTAssertNil(p.cutAt)
+    }
+
+    /// A set can ask for a drop swap: without a fill it's cut on the transition's last downbeat.
+    func testDropSwapWithoutAFillCutsAtTheEnd() {
+        var p = TransitionPlanner.plan(outgoing: track(), at: 30, rate: 1, incoming: track())!
+        p.moves = [.bassSwap, .dropSwap]
+        let lanes = p.lanes(a: 0, b: 1)
+        XCTAssertEqual(value(lanes, .volume(0), p.length - 0.05), 0.85, accuracy: 1e-6)
+        XCTAssertEqual(value(lanes, .volume(0), p.length + 0.001), 0)
+    }
+
+    /// A mashup's music changes over where this track's roll lands, not in the middle of it.
+    func testMashupChangesOverAsTheRollLands() {
+        var a = dropTrack()
+        a.analysis.fills = [Span(start: at128(103) + 2 * beat128, end: at128(105))]
+        let b = dropTrack(vocals: [Span(start: at128(24) + 0.3, end: at128(56))])
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: b, style: .club, entry: 0.2, stems: true, mashups: true)!
+        XCTAssertEqual(p.moves, [.mashupIn])
+        XCTAssertEqual(p.outStart, at128(71), accuracy: 1e-6)
+        let bar = 4 * p.beat
+        XCTAssertEqual(p.cutAt!, 34 * bar, accuracy: 1e-6)
+        XCTAssertTrue(p.reason.contains("roll lands"), p.reason)
+        let lanes = p.lanes(a: 0, b: 1)
+        XCTAssertEqual(value(lanes, .volume(0), 33 * bar + 0.05), 1, "the outgoing music plays on through its roll")
+        XCTAssertEqual(value(lanes, .stem(1, .drums), 33 * bar + 0.05), 0)
+        XCTAssertEqual(value(lanes, .stem(1, .drums), 34 * bar + 0.001), 1)
+        XCTAssertEqual(value(lanes, .volume(0), 34 * bar + 0.001), 0)
+    }
+
+    /// A cut between far tempos waits for a roll under way to land.
+    func testCutWaitsForTheRoll() {
+        var a = track(bpm: 128)
+        let mixOut = a.analysis.cuePoints["mix_out"]!, bar = 4 * beat128
+        a.analysis.fills = [Span(start: mixOut - 2 * beat128, end: mixOut + bar)]
+        let p = TransitionPlanner.plan(outgoing: a, at: 30, rate: 1, incoming: track(bpm: 95))!
+        XCTAssertTrue(p.moves.contains(.cut))
+        XCTAssertEqual(p.outStart, mixOut + bar, accuracy: 1e-6)
+        XCTAssertTrue(p.reason.contains("roll lands"), p.reason)
+    }
+}
+
+final class FillTests: XCTestCase {
+    /// A 128 BPM groove (kick on every beat, snare on 2 and 4, hats between) with a two-beat
+    /// snare roll at the end of every eighth bar: the fills land on those downbeats and nowhere else.
+    func testFindsFillsBeforeThePhrases() {
+        let sr = 44100.0, bpm = 128.0, beat = 60 / bpm, bars = 48
+        let n = Int(Double(bars * 4) * beat * sr) + Int(sr)
+        var x = [Float](repeating: 0, count: n)
+        var seed: UInt32 = 1
+        func noise() -> Float { seed = seed &* 1664525 &+ 1013904223; return Float(Int32(bitPattern: seed)) / Float(Int32.max) }
+        func hit(_ t: Double, _ ms: Double, _ amp: Float, tone: Double? = nil) {
+            let i0 = Int(t * sr), len = Int(ms / 1000 * sr)
+            for k in 0..<len where i0 + k < n {
+                let env = amp * Float(exp(-Double(k) / Double(len) * 4))
+                x[i0 + k] += env * (tone.map { Float(sin(2 * Double.pi * $0 * Double(k) / sr)) } ?? noise())
+            }
+        }
+        let start = 0.5
+        for bar in 0..<bars {
+            for b in 0..<4 {
+                let t = start + Double(bar * 4 + b) * beat
+                hit(t, 150, 0.8, tone: 55)
+                hit(t + beat / 2, 30, 0.15)
+                let rolling = bar % 8 == 7 && b >= 2
+                if rolling {
+                    for k in 0..<4 { hit(t + Double(k) * beat / 4, 70, 0.5) }
+                } else if b % 2 == 1 {
+                    hit(t, 90, 0.5)
+                }
+            }
+        }
+        let audio = TrackAudio(left: x, right: x, sampleRate: sr)
+        let grid = BeatGrid(bpm: bpm, downbeat: start)
+        let fills = Fills.find(in: audio, grid: grid)
+        let landing = Set(fills.map { Int(((grid.bar(at: $0.end) - grid.bar(at: start))).rounded()) })
+        XCTAssertEqual(landing, [8, 16, 24, 32, 40], "\(fills)")
+        for f in fills { XCTAssertEqual(f.end - f.start, 2 * beat, accuracy: 0.01, "the two beats of the roll") }
+    }
+}
+
+final class EchoTests: XCTestCase {
+    /// The echo leaves out the low end, so echoed kicks and bass don't thump under the next track.
+    func testEchoIsHighPassed() {
+        func echoed(_ hz: Double) -> Float {
+            let sr = 48000.0, n = 48000
+            var e = Echo(seconds: 1, sampleRate: sr)
+            defer { e.free() }
+            let input = (0..<n).map { Float(sin(2 * Double.pi * hz * Double($0) / sr)) }
+            var l = [Float](repeating: 0, count: n), r = [Float](repeating: 0, count: n)
+            input.withUnsafeBufferPointer { inp in
+                e.process(inL: inp.baseAddress!, inR: inp.baseAddress!, send: 1, delayFrames: 4800, feedback: 0, outL: &l, outR: &r, n)
+            }
+            let tail = l[24000..<48000]
+            return (tail.map { $0 * $0 }.reduce(0, +) / Float(tail.count)).squareRoot()
+        }
+        XCTAssertGreaterThan(echoed(2000), 0.6)
+        XCTAssertLessThan(echoed(50), 0.05)
+    }
 }
 
 final class LaneTests: XCTestCase {

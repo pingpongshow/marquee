@@ -188,7 +188,7 @@ final class SetModel {
             f.tracks.insert(contentsOf: playable.map(SetTrack.init), at: at)
             if f.serverID == nil { f.serverID = app.session.server?.id; f.serverName = app.session.server?.name }
         }
-        Task { await app.session.prioritize(playable.filter { !$0.isAnalysed }.map(\.id)) }
+        Task { await app.prioritize(playable.filter { !$0.isAnalysed }.map(\.id)) }
     }
 
     func remove(at i: Int) {
@@ -313,7 +313,7 @@ final class SetModel {
             redoStack = []
             selection = nil
             addRecent(url)
-            if let sid = f.serverID, sid != app.session.server?.id {
+            if let sid = f.serverID, app.serverReady, sid != app.session.server?.id {
                 app.message("This set was made with \(f.serverName ?? "another server"); tracks are matched on this one.")
             }
             Task { await resolveTracks() }
@@ -391,7 +391,9 @@ final class SetModel {
         for (i, st) in file.tracks.enumerated() where info[st.itemID] == nil {
             var q = TrackQuery(q: st.title, limit: 50)
             q.playable = true
-            let candidates = (try? await app.session.djTracks(q).items) ?? []
+            // Found again on this Mac or the server (a set can move between them).
+            var candidates = app.localOn ? app.local.list(q).items : []
+            if app.serverReady { candidates += (try? await app.session.djTracks(q).items) ?? [] }
             if let m = candidates.first(where: { st.musicBrainzID != nil && $0.musicBrainzId == st.musicBrainzID })
                 ?? candidates.first(where: { $0.title.caseInsensitiveCompare(st.title) == .orderedSame && $0.artist.caseInsensitiveCompare(st.artist) == .orderedSame }) {
                 fixes.append((i, m))

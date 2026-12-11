@@ -16,6 +16,10 @@ enum MIDIAction: Codable, Hashable {
     case fxOn(Int), fxDepth(Int), fxSelect(Int), fxBeatsDown(Int), fxBeatsUp(Int)
     /// A stem (DJ-10, `Stem` raw value): mute it or bring it back, or its level.
     case stemMute(Int, Int), stemLevel(Int, Int), mashup(Int)
+    /// The second effect slot, slip mode, stem loops and effects on one stem (DJ-10), the
+    /// sampler's pads and level.
+    case fx2On(Int), fx2Depth(Int), fx2Select(Int), fx2BeatsDown(Int), fx2BeatsUp(Int)
+    case slip(Int), stemLoop(Int, Int), stemFX(Int, Int), samplerPad(Int), samplerLevel
 
     var isPitch: Bool { if case .pitch = self { true } else { false } }
 
@@ -64,6 +68,16 @@ enum MIDIAction: Codable, Hashable {
         case let .stemMute(i, s): return "\(d(i)) \(Stem(rawValue: s)?.name.lowercased() ?? "stem") on/off"
         case let .stemLevel(i, s): return "\(d(i)) \(Stem(rawValue: s)?.name.lowercased() ?? "stem") level"
         case let .mashup(i): return "\(d(i)) mashup"
+        case let .fx2On(i): return "\(d(i)) effect 2 on"
+        case let .fx2Depth(i): return "\(d(i)) effect 2 depth"
+        case let .fx2Select(i): return "\(d(i)) next effect 2"
+        case let .fx2BeatsDown(i): return "\(d(i)) effect 2 shorter"
+        case let .fx2BeatsUp(i): return "\(d(i)) effect 2 longer"
+        case let .slip(i): return "\(d(i)) slip"
+        case let .stemLoop(i, s): return "\(d(i)) \(Stem(rawValue: s)?.name.lowercased() ?? "stem") loop"
+        case let .stemFX(i, s): return "\(d(i)) effects on the \(Stem(rawValue: s)?.name.lowercased() ?? "stem")"
+        case let .samplerPad(n): return "Sampler pad \(n + 1)"
+        case .samplerLevel: return "Sampler level"
         }
     }
 }
@@ -340,6 +354,20 @@ final class MIDIController {
         case let .stemMute(i, s): if pressed || (isCC && raw > 63), let st = Stem(rawValue: s) { deck(i)?.toggleStem(st) }
         case let .stemLevel(i, s): if let st = Stem(rawValue: s) { deck(i)?.setStem(st, value) }
         case let .mashup(i): if pressed || (isCC && raw > 63) { deck(i)?.mashup() }
+        case let .fx2On(i): if pressed || (isCC && raw > 63) { deck(i)?.fx2On.toggle() }
+        case let .fx2Depth(i): deck(i)?.fx2Depth = value
+        case let .fx2Select(i):
+            if pressed || (isCC && raw > 63), let d = deck(i) {
+                let all = FXKind.allCases
+                d.fx2Kind = all[((all.firstIndex(of: d.fx2Kind) ?? 0) + 1) % all.count]
+            }
+        case let .fx2BeatsDown(i): if pressed || (isCC && raw > 63) { deck(i)?.fx2BeatsStep(-1) }
+        case let .fx2BeatsUp(i): if pressed || (isCC && raw > 63) { deck(i)?.fx2BeatsStep(1) }
+        case let .slip(i): if pressed || (isCC && raw > 63) { deck(i)?.slip.toggle() }
+        case let .stemLoop(i, s): if pressed || (isCC && raw > 63), let st = Stem(rawValue: s) { deck(i)?.toggleStemLoop(st) }
+        case let .stemFX(i, s): if pressed || (isCC && raw > 63), let st = Stem(rawValue: s) { deck(i)?.stemFX(st) }
+        case let .samplerPad(n): if pressed || (isCC && raw > 63) { app.sampler.play(n) }
+        case .samplerLevel: app.sampler.level = value
         }
     }
 }

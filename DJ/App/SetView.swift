@@ -13,7 +13,7 @@ struct SetView: View {
             header(set)
             HStack(alignment: .top, spacing: 6) {
                 VStack(spacing: 6) {
-                    EnergyLine().frame(height: 70).panel()
+                    SetShape().frame(height: 110).panel()
                     SetList()
                 }
                 SetInspector().frame(width: 300)
@@ -216,6 +216,7 @@ enum TransitionNames {
         case "vocalSwap": "vocal swap"
         case "mashupIn": "mashup in"
         case "mashupOut": "mashup out"
+        case "dropSwap": "drop swap"
         default: raw
         }
     }
@@ -310,7 +311,8 @@ struct SetInspector: View {
             }))
             .toggleStyle(.checkbox)
             .help(m == .mashupIn ? "A whole vocal section of the next track alone over this one's music, then its own music takes over (with stems, when the tempos are close)"
-                  : m == .mashupOut ? "The next track's music takes over and this track's vocal section carries on over it (with stems, when the tempos are close)" : m.name)
+                  : m == .mashupOut ? "The next track's music takes over and this track's vocal section carries on over it (with stems, when the tempos are close)"
+                  : m == .dropSwap ? "This track held through its last fill or roll and cut on the downbeat it lands on, as the next track carries the beat on" : m.name)
         }
         Text("No moves chosen: Autopilot picks them from the two tracks.").font(.caption).foregroundStyle(Theme.muted)
         Text("Notes").font(.caption).foregroundStyle(Theme.muted)
@@ -345,43 +347,133 @@ struct SetInspector: View {
     }
 }
 
-/// The set's energy across its length, with the goal's arc behind it.
-struct EnergyLine: View {
+/// The set's shape across its length: each track a bar as high as its energy, coloured by its
+/// key, the tempo as a line, the goal's arc behind, and the weak transitions flagged (DJ-8).
+struct SetShape: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         let set = app.setModel!
-        Canvas { ctx, size in
-            let total = max(1, set.durationSeconds)
-            let w = size.width, h = size.height
-            let y = { (e: Double) -> CGFloat in h - 6 - CGFloat(e) * (h - 12) }
-            if let g = set.file.goal {
-                var p = Path()
-                for k in 0...60 {
-                    let x = CGFloat(k) / 60 * w
-                    let minute = Double(k) / 60 * total / 60
-                    let pt = CGPoint(x: x, y: y(g.energy(at: minute)))
-                    if k == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        let n = set.file.tracks.count
+        let weak = (0..<max(0, n - 1)).map { set.weakness($0) }
+        let bpms = (0..<n).compactMap { set.track($0)?.bpm }
+        let lo = (bpms.min() ?? 120) - 2, hi = (bpms.max() ?? 128) + 2
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                Text("SET SHAPE").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+                legend(.white.opacity(0.8), "energy")
+                legend(.cyan, bpms.isEmpty ? "tempo" : String(format: "tempo %.0f–%.0f", lo + 2, hi - 2))
+                Text("bars in key colours").font(.system(size: 9)).foregroundStyle(Theme.muted)
+                Spacer()
+                let count = weak.filter { !$0.isEmpty }.count
+                if count > 0 {
+                    Label("\(count) weak transition\(count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.yellow)
                 }
-                ctx.stroke(p, with: .color(Theme.gold.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
             }
-            var t = 0.0
-            var p = Path()
-            for (i, st) in set.file.tracks.enumerated() {
-                let d = Double(st.durationMs) / 1000
-                let e = set.info[st.itemID]?.energy ?? 0.5
-                let x0 = CGFloat(t / total) * w, x1 = CGFloat((t + d) / total) * w
-                let r = CGRect(x: x0, y: y(e), width: max(1, x1 - x0 - 1), height: h - 6 - y(e))
-                ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color((set.selection == .track(i) ? Theme.gold : Color.white).opacity(0.22)))
-                let mid = CGPoint(x: (x0 + x1) / 2, y: y(e))
-                if i == 0 { p.move(to: mid) } else { p.addLine(to: mid) }
-                t += d - set.overlap(i)
+            GeometryReader { geo in
+                let total = max(1, set.durationSeconds)
+                let w = geo.size.width, h = geo.size.height
+                let y = { (e: Double) -> CGFloat in h - 4 - CGFloat(e) * (h - 18) }
+                let starts = Self.starts(set)
+                ZStack(alignment: .topLeading) {
+                    Canvas { ctx, size in
+                        if let g = set.file.goal {
+                            var p = Path()
+                            for k in 0...60 {
+                                let pt = CGPoint(x: CGFloat(k) / 60 * w, y: y(g.energy(at: Double(k) / 60 * total / 60)))
+                                if k == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                            }
+                            ctx.stroke(p, with: .color(Theme.gold.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        }
+                        var energy = Path(), tempo = Path()
+                        var tempoStarted = false
+                        for (i, st) in set.file.tracks.enumerated() {
+                            let t = set.track(i)
+                            let e = t?.energy ?? 0.5
+                            let x0 = CGFloat(starts[i].0 / total) * w, x1 = CGFloat(starts[i].1 / total) * w
+                            let r = CGRect(x: x0, y: y(e), width: max(1, x1 - x0 - 1), height: h - 4 - y(e))
+                            let colour = t?.camelot == nil ? Color.white : Theme.key(t?.camelot)
+                            ctx.fill(Path(roundedRect: r, cornerRadius: 2),
+                                     with: .color(colour.opacity(set.selection == .track(i) ? 0.75 : 0.35)))
+                            if set.selection == .track(i) { ctx.stroke(Path(roundedRect: r, cornerRadius: 2), with: .color(Theme.gold), lineWidth: 1) }
+                            if let k = t?.camelot, x1 - x0 > 22 {
+                                ctx.draw(Text(k).font(.system(size: 9, weight: .semibold)).foregroundColor(Theme.keyText(k)),
+                                         at: CGPoint(x: (x0 + x1) / 2, y: h - 10))
+                            }
+                            let mid = CGPoint(x: (x0 + x1) / 2, y: y(e))
+                            if i == 0 { energy.move(to: mid) } else { energy.addLine(to: mid) }
+                            if let b = t?.bpm {
+                                let pt = CGPoint(x: (x0 + x1) / 2, y: 6 + CGFloat((hi - b) / max(1, hi - lo)) * (h - 22))
+                                if tempoStarted { tempo.addLine(to: pt) } else { tempo.move(to: pt); tempoStarted = true }
+                            }
+                            _ = st
+                        }
+                        ctx.stroke(energy, with: .color(.white.opacity(0.8)), lineWidth: 1.5)
+                        ctx.stroke(tempo, with: .color(.cyan.opacity(0.8)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    }
+                    // The weak transitions, where the tracks meet.
+                    ForEach(Array(weak.enumerated()), id: \.offset) { i, reasons in
+                        if !reasons.isEmpty, i + 1 < starts.count {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 10)).foregroundStyle(.yellow)
+                                .position(x: CGFloat(starts[i + 1].0 / total) * w, y: 7)
+                                .help("\(set.file.tracks[i].title) → \(set.file.tracks[i + 1].title): \(reasons.joined(separator: "; "))")
+                                .onTapGesture { set.selection = .transition(i) }
+                        }
+                    }
+                }
             }
-            ctx.stroke(p, with: .color(.white.opacity(0.8)), lineWidth: 1.5)
         }
         .padding(6)
-        .accessibilityLabel("The set's energy")
-        .help("Each bar is a track: its height is its energy. The dashed line is the set's goal")
+        .accessibilityLabel("The set's shape: energy, tempo and key per track")
+        .help("Each bar is a track: its height is its energy, its colour its key. The dotted line is the tempo, the dashed one the set's goal; a warning sign marks a weak transition")
+    }
+
+    private func legend(_ c: Color, _ s: String) -> some View {
+        HStack(spacing: 3) {
+            RoundedRectangle(cornerRadius: 1).fill(c).frame(width: 10, height: 2)
+            Text(s).font(.system(size: 9)).foregroundStyle(Theme.muted)
+        }
+    }
+
+    /// Where each track starts and ends in the set (seconds).
+    static func starts(_ set: SetModel) -> [(Double, Double)] {
+        var t = 0.0
+        var out: [(Double, Double)] = []
+        let play = MixStyle(rawValue: set.file.mixStyle ?? "")?.playLength
+        for (i, st) in set.file.tracks.enumerated() {
+            let d = Double(st.durationMs) / 1000
+            let len = play.map { min(d, $0 + 15) } ?? d
+            out.append((t, t + len))
+            t += len - set.overlap(i)
+        }
+        return out
+    }
+}
+
+extension SetModel {
+    /// Why the transition after track `i` is weak: keys that clash, a jump in tempo (more than
+    /// 6 %, counting double and half time) or in energy; empty when it's fine.
+    func weakness(_ i: Int) -> [String] {
+        guard let a = track(i), let b = track(i + 1) else { return [] }
+        var out: [String] = []
+        if let ka = a.camelot, let kb = b.camelot, !Camelot.compatible(ka, kb) {
+            if let s = Camelot.shift(toMix: kb, with: ka, limit: 2) {
+                out.append("\(ka) → \(kb) clash (a key shift of \(s > 0 ? "+" : "")\(s) fixes it)")
+            } else {
+                out.append("\(ka) → \(kb) clash")
+            }
+        }
+        if let ba = a.bpm, let bb = b.bpm, ba > 0 {
+            let r = bb / ba
+            let jump = [r, r * 2, r / 2].min { abs($0 - 1) < abs($1 - 1) }! - 1
+            if abs(jump) > 0.06 { out.append(String(format: "tempo %+.0f%%", jump * 100)) }
+        }
+        if let ea = a.energy, let eb = b.energy, abs(eb - ea) > 0.3 {
+            out.append(eb > ea ? "a big jump in energy" : "a big drop in energy")
+        }
+        return out
     }
 }
 
@@ -420,8 +512,8 @@ struct BuildSetSheet: View {
                       text: $request, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(2...4)
-            if app.status?.aiAvailable == false {
-                Text("Marquee's AI service is off, so requests can't be understood; the shapes still work.").font(.caption).foregroundStyle(.yellow)
+            if !app.aiAvailable {
+                Text("\(app.aiUnavailableReason) The shapes still work.").font(.caption).foregroundStyle(.yellow)
             }
             HStack {
                 if app.autopilot.thinking { ProgressView().controlSize(.small); Text("Building…").foregroundStyle(Theme.muted) }

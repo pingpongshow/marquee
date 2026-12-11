@@ -20,9 +20,12 @@ import AudioToolbox
 /// rate change through a message queue, and with thousands queued, releasing the unit could
 /// hang waiting on it.
 final class TimePitch {
+    /// 2 (the track) or 4 (the rest, then one stem on its own: see `StemMix.split`).
+    let channels: Int
     private let unit: AudioUnit
     private let output: UnsafeMutableAudioBufferListPointer
     private let scratchL: UnsafeMutablePointer<Float>, scratchR: UnsafeMutablePointer<Float>
+    private let scratchSL: UnsafeMutablePointer<Float>, scratchSR: UnsafeMutablePointer<Float>
     private var stamp = AudioTimeStamp()
     private var rate: Double = 1
     /// The pitch change last given to the unit, in cents (key shift, or vinyl pitch with key
@@ -43,16 +46,16 @@ final class TimePitch {
     private(set) var feed: Double = 0
     private var loop: (start: Double, end: Double)?
 
-    init?(sampleRate: Double, quality: Float = 32) {
+    init?(sampleRate: Double, quality: Float = 32, channels: Int = 2) {
         var desc = AudioComponentDescription(componentType: kAudioUnitType_FormatConverter, componentSubType: kAudioUnitSubType_NewTimePitch,
                                              componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
         guard let component = AudioComponentFindNext(nil, &desc) else { return nil }
         var made: AudioUnit?
         guard AudioComponentInstanceNew(component, &made) == noErr, let unit = made else { return nil }
-        // Stereo, 32-bit float, one buffer per channel, in and out.
+        // Stereo (or two stereo pairs), 32-bit float, one buffer per channel, in and out.
         var fmt = AudioStreamBasicDescription(mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM,
                                               mFormatFlags: kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved,
-                                              mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2,
+                                              mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: UInt32(channels),
                                               mBitsPerChannel: 32, mReserved: 0)
         var maxFrames: UInt32 = 4096
         let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
@@ -63,18 +66,24 @@ final class TimePitch {
             return nil
         }
         self.unit = unit
+        self.channels = channels
         self.sampleRate = sampleRate
-        output = AudioBufferList.allocate(maximumBuffers: 2)
+        output = AudioBufferList.allocate(maximumBuffers: channels)
         scratchL = .allocate(capacity: 4096); scratchR = .allocate(capacity: 4096)
+        scratchSL = .allocate(capacity: 4096); scratchSR = .allocate(capacity: 4096)
         stamp.mFlags = .sampleTimeValid
         // The unit asks for the track through this, with `self` as its context.
         var callback = AURenderCallbackStruct(inputProc: { context, _, _, _, frames, data in
             guard let data else { return kAudioUnitErr_InvalidParameter }
             let me = Unmanaged<TimePitch>.fromOpaque(context).takeUnretainedValue()
             let abl = UnsafeMutableAudioBufferListPointer(data)
-            guard abl.count >= 2, let l = abl[0].mData?.assumingMemoryBound(to: Float.self),
+            guard abl.count >= me.channels, let l = abl[0].mData?.assumingMemoryBound(to: Float.self),
                   let r = abl[1].mData?.assumingMemoryBound(to: Float.self) else { return kAudioUnitErr_InvalidParameter }
-            me.fill(l, r, Int(frames))
+            if me.channels == 4, let sl = abl[2].mData?.assumingMemoryBound(to: Float.self), let sr = abl[3].mData?.assumingMemoryBound(to: Float.self) {
+                me.fill4(l, r, sl, sr, Int(frames))
+            } else {
+                me.fill(l, r, Int(frames))
+            }
             return noErr
         }, inputProcRefCon: nil)
         var latency: Float64 = 0
@@ -101,7 +110,31 @@ final class TimePitch {
         AudioUnitUninitialize(unit)
         AudioComponentInstanceDispose(unit)
         output.unsafeMutablePointer.deallocate()
-        scratchL.deallocate(); scratchR.deallocate()
+        scratchL.deallocate(); scratchR.deallocate(); scratchSL.deallocate(); scratchSR.deallocate()
+    }
+
+    fileprivate func fill4(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ sl: UnsafeMutablePointer<Float>,
+                           _ sr: UnsafeMutablePointer<Float>, _ n: Int) {
+        guard let t = track else {
+            for b in [l, r, sl, sr] { b.update(repeating: 0, count: n) }
+            return
+        }
+        var p = feed
+        for k in 0..<n {
+            if let lp = loop, p >= lp.end, lp.end > lp.start { p = lp.start + (p - lp.start).truncatingRemainder(dividingBy: lp.end - lp.start) }
+            let i = Int(p)
+            if let m = mix {
+                (l[k], r[k], sl[k], sr[k]) = m.read4(t, i)
+                m.advance()
+            } else if i >= 0 && i < t.frames {
+                l[k] = t.left[i]; r[k] = t.right[i]; sl[k] = 0; sr[k] = 0
+            } else {
+                l[k] = 0; r[k] = 0; sl[k] = 0; sr[k] = 0
+            }
+            p += 1
+        }
+        feed = p
+        pulled += Double(n)
     }
 
     fileprivate func fill(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) {
@@ -157,7 +190,7 @@ final class TimePitch {
         var left = Int((2 * latencyFrames).rounded())
         while left > 0 {
             let m = min(4096, left)
-            guard render(a, mix: mix, rate: rate, loop: loop, l: scratchL, r: scratchR, count: m) else { return }
+            guard render(a, mix: mix, rate: rate, loop: loop, l: scratchL, r: scratchR, sl: scratchSL, sr: scratchSR, count: m) else { return }
             left -= m
         }
     }
@@ -165,7 +198,7 @@ final class TimePitch {
     /// Renders `count` frames (at most 4096) at `rate` into l/r. Returns false if the unit failed
     /// (the deck then falls back to its own stretcher).
     func render(_ a: TrackAudio, mix: StemMix? = nil, rate newRate: Double, loop: (start: Double, end: Double)?, l: UnsafeMutablePointer<Float>,
-                r: UnsafeMutablePointer<Float>, count: Int) -> Bool {
+                r: UnsafeMutablePointer<Float>, sl: UnsafeMutablePointer<Float>? = nil, sr: UnsafeMutablePointer<Float>? = nil, count: Int) -> Bool {
         guard count > 0 else { return true }
         track = a
         self.mix = mix
@@ -177,8 +210,14 @@ final class TimePitch {
         error += (ahead - error) * min(1, Double(count) / (0.25 * sampleRate))
         give(rate * (1 - max(-0.02, min(0.02, error / sampleRate))))
         asked += Double(count) * rate
-        output[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(count * 4), mData: l)
-        output[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(count * 4), mData: r)
+        let xl = sl ?? scratchSL, xr = sr ?? scratchSR
+        let bytes = UInt32(count * 4)
+        output[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: l)
+        output[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: r)
+        if channels == 4 {
+            output[2] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: xl)
+            output[3] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: xr)
+        }
         var flags = AudioUnitRenderActionFlags()
         let status = AudioUnitRender(unit, &flags, &stamp, 0, UInt32(count), output.unsafeMutablePointer)
         // Kept small: the unit's own clock loses precision past a few million samples.
@@ -187,8 +226,11 @@ final class TimePitch {
         track = nil
         self.mix = nil
         // The unit may have rendered into buffers of its own.
-        if let o = output[0].mData, o != UnsafeMutableRawPointer(l) { l.update(from: o.assumingMemoryBound(to: Float.self), count: count) }
-        if let o = output[1].mData, o != UnsafeMutableRawPointer(r) { r.update(from: o.assumingMemoryBound(to: Float.self), count: count) }
+        @inline(__always) func copy(_ c: Int, _ b: UnsafeMutablePointer<Float>) {
+            if let o = output[c].mData, o != UnsafeMutableRawPointer(b) { b.update(from: o.assumingMemoryBound(to: Float.self), count: count) }
+        }
+        copy(0, l); copy(1, r)
+        if channels == 4 { copy(2, xl); copy(3, xr) }
         return status == noErr
     }
 }

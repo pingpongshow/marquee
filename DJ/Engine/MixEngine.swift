@@ -25,6 +25,14 @@ public final class Channel: @unchecked Sendable {
     public let fxOn = AtomicInt(0)
     public let fxDepth = AtomicDouble(0.5)
     public let fxBeats = AtomicDouble(0.5)
+    /// The second effect slot, the same way.
+    public let fx2Kind = AtomicInt(1)
+    public let fx2On = AtomicInt(0)
+    public let fx2Depth = AtomicDouble(0.5)
+    public let fx2Beats = AtomicDouble(1)
+    /// What the effects play on: the whole channel (-1) or one stem (a `Stem`'s raw value), when
+    /// the track has stems.
+    public let fxTarget = AtomicInt(-1)
     /// The track's beat (seconds of the track) and where an 8-bar phrase starts (track seconds),
     /// from its beat grid, so the effect locks to the music. Set by the interface; 0 = not known.
     public let fxBeatLength = AtomicDouble(0)
@@ -124,8 +132,23 @@ public final class MixEngine: @unchecked Sendable {
     private let mL: UnsafeMutablePointer<Float>, mR: UnsafeMutablePointer<Float>
     private let cL: UnsafeMutablePointer<Float>, cR: UnsafeMutablePointer<Float>
     private var tones: [ChannelTone]
+    /// A stem read out on its own for the effects (DJ-10): its buffers and its own EQ.
+    private var sideL: [UnsafeMutablePointer<Float>] = []
+    private var sideR: [UnsafeMutablePointer<Float>] = []
+    private var sideTones: [ChannelTone]
     private var echoes: [Echo]
     private var effects: [BeatFX]
+    private var effects2: [BeatFX]
+    /// The sampler's pads (DJ-5).
+    public let sampler: Sampler
+    /// A preview playing (a transition heard before it happens): on the headphones, or on the
+    /// master when there are none. Guarded by `previewLock`.
+    private let previewLock = RenderLock()
+    private var previewAudio: TrackAudio?
+    private var previewPos = 0
+    private var previewToCue = true
+    /// Where the preview is (seconds; -1 when none is playing).
+    public let previewPosition = AtomicDouble(-1)
     /// The metronome's click: its phase, how loud it still is, and its pitch (audio thread).
     private var clicks: [(phase: Double, env: Float, freq: Double)]
     private var lastFader: [Float]
@@ -142,8 +165,10 @@ public final class MixEngine: @unchecked Sendable {
 
     private var recorder: Recorder?
 
-    public init(decks count: Int = 2) {
-        let sr = engine.outputNode.outputFormat(forBus: 0).sampleRate
+    /// - Parameter rate: the sample rate to mix at (nil: the output device's), for rendering
+    ///   offline at the rate tracks were decoded at.
+    public init(decks count: Int = 2, sampleRate rate: Double? = nil) {
+        let sr = rate ?? engine.outputNode.outputFormat(forBus: 0).sampleRate
         sampleRate = sr > 8000 ? sr : 48000
         decks = (0..<count).map { Deck(index: $0, sampleRate: sr > 8000 ? sr : 48000) }
         channels = (0..<count).map { i in
@@ -156,8 +181,13 @@ public final class MixEngine: @unchecked Sendable {
         mL = .allocate(capacity: 1024); mR = .allocate(capacity: 1024)
         cL = .allocate(capacity: 1024); cR = .allocate(capacity: 1024)
         tones = Array(repeating: ChannelTone(), count: count)
+        sideTones = Array(repeating: ChannelTone(), count: count)
+        sideL = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
+        sideR = (0..<count).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: 1024) }
         echoes = (0..<count).map { _ in Echo(seconds: 3, sampleRate: sr > 8000 ? sr : 48000) }
         effects = (0..<count).map { _ in BeatFX(sampleRate: sr > 8000 ? sr : 48000) }
+        effects2 = (0..<count).map { _ in BeatFX(sampleRate: sr > 8000 ? sr : 48000) }
+        sampler = Sampler(sampleRate: sr > 8000 ? sr : 48000)
         clicks = Array(repeating: (0, 0, 1000), count: count)
         limiter = Limiter(sampleRate: sr > 8000 ? sr : 48000)
         lastFader = Array(repeating: 1, count: count)
@@ -168,7 +198,7 @@ public final class MixEngine: @unchecked Sendable {
     }
 
     deinit {
-        for p in deckL + deckR + [mL, mR, cL, cR] { p.deallocate() }
+        for p in deckL + deckR + sideL + sideR + [mL, mR, cL, cR] { p.deallocate() }
         for e in echoes { e.free() }
     }
 
@@ -340,40 +370,59 @@ public final class MixEngine: @unchecked Sendable {
             let l = deckL[i], r = deckR[i]
             // A deck with nothing on it adds nothing (decks C and D are often empty), unless an
             // effect's tail is still ringing.
-            if decks[i].duration.value == 0 && ch.echoSend.value == 0 && !effects[i].active {
+            if decks[i].duration.value == 0 && ch.echoSend.value == 0 && !effects[i].active && !effects2[i].active {
                 lastFader[i] = 0
                 ch.peak.value *= 0.9
                 continue
             }
             let before = decks[i].position.value
-            decks[i].render(now: now, l: l, r: r, n: m, stems: ch.stemLevels)
+            // With the effects on one stem, it comes out on its own (sl, sr) and goes through
+            // the channel beside the rest until the effects; then they're added back together.
+            let sl = sideL[i], sr = sideR[i]
+            let split = decks[i].render(now: now, l: l, r: r, n: m, stems: ch.stemLevels, split: Int(ch.fxTarget.value), sl: sl, sr: sr)
             if ch.metronome.value != 0 || clicks[i].env > 0.001 { click(i, l, r, m, from: before) }
             tones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
             tones[i].process(l, r, m)
+            if split {
+                sideTones[i].update(low: ch.low.value, mid: ch.mid.value, high: ch.high.value, filter: ch.filter.value, sampleRate: sampleRate)
+                sideTones[i].process(sl, sr, m)
+            }
             // Trim and levelling.
             let trim = Float(pow(10, (ch.trim.value + ch.trackGain.value) / 20))
+            if split { ramp(sl, sr, m, from: lastTrim[i], to: trim) }
             ramp(l, r, m, from: lastTrim[i], to: trim)
             lastTrim[i] = trim
             if ch.cue.value != 0 {
                 anyCue = true
                 for k in 0..<m { cL[k] += l[k]; cR[k] += r[k] }
+                if split { for k in 0..<m { cL[k] += sl[k]; cR[k] += sr[k] } }
             }
             // Fader (a gentle curve) and crossfader.
             let v = Float(ch.volume.value.clamped(0, 1))
             let side = ch.crossfaderSide.value
             let xf: Float = side == 0 ? xa : (side == 1 ? xb : 1)
             let fader = v * v * (3 - 2 * v) * xf
+            if split { ramp(sl, sr, m, from: lastFader[i], to: fader) }
             ramp(l, r, m, from: lastFader[i], to: fader)
             lastFader[i] = fader
-            // The beat effect, after the fader: an echo or reverb rings on when it comes down.
-            if ch.fxOn.value != 0 || effects[i].active {
+            // The beat effects, after the fader: an echo or reverb rings on when it comes down.
+            // On a stem, they play on it alone.
+            let fl = split ? sl : l, fr = split ? sr : r
+            if ch.fxOn.value != 0 || effects[i].active || ch.fx2On.value != 0 || effects2[i].active {
                 let beatLen = ch.fxBeatLength.value > 0 ? ch.fxBeatLength.value : 0.5
                 let rate = max(0.25, decks[i].rate.value)
                 let moving = decks[i].isPlaying.value != 0 && decks[i].position.value != before
                 let phase: Double? = moving ? (before - ch.fxBarStart.value) / beatLen : nil
-                effects[i].process(l, r, m, kind: FXKind(rawValue: Int(ch.fxKind.value)) ?? .echo, on: ch.fxOn.value != 0,
-                                   depth: ch.fxDepth.value, beats: ch.fxBeats.value, beat: beatLen / rate, phase: phase)
+                if ch.fxOn.value != 0 || effects[i].active {
+                    effects[i].process(fl, fr, m, kind: FXKind(rawValue: Int(ch.fxKind.value)) ?? .echo, on: ch.fxOn.value != 0,
+                                       depth: ch.fxDepth.value, beats: ch.fxBeats.value, beat: beatLen / rate, phase: phase)
+                }
+                if ch.fx2On.value != 0 || effects2[i].active {
+                    effects2[i].process(fl, fr, m, kind: FXKind(rawValue: Int(ch.fx2Kind.value)) ?? .reverb, on: ch.fx2On.value != 0,
+                                        depth: ch.fx2Depth.value, beats: ch.fx2Beats.value, beat: beatLen / rate, phase: phase)
+                }
             }
+            if split { for k in 0..<m { l[k] += sl[k]; r[k] += sr[k] } }
             var pk: Float = 0
             for k in 0..<m {
                 mL[k] += l[k]; mR[k] += r[k]
@@ -384,7 +433,9 @@ public final class MixEngine: @unchecked Sendable {
             echoes[i].process(inL: l, inR: r, send: send, delayFrames: Int(ch.echoDelay.value * sampleRate),
                               feedback: Float(ch.echoFeedback.value.clamped(0, 0.9)), outL: mL, outR: mR, m)
         }
-        // Master level and limiter.
+        // The sampler, and a preview, then the master level and limiter.
+        sampler.render(now: now, l: mL, r: mR, n: m)
+        if previewPosition.value >= 0 { renderPreview(m, &anyCue) }
         let mg = Float(master.value.clamped(0, 1.2))
         ramp(mL, mR, m, from: lastMaster, to: mg)
         lastMaster = mg
@@ -410,6 +461,46 @@ public final class MixEngine: @unchecked Sendable {
             }
         }
         sampleTime.add(Int64(m))
+    }
+
+    // MARK: Preview
+
+    /// Plays a rendered preview (nil stops it): on the headphones when there are any and
+    /// `toHeadphones`, otherwise on the master.
+    public func playPreview(_ a: TrackAudio?, toHeadphones: Bool = true) {
+        var old: TrackAudio?
+        previewLock.lock {
+            old = previewAudio
+            previewAudio = a
+            previewPos = 0
+            previewToCue = toHeadphones && hasCueOutput
+        }
+        previewPosition.value = a == nil ? -1 : 0
+        old = nil // released here, not on the audio thread
+        _ = old
+    }
+
+    private func renderPreview(_ m: Int, _ anyCue: inout Bool) {
+        var cue = false
+        let playing: Bool = previewLock.tryLock {
+            guard let a = previewAudio else { return false }
+            let n = min(m, a.frames - previewPos)
+            guard n > 0 else { return false }
+            let dl = previewToCue ? cL : mL, dr = previewToCue ? cR : mR
+            // A short fade in and out at its ends.
+            for k in 0..<n {
+                let i = previewPos + k
+                let g = Float(min(1, Double(min(i, a.frames - i)) / (0.02 * sampleRate)))
+                dl[k] += a.left[i] * g
+                dr[k] += a.right[i] * g
+            }
+            previewPos += n
+            cue = previewToCue
+            previewPosition.value = Double(previewPos) / sampleRate
+            return true
+        } ?? true
+        if cue { anyCue = true }
+        if !playing { previewPosition.value = -1 }
     }
 
     /// Adds the metronome's clicks: a short tone on each beat the playhead crosses in this

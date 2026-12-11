@@ -165,7 +165,7 @@ final class Autopilot {
         defer { thinking = false }
         do {
             let minutes = Int((startedAt.map { Date().timeIntervalSince($0) } ?? 0) / 60)
-            let p = try await app.session.plan(text, playedMinutes: minutes, set: playedThisSet)
+            let p = try await app.plan(text, playedMinutes: minutes, set: playedThisSet)
             arc = SetGoal(arc: p.arc.map { .init(minute: $0.minute, energy: $0.energy) }, durationMinutes: p.durationMinutes,
                           explanation: p.explanation, genres: p.goal.genres ?? [])
             baseGoal = p.goal
@@ -184,6 +184,71 @@ final class Autopilot {
 
     func moreEnergy() { energyNudge = (energyNudge + 0.1).clamped(-0.5, 0.5); replan() }
     func lessEnergy() { energyNudge = (energyNudge - 0.1).clamped(-0.5, 0.5); replan() }
+
+    // MARK: Hearing the next transition first (DJ-11)
+
+    /// The next transition rendered ahead, playing in the headphones (or being made).
+    private(set) var hearing: HearState = .idle
+    enum HearState: Equatable { case idle, rendering, playing(Double) }
+    @ObservationIgnored private var hearTask: Task<Void, Never>?
+    /// A track mixed in another way than first planned: no mashup into it.
+    @ObservationIgnored private var noMashup: Int64?
+
+    /// Whether the next transition can be heard ahead: planned, and more than 20 s away.
+    var canHear: Bool {
+        guard let s = planStart, plan != nil else { return false }
+        return s > app.engine.sampleTime.value + Int64(20 * app.engine.sampleRate)
+    }
+
+    /// Renders the planned transition, as it will sound, and plays it in the headphones
+    /// (on the master only when nothing is playing).
+    func hearNext() {
+        if hearing != .idle { stopHearing(); return }
+        guard let tp = plan, canHear else { return }
+        guard app.engine.hasCueOutput || !app.decks.contains(where: \.playing) else {
+            app.message("Hearing a transition ahead needs headphones on an output with four channels (an audio interface).")
+            return
+        }
+        let from = app.decks[planFrom], to = app.decks[planTo]
+        guard let oa = from.deck.track, let ia = to.deck.track else { return }
+        let out = PreviewDeck(audio: oa, stems: from.deck.stems, rate: from.deck.rate.value, keyShift: from.keyShift, stemLevels: from.stemLevels)
+        let inn = PreviewDeck(audio: ia, stems: to.deck.stems, rate: tp.incomingRate, keyShift: to.keyShift)
+        let sr = app.engine.sampleRate
+        hearing = .rendering
+        hearTask = Task { [weak self] in
+            let audio = await Task.detached(priority: .userInitiated) {
+                MixEngine.renderTransition(tp, from: out, to: inn, sampleRate: sr)
+            }.value
+            guard let self, !Task.isCancelled, self.plan == tp else { self?.hearing = .idle; return }
+            self.app.engine.playPreview(audio, toHeadphones: true)
+            self.hearing = .playing(audio.duration)
+            if !self.app.engine.hasCueOutput { self.app.message("Playing on the speakers: there's no headphone output.") }
+            // Until it ends (or it's stopped).
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                if self.app.engine.previewPosition.value < 0 || self.app.engine.previewPosition.value >= audio.duration { break }
+            }
+            if !Task.isCancelled { self.app.engine.playPreview(nil); self.hearing = .idle }
+        }
+    }
+
+    func stopHearing() {
+        hearTask?.cancel()
+        hearTask = nil
+        app.engine.playPreview(nil)
+        hearing = .idle
+    }
+
+    /// The next transition planned another way: a different length, and no mashup.
+    func anotherWay() {
+        guard let tp = plan, canHear, let next = queue.first else { return }
+        stopHearing()
+        let bars = tp.bars >= 16 ? 8 : 16
+        noMashup = next.id
+        cancelPlan()
+        schedule(lead: 4, preferredBars: bars)
+        if let p = plan { app.message("Next mix: \(p.reason)") }
+    }
 
     /// Mix into the next track now (on the next bar), or skip a planned one.
     func mixNow() {
@@ -313,6 +378,7 @@ final class Autopilot {
     }
 
     private func cancelPlan() {
+        if hearing != .idle { stopHearing() }
         if planStart != nil {
             app.engine.decks[planTo].cancelSchedule()
             app.engine.decks[planFrom].cancelSchedule()
@@ -341,7 +407,7 @@ final class Autopilot {
         // A suggested transition is gone once its mix is over.
         if let s = suggested, app.decks.indices.contains(s.from) {
             let d = app.decks[s.from]
-            if !d.hasTrack || d.position > s.plan.outStart + s.plan.length * d.deck.rate.value + 1 { suggested = nil }
+            if !d.hasTrack || d.position > s.plan.outStart + s.plan.span * d.deck.rate.value + 1 { suggested = nil }
         }
     }
 
@@ -437,6 +503,13 @@ final class Autopilot {
     /// A track's analysis with where it's sung from its stems, once they're ready.
     private func sung(_ a: TrackAnalysis, _ id: Int64?) -> TrackAnalysis { app.stems.analysis(a, of: id) }
 
+    /// As the planner needs it: where it's sung from its stems, and its fills (DJ-9).
+    private func heard(_ a: TrackAnalysis, _ id: Int64?, _ audio: TrackAudio?) -> TrackAnalysis {
+        var x = sung(a, id)
+        x.fills = app.fills(id, x, audio: audio)
+        return x
+    }
+
     /// Plans and schedules the transition from the live deck into the next track.
     private func schedule(lead: Double, preferredBars: Int?) {
         guard let live = liveDeck, let a = live.track, let next = queue.first, let p = prepared[next.id] else { return }
@@ -449,8 +522,8 @@ final class Autopilot {
             bars = bars ?? t?.bars
             moves = t?.moveSet
         }
-        let out = PlannerTrack(analysis: sung(live.analysis, a.id), duration: live.duration)
-        let inn = PlannerTrack(analysis: sung(p.analysis, next.id), duration: p.audio.duration)
+        let out = PlannerTrack(analysis: heard(live.analysis, a.id, live.deck.track), duration: live.duration)
+        let inn = PlannerTrack(analysis: heard(p.analysis, next.id, p.audio), duration: p.audio.duration)
         // Stem moves only when both tracks have their stems (DJ-10).
         let stems = stemsReady(live, next.id)
         // A mashup when they're on (or the set asks for one) and the keys fit, shifted at most
@@ -458,7 +531,7 @@ final class Autopilot {
         let written = moves.map { !$0.isEmpty } ?? false
         let wantsMashup = moves?.contains(where: \.isMashup) ?? false
         let mashShift = TransitionPlanner.mashupShift(p.analysis.camelot ?? next.track.camelot, over: live.key, limit: app.keyShifting ? 2 : 0)
-        let tryMashup = stems && (wantsMashup || !written && mashups != .off && mashShift != nil)
+        let tryMashup = stems && noMashup != next.id && (wantsMashup || !written && mashups != .off && mashShift != nil)
         guard var tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value, incoming: inn, lead: lead, bars: bars,
                                                     style: style, entry: live.entry, stems: stems, mashups: tryMashup) else {
             return
@@ -506,12 +579,12 @@ final class Autopilot {
               let incoming = partner(of: live), !incoming.playing,
               incoming.track?.id != next.id else { return }
         incoming.load(prepared: p, at: p.analysis.cuePoints["mix_in"] ?? 0)
-        let out = PlannerTrack(analysis: sung(live.analysis, live.track?.id), duration: live.duration)
+        let out = PlannerTrack(analysis: heard(live.analysis, live.track?.id, live.deck.track), duration: live.duration)
         let stems = stemsReady(live, next.id)
         let tryMashup = stems && mashups != .off
             && TransitionPlanner.mashupShift(p.analysis.camelot ?? next.track.camelot, over: live.key, limit: app.keyShifting ? 2 : 0) != nil
         if let tp = TransitionPlanner.plan(outgoing: out, at: live.position, rate: live.deck.rate.value,
-                                           incoming: PlannerTrack(analysis: sung(p.analysis, next.id), duration: p.audio.duration),
+                                           incoming: PlannerTrack(analysis: heard(p.analysis, next.id, p.audio), duration: p.audio.duration),
                                            style: style, entry: live.entry, stems: stems, mashups: tryMashup) {
             app.message("Next: \(next.track.title). Mix in at \(formatTime(tp.outStart)) on deck \(live.name): \(tp.reason).")
             suggested = (tp, live.index, incoming.index)
@@ -676,7 +749,7 @@ final class Autopilot {
         app.applyMusic(&goal)
         goal.vocals = .more
         let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id } + Array(declined)
-        let s = (try? await app.session.suggest(current: live.track?.id, set: exclude, recent: app.history.recent, banned: app.history.banned,
+        let s = (try? await app.suggest(current: live.track?.id, set: exclude, recent: app.history.recent, banned: app.history.banned,
                                                 goal: goal, count: 20, keyShift: app.keyShifting, currentShift: live.keyShift)) ?? []
         return s.map(\.track).filter { fits($0) && !taken($0) }
     }
@@ -740,10 +813,19 @@ final class Autopilot {
         // Not the track whose vocals go over this one, either.
         let exclude = playedThisSet + queue.map(\.id) + app.decks.compactMap { $0.track?.id } + Array(declined)
             + [interludeSource?.track.id, interludeTrying].compactMap { $0 }
-        let s = try await app.session.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: goal, count: 8,
-                                              like: liked.map(\.id), avoid: avoided.map(\.id), keyShift: app.keyShifting, currentShift: shift)
-        guard let pick = s.first(where: { $0.track.playable && !taken($0.track) }) else { return nil }
-        return Planned(track: pick.track, reasons: pick.reasons, keyShift: pick.keyShift ?? 0)
+        // When nothing fits (a small library, or a tempo the goal's range doesn't reach from
+        // here), the goal's tempo range goes first, then its genres only.
+        var goals = [goal]
+        if goal.bpmMin != nil || goal.bpmMax != nil { goal.bpmMin = nil; goal.bpmMax = nil; goals.append(goal) }
+        if goal.genresOnly == true { goal.genresOnly = nil; goals.append(goal) }
+        for g in goals {
+            let s = try await app.suggest(current: after, set: exclude, recent: app.history.recent, banned: app.history.banned, goal: g, count: 8,
+                                          like: liked.map(\.id), avoid: avoided.map(\.id), keyShift: app.keyShifting, currentShift: shift)
+            if let pick = s.first(where: { $0.track.playable && !taken($0.track) }) {
+                return Planned(track: pick.track, reasons: pick.reasons, keyShift: pick.keyShift ?? 0)
+            }
+        }
+        return nil
     }
 
     /// Keeps four tracks planned, one suggestion at a time. (Two asked at once, from the same
@@ -825,7 +907,7 @@ final class Autopilot {
         if !request.isEmpty {
             do {
                 let text = seed.map { "Starting from \($0.artist) – \($0.title): \(request)" } ?? request
-                let p = try await app.session.plan(text, playedMinutes: 0, set: seed.map { [$0.id] } ?? [])
+                let p = try await app.plan(text, playedMinutes: 0, set: seed.map { [$0.id] } ?? [])
                 goal = SetGoal(arc: p.arc.map { .init(minute: $0.minute, energy: $0.energy) }, durationMinutes: p.durationMinutes,
                                explanation: p.explanation, genres: p.goal.genres ?? [])
                 base = p.goal
@@ -843,7 +925,7 @@ final class Autopilot {
             var g = base
             app.applyMusic(&g)
             g.energy = goal.energy(at: elapsed / 60)
-            guard let s = try? await app.session.suggest(current: current, set: tracks.map(\.id), recent: app.history.recent,
+            guard let s = try? await app.suggest(current: current, set: tracks.map(\.id), recent: app.history.recent,
                                                          banned: app.history.banned, goal: g, count: 6),
                   let pick = s.first(where: { $0.track.playable && !songs.contains(Self.song($0.track), recording: $0.track.musicBrainzId) }) else { break }
             tracks.append(pick.track)

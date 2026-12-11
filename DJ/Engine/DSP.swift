@@ -92,18 +92,26 @@ struct ChannelTone {
     }
 }
 
-/// A beat-synced echo (for echo-outs). Fed after the channel fader; its tail goes to the master,
-/// so pulling the fader down leaves the echo ringing.
+/// A beat-synced echo (for echo-outs and drop swaps). Fed after the channel fader; its tail goes
+/// to the master, so pulling the fader down leaves the echo ringing. What it's fed is high-passed
+/// at 300 Hz first, so the echoed kicks and bass never thump against the next track's.
 struct Echo {
     var bufL: UnsafeMutablePointer<Float>
     var bufR: UnsafeMutablePointer<Float>
     let size: Int
     var w = 0
+    // The high-pass (a biquad): its coefficients, and each side's last two inputs and outputs.
+    let b0: Float, b1: Float, b2: Float, a1: Float, a2: Float
+    var hl = (x1: Float(0), x2: Float(0), y1: Float(0), y2: Float(0))
+    var hr = (x1: Float(0), x2: Float(0), y1: Float(0), y2: Float(0))
 
     init(seconds: Double, sampleRate: Double) {
         size = Int(seconds * sampleRate)
         bufL = .allocate(capacity: size); bufL.initialize(repeating: 0, count: size)
         bufR = .allocate(capacity: size); bufR.initialize(repeating: 0, count: size)
+        let w0 = 2 * Double.pi * 300 / sampleRate, alpha = sin(w0) / (2 * 0.7071), cw = cos(w0), a0 = 1 + alpha
+        b0 = Float((1 + cw) / 2 / a0); b1 = Float(-(1 + cw) / a0); b2 = b0
+        a1 = Float(-2 * cw / a0); a2 = Float((1 - alpha) / a0)
     }
 
     func free() { bufL.deallocate(); bufR.deallocate() }
@@ -116,9 +124,19 @@ struct Echo {
             var rd = w - d
             if rd < 0 { rd += size }
             let el = bufL[rd], er = bufR[rd]
+            var xl: Float = 0, xr: Float = 0
+            if send != 0 || hl.y1 != 0 || hr.y1 != 0 {
+                let il = inL[i] * send, ir = inR[i] * send
+                xl = b0 * il + b1 * hl.x1 + b2 * hl.x2 - a1 * hl.y1 - a2 * hl.y2
+                xr = b0 * ir + b1 * hr.x1 + b2 * hr.x2 - a1 * hr.y1 - a2 * hr.y2
+                if abs(xl) < 1e-15 { xl = 0 }
+                if abs(xr) < 1e-15 { xr = 0 }
+                hl = (il, hl.x1, xl, hl.y1)
+                hr = (ir, hr.x1, xr, hr.y1)
+            }
             // Ping-pong: each repeat swaps sides.
-            bufL[w] = inL[i] * send + er * feedback
-            bufR[w] = inR[i] * send + el * feedback
+            bufL[w] = xl + er * feedback
+            bufR[w] = xr + el * feedback
             outL[i] += el
             outR[i] += er
             w += 1
@@ -126,9 +144,11 @@ struct Echo {
         }
     }
 
-    func clear() {
+    mutating func clear() {
         bufL.update(repeating: 0, count: size)
         bufR.update(repeating: 0, count: size)
+        hl = (0, 0, 0, 0)
+        hr = (0, 0, 0, 0)
     }
 }
 

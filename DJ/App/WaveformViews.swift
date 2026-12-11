@@ -112,6 +112,11 @@ struct ZoomedWaveform: View {
             ctx.fill(Path(CGRect(x: x(l.lowerBound), y: 12, width: x(l.upperBound) - x(l.lowerBound), height: h - 12)),
                      with: .color(Color.green.opacity(0.14)))
         }
+        // Slip: where the track is underneath while it's held.
+        let slip = deck.deck.slipPosition.value
+        if slip >= 0, slip > t0, slip < t0 + span {
+            ctx.fill(Path(CGRect(x: x(slip) - 1, y: 12, width: 2, height: h - 12)), with: .color(Color.orange.opacity(0.8)))
+        }
         // Beat, bar and phrase lines.
         if let g = a.grid {
             let b0 = g.beat(at: t0).rounded(.up), b1 = g.beat(at: t0 + span)
@@ -300,7 +305,7 @@ struct PlanOnDeck {
     let lanes: [Control: [(Double, Double)]]
     let deck: Int
 
-    var length: Double { plan.length * rate }
+    var length: Double { plan.span * rate }
 
     @MainActor static func on(_ d: DeckModel, app: AppModel) -> PlanOnDeck? {
         guard let ap = app.autopilot as Autopilot? else { return nil }
@@ -376,7 +381,7 @@ struct PlanOnDeck {
         for s in Stem.shown {
             guard let pts = lanes[.stem(deck, s)], pts.count > 1 else { continue }
             var path = Path()
-            let shown = pts.filter { $0.0 <= plan.length + 0.01 }
+            let shown = pts.filter { $0.0 <= plan.span + 0.01 }
             for (i, (t, v)) in shown.enumerated() {
                 let p = CGPoint(x: x(start + t * rate), y: y1 - CGFloat(v) * (y1 - y0) + CGFloat(s.rawValue))
                 i == 0 ? path.move(to: p) : path.addLine(to: p)

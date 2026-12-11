@@ -13,7 +13,8 @@ struct SettingsView: View {
             StorageSettings().tabItem { Label("Storage", systemImage: "internaldrive") }
             StemSettings().tabItem { Label("Stems", systemImage: "square.3.layers.3d") }
             MIDISettings().tabItem { Label("MIDI", systemImage: "pianokeys") }
-            AccountSettings().tabItem { Label("Account", systemImage: "person.crop.circle") }
+            LibrarySettings().tabItem { Label("Library", systemImage: "desktopcomputer") }
+            AccountSettings().tabItem { Label("Marquee", systemImage: "server.rack") }
         }
         .frame(width: 520, height: 400)
         .preferredColorScheme(.dark)
@@ -211,24 +212,76 @@ private struct MIDISettings: View {
     }
 }
 
-private struct AccountSettings: View {
+/// The music on this Mac: its folders and analysis (the Library workspace has the rest).
+private struct LibrarySettings: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        @Bindable var lib = app.local
         Form {
-            LabeledContent("Server", value: app.session.server?.name ?? "—")
-            LabeledContent("Signed in as", value: app.session.me?.username ?? "—")
-            if let s = app.status {
-                LabeledContent("DJ analysis", value: "\(s.analyzed) of \(s.total) tracks")
-                if let u = s.unsupported, u > 0 { LabeledContent("Unsupported formats", value: "\(u) (flagged, never converted)") }
-                LabeledContent("AI requests", value: s.aiAvailable ? "Available" : "Off on the server")
-            }
-            HStack {
-                Button("Sign out") { Task { await app.session.signOut() } }
-                Button("Other server") { app.session.forgetServer() }
+            Toggle("Use music on this Mac", isOn: Binding(get: { lib.enabled }, set: { on in
+                if on { app.useLocalLibrary() } else if app.serverReady { lib.enabled = false; if app.library.source == .mac { app.library.source = .library } }
+            }))
+            .disabled(lib.enabled && !app.serverReady)
+            .help(lib.enabled && !app.serverReady ? "Without a Marquee server the app needs this library" : "")
+            if lib.enabled {
+                Section("Folders") {
+                    ForEach(lib.folders, id: \.self) { f in
+                        HStack {
+                            Text(f).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Button { lib.remove(folder: f) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                        }
+                    }
+                    HStack {
+                        Button("Add Folder…") { lib.addFolders() }
+                        Button("Scan Again") { lib.rescan() }.disabled(lib.scanning)
+                    }
+                }
+                Section("Analysis") {
+                    LabeledContent("Analysed", value: "\(lib.analysedCount) of \(lib.tracks.filter(\.canPlay).count) tracks")
+                    Toggle("Analyse every track", isOn: $lib.analyseAll)
+                    Stepper("\(lib.workers) at a time", value: $lib.workers, in: 1...4)
+                }
+                Button("Open the Library…") { app.workspace = .library }
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The Marquee server: signed in to one, or connecting to one (the app works without).
+private struct AccountSettings: View {
+    @Environment(AppModel.self) private var app
+    @State private var connecting = false
+
+    var body: some View {
+        Form {
+            if app.session.state == .signedIn {
+                LabeledContent("Server", value: app.session.server?.name ?? "—")
+                LabeledContent("Signed in as", value: app.session.me?.username ?? "—")
+                if let why = app.serverBlockedReason {
+                    Text(why).foregroundStyle(.yellow)
+                } else if let s = app.status {
+                    LabeledContent("DJ analysis", value: "\(s.analyzed) of \(s.total) tracks")
+                    if let u = s.unsupported, u > 0 { LabeledContent("Unsupported formats", value: "\(u) (flagged, never converted)") }
+                    LabeledContent("AI requests", value: s.aiAvailable ? "Available" : "Off on the server")
+                } else if let e = app.statusError {
+                    Text(e).foregroundStyle(.yellow)
+                }
+                HStack {
+                    Button("Sign out") { Task { await app.session.signOut() } }
+                    Button("Other server") { app.session.forgetServer() }
+                }
+            } else {
+                Text("Not connected to a Marquee server. The app plays the music on this Mac; with a server, its library, playlists, analysis and AI join in.")
+                    .foregroundStyle(Theme.muted)
+                Button(app.session.server == nil ? "Connect to a Marquee Server…" : "Sign In to \(app.session.server?.name ?? "Marquee")…") { connecting = true }
+            }
+            LabeledContent("Requests in words", value: app.aiAvailable ? (app.serverReady && app.status?.aiAvailable == true ? "The server's AI" : "Apple Intelligence on this Mac") : "Not available")
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $connecting) { SignInView(inSheet: true).frame(width: 480, height: 560) }
     }
 }
 

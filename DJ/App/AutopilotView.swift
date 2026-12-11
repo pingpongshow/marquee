@@ -27,7 +27,7 @@ struct AutopilotView: View {
     private func nowPlaying(_ ap: Autopilot) -> some View {
         let live = app.liveDeck
         return HStack(spacing: 16) {
-            AsyncImage(url: app.session.imageURL(live?.track?.artworkId, width: 240)) { img in
+            AsyncImage(url: app.imageURL(live?.track?.artworkId, width: 240)) { img in
                 img.resizable().scaledToFill()
             } placeholder: {
                 RoundedRectangle(cornerRadius: 8).fill(Theme.panel2).overlay(Image(systemName: "music.note").font(.largeTitle).foregroundStyle(Theme.muted))
@@ -69,6 +69,19 @@ struct AutopilotView: View {
         HStack(spacing: 8) {
             Button { ap.mixNow() } label: { Label("Mix now", systemImage: "forward.fill").frame(maxWidth: .infinity) }
                 .help("Mix into the next track on the next bar")
+            Button { ap.hearNext() } label: {
+                switch ap.hearing {
+                case .idle: Label("Hear it", systemImage: "headphones").frame(maxWidth: .infinity)
+                case .rendering: Label("Making it…", systemImage: "hourglass").frame(maxWidth: .infinity)
+                case .playing: Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                }
+            }
+            .disabled(!ap.canHear && ap.hearing == .idle)
+            .help(ap.canHear ? "Hear the next transition in the headphones, as it will sound, before it happens"
+                             : "Hear it: once the next transition is planned, more than 20 seconds ahead")
+            Button { ap.anotherWay() } label: { Label("Another way", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity) }
+                .disabled(!ap.canHear)
+                .help("Plan the next transition another way: a different length, and no mashup")
             Button { ap.lessEnergy() } label: { Label("Less energy", systemImage: "chevron.down").frame(maxWidth: .infinity) }
             Button { ap.moreEnergy() } label: { Label("More energy", systemImage: "chevron.up").frame(maxWidth: .infinity) }
             Button { if let t = app.liveDeck?.track { ap.moreLike(t) } } label: { Label("More like this", systemImage: "hand.thumbsup").frame(maxWidth: .infinity) }
@@ -202,14 +215,15 @@ struct AutopilotView: View {
             HStack {
                 if ap.thinking { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Send", action: send).disabled(request.isEmpty || ap.thinking || app.status?.aiAvailable == false)
+                Button("Send", action: send).disabled(request.isEmpty || ap.thinking || !app.aiAvailable)
             }
-            if app.status?.aiAvailable == false {
-                Text("Marquee's AI service is off, so requests can't be understood here; the presets still work. An admin can turn it on in Settings → AI.")
+            if !app.aiAvailable {
+                Text("\(app.aiUnavailableReason) The presets still work.")
                     .font(.caption).foregroundStyle(.yellow)
             }
             Spacer()
-            Text("Autopilot uses the server's analysis and suggestions, plans each transition to the beat and keeps the next tracks downloaded, so it plays on if the server drops out.")
+            Text(app.serverReady ? "Autopilot uses the analysis and suggestions, plans each transition to the beat and keeps the next tracks downloaded, so it plays on if the server drops out."
+                 : "Autopilot uses the analysis and suggestions made on this Mac and plans each transition to the beat.")
                 .font(.caption).foregroundStyle(Theme.muted)
         }
         .padding(14)

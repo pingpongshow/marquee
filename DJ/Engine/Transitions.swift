@@ -46,6 +46,10 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
         /// third deck, then the playing track carries on as it was (Autopilot's mashups
         /// within tracks).
         case interlude
+        /// The outgoing track held through its last fill or roll and cut on the downbeat it
+        /// lands on, with a short echo of its last beat (no low end), as the incoming track
+        /// carries the beat on: for a busy ending, instead of fading or echoing out mid-roll.
+        case dropSwap
 
         public var name: String {
             switch self {
@@ -59,11 +63,12 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             case .mashupIn: "Mashup in"
             case .mashupOut: "Mashup out"
             case .interlude: "Mashup"
+            case .dropSwap: "Drop swap"
             }
         }
 
         /// Whether the move needs both tracks' stems.
-        public var needsStems: Bool { ![.blend, .bassSwap, .filter, .echoOut, .cut].contains(self) }
+        public var needsStems: Bool { ![.blend, .bassSwap, .filter, .echoOut, .cut, .dropSwap].contains(self) }
 
         /// Whether it's a mashup.
         public var isMashup: Bool { self == .mashupIn || self == .mashupOut || self == .interlude }
@@ -84,21 +89,30 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
     /// Whether the beats line up (both tracks have beat grids).
     public var beatMatched: Bool
     public var reason: String
+    /// Seconds from the start where the outgoing track is cut on the one: a drop swap's cut
+    /// (the end when nil), or where a mashup's music changes over when that's moved to land
+    /// with a fill (a mashup in: the last bar's downbeat when nil; a mashup out: the start).
+    public var cutAt: Double?
 
-    public init(outStart: Double, inStart: Double, bars: Int, moves: Set<Move>, incomingRate: Double, beat: Double, beatMatched: Bool, reason: String) {
+    public init(outStart: Double, inStart: Double, bars: Int, moves: Set<Move>, incomingRate: Double, beat: Double, beatMatched: Bool,
+                reason: String, cutAt: Double? = nil) {
         self.outStart = outStart; self.inStart = inStart; self.bars = bars; self.moves = moves
-        self.incomingRate = incomingRate; self.beat = beat; self.beatMatched = beatMatched; self.reason = reason
+        self.incomingRate = incomingRate; self.beat = beat; self.beatMatched = beatMatched; self.reason = reason; self.cutAt = cutAt
     }
 
     /// How long it lasts, in seconds of the outgoing track at its rate.
     public var length: Double { Double(bars * 4) * beat }
+
+    /// Until the outgoing track stops: a drop swap can cut it up to a bar after the end, on
+    /// the downbeat its fill lands on.
+    public var span: Double { moves.contains(.dropSwap) ? max(length, cutAt ?? length) : length }
 
     /// The controls' movements, in seconds from the start (outgoing deck `a`, incoming `b`).
     public func lanes(a: Int, b: Int) -> [Control: [(Double, Double)]] {
         let d = length, bt = beat
         var out: [Control: [(Double, Double)]] = [:]
         if moves.contains(.cut) {
-            let t = moves.contains(.echoOut) ? bt / 2 : 0
+            let t = moves.contains(.echoOut) ? bt : 0
             out[.volume(b)] = [(0, 0), (0.02, 1)]
             out[.volume(a)] = [(0, 1), (0.03, 0)]
             if moves.contains(.echoOut) {
@@ -109,7 +123,7 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
         }
         func stem(_ deck: Int, _ s: Stem) -> Control { .stem(deck, s) }
         // Its stems back up once a deck has stopped, for its next track.
-        let after = d + 0.3
+        let after = span + 0.3
         func back(_ pts: [(Double, Double)]) -> [(Double, Double)] { pts + [(after, pts.last!.1), (after + 0.01, 1)] }
         if moves.contains(.interlude) {
             // The other track's vocals alone, echoing out as they end; the playing track's own
@@ -126,14 +140,14 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             // A bar's lead-in (its vocals' pickup), then its vocals alone over the outgoing
             // music, whose own vocals are out; on the last bar's downbeat its own music takes
             // over in one go and the outgoing music echoes out.
-            let m = d - 4 * bt
+            let m = cutAt ?? d - 4 * bt
             out[.volume(b)] = [(0, 0), (0.03, 1)]
             out[.low(b)] = [(0, 0)]
             out[stem(b, .vocals)] = [(0, 1)]
             for s in [Stem.drums, .bass, .other] { out[stem(b, s)] = [(0, 0), (m - 0.02, 0), (m, 1)] }
             out[stem(a, .vocals)] = back([(0, 1), (0.02, 0)])
-            out[.echo(a)] = [(0, 0), (m - bt / 2, 0), (m - bt / 2 + 0.05, 0.7), (m, 0.7), (m + 0.05, 0)]
-            out[.volume(a)] = [(0, 1), (m, 1), (m + 0.03, 0)]
+            out[.echo(a)] = [(0, 0), (m - bt, 0), (m - bt + 0.05, 0.6), (m, 0.6), (m + 0.05, 0)]
+            out[.volume(a)] = [(0, 1), (m - 0.012, 1), (m, 0)]
             return out
         }
         if moves.contains(.mashupOut) {
@@ -141,12 +155,15 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             // outgoing vocals carry on over it to the end of their section; then they echo out
             // as its own vocals come in.
             let m = d - 4 * bt
+            // Where the music changes over: the start, or the downbeat a fill under way there
+            // lands on.
+            let c = cutAt ?? 0
             out[.volume(b)] = [(0, 0), (0.02, 1)]
             out[.low(b)] = [(0, 0)]
-            for s in [Stem.drums, .bass, .other] { out[stem(b, s)] = [(0, 1)] }
+            for s in [Stem.drums, .bass, .other] { out[stem(b, s)] = c > 0.03 ? [(0, 0), (c - 0.02, 0), (c, 1)] : [(0, 1)] }
             out[stem(b, .vocals)] = [(0, 0), (m - 0.02, 0), (m, 1)]
-            for s in [Stem.drums, .bass, .other] { out[stem(a, s)] = back([(0, 1), (0.02, 0)]) }
-            out[.echo(a)] = [(0, 0), (m - bt / 2, 0), (m - bt / 2 + 0.05, 0.7), (m, 0.7), (m + 0.05, 0)]
+            for s in [Stem.drums, .bass, .other] { out[stem(a, s)] = back(c > 0.03 ? [(0, 1), (c - 0.012, 1), (c, 0)] : [(0, 1), (0.02, 0)]) }
+            out[.echo(a)] = [(0, 0), (m - bt, 0), (m - bt + 0.05, 0.6), (m, 0.6), (m + 0.05, 0)]
             out[.volume(a)] = [(0, 1), (m, 1), (m + 0.03, 0)]
             return out
         }
@@ -185,8 +202,23 @@ public struct TransitionPlan: Codable, Sendable, Hashable {
             out[.filter(a)] = [(0, 0), (half, 0), (d, 0.65)]
         }
         if moves.contains(.echoOut) {
-            out[.echo(a)] = [(0, 0), (d - bt, 0), (d - bt * 0.75, 0.8), (d, 0.8), (d + 0.05, 0)]
+            out[.echo(a)] = [(0, 0), (d - bt, 0), (d - bt + 0.05, 0.7), (d, 0.7), (d + 0.05, 0)]
             out[.volume(a)] = [(0, 1), (d * 0.75, 1), (d - 0.02, 0.6), (d, 0)]
+        }
+        if moves.contains(.dropSwap) {
+            // Held through its fill (a little down from a bar before), cut on the downbeat it
+            // lands on, its last beat thrown into the echo; the basslines swapped at the middle.
+            let c = cutAt ?? d
+            let hold = max(0, c - 4 * bt)
+            out[.volume(a)] = [(0, 1), (min(d * 0.75, hold), 1), (hold, 0.85), (c - 0.012, 0.85), (c, 0)]
+            out[.echo(a)] = [(0, 0), (c - bt, 0), (c - bt + 0.05, 0.6), (c, 0.6), (c + 0.05, 0)]
+            if moves.contains(.stems) {
+                out[stem(a, .drums)] = [(0, 1), (c - 0.012, 1), (c, 0), (after, 0), (after + 0.01, 1)]
+            } else if !moves.contains(.bassSwap) {
+                out[.low(b)] = [(0, -1), (half - bt / 2, -1), (half, 0)]
+                out[.low(a)] = [(0, 0), (half - bt / 2, 0), (half, -1)]
+            }
+            if moves.contains(.filter) { out[.filter(a)] = [(0, 0), (half, 0), (c, 0.4)] }
         }
         return out
     }
@@ -269,6 +301,17 @@ public enum TransitionPlanner {
         return best.t
     }
 
+    /// Where to cut a track on the one near `t` (DJ-9): when it's in the middle of a fill
+    /// there, the downbeat the fill lands on (if that's by `latest`), or else the downbeat
+    /// before the fill (if that's from `earliest`); nil when `t` is clear of fills.
+    static func onTheOne(_ x: TrackAnalysis, _ g: BeatGrid, near t: Double, earliest: Double, latest: Double) -> Double? {
+        let beat = 60 / g.bpm(at: t)
+        guard let f = x.fill(across: t, margin: beat * 0.25) else { return nil }
+        if f.end <= latest + 0.01 { return f.end }
+        let before = g.time(ofBar: (g.bar(at: f.start) + 0.01).rounded(.down))
+        return before >= earliest - 0.01 && before < t ? before : nil
+    }
+
     /// How far apart two tempos can be for a mashup: further, and a voice sounds stretched.
     public static let mashupTempo = 0.06
 
@@ -321,9 +364,18 @@ public enum TransitionPlanner {
             guard n >= 8, n <= most, vStart + (Double(v.bars) + 16) * inBar < b.duration,
                   let t = bed(a, ga, bars: n, barSec: barSec, notBefore: earliest + barSec, end: a.duration - barSec * 1.5,
                               handover: outStart + 8 * barSec) else { continue }
+            // The music changes over on the last bar's downbeat, or, when this track is in the
+            // middle of a fill there, on the downbeat it lands on (or the one before it).
+            let swap = t + Double(n) * barSec
+            var cut: Double?, why = ""
+            if let c = onTheOne(a.analysis, ga, near: swap, earliest: t + 2 * barSec, latest: swap + barSec) {
+                cut = (c - (t - barSec)) / (barSec / (beat * Double(ga.beatsPerBar)))
+                why = c > swap ? ", as this track's roll lands" : ", before this track's roll"
+            }
             return TransitionPlan(outStart: t - barSec, inStart: vStart - 4 * beat * rate, bars: n + 2, moves: [.mashupIn], incomingRate: rate,
                                   beat: beat, beatMatched: true,
-                                  reason: "Mashup: its vocals over this track's music for \(n) bars, then its own music takes over" + tempo)
+                                  reason: "Mashup: its vocals over this track's music for \(n) bars, then its own music takes over" + why + tempo,
+                                  cutAt: cut)
         }
         // This track's vocals carrying on over its music: a whole section starting near the
         // mix-out, its music taking over as it starts; its own vocals come in as these end
@@ -341,9 +393,13 @@ public enum TransitionPlanner {
                 if s >= gb.firstDownbeat - 0.01 { start = s }
             }
             if start + during + 16 * inBar < b.duration {
+                // Its music takes over on the one: where a fill under way lands, if there is one.
+                let c = onTheOne(a.analysis, ga, near: near.t, earliest: .infinity, latest: near.t + barSec)
                 return TransitionPlan(outStart: near.t, inStart: start, bars: near.bars + 1, moves: [.mashupOut], incomingRate: rate,
                                       beat: beat, beatMatched: true,
-                                      reason: "Mashup: these vocals carry on over its music for \(near.bars) bars, then its own come in" + tempo)
+                                      reason: "Mashup: these vocals carry on over its music for \(near.bars) bars, then its own come in"
+                                        + (c != nil ? ", its music taking over as this track's roll lands" : "") + tempo,
+                                      cutAt: c.map { ($0 - near.t) / (barSec / (beat * Double(ga.beatsPerBar))) })
             }
         }
         return nil
@@ -363,8 +419,12 @@ public enum TransitionPlanner {
                 if k == .intro || k == .outro || k == .breakdown { thin += 1 }
             }
             let atSection = a.analysis.sections.contains { abs($0.start - t) < barSec / 2 }
+            // The music changing over as one of its fills lands sounds intended (one in the
+            // middle of a fill is moved onto the one anyway).
+            let swap = t + Double(n) * barSec
+            let landing = a.analysis.fill(landingNear: swap, from: swap - 0.05, to: swap + 0.05) != nil
             // Lining up with its arrangement counts most: a section's start is worth 10 bars.
-            let score = abs(t + Double(n) * barSec - handover) / barSec + thin * 0.75 - (atSection ? 10 : 0)
+            let score = abs(swap - handover) / barSec + thin * 0.75 - (atSection ? 10 : 0) - (landing ? 2 : 0)
             if best.map({ score < $0.score }) ?? true { best = (t, score) }
             t = ga.nextPhrase(after: t + barSec / 2, bars: 8)
         }
@@ -487,12 +547,20 @@ public enum TransitionPlanner {
             if t < earliest { t = ga.nextPhrase(after: earliest, bars: 1) }
             t = ga.time(ofBar: ga.bar(at: t).rounded())
             if t < earliest { t = ga.nextPhrase(after: earliest, bars: 1) }
+            // Not in the middle of a roll: on the downbeat it lands on.
+            var on = "Cut on the bar"
+            if let f = a.analysis.fill(across: t, margin: barSec / 16), f.end <= t + 2 * barSec, f.end < a.duration - barSec {
+                t = f.end
+                on = "Cut on the one as its roll lands"
+            } else if a.analysis.fill(landingNear: t, from: t - 0.05, to: t + 0.05) != nil {
+                on = "Cut on the one as its fill lands"
+            }
             let sung = a.analysis.sung(at: t)
             var moves: Set<TransitionPlan.Move> = [.cut]
             let kind: Section.Kind = a.analysis.section(at: t)?.kind ?? .body
             if sung || kind != .outro { moves.insert(.echoOut) }
             return TransitionPlan(outStart: t, inStart: inStart, bars: 1, moves: moves, incomingRate: 1, beat: beat,
-                                  beatMatched: false, reason: "Cut on the bar (tempos too far apart to blend)")
+                                  beatMatched: false, reason: on + " (tempos too far apart to blend)")
         }
         // How long: the outgoing outro and the incoming intro.
         let outro = a.analysis.sections.last { $0.kind == .outro }
@@ -560,6 +628,25 @@ public enum TransitionPlanner {
         let lastKind: Section.Kind = a.analysis.section(at: end - barSec)?.kind ?? .outro
         let busyEnd = a.analysis.sung(at: end - barSec) || lastKind == .drop || lastKind == .body
         if busyEnd && end < a.duration - 4 * barSec { moves.insert(.echoOut) }
+        // A busy ending with a fill near it: held through the fill and cut on the downbeat it
+        // lands on (up to a bar after the end, unless that would keep two singers together),
+        // or on the downbeat before a roll that lands later; not faded or echoed out mid-roll.
+        var cutAt: Double?, cutWhy = ""
+        if moves.contains(.echoOut) {
+            let lo = max(outStart + Double(bars) * barSec * 0.6, end - 4 * barSec)
+            let hi = min(vocalsApart ? end : end + barSec, a.duration - barSec / 2)
+            if let c = onTheOne(a.analysis, ga, near: end, earliest: lo, latest: hi) {
+                cutAt = c
+                cutWhy = c > end ? ", cut on the one as its roll lands" : ", cut on the one before its roll"
+            } else if let f = a.analysis.fill(landingNear: end, from: lo, to: hi) {
+                cutAt = f.end
+                cutWhy = ", cut on the one as its fill lands"
+            }
+            if cutAt != nil {
+                moves.remove(.echoOut)
+                moves.insert(.dropSwap)
+            }
+        }
         var why = "\(bars) bars"
         if style != .full, let k = a.analysis.sections.first(where: { abs($0.end - outStart) < barSec / 2 })?.kind, k != .outro, k != .intro {
             why += k == .drop ? " after the drop" : k == .breakdown ? " after the breakdown" : " after the main part"
@@ -577,10 +664,11 @@ public enum TransitionPlanner {
         if vocalSwap { why += ", vocals swapped so they don't clash" }
         if moves.contains(.filter) { why += ", filter out" }
         if moves.contains(.echoOut) { why += vocalsApart ? ", echo out to keep the vocals apart" : ", echo out" }
+        why += cutWhy
         if dropLands { why += ", its drop lands as the mix ends" }
         if abs(rate - 1) > 0.005 { why += String(format: ", %+.1f%% tempo", (rate - 1) * 100) }
         return TransitionPlan(outStart: outStart, inStart: inStart, bars: bars, moves: moves, incomingRate: rate, beat: beat,
-                              beatMatched: true, reason: why)
+                              beatMatched: true, reason: why, cutAt: cutAt.map { ($0 - outStart) / max(0.01, aRate) })
     }
 }
 
@@ -608,7 +696,9 @@ public extension MixEngine {
         decks[b].setRate(p.incomingRate)
         decks[b].setKeyLock(true)
         decks[b].schedulePlay(atSample: start, from: p.inStart)
-        channels[interlude ? b : a].echoDelay.value = p.beat * 0.75
+        // The echo on the beat, so its repeats land with the next track's.
+        channels[interlude ? b : a].echoDelay.value = p.beat
+        channels[interlude ? b : a].echoFeedback.value = 0.5
         var lanes: [Control: Lane] = [:]
         for (c, pts) in p.lanes(a: a, b: b) {
             lanes[c] = Lane(pts.map { (start + Int64($0.0 * sampleRate), $0.1) })
@@ -623,7 +713,7 @@ public extension MixEngine {
         for s in Stem.allCases { channels[b].stems[s.rawValue].value = lanes[.stem(b, s)]?.points.first?.v ?? 1 }
         channels[b].filter.value = 0
         automate(lanes)
-        let end = start + Int64((p.length + 0.1) * sampleRate)
+        let end = start + Int64((p.span + 0.1) * sampleRate)
         // A mashup within a track stops its own deck; a transition, the outgoing one.
         decks[interlude ? b : a].scheduleStop(atSample: end + (p.moves.contains(.cut) ? 0 : Int64(0.05 * sampleRate)))
         return start
