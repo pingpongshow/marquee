@@ -394,7 +394,7 @@ func run() error {
 		a := store.Get().AI
 		return ai.Config{Enabled: a.Enabled, URL: a.URL, ChatModel: a.ChatModel, EmbedModel: a.EmbedModel, UnloadMinutes: a.UnloadMinutes}
 	}}
-	// The Marquee DJ app (DJ-1…DJ-11): off until an admin turns it on. Analysis is stored in
+	// DJm Studio, the Mac DJ app (DJ-1…DJ-11): off until an admin turns it on. Analysis is stored in
 	// the database; music files are never changed.
 	djSvc := &dj.Service{DB: database, Client: soundprintSvc.Client, Sound: soundprintSvc, AI: aiClient,
 		Enabled: func() bool { return store.Get().DJ.Enabled }, SmartMixes: func() bool { return store.Get().Music.SmartMixes }}

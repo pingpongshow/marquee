@@ -16,7 +16,7 @@ import (
 	"marquee/internal/netclass"
 )
 
-// The Marquee DJ app (DJ-1…DJ-11). Everything here refuses while an admin hasn't turned the
+// DJm Studio, the Mac DJ app (DJ-1…DJ-11). Everything here refuses while an admin hasn't turned the
 // DJ app on, except the status, which tells the app why.
 
 var (

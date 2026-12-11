@@ -10,7 +10,7 @@ Everything you need to install Marquee, set it up and use every setting, in the 
 
 ## Optional
 
-- **[Marquee DJ](dj-app.md):** the Mac DJ app. Turning it on, decks, the mixer, Autopilot, sets, recording and controllers.
+- **[DJm Studio](dj-app.md):** the Mac DJ app, formerly Marquee DJ, now its own project. Turning it on for this server, and where its guide is.
 
 ## Settings, section by section
 

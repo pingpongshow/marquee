@@ -1,4 +1,4 @@
-// Package dj serves the Marquee DJ app (DJ-1…DJ-11): it has Soundprint hear whole tracks
+// Package dj serves DJm Studio, the Mac DJ app (DJ-1…DJ-11): it has Soundprint hear whole tracks
 // for their beat grid, key, energy, sections, vocals and mix points, keeps the results, lists
 // tracks with them, suggests what to play next and turns plain-language requests into set
 // goals with the local language model. Everything is off until an admin turns the DJ app on.

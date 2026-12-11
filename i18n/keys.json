@@ -3040,7 +3040,7 @@
    "web/src/features/users/UsersSettings.tsx"
   ]
  },
- "Can mix this server's music in the Marquee DJ app for Mac, with their own cues and loops.": {
+ "Can mix this server's music in the DJm Studio app for Mac, with their own cues and loops.": {
   "in": "web",
   "files": [
    "web/src/features/users/UsersSettings.tsx"
@@ -10866,7 +10866,7 @@
    "web/src/features/settings/ServerSections.tsx"
   ]
  },
- "Lets people mix this server's music in the Marquee DJ app for Mac. Off by default. While it's on, the server works out each track's beat grid, key, energy and mix points on Soundprint and keeps them in its database; music files are never changed or converted. Admins can always use it; give others permission in Users.": {
+ "Lets people mix this server's music in the DJm Studio app for Mac. Off by default. While it's on, the server works out each track's beat grid, key, energy and mix points on Soundprint and keeps them in its database; music files are never changed or converted. Admins can always use it; give others permission in Users.": {
   "in": "web",
   "files": [
    "web/src/features/settings/DjSettings.tsx"

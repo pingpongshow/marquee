@@ -228,7 +228,7 @@ public final class AppSession {
         let name = Host.current().localizedName ?? "Mac"
         #endif
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return .init(clientId: ServerStore.clientID, name: name, platform: platform, product: ServerStore.otherApp == nil ? "Marquee" : "Marquee DJ", version: version)
+        return .init(clientId: ServerStore.clientID, name: name, platform: platform, product: ServerStore.otherApp == nil ? "Marquee" : "DJm Studio", version: version)
     }
 
     // MARK: - Connecting

@@ -5,7 +5,7 @@ import { settingsQuery, useUpdateSettings } from "@/api/queries";
 import { Alert, Button, Card, Toggle } from "@/components/ui";
 import { t, tn } from "@/i18n";
 
-/** Settings → Music → DJ app (DJ-1, DJ-4): the Marquee DJ app for Mac. Off by default; saved on its own. */
+/** Settings → Music → DJ app (DJ-1, DJ-4): DJm Studio, the DJ app for Mac (formerly Marquee DJ). Off by default; saved on its own. */
 export function DjSettings() {
   const qc = useQueryClient();
   const settings = useQuery(settingsQuery);
@@ -32,7 +32,7 @@ export function DjSettings() {
     <Card
       title={t("DJ app")}
       description={t(
-        "Lets people mix this server's music in the Marquee DJ app for Mac. Off by default. While it's on, the server works out each track's beat grid, key, energy and mix points on Soundprint and keeps them in its database; music files are never changed or converted. Admins can always use it; give others permission in Users.",
+        "Lets people mix this server's music in the DJm Studio app for Mac. Off by default. While it's on, the server works out each track's beat grid, key, energy and mix points on Soundprint and keeps them in its database; music files are never changed or converted. Admins can always use it; give others permission in Users.",
       )}
     >
       <Toggle
