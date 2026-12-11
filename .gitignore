@@ -20,8 +20,6 @@ apple/**/.build/
 apple/**/.swiftpm/
 apple/**/xcuserdata/
 apple/build/
-DJ/MarqueeDJ.xcodeproj/
-DJ/build/
 apple/Vendor/
 
 # Local end-to-end test environment (scripts/e2e/setup.sh): media, database, tokens
@@ -45,4 +43,3 @@ deploy/empty-plex/
 
 # Copies of i18n/*.json embedded in the server (go generate ./internal/i18n, deploy/Dockerfile).
 server/internal/i18n/catalogs/*.json
-DJ/Models/

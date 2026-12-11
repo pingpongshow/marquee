@@ -1,4 +1,4 @@
-"""Full-track analysis for the Marquee DJ app (DJ-2).
+"""Full-track analysis for DJm Studio, the Mac DJ app (DJ-2).
 
 Unlike the Soundprint analysis, which hears three short excerpts, this hears the whole track,
 because mixing needs to know where every beat, bar and phrase is:

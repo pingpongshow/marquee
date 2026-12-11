@@ -78,7 +78,7 @@ These appear when you add or edit anyone who isn't an administrator, and (most o
 | Can record Live TV | On | Lets them schedule recordings and series. When off, their series are paused (kept) and nothing new is recorded for them. Shown when the DVR is available. |
 | Can watch recordings | On | Lets them see and play the household's recordings, within their rating limit: the Recordings tab and the Recorded TV and Recorded Movies libraries. |
 | Recording quota | Use the default | How much space their recordings may take. **Use the default** follows the server-wide quota; **No limit**; or **A set amount** in GB. Recordings in progress always finish. |
-| Can use the DJ app | Off | Lets them mix the server's music in [Marquee DJ](dj-app.md), the Mac DJ app, with their own cues and loops. Shown when the DJ app is on (Settings → Music → DJ app). Not for kids' profiles. |
+| Can use the DJ app | Off | Lets them mix the server's music in [DJm Studio](dj-app.md), the Mac DJ app, with their own cues and loops. Shown when the DJ app is on (Settings → Music → DJ app). Not for kids' profiles. |
 | Allow streaming away from home | On | Turn off to limit this person to the home network. |
 | Remote quality limit | Server default (automatic) | Caps their streams away from home: 1080p · 12 Mbps, 1080p · 8 Mbps, 720p · 4 Mbps, 480p · 2 Mbps or 360p · 1 Mbps. |
 

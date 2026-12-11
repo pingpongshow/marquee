@@ -23,7 +23,7 @@ The web app is built into the server: open `http://<server>:32500` in any browse
 | iPhone and iPad | `Marquee-iOS-<version>-unsigned.ipa` | iOS/iPadOS 18 or later |
 | Apple TV | `Marquee-tvOS-<version>-unsigned.ipa` | tvOS 18 or later |
 
-Marquee DJ, the optional Mac DJ app, is set up separately: see the [Marquee DJ guide](dj-app.md).
+DJm Studio (formerly Marquee DJ), the optional Mac DJ app, is a separate project: see [DJm Studio](dj-app.md).
 
 ### Android phones and tablets
 

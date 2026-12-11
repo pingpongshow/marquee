@@ -160,7 +160,7 @@ function VodDownloadPermission({
   );
 }
 
-/** May this person use the Marquee DJ app (DJ-1), once an admin has turned it on. Kids can't. */
+/** May this person use DJm Studio, the Mac DJ app (DJ-1), once an admin has turned it on. Kids can't. */
 function DjPermission({
   value,
   onChange,
@@ -173,7 +173,7 @@ function DjPermission({
   return (
     <Toggle
       label={t("Can use the DJ app")}
-      help={t("Can mix this server's music in the Marquee DJ app for Mac, with their own cues and loops.")}
+      help={t("Can mix this server's music in the DJm Studio app for Mac, with their own cues and loops.")}
       checked={!!value.canUseDJ}
       onChange={(v) => onChange({ ...value, canUseDJ: v })}
     />

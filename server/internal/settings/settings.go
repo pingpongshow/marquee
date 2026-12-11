@@ -47,11 +47,11 @@ type Settings struct {
 	Appearance Appearance `json:"appearance"`
 	// InTown shows people concerts, from the admin's own Ticketmaster key (MUSIC-27).
 	InTown InTown `json:"inTown"`
-	// DJ lets people use the Marquee DJ app with this server (DJ-1). Off by default.
+	// DJ lets people use DJm Studio, the Mac DJ app, with this server (DJ-1). Off by default.
 	DJ DJ `json:"dj"`
 }
 
-// DJ is the Marquee DJ app (DJ-1). Off by default: while it's off nothing is analysed for DJ
+// DJ is for DJm Studio, the Mac DJ app (DJ-1). Off by default: while it's off nothing is analysed for DJ
 // and the DJ endpoints refuse, except the status the app reads to say so.
 type DJ struct {
 	Enabled bool `json:"enabled"`

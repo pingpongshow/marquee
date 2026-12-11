@@ -38,7 +38,7 @@ type Restrictions struct {
 	// (into the library's download folders); admins always may. Managing the queue and
 	// upgrades that replace the library's copies stay with admins.
 	VODDownloads bool `json:"canDownloadVod,omitempty"`
-	// UseDJ lets the user use the Marquee DJ app (DJ-1); admins always may, kids never.
+	// UseDJ lets the user use DJm Studio, the Mac DJ app (DJ-1); admins always may, kids never.
 	UseDJ bool `json:"canUseDJ,omitempty"`
 	// RecordDVR: nil or true = may schedule Live TV recordings (LIVE-5); ViewDVR: nil or
 	// true = may see and play the household's recordings. Admins always may. Only "no" is

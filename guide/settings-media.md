@@ -244,7 +244,7 @@ It's the DJ app's analysis (below), and it runs whether or not the DJ app is on.
 
 ### DJ app
 
-Turns on [Marquee DJ](dj-app.md), the optional Mac app for mixing this server's music like a DJ. It's off by default.
+Turns on the DJ app for [DJm Studio](dj-app.md) (formerly Marquee DJ), the optional Mac app for mixing this server's music like a DJ. It's off by default.
 
 | Setting | Default | What it does |
 |---|---|---|

@@ -37,7 +37,7 @@ public enum ServerStore {
         return nil
     }
 
-    /// Another app built on MarqueeKit (the Marquee DJ app, app.marquee.DJ): its sign-ins and files
+    /// Another app built on MarqueeKit (DJm Studio, formerly Marquee DJ, app.marquee.DJ): its sign-ins and files
     /// are its own, apart from the Marquee app's. Nil for the Marquee apps.
     public static var otherApp: String? {
         if let id = Bundle.main.bundleIdentifier, id == "app.marquee.DJ" || id.hasPrefix("app.marquee.DJ.") { return id }
