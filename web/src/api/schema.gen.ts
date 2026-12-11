@@ -4527,6 +4527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dj/tracks/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every track's id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed. */
+        get: operations["djTrackVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dj/tracks/{itemId}": {
         parameters: {
             query?: never;
@@ -5835,10 +5852,21 @@ export interface components {
             estimated?: boolean;
             /** @description The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks. */
             audioUrl: string;
+            /**
+             * Format: date-time
+             * @description When it was added to the library.
+             */
+            addedAt?: string;
         };
         DjTrackPage: {
             items: components["schemas"]["DjTrack"][];
             total: number;
+        };
+        /** @description Every track the person can see, each with a fingerprint of its DjTrack (DJ-3): a copy of the list kept on the Mac fetches only the tracks whose fingerprint changed, and drops those no longer here. The fingerprint leaves out the energy level, which moves a little as the library is analysed. */
+        DjTrackVersions: {
+            ids: number[];
+            /** @description Each track's fingerprint, in the same order as ids (0 to 2^32−1). */
+            versions: number[];
         };
         DjBeatGrid: {
             firstBeatMs: number;
@@ -17796,6 +17824,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DjTrackPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    djTrackVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DjTrackVersions"];
                 };
             };
             401: components["responses"]["Unauthorized"];

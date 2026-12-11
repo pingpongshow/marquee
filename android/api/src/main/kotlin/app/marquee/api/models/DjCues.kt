@@ -34,6 +34,8 @@ import kotlinx.serialization.Contextual
  *
  * @param cues 
  * @param gridOffsetMs The person's nudge of the analysed beat grid (±2000 ms).
+ * @param gridBpm The person's tempo for the whole track (a steady grid in place of the analysed one), set in the DJ app's track prep. Absent: the analysed tempo.
+ * @param gridDownbeatMs Where the person put a downbeat (ms into the track): bars count from it, and with gridBpm the steady grid runs through it. Absent: the analysed downbeat.
  * @param fileChanged The track's file was replaced since the cues were set, so they may be off.
  */
 @Serializable
@@ -46,6 +48,14 @@ data class DjCues (
     /* The person's nudge of the analysed beat grid (±2000 ms). */
     @SerialName(value = "gridOffsetMs")
     val gridOffsetMs: kotlin.Double? = null,
+
+    /* The person's tempo for the whole track (a steady grid in place of the analysed one), set in the DJ app's track prep. Absent: the analysed tempo. */
+    @SerialName(value = "gridBpm")
+    val gridBpm: kotlin.Double? = null,
+
+    /* Where the person put a downbeat (ms into the track): bars count from it, and with gridBpm the steady grid runs through it. Absent: the analysed downbeat. */
+    @SerialName(value = "gridDownbeatMs")
+    val gridDownbeatMs: kotlin.Double? = null,
 
     /* The track's file was replaced since the cues were set, so they may be off. */
     @SerialName(value = "fileChanged")

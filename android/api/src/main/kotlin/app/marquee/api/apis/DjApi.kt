@@ -36,6 +36,7 @@ import app.marquee.api.models.DjSuggestRequest
 import app.marquee.api.models.DjSuggestions
 import app.marquee.api.models.DjTrackDetail
 import app.marquee.api.models.DjTrackPage
+import app.marquee.api.models.DjTrackVersions
 import app.marquee.api.models.Error
 import app.marquee.api.models.PrioritizeDjAnalysisRequest
 
@@ -361,6 +362,76 @@ open class DjApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
     }
 
     /**
+     * GET /dj/tracks/versions
+     * Every track&#39;s id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed.
+     * 
+     * @return DjTrackVersions
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun djTrackVersions() : DjTrackVersions {
+        val localVarResponse = djTrackVersionsWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as DjTrackVersions
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /dj/tracks/versions
+     * Every track&#39;s id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed.
+     * 
+     * @return ApiResponse<DjTrackVersions?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun djTrackVersionsWithHttpInfo() : ApiResponse<DjTrackVersions?> {
+        val localVariableConfig = djTrackVersionsRequestConfig()
+
+        return request<Unit, DjTrackVersions>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation djTrackVersions
+     *
+     * @return RequestConfig
+     */
+    fun djTrackVersionsRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/dj/tracks/versions",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * enum for parameter sort
      */
      enum class SortDjTracks(val value: kotlin.String) {
@@ -400,7 +471,7 @@ open class DjApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      * @param analysed  (optional)
      * @param sort  (optional)
      * @param desc  (optional)
-     * @param limit  (optional)
+     * @param limit Tracks per page (the DJ app&#39;s browser loads a library in pages of up to 5,000). (optional)
      * @param offset  (optional)
      * @return DjTrackPage
      * @throws IllegalStateException If the request is not correctly configured
@@ -446,7 +517,7 @@ open class DjApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      * @param analysed  (optional)
      * @param sort  (optional)
      * @param desc  (optional)
-     * @param limit  (optional)
+     * @param limit Tracks per page (the DJ app&#39;s browser loads a library in pages of up to 5,000). (optional)
      * @param offset  (optional)
      * @return ApiResponse<DjTrackPage?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -478,7 +549,7 @@ open class DjApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
      * @param analysed  (optional)
      * @param sort  (optional)
      * @param desc  (optional)
-     * @param limit  (optional)
+     * @param limit Tracks per page (the DJ app&#39;s browser loads a library in pages of up to 5,000). (optional)
      * @param offset  (optional)
      * @return RequestConfig
      */

@@ -61,6 +61,7 @@ import kotlinx.serialization.Contextual
  * @param camelot e.g. 8A
  * @param energy 0–1 level among the library's tracks.
  * @param estimated bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done.
+ * @param addedAt When it was added to the library.
  * @param bpmConfidence 
  * @param keyConfidence 
  * @param beatGrid 
@@ -159,6 +160,10 @@ data class DjTrackDetail (
     /* bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done. */
     @SerialName(value = "estimated")
     val estimated: kotlin.Boolean? = null,
+
+    /* When it was added to the library. */
+    @Contextual @SerialName(value = "addedAt")
+    val addedAt: java.time.OffsetDateTime? = null,
 
     @SerialName(value = "bpmConfidence")
     val bpmConfidence: kotlin.Double? = null,

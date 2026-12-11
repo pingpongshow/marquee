@@ -85,8 +85,19 @@ type Track struct {
 	Camelot   string
 	Energy    *float64
 	Estimated bool
+	// AddedAt: when it was added to the library (RFC 3339).
+	AddedAt   string
 	rawEnergy *float64
 	energyOf  energySource
+}
+
+// EnergySource is the track's own energy measurement and where it's from: unlike Energy, a
+// level among the library's tracks, it only changes when the track is analysed again.
+func (t Track) EnergySource() string {
+	if t.rawEnergy == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d:%.6g", t.energyOf, *t.rawEnergy)
 }
 
 // Playable reports whether the app can load the track (see the function Playable).
@@ -126,7 +137,7 @@ var trackSelect = `SELECT i.id, COALESCE(i.parent_id, 0), COALESCE(i.grandparent
 	f.track_gain_db, COALESCE((SELECT value FROM external_ids WHERE item_id = i.id AND provider = 'musicbrainz'), ''),
 	CASE WHEN d.item_id IS NULL OR d.file_id != f.id OR ` + transientSQL("d.error") + ` THEN 'pending' WHEN d.error IS NOT NULL THEN 'failed' ELSE 'ready' END,
 	d.bpm, COALESCE(d.musical_key, ''), COALESCE(d.camelot, ''), d.energy,
-	sp.bpm, COALESCE(sp.musical_key, ''), COALESCE(sp.mode, ''), sp.energy`
+	sp.bpm, COALESCE(sp.musical_key, ''), COALESCE(sp.mode, ''), sp.energy, i.added_at`
 
 const trackFrom = ` FROM items i LEFT JOIN items p ON p.id = i.parent_id LEFT JOIN items g ON g.id = i.grandparent_id
 	JOIN media_files f ON f.id = (SELECT f2.id FROM media_versions v2 JOIN media_files f2 ON f2.version_id = v2.id
@@ -141,7 +152,7 @@ func (s *Service) scanTrack(ctx context.Context, r interface{ Scan(...any) error
 	var spKey, spMode string
 	err := r.Scan(&t.ID, &t.AlbumID, &t.ArtistID, &t.FileID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Year, &genres,
 		&t.ArtworkID, &t.Container, &t.Codec, &t.BitrateKbps, &t.SampleRate, &t.BitDepth, &gain, &t.MusicBrainzID,
-		&t.Analysis, &dBPM, &t.Key, &t.Camelot, &dEnergy, &spBPM, &spKey, &spMode, &spE)
+		&t.Analysis, &dBPM, &t.Key, &t.Camelot, &dEnergy, &spBPM, &spKey, &spMode, &spE, &t.AddedAt)
 	if err != nil {
 		return t, err
 	}
@@ -319,6 +330,25 @@ func (s *Service) List(ctx context.Context, q Query) ([]Track, int, error) {
 		out = append(out, t)
 	}
 	return out, total, rows.Err()
+}
+
+// All returns every track the caller can see, by id: for the DJ app's copy of the library.
+func (s *Service) All(ctx context.Context, acc items.Access) ([]Track, error) {
+	where, args := s.where(ctx, Query{Access: acc})
+	rows, err := s.DB.QueryContext(ctx, trackSelect+trackFrom+` WHERE `+where+` ORDER BY i.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Track
+	for rows.Next() {
+		t, err := s.scanTrack(ctx, rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }
 
 // Get returns one track the caller can see.

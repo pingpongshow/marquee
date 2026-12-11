@@ -1572,6 +1572,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /dj/tracks`.
     /// - Remark: Generated from `#/paths//dj/tracks/get(djTracks)`.
     func djTracks(_ input: Operations.DjTracks.Input) async throws -> Operations.DjTracks.Output
+    /// Every track's id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed.
+    ///
+    /// - Remark: HTTP `GET /dj/tracks/versions`.
+    /// - Remark: Generated from `#/paths//dj/tracks/versions/get(djTrackVersions)`.
+    func djTrackVersions(_ input: Operations.DjTrackVersions.Input) async throws -> Operations.DjTrackVersions.Output
     /// A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6).
     ///
     /// - Remark: HTTP `GET /dj/tracks/{itemId}`.
@@ -5578,6 +5583,13 @@ extension APIProtocol {
             query: query,
             headers: headers
         ))
+    }
+    /// Every track's id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed.
+    ///
+    /// - Remark: HTTP `GET /dj/tracks/versions`.
+    /// - Remark: Generated from `#/paths//dj/tracks/versions/get(djTrackVersions)`.
+    public func djTrackVersions(headers: Operations.DjTrackVersions.Input.Headers = .init()) async throws -> Operations.DjTrackVersions.Output {
+        try await djTrackVersions(Operations.DjTrackVersions.Input(headers: headers))
     }
     /// A track's DJ analysis (beat grid, energy per bar, sections, vocals, mix points) and the caller's own cues (DJ-3, DJ-6).
     ///
