@@ -28,7 +28,18 @@ public final class Deck: @unchecked Sendable {
     /// Apple's time-pitch unit for key lock (nil if it couldn't be set up, or failed: then the
     /// stretcher above is used).
     private var timePitch: TimePitch?
+    /// The same with two stereo pairs, for when one stem is read out on its own (`StemMix.split`).
+    private var timePitch4: TimePitch?
+    /// Whether the last block went through `timePitch4`.
+    private var usedSplitUnit = false
     private let fade = 256
+    /// Slip mode: while a loop or scratching holds the playhead, the track carries on silently
+    /// underneath at `slipPos`, and the deck goes back to it when they're let go.
+    private var slipOn = false
+    private var slipPos: Double = 0
+    private var slipping = false
+    /// Whether the track was playing when scratching began (it carries on underneath only then).
+    private var slipPlaying = false
     /// Scratching (a jog wheel's top held): the platter moves `scratchTarget` and the playhead
     /// follows it, forwards or backwards, at the speed the hand moves it.
     private var scratching = false
@@ -56,12 +67,17 @@ public final class Deck: @unchecked Sendable {
     private let startAtValue = AtomicInt(-1)                               // -1 = none
     /// 1 when the track on the deck has its stems.
     public let hasStems = AtomicInt(0)
+    /// Slip mode on (1), and where the track is underneath while a loop or scratching holds it
+    /// (seconds; -1 when it isn't held).
+    public let slip = AtomicInt(0)
+    public let slipPosition = AtomicDouble(-1)
 
     init(index: Int, sampleRate: Double) {
         self.index = index
         self.sampleRate = sampleRate
         stretcher = Stretcher(sampleRate: sampleRate)
         timePitch = TimePitch(sampleRate: sampleRate)
+        timePitch4 = TimePitch(sampleRate: sampleRate, channels: 4)
         mix = StemMix(sampleRate: sampleRate)
     }
 
@@ -84,9 +100,12 @@ public final class Deck: @unchecked Sendable {
             stopAt = nil
             loopRange = nil
             pos = seconds * sampleRate
+            slipPos = pos
+            slipping = false
             stretchNeedsReset = true
         }
         loopEnd.value = 0
+        slipPosition.value = -1
         startAtValue.value = -1
         old = nil // released here, not on the audio thread
         oldStems = nil
@@ -142,6 +161,7 @@ public final class Deck: @unchecked Sendable {
     public func seek(_ seconds: Double) {
         lock.lock {
             pos = max(0, seconds * sampleRate)
+            if !slipping { slipPos = pos }
             if playing { fadeIn = fade }
             stretchNeedsReset = true
         }
@@ -191,8 +211,10 @@ public final class Deck: @unchecked Sendable {
         lock.lock {
             if let range, range.upperBound - range.lowerBound > 0.01 {
                 loopRange = (range.lowerBound * sampleRate, range.upperBound * sampleRate)
+                if slipOn && !slipping { slipping = true; slipPos = pos }
             } else {
                 loopRange = nil
+                if slipping && !scratching { slipBack() }
             }
         }
         if let range, range.upperBound - range.lowerBound > 0.01 {
@@ -240,9 +262,12 @@ public final class Deck: @unchecked Sendable {
             if on {
                 scratchTarget = pos
                 scratchSpeed = playing && fadeOut == 0 ? rateValue : 0
+                if slipOn && !slipping { slipping = true; slipPos = pos }
+                slipPlaying = playing && fadeOut == 0
             }
             scratching = on
             stretchNeedsReset = true
+            if !on && slipping && loopRange == nil { slipBack() }
         }
     }
 
@@ -252,6 +277,35 @@ public final class Deck: @unchecked Sendable {
     }
 
     public var isScratching: Bool { lock.lock { scratching } }
+
+    /// Slip mode on or off (see `slipOn`). Off while held: the deck stays where it is.
+    public func setSlip(_ on: Bool) {
+        lock.lock {
+            slipOn = on
+            if !on { slipping = false; slipPos = pos }
+        }
+        slip.value = on ? 1 : 0
+        if !on { slipPosition.value = -1 }
+    }
+
+    /// Back to where the track is underneath (under the lock).
+    private func slipBack() {
+        slipping = false
+        pos = max(0, slipPos)
+        if playing { fadeIn = fade }
+        stretchNeedsReset = true
+        slipPosition.value = -1
+    }
+
+    /// Loops one stem on its own between two times (seconds) while the rest plays on; nil lets
+    /// it go (DJ-10).
+    public func setStemLoop(_ s: Stem, _ range: ClosedRange<Double>?) {
+        lock.lock { mix.setLoop(s, range.map { ($0.lowerBound * sampleRate, $0.upperBound * sampleRate) }) }
+    }
+
+    public func stemLoop(_ s: Stem) -> ClosedRange<Double>? {
+        lock.lock { mix.loop(s).map { ($0.start / sampleRate)...($0.end / sampleRate) } }
+    }
 
     // MARK: Rendering (audio thread)
 
@@ -263,28 +317,45 @@ public final class Deck: @unchecked Sendable {
 
     /// Renders `n` frames starting at engine time `now` into l/r (overwrites). Silent when the
     /// interface holds the lock.
+    ///
+    /// With `split` a stem (and stems for the track), that stem goes into sl/sr on its own and
+    /// the rest into l/r; returns whether it did (otherwise sl/sr are left alone).
+    @discardableResult
     func render(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int,
-                stems levels: SIMD4<Float> = SIMD4(repeating: 1)) {
+                stems levels: SIMD4<Float> = SIMD4(repeating: 1), split: Int = -1,
+                sl: UnsafeMutablePointer<Float>? = nil, sr: UnsafeMutablePointer<Float>? = nil) -> Bool {
         // The interface holds the lock only for a few instructions, so try again for a moment
         // (a few microseconds at most) before giving up on the block: a skipped block is a gap.
         for _ in 0..<2000 {
             let done: Bool? = lock.tryLock {
                 mix.setTarget(levels)
-                renderLocked(now: now, l: l, r: r, n: n)
-                return true
+                let want = sl != nil && sr != nil && stemAudio != nil ? split : -1
+                if want != mix.split { mix.setSplit(want) }
+                if let sl, let sr, mix.split >= 0 {
+                    sl.update(repeating: 0, count: n)
+                    sr.update(repeating: 0, count: n)
+                    renderLocked(now: now, l: l, r: r, sl: sl, sr: sr, n: n)
+                    return true
+                }
+                renderLocked(now: now, l: l, r: r, sl: nil, sr: nil, n: n)
+                return false
             }
-            if done != nil { return }
+            if let done { return done }
         }
         l.update(repeating: 0, count: n)
         r.update(repeating: 0, count: n)
+        return false
     }
 
-    private func renderLocked(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, n: Int) {
+    private func renderLocked(now: Int64, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>,
+                              sl: UnsafeMutablePointer<Float>?, sr: UnsafeMutablePointer<Float>?, n: Int) {
         l.update(repeating: 0, count: n)
         r.update(repeating: 0, count: n)
         guard let a = audio else { return }
         if scratching {
+            // Scratching reads the whole mix (a stem's effect waits until it's let go).
             renderScratch(a, l: l, r: r, n: n)
+            if slipping && slipPlaying { slipPos += Double(n) * rateValue; slipPosition.value = slipPos / sampleRate }
             position.value = pos / sampleRate
             stamp.value = now + Int64(n)
             return
@@ -310,6 +381,8 @@ public final class Deck: @unchecked Sendable {
         }
         if let st = stopAfter, st < from + count { count = max(0, st - from) }
         let ol = l + from, or = r + from
+        let split = sl != nil && sr != nil && mix.split >= 0
+        let osl = split ? sl! + from : nil, osr = split ? sr! + from : nil
         // Key lock stretches only when the tempo is really changed: within about a quarter of a
         // percent (a pitch change of some 4 cents, which nobody hears) the track plays untouched,
         // with no stretching artefacts at all. A little hysteresis keeps it from flipping, and a
@@ -322,17 +395,27 @@ public final class Deck: @unchecked Sendable {
             stretching = stretch
             if from == 0 && fadeIn == 0 && fadeOut == 0 { fadeIn = 128 }
         }
-        if stretch, let tp = timePitch {
+        // A stem read out on its own goes through the four-channel unit; switching units starts
+        // the new one afresh, with a short declick.
+        let useSplit = split && timePitch4 != nil
+        if stretch && useSplit != usedSplitUnit {
+            usedSplitUnit = useSplit
+            stretchNeedsReset = true
+            if from == 0 && fadeIn == 0 && fadeOut == 0 { fadeIn = 128 }
+        }
+        if stretch, let tp = useSplit ? timePitch4 : timePitch {
             // The key shift, plus the pitch a record would have at this tempo when key lock is off.
             tp.setPitch(Float(keyShiftValue * 100) + (keyLockOn ? 0 : Float(1200 * log2(rateValue))))
             if stretchNeedsReset { tp.reset(a, mix: mix, at: pos, rate: rateValue, loop: loopRange); stretchNeedsReset = false }
-            if !tp.render(a, mix: mix, rate: rateValue, loop: loopRange, l: ol, r: or, count: count) {
-                timePitch = nil // fall back to the stretcher from the next block
+            if !tp.render(a, mix: mix, rate: rateValue, loop: loopRange, l: ol, r: or, sl: osl, sr: osr, count: count) {
+                // Fall back to the stretcher from the next block.
+                if useSplit { timePitch4 = nil } else { timePitch = nil }
                 stretchNeedsReset = true
             }
             pos = wrap(pos + Double(count) * rateValue)
         } else if stretch {
             if stretchNeedsReset { stretcher.reset(at: pos); stretchNeedsReset = false }
+            // The stretcher reads the whole mix (no stem on its own).
             stretcher.render(a, mix: mix, rate: rateValue, l: ol, r: or, count: count, wrap: wrap)
             // The playhead moves on at the rate; the stretcher reads a little ahead of it.
             pos = wrap(pos + Double(count) * rateValue)
@@ -353,7 +436,14 @@ public final class Deck: @unchecked Sendable {
                 let f = Float(p - Double(k))
                 // Cubic (Catmull-Rom) interpolation.
                 let k0 = max(0, k - 1), k2 = min(frames - 1, k + 1), k3 = min(frames - 1, k + 2)
-                if mix.on {
+                if let osl, let osr {
+                    let s0 = mix.read4(a, k0), s1 = mix.read4(a, k), s2 = mix.read4(a, k2), s3 = mix.read4(a, k3)
+                    ol[i] = cubic(s0.0, s1.0, s2.0, s3.0, f)
+                    or[i] = cubic(s0.1, s1.1, s2.1, s3.1, f)
+                    osl[i] = cubic(s0.2, s1.2, s2.2, s3.2, f)
+                    osr[i] = cubic(s0.3, s1.3, s2.3, s3.3, f)
+                    mix.advance()
+                } else if mix.on {
                     let s0 = mix.read(a, k0), s1 = mix.read(a, k), s2 = mix.read(a, k2), s3 = mix.read(a, k3)
                     ol[i] = cubic(s0.0, s1.0, s2.0, s3.0, f)
                     or[i] = cubic(s0.1, s1.1, s2.1, s3.1, f)
@@ -370,6 +460,7 @@ public final class Deck: @unchecked Sendable {
             for i in 0..<count where fadeIn > 0 {
                 let g = 1 - Float(fadeIn) / Float(fade)
                 ol[i] *= g; or[i] *= g
+                if let osl, let osr { osl[i] *= g; osr[i] *= g }
                 fadeIn -= 1
             }
         }
@@ -378,17 +469,29 @@ public final class Deck: @unchecked Sendable {
                 if fadeOut > 0 {
                     let g = Float(fadeOut) / Float(fade)
                     ol[i] *= g; or[i] *= g
+                    if let osl, let osr { osl[i] *= g; osr[i] *= g }
                     fadeOut -= 1
                 } else {
                     ol[i] = 0; or[i] = 0
+                    if let osl, let osr { osl[i] = 0; osr[i] = 0 }
                 }
             }
             if fadeOut == 0 { playing = false; isPlaying.value = 0 }
         }
+        if slipping {
+            slipPos += Double(count) * rateValue
+            slipPosition.value = slipPos / sampleRate
+        } else {
+            slipPos = pos
+        }
         if let st = stopAfter, st < n {
             // A scheduled stop: a short fade before it.
             let start = max(from, st - 64)
-            for i in start..<st { let g = Float(st - i) / 64; l[i] *= g; r[i] *= g }
+            for i in start..<st {
+                let g = Float(st - i) / 64
+                l[i] *= g; r[i] *= g
+                if let sl, let sr, split { sl[i] *= g; sr[i] *= g }
+            }
             playing = false
             stopAt = nil
             isPlaying.value = 0

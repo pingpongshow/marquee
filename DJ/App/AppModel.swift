@@ -6,9 +6,9 @@ import MarqueeKit
 import Observation
 
 enum Workspace: String, CaseIterable, Identifiable {
-    case mix, set, autopilot, prep
+    case mix, set, autopilot, prep, library
     var id: String { rawValue }
-    var name: String { ["mix": "Mix", "set": "Set", "autopilot": "Autopilot", "prep": "Prep"][rawValue]! }
+    var name: String { ["mix": "Mix", "set": "Set", "autopilot": "Autopilot", "prep": "Prep", "library": "Library"][rawValue]! }
 }
 
 enum AIMode: String, CaseIterable, Identifiable {
@@ -43,12 +43,16 @@ final class AppModel {
         }
     }
     let library: LibraryModel
+    /// The music on this Mac (DJ-5): used with or without a Marquee server.
+    let local = LocalLibrary()
     let history = PlayHistory()
     private(set) var setModel: SetModel!
     private(set) var autopilot: Autopilot!
     private(set) var midi: MIDIController!
     /// Stems separated on this Mac (DJ-10).
     private(set) var stems: StemsModel!
+    /// The sampler's pads (DJ-5).
+    private(set) var sampler: SamplerModel!
 
     var workspace: Workspace = .mix {
         didSet { if workspace != .mix && performance { performance = false } }
@@ -170,7 +174,7 @@ final class AppModel {
     }
 
     func loadGenres() async {
-        genres = await session.djGenres()
+        genres = await libraryGenres()
         genresLoaded = true
     }
 
@@ -193,6 +197,7 @@ final class AppModel {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var statusTask: Task<Void, Never>?
     @ObservationIgnored private var suggestTask: Task<Void, Never>?
+    @ObservationIgnored private var localChangeTask: Task<Void, Never>?
 
     init() {
         library = LibraryModel()
@@ -201,6 +206,7 @@ final class AppModel {
         autopilot = Autopilot(app: self)
         midi = MIDIController(app: self)
         stems = StemsModel(app: self)
+        sampler = SamplerModel(app: self)
         library.app = self
         engine.crossfaderCurve.value = crossfaderSharp ? 1 : 0
         reloadOutputs()
@@ -210,23 +216,88 @@ final class AppModel {
         }
         session.onUserChange = { [weak self] in self?.signedOutOrChanged() }
         discovery.start()
+        local.onChange = { [weak self] in self?.localChanged() }
+        if local.enabled { Task { await self.localReady() } }
+    }
+
+    // MARK: Fills (DJ-9)
+
+    private struct FillKey: Hashable { let id: Int64; let grid: BeatGrid; let drums: Bool }
+    @ObservationIgnored private var fillCache: [FillKey: [Span]] = [:]
+
+    /// A track's drum fills and rolls, for cutting it on the one: heard in its drum stem once
+    /// that's made, else in its audio (a few milliseconds, then kept for its grid).
+    func fills(_ id: Int64?, _ a: TrackAnalysis, audio: TrackAudio?) -> [Span] {
+        guard let id, let g = a.grid, !a.estimated else { return [] }
+        let drums = stems.audio(id)
+        let key = FillKey(id: id, grid: g, drums: drums != nil)
+        if let f = fillCache[key] { return f }
+        let starts = a.sections.map(\.start)
+        let f: [Span]
+        if let drums, let audio, drums.frames == audio.frames {
+            f = drums.fills(grid: g, sections: starts)
+        } else if let audio {
+            f = Fills.find(in: audio, grid: g, sections: starts)
+        } else {
+            return []
+        }
+        if fillCache.count > 48 { fillCache.removeAll() }
+        fillCache[key] = f
+        return f
+    }
+
+    /// The library on this Mac is in use: the app can start without a server.
+    func useLocalLibrary() {
+        local.enabled = true
+        Task { await localReady() }
+    }
+
+    func localReady() async {
+        guard local.enabled else { return }
+        startEngineIfNeeded()
+        if !serverReady { library.source = .mac }
+        await library.reload()
+        await loadGenres()
+    }
+
+    /// Tracks found or analysed on this Mac: the browser and genres follow (a moment later,
+    /// while a scan or analysis keeps changing them).
+    private func localChanged() {
+        // At most every 1.5 s, but surely: a scan or an analysis changes the library every moment.
+        guard localChangeTask == nil else { return }
+        localChangeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self else { return }
+            self.localChangeTask = nil
+            if self.library.showsMac { await self.library.refresh() }
+            self.genres = await self.libraryGenres()
+        }
     }
 
     // MARK: Server
 
     enum Phase { case signIn, connecting, blocked(String), ready }
 
+    /// With music on this Mac the app is ready whatever the server says (its music joins in
+    /// once it can be used).
     var phase: Phase {
+        if local.enabled { return .ready }
         switch session.state {
         case .noServer, .signedOut: return .signIn
         case .connecting: return .connecting
         case .signedIn:
             guard let status else { return statusError.map { .blocked($0) } ?? .connecting }
-            switch status.error {
-            case .djDisabled: return .blocked("The DJ app isn't turned on for this server. An admin can turn it on in Marquee's Settings → Music → DJ app.")
-            case .djNotAllowed: return .blocked("You don't have permission to use the DJ app on this server. An admin can allow it in Marquee's Settings → Users.")
-            case nil: return .ready
-            }
+            if let why = serverBlockedReason { return .blocked(why) }
+            return .ready
+        }
+    }
+
+    /// Why the server's music can't be used, if it can't.
+    var serverBlockedReason: String? {
+        switch status?.error {
+        case .djDisabled?: "The DJ app isn't turned on for this server. An admin can turn it on in Marquee's Settings → Music → DJ app."
+        case .djNotAllowed?: "You don't have permission to use the DJ app on this server. An admin can allow it in Marquee's Settings → Users."
+        default: nil
         }
     }
 
@@ -234,10 +305,17 @@ final class AppModel {
     func refreshStatus() async {
         guard session.state == .signedIn else { return }
         do {
+            let wasReady = serverReady
             status = try await session.djStatus()
             statusError = nil
-            if case .ready = phase {
+            if serverReady {
                 startEngineIfNeeded()
+                if !wasReady {
+                    // The server's music joins this Mac's: show it, and count its genres in.
+                    if library.source == .mac && !library.cameFromPerson { library.source = .library }
+                    await library.reloadPlaylists()
+                    await loadGenres()
+                }
                 if library.tracks.isEmpty { await library.reload() }
                 if !genresLoaded { await loadGenres() }
             }
@@ -257,13 +335,21 @@ final class AppModel {
     }
 
     private func signedOutOrChanged() {
-        for d in decks { d.eject() }
         status = nil
-        genres = nil
-        genresLoaded = false
+        guard local.enabled else {
+            for d in decks { d.eject() }
+            genres = nil
+            genresLoaded = false
+            library.clear()
+            autopilot.stop()
+            aiMode = .off
+            return
+        }
+        // This Mac's music carries on: only the server's tracks go.
+        for d in decks where d.track.map({ !Self.isLocal($0.id) }) ?? false { d.eject() }
         library.clear()
-        autopilot.stop()
-        aiMode = .off
+        library.source = .mac
+        Task { await library.reload(); await loadGenres() }
     }
 
     // MARK: Engine
@@ -309,6 +395,7 @@ final class AppModel {
 
     private func tick() {
         for d in decks { d.tick() }
+        sampler.tick()
         let ml = engine.masterPeak.value
         if abs(ml - masterLevel) > 0.01 { masterLevel = ml }
         if engine.clipped.value != 0 {
@@ -386,7 +473,7 @@ final class AppModel {
             goal.direction = assistDirection
             applyMusic(&goal)
             do {
-                suggestions = try await session.suggest(current: current, set: inSet, recent: history.recent, banned: history.banned, goal: goal)
+                suggestions = try await suggest(current: current, set: inSet, recent: history.recent, banned: history.banned, goal: goal)
             } catch {
                 // A newer request replaced this one: nothing went wrong.
                 guard !Task.isCancelled, (error as? URLError)?.code != .cancelled,
@@ -533,20 +620,20 @@ final class AppModel {
     // MARK: Preparing tracks ahead (Autopilot, sets)
 
     func prepare(_ t: DJTrack) async throws -> PreparedTrack {
-        if !t.isAnalysed { await session.prioritize([t.id]) }
+        if !t.isAnalysed { await prioritize([t.id]) }
         let url = try await TrackCache.shared.fetch(t, session: session)
         let sr = engine.sampleRate
         let (audio, wave) = try await Task.detached(priority: .utility) {
             let a = try TrackAudio.decode(url: url, sampleRate: sr)
             return (a, Waveform.make(a))
         }.value
-        var detail = try? await session.djTrack(t.id)
+        var detail = try? await djTrack(t.id)
         if detail?.value1.analysis != .ready {
-            // Give a prioritised analysis a moment.
-            for _ in 0..<6 {
-                try? await Task.sleep(for: .seconds(10))
-                detail = try? await session.djTrack(t.id)
-                if detail?.value1.analysis == .ready { break }
+            // Give a prioritised analysis a moment (on this Mac, a few seconds).
+            for _ in 0..<(Self.isLocal(t.id) ? 30 : 6) {
+                try? await Task.sleep(for: .seconds(Self.isLocal(t.id) ? 2 : 10))
+                detail = try? await djTrack(t.id)
+                if detail?.value1.analysis == .ready || (Self.isLocal(t.id) && detail?.value1.analysis == .failed) { break }
             }
         }
         return PreparedTrack(track: detail?.value1 ?? t, detail: detail, audio: audio, waveform: wave)

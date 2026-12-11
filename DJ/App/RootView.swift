@@ -22,9 +22,13 @@ struct RootView: View {
     }
 }
 
-/// Find the server, then sign in with Quick Connect or a username and password.
+/// Find the server, then sign in with Quick Connect or a username and password — or use the
+/// music on this Mac without one.
 struct SignInView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    /// Shown from Settings, with the app already running on this Mac's music.
+    var inSheet = false
     @State private var lan = ""
     @State private var remote = ""
     @State private var username = ""
@@ -41,10 +45,25 @@ struct SignInView: View {
             Text("Marquee DJ").font(.largeTitle.weight(.semibold))
             if app.session.state == .noServer { serverStep } else { signInStep }
             if let error { Text(error).foregroundStyle(Theme.red).multilineTextAlignment(.center) }
+            if inSheet {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            } else {
+                Divider().padding(.top, 6)
+                VStack(spacing: 6) {
+                    Text("No Marquee server?").font(.headline)
+                    Text("Use the music in folders on this Mac. Marquee DJ analyses it here, and you can connect a server later in Settings.")
+                        .font(.callout).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    Button("Use Music on This Mac…") {
+                        app.local.addFolders()
+                        if app.localOn { app.workspace = .library; Task { await app.localReady() } }
+                    }
+                }
+            }
         }
         .frame(maxWidth: 420)
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: app.session.state) { _, s in if inSheet && s == .signedIn { dismiss() } }
     }
 
     private var serverStep: some View {
@@ -152,6 +171,11 @@ struct BlockedView: View {
                 Button("Check again") { Task { await app.refreshStatus() } }
                 Button("Sign out") { Task { await app.session.signOut() } }
             }
+            Button("Use Music on This Mac Instead…") {
+                app.local.addFolders()
+                if app.localOn { app.workspace = .library; Task { await app.localReady() } }
+            }
+            .buttonStyle(.link)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -170,6 +194,7 @@ struct MainView: View {
             case .set: SetView()
             case .autopilot: AutopilotView()
             case .prep: PrepView()
+            case .library: LibraryManagerView()
             }
             StatusBar()
         }
@@ -243,7 +268,7 @@ struct MainToolbar: ToolbarContent {
                 ForEach(Workspace.allCases) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
-            .help("Mix ⌘1 · Set ⌘2 · Autopilot ⌘3 · Prep ⌘5")
+            .help("Mix ⌘1 · Set ⌘2 · Autopilot ⌘3 · Prep ⌘5 · Library ⌘6")
         }
         ToolbarItem(placement: .navigation) {
             Button { app.performance.toggle() } label: {
@@ -335,11 +360,21 @@ struct StatusBar: View {
                 Label(app.autopilot.status, systemImage: "sparkles").foregroundStyle(Theme.gold).lineLimit(1)
             }
             Spacer()
-            if let s = app.status, s.analyzed < s.total {
+            if app.localOn {
+                let lib = app.local
+                if lib.scanning {
+                    Label(lib.scanFound == 0 ? "Looking for music on this Mac…" : "Reading \(lib.scanRead) of \(lib.scanFound) files", systemImage: "folder.badge.gearshape")
+                } else if lib.pendingCount > 0 {
+                    Label("This Mac: \(lib.analysedCount) of \(lib.analysedCount + lib.pendingCount) analysed\(lib.isPaused ? ", paused" : lib.analysing.isEmpty ? "" : ", analysing")",
+                          systemImage: "waveform.badge.magnifyingglass")
+                        .help("The DJ analysis of the music on this Mac (Library ⌘6)")
+                }
+            }
+            if app.serverReady, let s = app.status, s.analyzed < s.total {
                 Label("\(s.analyzed) of \(s.total) analysed\(s.running == true ? ", analysing" : "")", systemImage: "waveform.badge.magnifyingglass")
                     .help(s.soundprintAvailable ? "The server's DJ analysis" : "Soundprint isn't running: tracks wait to be analysed")
             }
-            if let u = app.status?.unsupported, u > 0 {
+            if app.serverReady, let u = app.status?.unsupported, u > 0 {
                 Label("\(u) unsupported", systemImage: "nosign").help("Tracks in formats the app can't play (never converted)")
             }
             if let o = app.output, o.isDelayed {

@@ -113,6 +113,41 @@ final class DeckModel {
         didSet { channel.fxBeats.value = fxBeats; UserDefaults.standard.set(fxBeats, forKey: "fx.\(index).beats") }
     }
 
+    // The second effect slot, the same way.
+    var fx2Kind: FXKind = .reverb {
+        didSet {
+            channel.fx2Kind.value = Int64(fx2Kind.rawValue)
+            if !fx2Kind.beatChoices.isEmpty && !fx2Kind.beatChoices.contains(fx2Beats) { fx2Beats = fx2Kind.defaultBeats }
+            UserDefaults.standard.set(fx2Kind.rawValue, forKey: "fx2.\(index).kind")
+        }
+    }
+    var fx2On = false { didSet { channel.fx2On.value = fx2On ? 1 : 0 } }
+    var fx2Depth: Double = 0.5 {
+        didSet { channel.fx2Depth.value = fx2Depth; UserDefaults.standard.set(fx2Depth, forKey: "fx2.\(index).depth") }
+    }
+    var fx2Beats: Double = 1 {
+        didSet { channel.fx2Beats.value = fx2Beats; UserDefaults.standard.set(fx2Beats, forKey: "fx2.\(index).beats") }
+    }
+    /// What the effects play on: the whole track (nil) or one stem (DJ-10).
+    var fxTarget: Stem? { didSet { channel.fxTarget.value = Int64(fxTarget?.rawValue ?? -1) } }
+    /// The X/Y pad held: the slots' on states before it, to go back to.
+    @ObservationIgnored private var xyBefore: (Bool, Bool)?
+    private(set) var xyHeld = false
+
+    /// Slip mode: loops, rolls and scratching hold the playhead while the track carries on
+    /// underneath, and the deck drops back in where it would have been.
+    var slip = false { didSet { deck.setSlip(slip) } }
+    /// Where the track is underneath while slip holds it (nil when it doesn't).
+    private(set) var slipPosition: Double?
+
+    /// What the eight pads do.
+    enum PadMode: String, CaseIterable { case cues, stems, sampler }
+    var padMode: PadMode = .cues { didSet { UserDefaults.standard.set(padMode.rawValue, forKey: "pads.\(index).mode") } }
+    /// The stems looping on their own (DJ-10), and how long a stem loop is (beats).
+    private(set) var stemLoops: Set<Stem> = []
+    var stemLoopBeats: Double = 4 { didSet { UserDefaults.standard.set(stemLoopBeats, forKey: "stemLoop.\(index).beats") } }
+    static let stemLoopSizes: [Double] = [1, 2, 4, 8, 16]
+
     static let rollSizes: [Double] = [0.125, 0.25, 0.5, 1]
 
     init(index: Int, app: AppModel) {
@@ -126,6 +161,77 @@ final class DeckModel {
         channel.fxKind.value = Int64(fxKind.rawValue)
         channel.fxDepth.value = fxDepth
         channel.fxBeats.value = fxBeats
+        fx2Kind = d.object(forKey: "fx2.\(index).kind").flatMap { ($0 as? Int).flatMap(FXKind.init(rawValue:)) } ?? .reverb
+        fx2Depth = d.object(forKey: "fx2.\(index).depth") as? Double ?? 0.5
+        fx2Beats = d.object(forKey: "fx2.\(index).beats") as? Double ?? fx2Kind.defaultBeats
+        if !fx2Kind.beatChoices.isEmpty && !fx2Kind.beatChoices.contains(fx2Beats) { fx2Beats = fx2Kind.defaultBeats }
+        channel.fx2Kind.value = Int64(fx2Kind.rawValue)
+        channel.fx2Depth.value = fx2Depth
+        channel.fx2Beats.value = fx2Beats
+        padMode = d.string(forKey: "pads.\(index).mode").flatMap(PadMode.init(rawValue:)) ?? .cues
+        stemLoopBeats = d.object(forKey: "stemLoop.\(index).beats") as? Double ?? 4
+    }
+
+    /// The second slot's length one step shorter (−1) or longer (+1).
+    func fx2BeatsStep(_ delta: Int) {
+        let c = fx2Kind.beatChoices
+        guard !c.isEmpty else { return }
+        let i = c.firstIndex(of: fx2Beats) ?? c.firstIndex { $0 >= fx2Beats } ?? 0
+        fx2Beats = c[max(0, min(c.count - 1, i + delta))]
+    }
+
+    /// The X/Y pad (DJ-5): held, both slots play, the first's depth across, the second's up;
+    /// let go, they go back to how they were.
+    func xy(_ x: Double, _ y: Double) {
+        if xyBefore == nil { xyBefore = (fxOn, fx2On); xyHeld = true }
+        fxDepth = min(1, max(0, x))
+        fx2Depth = min(1, max(0, y))
+        if !fxOn { fxOn = true }
+        if !fx2On { fx2On = true }
+    }
+
+    func xyRelease() {
+        guard let b = xyBefore else { return }
+        xyBefore = nil
+        xyHeld = false
+        fxOn = b.0
+        fx2On = b.1
+    }
+
+    /// The effects on one stem alone, on (toggling it off again), or on the whole track (nil).
+    func stemFX(_ s: Stem) {
+        if fxTarget == s && fxOn {
+            fxOn = false
+            fxTarget = nil
+        } else {
+            fxTarget = s
+            fxOn = true
+        }
+    }
+
+    /// Loops one stem on its own for `stemLoopBeats` from the beat it's in (a bar line for
+    /// longer loops), while the rest plays on; again, it's let go (DJ-10).
+    func toggleStemLoop(_ s: Stem) {
+        guard hasStems else { app.message("Stem loops need this track's stems."); return }
+        if stemLoops.contains(s) {
+            deck.setStemLoop(s, nil)
+            stemLoops.remove(s)
+            return
+        }
+        let beats = stemLoopBeats
+        let start: Double, end: Double
+        if let g = analysis.grid {
+            let q = min(beats, Double(g.beatsPerBar))
+            let b = (g.beat(at: position) / q).rounded(.down) * q
+            start = g.time(ofBeat: b)
+            end = g.time(ofBeat: b + beats)
+        } else {
+            let beat = 60 / max(40, analysis.bpm ?? track?.bpm ?? 120)
+            start = position
+            end = position + beats * beat
+        }
+        deck.setStemLoop(s, start...end)
+        stemLoops.insert(s)
     }
 
     /// The effect's length one step shorter (−1) or longer (+1).
@@ -192,6 +298,9 @@ final class DeckModel {
         if abs(lv - level) > 0.01 { level = lv }
         let st = deck.hasStems.value != 0
         if st != hasStems { hasStems = st }
+        let sp = deck.slipPosition.value
+        let slipAt: Double? = sp >= 0 ? sp : nil
+        if slipAt.map({ abs($0 - (slipPosition ?? -9)) > 0.02 }) ?? (slipPosition != nil) { slipPosition = slipAt }
         // A mashup asked for before the stems were ready.
         if mashupWhenReady, hasStems, let o = other, o.playing, o.hasStems {
             mashupWhenReady = false
@@ -358,6 +467,8 @@ final class DeckModel {
         analysedGrid = nil
         keyShift = 0
         stemLevels = [1, 1, 1, 1]
+        stemLoops = []
+        fxTarget = nil
         mashupOver = nil
         mashupWhenReady = false
         duration = t.durationSeconds
@@ -365,11 +476,12 @@ final class DeckModel {
         state = .downloading(0)
         channel.trackGain.value = t.trackGainDb ?? 0
         let session = app.session
+        let app = self.app
         let sr = app.engine.sampleRate
         loadTask = Task { [weak self] in
             guard let self else { return }
-            if !t.isAnalysed { await session.prioritize([t.id]) }
-            async let detail = try? session.djTrack(t.id)
+            if !t.isAnalysed { await app.prioritize([t.id]) }
+            async let detail = try? app.djTrack(t.id)
             do {
                 let progressWatch = Task { @MainActor [weak self] in
                     while !Task.isCancelled {
@@ -426,6 +538,8 @@ final class DeckModel {
         furthest = 0
         keyShift = 0
         stemLevels = [1, 1, 1, 1]
+        stemLoops = []
+        fxTarget = nil
         mashupOver = nil
         mashupWhenReady = false
         gridBPM = nil
@@ -453,6 +567,8 @@ final class DeckModel {
         waveform = nil
         overview = nil
         pads = [:]
+        stemLoops = []
+        fxTarget = nil
         state = .empty
         position = 0
         duration = 0
@@ -475,10 +591,17 @@ final class DeckModel {
     /// While the server is still analysing the track, look again now and then.
     private func pollAnalysis(_ id: Int64) {
         analysisPoll = Task { [weak self] in
-            for _ in 0..<40 {
-                try? await Task.sleep(for: .seconds(15))
+            // This Mac analyses a track in seconds; a server takes longer.
+            let local = AppModel.isLocal(id)
+            for _ in 0..<(local ? 150 : 40) {
+                try? await Task.sleep(for: .seconds(local ? 2 : 15))
                 guard let self, !Task.isCancelled, self.track?.id == id else { return }
-                if let d = try? await self.app.session.djTrack(id), d.value1.analysis == .ready {
+                let d = try? await self.app.djTrack(id)
+                if local, let d, d.value1.analysis == .failed {
+                    self.app.message("\(d.value1.title) couldn't be analysed: \(self.app.local.track(id)?.error ?? "unknown error").")
+                    return
+                }
+                if let d, d.value1.analysis == .ready {
                     let keep = self.pads
                     self.apply(d)
                     if self.pads.isEmpty { self.pads = keep }
@@ -493,9 +616,9 @@ final class DeckModel {
     private func reportPlayIfHeard() {
         guard let t = track, furthest > 30 else { return }
         let finished = furthest > duration * 0.5
-        let session = app.session
+        let app = self.app
         let ms = Int64(furthest * 1000)
-        Task { await session.reportPlay(t.id, positionMs: ms, finished: finished) }
+        Task { await app.reportPlay(t.id, positionMs: ms, finished: finished) }
         app.history.played(t.id)
         furthest = 0
     }
@@ -846,12 +969,12 @@ final class DeckModel {
         }
         let body = DJCues(cues: cues, gridOffsetMs: (analysis.grid?.offset ?? 0) * 1000, gridBpm: gridBPM,
                           gridDownbeatMs: gridDownbeat.map { $0 * 1000 }, fileChanged: nil)
-        let session = app.session
+        let app = self.app
         saveCuesTask?.cancel()
         saveCuesTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            do { try await session.saveCues(t.id, body) } catch { self?.app.message("Cues not saved: \(error.localizedDescription)") }
+            do { try await app.saveCues(t.id, body) } catch { self?.app.message("Cues not saved: \(error.localizedDescription)") }
         }
     }
 

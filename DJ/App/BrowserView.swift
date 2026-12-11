@@ -34,9 +34,18 @@ struct SourceList: View {
 
     var body: some View {
         @Bindable var lib = app.library
-        List(selection: Binding(get: { lib.source }, set: { if let s = $0 { lib.source = s } })) {
+        List(selection: Binding(get: { lib.source }, set: { if let s = $0 { lib.cameFromPerson = true; lib.source = s } })) {
             Section("Library") {
-                Label("All music", systemImage: "music.note.list").tag(LibrarySource.library)
+                if app.serverReady {
+                    Label(app.localOn ? (app.session.server?.name ?? "Marquee") : "All music", systemImage: "server.rack").tag(LibrarySource.library)
+                        .help("The music on your Marquee server")
+                }
+                if app.localOn {
+                    Label("This Mac", systemImage: "desktopcomputer")
+                        .help("The music in your folders on this Mac (Settings → Library)")
+                        .badge(app.local.pendingCount > 0 && !app.local.isPaused ? Text("\(app.local.pendingCount)") : nil)
+                        .tag(LibrarySource.mac)
+                }
                 Label("Played this session", systemImage: "clock").tag(LibrarySource.history)
             }
             if !lib.playlists.isEmpty {
@@ -49,7 +58,7 @@ struct SourceList: View {
             Section("Crates") {
                 ForEach(lib.serverCrates) { c in
                     Label(c.name, systemImage: c.isSmart ? "gearshape.2" : "shippingbox").lineLimit(1).tag(LibrarySource.crate(c.id))
-                        .help(c.rules?.summary ?? "")
+                        .help((c.rules?.summary ?? "") + (c.isSmart && app.localOn && app.serverReady ? (c.onMac == true ? " (this Mac)" : " (Marquee)") : ""))
                         .dropDestination(for: String.self) { items, _ in
                             guard !c.isSmart else { return false }
                             let ids = items.compactMap { $0.hasPrefix(AppModel.dragPrefix) ? Int64($0.dropFirst(AppModel.dragPrefix.count)) : nil }
@@ -419,7 +428,7 @@ struct SmartCrateEditor: View {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             matches = nil
-            let n = await app.library.count(r)
+            let n = await app.library.count(r, onMac: isNew ? app.library.newCratesOnMac : crate.onMac == true)
             guard !Task.isCancelled else { return }
             matches = n
         }

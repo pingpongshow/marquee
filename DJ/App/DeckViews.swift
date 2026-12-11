@@ -10,6 +10,7 @@ struct DeckPanel: View {
     /// The performance layout: bigger readouts, buttons and pads.
     var large = false
     @Environment(AppModel.self) private var app
+    @State private var showWheel = false
 
     var body: some View {
         let colour = Theme.deck(deck.index)
@@ -19,10 +20,15 @@ struct DeckPanel: View {
                 VStack(alignment: .leading, spacing: 8) {
                     transport(colour)
                     if app.stems.isOn { stems(colour) }
-                    pads
+                    switch deck.padMode {
+                    case .cues: pads
+                    case .stems: stemPads
+                    case .sampler: samplerPads
+                    }
                     loops
                     rollsAndJumps
-                    effect
+                    effect(slot: 1)
+                    effect(slot: 2)
                 }
                 pitchFader(colour)
             }
@@ -41,7 +47,7 @@ struct DeckPanel: View {
                 .foregroundStyle(colour)
                 .frame(width: 22)
             if !compact {
-                AsyncImage(url: app.session.imageURL(deck.track?.artworkId, width: 48)) { img in
+                AsyncImage(url: app.imageURL(deck.track?.artworkId, width: 48)) { img in
                     img.resizable().scaledToFill()
                 } placeholder: {
                     RoundedRectangle(cornerRadius: 4).fill(Theme.panel2).overlay(Image(systemName: "music.note").foregroundStyle(Theme.muted))
@@ -102,6 +108,13 @@ struct DeckPanel: View {
             }
             .buttonStyle(DeckButton(on: deck.keyLock, colour: .white))
             .help("Key lock: keep the pitch when the tempo changes")
+            Button { deck.slip.toggle() } label: {
+                Text("SLIP").font(.system(size: 9, weight: .bold)).frame(width: 34, height: tall)
+            }
+            .buttonStyle(DeckButton(on: deck.slip, colour: deck.slipPosition != nil ? .orange : .yellow))
+            .help(deck.slip ? "Slip on: loops, rolls and scratching hold the track while it carries on underneath, and let go, it drops back in where it would have been"
+                            : "Slip: loops, rolls and scratching drop back in where the track would have been")
+            .midi(.slip(deck.index))
             keyShift
             Spacer(minLength: 0)
             PhraseText(deck: deck)
@@ -202,6 +215,10 @@ struct DeckPanel: View {
                 .buttonStyle(DeckButton(on: false, colour: .white))
                 .help("Key up a semitone (the tempo stays)")
                 .midi(.keyUp(deck.index))
+            Button { showWheel.toggle() } label: { Image(systemName: "circle.circle").font(.system(size: 10, weight: .bold)).frame(width: 18, height: tall) }
+                .buttonStyle(DeckButton(on: showWheel, colour: .purple))
+                .help("The key wheel: which keys mix with this one and the other deck's, and where a key shift takes it")
+                .popover(isPresented: $showWheel, arrowEdge: .bottom) { KeyWheel(deck: deck).padding(12) }
         }
         .disabled(!deck.isReady)
     }
@@ -242,6 +259,103 @@ struct DeckPanel: View {
             Button { deck.doubleLoop() } label: { Image(systemName: "multiply").frame(minWidth: 20, minHeight: 20) }
                 .buttonStyle(DeckButton(on: false, colour: .green)).help("Double the loop").midi(.loopDouble(deck.index))
             Spacer(minLength: 0)
+            Text("PADS").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+            ForEach(DeckModel.PadMode.allCases, id: \.self) { m in
+                Button { deck.padMode = m } label: {
+                    Text(m == .cues ? "CUES" : m == .stems ? "STEMS" : "SAMPLER").font(.system(size: 9, weight: .bold)).frame(minHeight: 20).padding(.horizontal, 2)
+                }
+                .buttonStyle(DeckButton(on: deck.padMode == m, colour: Theme.gold))
+                .help(m == .cues ? "Pads: hot cues and saved loops"
+                      : m == .stems ? "Pads: loop one stem on its own (1–4), or put the effects on one stem (5–8)"
+                      : "Pads: the sampler's sounds, on the beat")
+            }
+        }
+    }
+
+    /// Stem pads (DJ-10): 1–4 loop a stem on its own while the rest plays on; 5–8 put the
+    /// effects on one stem alone.
+    private var stemPads: some View {
+        let ready = deck.hasStems
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8), spacing: 4) {
+            // One ForEach for all eight: the same stems twice in one grid would share their ids.
+            ForEach(0..<8, id: \.self) { k in
+                let s = Stem.shown[k % 4]
+                if k < 4 { stemLoopPad(s, ready: ready) } else { stemFXPad(s, ready: ready) }
+            }
+        }
+    }
+
+    private func stemLoopPad(_ s: Stem, ready: Bool) -> some View {
+        let on = deck.stemLoops.contains(s)
+        return Button { deck.toggleStemLoop(s) } label: {
+            VStack(spacing: 0) {
+                Text(s.name.uppercased()).font(.system(size: 9, weight: .bold))
+                HStack(spacing: 2) {
+                    Image(systemName: "repeat").font(.system(size: 7))
+                    Text(beatsLabel(deck.stemLoopBeats)).font(.system(size: 9, weight: .semibold).monospacedDigit())
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: large ? 38 : 26)
+        }
+        .buttonStyle(DeckButton(on: ready && on, colour: Theme.stem(s)))
+        .opacity(ready ? 1 : 0.45)
+        .help(ready ? "Loop the \(s.name.lowercased()) on their own for \(beatsLabel(deck.stemLoopBeats)) beats while the rest plays on (right-click for the length)"
+                    : "\(s.name): when the stems are ready")
+        .contextMenu {
+            ForEach(DeckModel.stemLoopSizes, id: \.self) { b in
+                Button { deck.stemLoopBeats = b } label: {
+                    Text("\(beatsLabel(b)) beat\(b == 1 ? "" : "s")")
+                    if deck.stemLoopBeats == b { Image(systemName: "checkmark") }
+                }
+            }
+            Button("Learn MIDI for \(MIDIAction.stemLoop(deck.index, s.rawValue).name)") { app.midi.learn(.stemLoop(deck.index, s.rawValue)) }
+        }
+    }
+
+    private func stemFXPad(_ s: Stem, ready: Bool) -> some View {
+        let on = deck.fxTarget == s && deck.fxOn
+        return Button { deck.stemFX(s) } label: {
+            VStack(spacing: 0) {
+                Text(s.name.uppercased()).font(.system(size: 9, weight: .bold))
+                Text("FX").font(.system(size: 9, weight: .semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: large ? 38 : 26)
+        }
+        .buttonStyle(DeckButton(on: ready && on, colour: Theme.stem(s)))
+        .opacity(ready ? 1 : 0.45)
+        .help(ready ? "The \(deck.fxKind.name.lowercased()) (and FX 2, if on) on the \(s.name.lowercased()) alone; again, off"
+                    : "\(s.name): when the stems are ready")
+        .disabled(!ready)
+        .contextMenu {
+            Button("Learn MIDI for \(MIDIAction.stemFX(deck.index, s.rawValue).name)") { app.midi.learn(.stemFX(deck.index, s.rawValue)) }
+        }
+    }
+
+    /// Sampler pads (DJ-5): play the sound, on the next beat with quantise.
+    private var samplerPads: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8), spacing: 4) {
+            ForEach(0..<Sampler.pads, id: \.self) { pad in
+                let slot = app.sampler.slots[pad]
+                Button { app.sampler.play(pad, from: deck) } label: {
+                    Text(slot?.name ?? "\(pad + 1)")
+                        .font(.system(size: 9, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: large ? 38 : 26)
+                }
+                .buttonStyle(DeckButton(on: app.sampler.isPlaying(pad), colour: Theme.pads[pad]))
+                .opacity(slot == nil ? 0.45 : 1)
+                .help(slot.map { "\($0.name): play it\(app.quantize ? " on the next beat" : ""). Right-click to change it" } ?? "Empty: drop a sound file here, or right-click to choose one")
+                .contextMenu {
+                    if slot != nil { Button("Stop") { app.sampler.stop(pad) } }
+                    Button("Choose a sound file…") { app.sampler.chooseFile(pad) }
+                    if slot != nil { Button("Clear pad \(pad + 1)") { app.sampler.clear(pad) } }
+                    Button("Learn MIDI for \(MIDIAction.samplerPad(pad).name)") { app.midi.learn(.samplerPad(pad)) }
+                }
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard let u = urls.first else { return false }
+                    app.sampler.load(u, pad: pad)
+                    return true
+                }
+            }
         }
     }
 
@@ -285,45 +399,76 @@ struct DeckPanel: View {
         return b < 1 ? "1/\(Int((1 / b).rounded()))" : "\(Int(b))"
     }
 
-    /// The beat effect: which, its length in beats, how much, and on (DJ-5).
-    private var effect: some View {
-        HStack(spacing: 4) {
-            Text("FX").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+    /// A beat effect slot: which, its length in beats, how much, and on (DJ-5). The first row
+    /// also has what the effects play on (with stems) and the X/Y pad.
+    private func effect(slot: Int) -> some View {
+        let one = slot == 1
+        let kind = one ? deck.fxKind : deck.fx2Kind
+        let on = one ? deck.fxOn : deck.fx2On
+        return HStack(spacing: 4) {
+            Text(one ? "FX 1" : "FX 2").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted).frame(width: 24, alignment: .leading)
             Menu {
                 ForEach(FXKind.allCases) { k in
-                    Button { deck.fxKind = k } label: {
+                    Button { if one { deck.fxKind = k } else { deck.fx2Kind = k } } label: {
                         Text(k.name)
-                        if deck.fxKind == k { Image(systemName: "checkmark") }
+                        if kind == k { Image(systemName: "checkmark") }
                     }
                 }
             } label: {
-                Text(deck.fxKind.name).font(.system(size: 11, weight: .semibold))
+                Text(kind.name).font(.system(size: 11, weight: .semibold))
             }
             .menuStyle(.borderlessButton)
-            .frame(width: 74)
+            .frame(width: 70)
             .help("Choose the effect")
-            .midi(.fxSelect(deck.index))
-            if !deck.fxKind.beatChoices.isEmpty {
-                Button { deck.fxBeatsStep(-1) } label: { Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
-                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Shorter").midi(.fxBeatsDown(deck.index))
-                Text(beatsLabel(deck.fxBeats)).font(.system(size: 11, weight: .semibold).monospacedDigit()).frame(minWidth: 30)
-                    .help(deck.fxKind == .echo ? "The echo's delay, in beats" : deck.fxKind == .gate ? "How often the gate chops, in beats" : "How long one sweep takes, in beats")
-                Button { deck.fxBeatsStep(1) } label: { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
-                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Longer").midi(.fxBeatsUp(deck.index))
+            .midi(one ? .fxSelect(deck.index) : .fx2Select(deck.index))
+            if !kind.beatChoices.isEmpty {
+                Button { one ? deck.fxBeatsStep(-1) : deck.fx2BeatsStep(-1) } label: { Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
+                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Shorter").midi(one ? .fxBeatsDown(deck.index) : .fx2BeatsDown(deck.index))
+                Text(beatsLabel(one ? deck.fxBeats : deck.fx2Beats)).font(.system(size: 11, weight: .semibold).monospacedDigit()).frame(minWidth: 30)
+                    .help(kind.beatsName)
+                Button { one ? deck.fxBeatsStep(1) : deck.fx2BeatsStep(1) } label: { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).frame(minWidth: 16, minHeight: 20) }
+                    .buttonStyle(DeckButton(on: false, colour: .white)).help("Longer").midi(one ? .fxBeatsUp(deck.index) : .fx2BeatsUp(deck.index))
             }
             Spacer(minLength: 0)
-            Slider(value: $deck.fxDepth, in: 0...1)
+            if one {
+                if app.stems.isOn { fxTarget }
+                XYButton(deck: deck)
+            }
+            Slider(value: one ? $deck.fxDepth : $deck.fx2Depth, in: 0...1)
                 .controlSize(.mini)
-                .frame(width: compact ? 60 : 90)
-                .help("Depth: \(deck.fxKind.depthName.lowercased())")
-                .midi(.fxDepth(deck.index))
-            Button { deck.fxOn.toggle() } label: {
+                .frame(width: compact ? 50 : 80)
+                .help("Depth: \(kind.depthName.lowercased())")
+                .midi(one ? .fxDepth(deck.index) : .fx2Depth(deck.index))
+            Button { if one { deck.fxOn.toggle() } else { deck.fx2On.toggle() } } label: {
                 Text("ON").font(.system(size: 10, weight: .bold)).frame(minWidth: 30, minHeight: 20)
             }
-            .buttonStyle(DeckButton(on: deck.fxOn, colour: .mint))
-            .help(deck.fxOn ? "Turn the \(deck.fxKind.name.lowercased()) off\(deck.fxKind.hasTail ? " (its tail rings out)" : "")" : "Turn the \(deck.fxKind.name.lowercased()) on, locked to the beat")
-            .midi(.fxOn(deck.index))
+            .buttonStyle(DeckButton(on: on, colour: .mint))
+            .help(on ? "Turn the \(kind.name.lowercased()) off\(kind.hasTail ? " (its tail rings out)" : "")" : "Turn the \(kind.name.lowercased()) on, locked to the beat")
+            .midi(one ? .fxOn(deck.index) : .fx2On(deck.index))
         }
+    }
+
+    /// What the effects play on: the whole track or one stem (DJ-10).
+    private var fxTarget: some View {
+        Menu {
+            Button { deck.fxTarget = nil } label: {
+                Text("Whole track")
+                if deck.fxTarget == nil { Image(systemName: "checkmark") }
+            }
+            ForEach(Stem.shown) { s in
+                Button { deck.fxTarget = s } label: {
+                    Text(s.name)
+                    if deck.fxTarget == s { Image(systemName: "checkmark") }
+                }
+            }
+        } label: {
+            Text(deck.fxTarget.map { "ON \($0.name.uppercased())" } ?? "ON ALL").font(.system(size: 9, weight: .bold))
+                .foregroundStyle(deck.fxTarget.map { Theme.stem($0) } ?? Theme.muted)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(!deck.hasStems && deck.fxTarget == nil)
+        .help(deck.hasStems ? "What the effects play on: the whole track, or one stem alone" : "Effects on one stem: when this track's stems are ready")
     }
 
     private func pitchFader(_ colour: Color) -> some View {
@@ -400,6 +545,11 @@ struct MixerPanel: View {
                     MasterMeter().frame(width: 8, height: compact ? 36 : 52)
                     Knob(label: "CUE MIX", value: $app.cueMix, range: 0...1, reset: 0.3, colour: .white, size: 22)
                     Knob(label: "PHONES", value: $app.headphones, range: 0...1, reset: 0.8, colour: .white, size: 22)
+                    if !compact {
+                        @Bindable var sampler = app.sampler
+                        Knob(label: "SAMPLER", value: $sampler.level, range: 0...1, reset: 0.8, colour: Theme.gold, size: 22)
+                            .midi(.samplerLevel)
+                    }
                 }
                 channel(app.decks[1], faderInside: .leading)
                 if app.decks.count > 3 { channel(app.decks[3], faderInside: .leading) }
@@ -508,5 +658,125 @@ struct MasterMeter: View {
     var body: some View {
         Meter(level: app.masterLevel)
             .overlay(alignment: .top) { if app.clipping { Circle().fill(Theme.red).frame(width: 8, height: 8).offset(y: -10) } }
+    }
+}
+
+/// The X/Y pad (DJ-5): hold and drag to play both effect slots at once, FX 1's depth across and
+/// FX 2's up; let go and they go back to how they were.
+struct XYButton: View {
+    @Bindable var deck: DeckModel
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Text("X/Y").font(.system(size: 9, weight: .bold)).frame(minWidth: 26, minHeight: 20)
+        }
+        .buttonStyle(DeckButton(on: deck.xyHeld, colour: .mint))
+        .help("X/Y pad: both effects at once, by dragging")
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Deck \(deck.name): hold and drag").font(.caption).foregroundStyle(Theme.muted)
+                GeometryReader { g in
+                    let size = g.size
+                    ZStack(alignment: .bottomLeading) {
+                        RoundedRectangle(cornerRadius: 8).fill(Theme.panel2)
+                        // Where the depths are.
+                        Circle().fill(deck.xyHeld ? Color.mint : Theme.muted)
+                            .frame(width: 18, height: 18)
+                            .offset(x: deck.fxDepth * (size.width - 18), y: -deck.fx2Depth * (size.height - 18))
+                        Text("\(deck.fxKind.name) →").font(.caption2).foregroundStyle(Theme.muted).padding(4)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("↑ \(deck.fx2Kind.name)").font(.caption2).foregroundStyle(Theme.muted).padding(4)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { v in deck.xy(v.location.x / size.width, 1 - v.location.y / size.height) }
+                        .onEnded { _ in deck.xyRelease() })
+                }
+                .frame(width: 220, height: 220)
+                Text("Across: \(deck.fxKind.name) · Up: \(deck.fx2Kind.name)").font(.caption2).foregroundStyle(Theme.muted)
+            }
+            .padding(10)
+        }
+    }
+}
+
+/// The Camelot wheel for a deck (DJ-5): its key as heard (gold) and its own key, the other
+/// deck's (white), the keys that mix with each, and on its own ring the key shift that reaches
+/// each key: click one to shift there.
+struct KeyWheel: View {
+    let deck: DeckModel
+
+    var body: some View {
+        let base = deck.baseKey
+        let heard = deck.key
+        let other = deck.other.flatMap { $0.hasTrack ? $0.key : nil }
+        let letter = base?.last
+        VStack(spacing: 8) {
+            Text("Key wheel · deck \(deck.name)").font(.headline)
+            ZStack {
+                ForEach(0..<24, id: \.self) { k in
+                    let n = k % 12 + 1
+                    let l: Character = k < 12 ? "B" : "A"
+                    let code = "\(n)\(l)"
+                    let r: CGFloat = l == "B" ? 118 : 78
+                    let a = Double(n % 12) / 12 * 2 * .pi
+                    let shift = base.flatMap { b in letter == l ? Self.shift(from: b, to: code) : nil }
+                    let mixes = (heard.map { Camelot.compatible($0, code) } ?? false) || (other.map { Camelot.compatible($0, code) } ?? false)
+                    Button {
+                        if let shift { deck.keyShift = shift }
+                    } label: {
+                        VStack(spacing: 0) {
+                            Text(code).font(.system(size: 11, weight: .bold))
+                            if let shift { Text(shift == 0 ? "±0" : String(format: "%+d", shift)).font(.system(size: 8).monospacedDigit()) }
+                        }
+                        .foregroundStyle(Theme.keyText(code))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Theme.key(code).opacity(mixes ? 0.55 : 0.15)))
+                        .overlay(Circle().stroke(Theme.gold, lineWidth: code == heard ? 3 : 0))
+                        .overlay(Circle().stroke(Color.white, lineWidth: code == other ? 2 : 0).padding(-3))
+                        .overlay(Circle().stroke(Theme.gold.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [2, 2])).opacity(code == base && base != heard ? 1 : 0))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(shift == nil || abs(shift ?? 0) > 6)
+                    .help(Self.help(code, base: base, heard: heard, other: other, shift: shift))
+                    .offset(x: r * CGFloat(sin(a)), y: -r * CGFloat(cos(a)))
+                }
+                VStack(spacing: 2) {
+                    Text(heard ?? "—").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.keyText(heard))
+                    if deck.keyShift != 0, let base { Text("\(base) \(String(format: "%+d", deck.keyShift))").font(.caption).foregroundStyle(Theme.muted) }
+                    if let other { Text("other deck \(other)").font(.caption2).foregroundStyle(Theme.muted) }
+                }
+            }
+            .frame(width: 280, height: 280)
+            HStack(spacing: 12) {
+                swatch(Theme.gold, "heard")
+                swatch(.white, "other deck")
+                Text("bright: mixes").font(.caption2).foregroundStyle(Theme.muted)
+            }
+            Text(base == nil ? "This track's key isn't known yet." : "Click a key on the \(letter == "A" ? "inner (minor)" : "outer (major)") ring to shift there; the tempo stays.")
+                .font(.caption).foregroundStyle(Theme.muted)
+            if deck.keyShift != 0 { Button("Back to \(base ?? "its own key")") { deck.keyShift = 0 } }
+        }
+    }
+
+    private func swatch(_ c: Color, _ s: String) -> some View {
+        HStack(spacing: 3) { Circle().stroke(c, lineWidth: 2).frame(width: 9, height: 9); Text(s).font(.caption2).foregroundStyle(Theme.muted) }
+    }
+
+    /// The key shift (−5…+6) that takes `from` to `to` on the same ring.
+    static func shift(from: String, to: String) -> Int? {
+        (-5...6).first { Camelot.shifted(from, by: $0) == to }
+    }
+
+    static func help(_ code: String, base: String?, heard: String?, other: String?, shift: Int?) -> String {
+        var parts = [code]
+        if code == heard { parts.append("this deck as heard") }
+        if code == base && base != heard { parts.append("this track's own key") }
+        if code == other { parts.append("the other deck") }
+        if let o = other, Camelot.compatible(o, code), code != other { parts.append("mixes with the other deck") }
+        if let shift, code != heard { parts.append(shift == 0 ? "click for the track's own key" : "click to shift \(String(format: "%+d", shift))") }
+        return parts.joined(separator: ": ")
     }
 }

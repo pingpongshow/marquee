@@ -1,8 +1,9 @@
 import Foundation
 
-/// The beat effects each channel has (DJ-5): one at a time, locked to the track's beat grid.
+/// The beat effects (DJ-5): each channel has two slots, each playing one, locked to the track's
+/// beat grid.
 public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
-    case echo, reverb, flanger, phaser, gate, crush
+    case echo, reverb, flanger, phaser, gate, crush, noise
 
     public var id: Int { rawValue }
 
@@ -14,6 +15,7 @@ public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
         case .phaser: "Phaser"
         case .gate: "Gate"
         case .crush: "Crush"
+        case .noise: "Noise"
         }
     }
 
@@ -24,6 +26,7 @@ public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
         case .echo: [0.125, 0.25, 0.5, 0.75, 1, 2, 4]
         case .flanger, .phaser: [1, 2, 4, 8, 16, 32]
         case .gate: [0.0625, 0.125, 0.25, 0.5, 1]
+        case .noise: [4, 8, 16, 32, 64]
         case .reverb, .crush: []
         }
     }
@@ -33,6 +36,7 @@ public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
         case .echo: 0.5
         case .flanger, .phaser: 8
         case .gate: 0.25
+        case .noise: 16
         case .reverb, .crush: 1
         }
     }
@@ -47,6 +51,17 @@ public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
         case .flanger, .phaser: "How much of the sweep you hear"
         case .gate: "How far the gate closes"
         case .crush: "How rough it gets"
+        case .noise: "How loud the noise gets"
+        }
+    }
+
+    /// What its length in beats is, for its help.
+    public var beatsName: String {
+        switch self {
+        case .echo: "The echo's delay, in beats"
+        case .gate: "How often the gate chops, in beats"
+        case .noise: "How long the noise takes to rise, in beats"
+        default: "How long one sweep takes, in beats"
         }
     }
 }
@@ -55,6 +70,7 @@ public enum FXKind: Int, CaseIterable, Identifiable, Sendable {
 /// allocated once, so nothing is allocated while rendering.
 final class BeatFX {
     private let sr: Double
+    fileprivate var sampleRateValue: Double { sr }
     // Echo: a ping-pong delay up to 8 seconds.
     private let echoSize: Int
     private let echoL: UnsafeMutablePointer<Float>, echoR: UnsafeMutablePointer<Float>
@@ -74,17 +90,22 @@ final class BeatFX {
     private var holdL: Float = 0, holdR: Float = 0, holdCount = 0
     // Gate: the smoothed gain.
     private var gateGain: Float = 1
+    // Noise: how far it has risen (frames since it was turned on), a band-pass's state and the
+    // noise generator's.
+    fileprivate var risen: Double = 0
+    fileprivate var nz1L: Float = 0, nz2L: Float = 0, nz1R: Float = 0, nz2R: Float = 0
+    fileprivate var seed: UInt32 = 22222
 
     /// The kind playing now; a change clears the new one's state.
     private var kind: FXKind = .echo
     /// How much of the effect is heard (eased: insert effects fade in and out with no click).
-    private var mix: Float = 0
+    fileprivate var mix: Float = 0
     /// The send into echo and reverb (eased).
     private var send: Float = 0
     /// The beat phase (beats) when the deck isn't moving, carried on freely.
     private var freePhase: Double = 0
     /// How loud the tail still is (echo and reverb ring on after they're turned off).
-    private(set) var tail: Float = 0
+    fileprivate(set) var tail: Float = 0
 
     init(sampleRate: Double) {
         sr = sampleRate
@@ -148,6 +169,8 @@ final class BeatFX {
             gate(l, r, n, target: target, ease: ease, phase: startPhase / max(0.03, beats), perFrame: beatsPerFrame / max(0.03, beats))
         case .crush:
             crush(l, r, n, target: target, ease: ease)
+        case .noise:
+            noise(l, r, n, target: target, ease: ease, riseFrames: max(1, beats * beat * sr))
         }
     }
 
@@ -166,6 +189,7 @@ final class BeatFX {
             phFbL = 0; phFbR = 0
         case .gate: gateGain = 1
         case .crush: holdCount = 0
+        case .noise: risen = 0; nz1L = 0; nz2L = 0; nz1R = 0; nz2R = 0
         }
     }
 
@@ -308,6 +332,43 @@ final class BeatFX {
             l[i] += (holdL - l[i]) * min(1, mix * 1.5)
             r[i] += (holdR - r[i]) * min(1, mix * 1.5)
         }
+        tail = 0
+    }
+}
+
+extension BeatFX {
+    /// A noise riser: white noise through a band-pass that sweeps from 200 Hz to 8 kHz (and
+    /// gets louder) over the length, from when it's turned on; then it holds at the top.
+    fileprivate func noise(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int, target: Float, ease: Float,
+                           riseFrames: Double) {
+        if target > 0 && mix < 0.001 { risen = 0; nz1L = 0; nz2L = 0; nz1R = 0; nz2R = 0 }
+        let sr = sampleRateValue
+        let k: Float = 1.2
+        var g: Float = 0, a1: Float = 0, progress: Float = 0
+        for i in 0..<n {
+            mix += (target - mix) * ease
+            if i & 31 == 0 {
+                // The band-pass (a state-variable filter) at its corner, every 32 frames.
+                progress = Float(min(1, risen / riseFrames))
+                let fc = 200 * pow(40, Double(progress))
+                g = Float(tan(Double.pi * min(fc, sr * 0.45) / sr))
+                a1 = 1 / (1 + g * (g + k))
+            }
+            if target > 0 { risen += 1 }
+            seed = seed &* 1664525 &+ 1013904223
+            let wl = Float(Int32(bitPattern: seed)) / Float(Int32.max)
+            seed = seed &* 1664525 &+ 1013904223
+            let wr = Float(Int32(bitPattern: seed)) / Float(Int32.max)
+            let v1l = a1 * (nz1L + g * (wl - nz2L)), v2l = nz2L + g * v1l
+            nz1L = 2 * v1l - nz1L; nz2L = 2 * v2l - nz2L
+            let v1r = a1 * (nz1R + g * (wr - nz2R)), v2r = nz2R + g * v1r
+            nz1R = 2 * v1r - nz1R; nz2R = 2 * v2r - nz2R
+            let gain = mix * (0.08 + 0.32 * progress * progress)
+            l[i] += v1l * gain
+            r[i] += v1r * gain
+        }
+        if abs(nz1L) < 1e-20 { nz1L = 0 }; if abs(nz2L) < 1e-20 { nz2L = 0 }
+        if abs(nz1R) < 1e-20 { nz1R = 0 }; if abs(nz2R) < 1e-20 { nz2R = 0 }
         tail = 0
     }
 }

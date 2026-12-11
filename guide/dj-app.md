@@ -1,6 +1,6 @@
 # Marquee DJ (optional)
 
-Marquee DJ is a Mac app for mixing your Marquee music library like a DJ. You can mix by hand on two or four decks, let the AI suggest what comes next, or switch on Autopilot and let it DJ a whole set. It's optional: nothing in Marquee needs it. It's off on the server until an admin turns it on.
+Marquee DJ is a Mac app for mixing your music like a DJ. You can mix by hand on two or four decks, let the AI suggest what comes next, or switch on Autopilot and let it DJ a whole set. It plays your Marquee music library, the music in folders on your Mac, or both, so you don't need a Marquee server to use it (see [Music on this Mac](#music-on-this-mac)). It's optional: nothing in Marquee needs it. On a Marquee server it's off until an admin turns it on.
 
 The app is in English for now.
 
@@ -9,11 +9,13 @@ The app is in English for now.
 - [What you need](#what-you-need)
 - [Turn it on on the server](#turn-it-on-on-the-server)
 - [Install and sign in](#install-and-sign-in)
+- [Music on this Mac](#music-on-this-mac)
 - [The window](#the-window)
 - [Decks](#decks)
 - [Effects](#effects)
 - [Stems](#stems)
 - [Mashups](#mashups)
+- [Sampler](#sampler)
 - [The mixer](#the-mixer)
 - [Pausing the whole mix](#pausing-the-whole-mix)
 - [The browser](#the-browser)
@@ -31,13 +33,13 @@ The app is in English for now.
 ## What you need
 
 - **A Mac with macOS 15 or later.**
-- **A Marquee server with Soundprint running.** The server works out each track's beat grid, tempo, key, energy, sections, vocals and mix points on Soundprint. The app uses that analysis, so it doesn't analyse anything on the Mac.
+- **Your music:** a Marquee server with Soundprint running, folders of music on the Mac, or both. On a server, Soundprint works out each track's beat grid, tempo, key, energy, sections, vocals and mix points. Music on the Mac is analysed on the Mac in the same way (see [Music on this Mac](#music-on-this-mac)).
 - **Music in MP3, AAC or ALAC (M4A), FLAC, WAV or AIFF.** Other formats, such as Ogg, Opus and WMA, are listed in the app but flagged and can't be loaded. Marquee never converts your files.
 - **Optional:** an audio interface with four outputs, for hearing the next track in headphones, and a DJ controller (see [Controllers](#controllers)).
 
 ## Turn it on on the server
 
-An admin turns it on in **Settings → Music → DJ app → Turn on the DJ app**.
+Only needed for a Marquee server's music. An admin turns it on in **Settings → Music → DJ app → Turn on the DJ app**.
 
 - **Who can use it:** admins always can. Anyone else needs **Can use the DJ app** turned on in **Settings → Users**, under the person's permissions. Kids' profiles can't use it.
 - **The analysis:** while the DJ app is on, the server analyses every track, newest first. It runs in the maintenance window and after scans. A track someone loads in the app goes to the front of the queue, so it's ready in moments. The card shows how many tracks are done, how many couldn't be read, and how many are in formats the app can't play (**Show** lists them).
@@ -61,14 +63,39 @@ When it opens:
 
 If the DJ app is off on the server, or you don't have permission, the app says so and who can change it. **Check again** looks once more after an admin has changed it.
 
+**No Marquee server?** Click **Use Music on This Mac…** below the sign-in and choose the folders with your music. You can connect a server later in **Settings → Marquee**, and both libraries are then there side by side.
+
+## Music on this Mac
+
+The app can play the music in folders on your Mac, with or without a Marquee server. Turn it on with **Use Music on This Mac…** when you first open the app, or in **Settings → Library**, and add the folders with your music. Folders inside them are included.
+
+- **Finding tracks:** the app finds every MP3, AAC, ALAC, FLAC, WAV and AIFF file in your folders and reads its title, artist, album, album artist, genres, year and artwork from its tags. New, changed and deleted files are picked up as they arrive, and **Scan Again** looks through everything once more. A file that's moved or renamed within your folders keeps its cues.
+- **Analysis on the Mac:** each track is analysed once, on the Mac, in a second or two: its tempo and beat grid, key, energy and energy curve, sections, mix points, drops, loudness and sound (for "Sounds alike"). This is the same analysis the server does, so tempo sync, suggestions, sets, Autopilot, mashups and track prep all work the same. Where a track is sung is heard in its [stems](#stems) once they're made, and kept. Tracks over 15 minutes aren't analysed.
+- **How fast:** a track takes about a second; **Settings → Library** sets how many are analysed at once (1–4). With **Analyse every track** off, only tracks you load or put in a set are analysed. A track you load goes to the front of the queue.
+- **Nothing is changed or uploaded:** your files stay where they are and are never changed. The analysis, cues, artwork and play counts are kept in the app's own folder on this Mac (`~/Library/Application Support/app.marquee.DJ/Library`).
+
+### The Library workspace
+
+**Library** in the toolbar (or ⌘6) manages the music on this Mac:
+
+- **Folders:** add and remove folders, show one in the Finder, and scan again.
+- **Analysis:** progress, what's being analysed, **Pause** and **Resume**, and **Try Failed Again** for tracks that couldn't be analysed.
+- **The track list:** every track with its tags, tempo, key, energy, loudness, format and analysis. **Show** narrows it to tracks not analysed yet, tracks that couldn't be analysed, missing files or files the app can't play. Right-click a track to load it on a deck, add it to the set, analyse it again, show it in the Finder or remove it from the library (the file stays; **Include Removed Files Again** brings removed files back).
+- **Missing files:** tracks whose files have gone keep their cues in case they come back. **Remove Missing Tracks** clears them.
+
+### With a Marquee server too
+
+When you're signed in to a server, the browser lists both: the server's library under its name, and **This Mac**. Sets, crates, Autopilot and suggestions use both, and a smart crate picks from whichever was showing when you made it. Playlists and the server's play history come from the server; plays of tracks on this Mac are counted on this Mac. **Stop Using Music on This Mac…** in the Library workspace turns it off (only while you're signed in to a server).
+
 ## The window
 
-Four workspaces, in the toolbar on the left or with ⌘1, ⌘2, ⌘3 and ⌘5:
+The workspaces, in the toolbar on the left or with ⌘1, ⌘2, ⌘3, ⌘5 and ⌘6:
 
 - **Mix:** the decks, the mixer, the waveforms and the browser.
 - **Set:** your set documents, to build and edit (see [Sets](#sets)).
 - **Autopilot:** what's playing and why, what's next, the goal, and big controls (see [Autopilot](#autopilot)).
 - **Prep:** one track large, to set its beat grid and cues before you play it (see [Track prep](#track-prep)).
+- **Library:** the music on this Mac, with its folders and analysis (see [Music on this Mac](#music-on-this-mac)).
 
 The button beside the workspaces (or ⇧⌘P) opens the [performance layout](#performance-layout).
 
@@ -101,6 +128,7 @@ A track the server hasn't finished analysing shows **Analysing**. Until then, sy
 | **Play** | Plays or pauses the deck. With sync on and another deck playing, it starts in phase on the next beat (or the next bar: **Settings → Decks**). |
 | **SYNC** | Matches the tempo and the beat to the other deck. With four decks, that's the loudest other deck playing. |
 | **Key lock** (the padlock) | Keeps the pitch when the tempo changes. On by default. |
+| **SLIP** | Loops, rolls and scratching hold the track while it carries on underneath. Let go and it drops back in where it would have been, so the mix stays in time. While slip holds the track, an orange line on the waveform shows where it is underneath. |
 | **KEY − / KEY / +** | Shifts the key a semitone at a time, keeping the tempo (see [Key shifting](#key-shifting)). |
 | **Pitch fader** | The tempo, ±8 % by default. The **⋯** menu changes the range to ±4, ±16 or ±50 %, and **0** goes back to the track's own tempo. |
 | **Time left** | Turns red in the last 30 seconds. |
@@ -115,6 +143,7 @@ Each deck can play its track up to six semitones higher or lower without changin
 - **KEY** (when there's no shift) is **Match key**: it picks the smallest shift, up to two semitones, that makes this track's key mix with the other deck's. If it can't, it says so.
 - **KEY** with a shift on goes back to the track's own key.
 - **−** and **+** shift it a semitone at a time.
+- **The key wheel** (the circle button after **+**) shows the Camelot wheel. The key you hear is ringed in gold, the track's own key dashed, and the other deck's key in white. The keys that mix with either are bright. Each key on the track's own ring shows the shift that reaches it; click one to shift there.
 
 Keys use the Camelot wheel: the same number, one number either side, or the same number with the other letter (the relative major or minor) mix well.
 
@@ -124,6 +153,7 @@ Keys use the Camelot wheel: the same number, one number either side, or the same
 - **Loops:** 1 to 32 beats from the beat the playhead is in. Click the lit size again to leave the loop. **÷** halves it and **×** doubles it. A pad set while a loop is on saves the loop.
 - **Rolls:** hold **1/8, 1/4, 1/2 or 1** for a short loop while held. Let go and the track carries on from where it would have been without the loop, so the mix stays in time.
 - **Beat jump:** **◀** and **▶** jump back or on by the size shown between them (1 beat to 16 bars, 16 beats by default), keeping the beat. A loop that's on moves with it.
+- **PADS: CUES · STEMS · SAMPLER** (at the end of the loop row) chooses what the eight pads do. **CUES** is the hot cues above. With **STEMS**, pads 1–4 loop the vocals, melody, bass or drums on their own while the rest of the track plays on (right-click for the length, 1 to 16 beats; again, to let go), and pads 5–8 put the effects on that stem alone (see [Effects](#effects)). They need the track's [stems](#stems). With **SAMPLER**, the pads play the [sampler](#sampler)'s sounds.
 
 ### Four decks
 
@@ -135,7 +165,7 @@ Keys use the Camelot wheel: the same number, one number either side, or the same
 
 ## Effects
 
-Each deck has a beat effect, in the **FX** row under its loops. Choose it, set its length, turn **Depth** up or down and press **ON**. The effect follows the deck's beat grid, so it stays in time as the tempo changes.
+Each deck has two beat effects, in the **FX 1** and **FX 2** rows under its loops. Choose one, set its length, turn **Depth** up or down and press **ON**. The effects follow the deck's beat grid, so they stay in time as the tempo changes. FX 1 starts as an echo and FX 2 as a reverb; both slots can play at once.
 
 | Effect | Length | Depth |
 |---|---|---|
@@ -145,10 +175,15 @@ Each deck has a beat effect, in the **FX** row under its loops. Choose it, set i
 | **Phaser** | One sweep, 1 to 32 beats | How much of the sweep you hear |
 | **Gate** | How often it chops, 1/16 to 1 beat | How far it closes |
 | **Crush** | — | How rough it gets (fewer bits and samples) |
+| **Noise** | How long it rises, 4 to 64 beats, from when it's turned on | How loud the noise gets |
+
+- **Noise** is a riser: filtered white noise that sweeps up and gets louder over its length, for building into a drop. Turn it off on the drop.
+- **X/Y:** the **X/Y** button opens a pad. Hold and drag on it to play both slots at once, FX 1's depth across and FX 2's up. Let go and they go back to how they were.
+- **On one stem:** with stems, **ON ALL** (in the FX 1 row) chooses what the effects play on: the whole track, or only its vocals, melody, bass or drums, for example an echo on the vocals alone. The STEMS pads do the same with one press. Loading a track sets it back to the whole track.
 
 - **Tails:** the effect comes after the channel fader. Turn an echo or reverb off, or pull the fader down, and its tail rings out, which makes a clean exit from a track.
 - **Changing the length** of an echo while it plays bends the repeats to the new time, like tape, instead of clicking.
-- **Controllers:** the effect's on button, depth, next effect, and shorter and longer can all be learned (right-click → **Learn MIDI**). Each deck keeps its effect, length and depth on this Mac.
+- **Controllers:** each slot's on button, depth, next effect, and shorter and longer can all be learned (right-click → **Learn MIDI**), and so can slip, each stem loop and each stem's effects. Each deck keeps its effects, lengths and depths on this Mac.
 
 ## Stems
 
@@ -174,11 +209,20 @@ A mashup puts one track's vocals over another track's music, in time and in key.
 - **In Assist:** a suggestion whose vocals would fit over the playing track shows **Its vocals fit over this track** and a **Mashup** button. It loads the track on the free deck and starts the mashup as soon as its stems are ready.
 - **In Autopilot:** choose **Mashups** in the Autopilot panel, under Mix style. They're for **Club** and **Quick mix**; full tracks keep their mixes over the outro and intro.
   - **Off:** no mashups.
-  - **Transitions:** when two tracks fit, the transition is a mashup. Either the incoming track's first whole vocal section (up to 32 bars, 16 in a quick mix, cut where a line ends if it's longer) comes in alone over the outgoing music, then on the next downbeat its own music takes over in one go while the outgoing music echoes out; or the incoming music takes over and the outgoing track's vocal section carries on over it, then the incoming vocals come in. The vocals land on the other track's 8-bar phrases, at the start of a section over its main part where they can, with a pickup sung before the phrase as a bar's lead-in, so a mashup may start before the usual mix-out. Otherwise Autopilot mixes as usual.
+  - **Transitions:** when two tracks fit, the transition is a mashup. Either the incoming track's first whole vocal section (up to 32 bars, 16 in a quick mix, cut where a line ends if it's longer) comes in alone over the outgoing music, then on the next downbeat its own music takes over in one go while the outgoing music echoes out (if the outgoing track is in the middle of a fill there, the change waits for the downbeat the fill lands on, or comes on the one before it); or the incoming music takes over and the outgoing track's vocal section carries on over it, then the incoming vocals come in. The vocals land on the other track's 8-bar phrases, at the start of a section over its main part where they can, with a pickup sung before the phrase as a bar's lead-in, so a mashup may start before the usual mix-out. Otherwise Autopilot mixes as usual.
   - **Throughout:** mashup transitions, and now and then a mashup within a track. On a track when the one before had none, Autopilot puts another track's longest whole vocal section over it (up to 32 bars, 16 in a quick mix), on its phrases where the playing track doesn't sing, ending well before its transition. The vocals come from a track played earlier in the set that fits, or else one that suits the playing track and isn't played later. They play on deck C, which is hidden with two decks (with four, a free deck C or D, so leave one empty), and echo out as they end.
-- **Sets:** a set can have its own **Mashups** choice (in the set's panel, beside Mix style), and a transition can be given **Mashup in** or **Mashup out** as its moves. A set played as written gets mashups within tracks only when it asks for them itself.
+- **Sets:** a set can have its own **Mashups** choice (in the set's panel, beside Mix style), and a transition can be given **Mashup in** or **Mashup out** as its moves. **Drop swap** can be given to any transition: without a fill near its end, the outgoing track is cut on the transition's last downbeat. A set played as written gets mashups within tracks only when it asks for them itself.
 
 On the waveforms a mashup is labelled **Mashup in**, **Mashup out**, or **Mashup: vocals over this**, with each stem's level as a line in its colour.
+
+## Sampler
+
+The sampler has eight pads for short sounds of your own to play over the mix. They start empty.
+
+- **Your sounds:** drag an audio file onto a pad, or right-click it → **Choose a sound file…**. A copy is kept with the app, so the original can move. **Clear pad** empties it, and **Stop** stops one playing.
+- **Playing:** set a deck's pads to **SAMPLER** and press one. With quantise on it plays on that deck's next beat (or the next beat of the deck playing). Press it again to start it again. A lit pad is playing.
+- **Level:** the **SAMPLER** knob in the middle of the mixer. The sampler goes to the master, after the channels, so the crossfader doesn't touch it.
+- **Controllers:** each pad and the level can be learned (right-click → **Learn MIDI**). The pads are kept on this Mac.
 
 ## The mixer
 
@@ -205,7 +249,7 @@ The **pause button** beside the tempo in the toolbar, **Space**, or **Mix → Pa
 
 ## The browser
 
-At the bottom of Mix: your library, with search (title, artist or album), sort, and columns for title, artist, tempo, key, energy and length. A mark flags tracks in formats the app can't play. Your Marquee playlists are there too, read only.
+At the bottom of Mix: your library (the server's, **This Mac**, or both), with search (title, artist or album), sort, and columns for title, artist, tempo, key, energy and length. A mark flags tracks in formats the app can't play. Your Marquee playlists are there too, read only.
 
 - **Mixes with the playing track** shows only tracks within 6 % of the playing tempo (or half or double) and in a compatible key.
 - **Crates** on the left are your own lists for this Mac. Make one with **New crate** and drag tracks onto it. Recent sets are listed there too.
@@ -235,8 +279,10 @@ Pick the AI mode in the toolbar.
 **Start Autopilot** (in the Autopilot workspace, or AI → Autopilot) picks tracks towards the goal and mixes each one in, to the beat, on decks A and B.
 
 - **How it plans:** it keeps four tracks planned ahead and downloads them early, so it plays on if the server drops out. Each transition is planned to land on phrase boundaries, using moves such as a long blend, a bass swap, a filter sweep, an echo out or a cut.
+- **Busy endings cut on the one:** the app finds each track's drum fills and rolls (in its drum stem once that's made, otherwise in the track itself). When a transition would end with the outgoing track still busy and a fill near the end, it's a **drop swap**. The outgoing track plays through its fill and stops on the downbeat the fill lands on, and the incoming track carries the beat on from there. Only the last beat goes into a short echo, without its kick and bass. If a roll is still going as the mix ends, the outgoing track plays on until it lands, up to a bar later. A roll that runs longer is cut on the downbeat before it starts. Quiet endings, such as outros, still fade.
+- **Echoes:** an echo out repeats on the beat, so it lands with the next track's kicks, and leaves out the low end, so echoed kicks and bass don't thump against it.
 - **With stems:** when both tracks have their [stems](#stems), Autopilot mixes with them. In a **stem blend** the incoming track starts with its drums alone, its melody comes in by the middle, the basslines swap there, and the outgoing drums drop out by three quarters of the way. When both tracks are singing, a **vocal swap** takes the outgoing vocals out as the incoming ones come in, instead of shortening the mix. With **Mashups** on, some transitions are [mashups](#mashups).
-- **The goal:** pick a preset (**Warm-up, Peak time, Cool-down, All night**), or **Tell the DJ** in your own words, for example "an hour of deep house, then build to disco classics". Requests in words need Marquee's AI service (**Settings → AI** on the server). The energy arc shows where the set is now.
+- **The goal:** pick a preset (**Warm-up, Peak time, Cool-down, All night**), or **Tell the DJ** in your own words, for example "an hour of deep house, then build to disco classics". Requests in words use Marquee's AI service when the server has it (**Settings → AI** on the server), and otherwise Apple Intelligence on the Mac (macOS 26 with Apple Intelligence turned on). **Settings → Marquee** shows which. If nothing in your library fits the goal's tempo range from the playing track, Autopilot drops the range, then the genre limit, rather than stopping. The energy arc shows where the set is now.
 - **Music:** limits or leans the picks towards genre families (Electronic, Pop, Rock, Hip-hop, R&B & soul, Disco & funk, and more) and your library's own genres.
 - **Mix style:**
   - **Full tracks:** plays each track to its outro.
@@ -250,6 +296,8 @@ While it plays:
 | Control | What it does |
 |---|---|
 | **Mix now** | Mixes into the next track on the next bar (and counts as a skip). |
+| **Hear it** | Plays the planned next transition in your headphones, as it will sound, from a few seconds before to a few after, before it happens. It needs an output with headphones (four channels), and the transition more than 20 seconds away. Press it again to stop. |
+| **Another way** | Plans the next transition again with a different length (8 bars instead of 16 or more, or 16 instead of 8) and no mashup. To skip the track instead, use **Something else** on it in Up next. |
 | **Less / More energy** | Nudges the energy of what comes next. |
 | **More like this / Less like this** | Leans the rest of the set towards, or away from, the playing track's sound. Each shows as a chip above Up next. Click its × to undo it. |
 | **⋯ → Never play this** | Never plays this track again and mixes out of it now. |
@@ -287,6 +335,7 @@ A set is the DJ app's own document: its tracks in order, the transitions between
 - **Making one:**
   - **New Set** (⌘N), then drag tracks in, or use **Add to set** anywhere.
   - Or **Build with AI…**: pick a length, a mix style and a shape, or type a request. To start from a particular track, right-click it and choose **Build a set from this track…**. The AI picks tracks that flow into each other, following the energy arc, and you can edit everything afterwards.
+- **The set's shape:** a chart above the list shows each track as a bar as high as its energy and coloured by its key, the tempo as a dotted line, and the goal's arc dashed behind. A warning sign marks a weak transition (keys that clash, a tempo jump of more than 6 %, or a big jump or drop in energy). Hover over it for why, and click it to open that transition.
 - **Editing:** reorder tracks, remove them, swap one for the selected or playing track, add notes, and set each transition's length and moves. **Keep deck A's hot cues in the set** saves a deck's cues with the set's copy of the track. ⌘Z undoes.
 - **Playing it:**
   - **As written:** Autopilot performs it exactly.
@@ -359,6 +408,7 @@ Deck keys work wherever you are, except while typing in a text field. **Help →
 | Tab | Bigger browser (in Mix); in the performance layout, show or hide it |
 | ⌘1 ⌘2 ⌘3 | Mix, Set, Autopilot |
 | ⌘5 | Track prep |
+| ⌘6 | Library on this Mac |
 | ⌘4 | Two or four decks |
 | ⇧⌘P | Performance layout (Esc leaves it) |
 | ⌘N ⌘O ⌘S | New, open, save a set |
@@ -379,12 +429,13 @@ Tracks are downloaded whole before they play, so a playing deck never depends on
 
 Stems are kept as **Settings → Stems** says (see [Stems](#stems)), separately from the downloaded tracks.
 
-Plays count in your Marquee history once a track has been heard for more than 30 seconds.
+Plays count in your Marquee history once a track has been heard for more than 30 seconds. Music on this Mac is played from its own files, so nothing is downloaded or cached for it.
 
 ## Troubleshooting
 
 - **"The DJ app isn't turned on for this server"** or **"You don't have permission"**: see [Turn it on on the server](#turn-it-on-on-the-server), then click **Check again**.
 - **"The DJ app can't play … files"**: the track is in a format the app doesn't play (Ogg, Opus, WMA and others). Marquee never converts files, so use another copy of the track.
+- **A track on this Mac couldn't be analysed**: the Library workspace's **Show → Couldn't analyse** lists them with the reason. A damaged file, a track over 15 minutes or under 5 seconds, or one with no steady beat can't be analysed. **Try Failed Again** retries them.
 - **A track shows Analysing for a long time**: check **Settings → Music → DJ app** on the server. If it says Soundprint isn't running or doesn't offer DJ analysis, update and start the Soundprint container.
 - **Sync drifts or the beats look off**: fix the grid in [Track prep](#track-prep): set the tempo, put the downbeat on the first kick, and check it with the metronome. For a quick fix during a mix, the deck's **⋯** menu moves the grid 10 ms at a time. Your corrections are saved with your cues.
 - **The tempo is double or half what it should be**: **÷2** or **×2** in [Track prep](#track-prep).

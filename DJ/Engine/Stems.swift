@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Foundation
 
@@ -110,25 +111,43 @@ extension StemAudio {
     }
 }
 
-/// How a deck reads its track when it has stems: each stem at its own level (audio thread).
-/// With every level at 1 it reads the track itself, untouched. Otherwise it plays
-/// `track × mean + Σ stem × (level − mean)`: the stems at their levels, plus what the
-/// separation left in no stem at their average level, so all at 0 is silence.
+/// How a deck reads its track when it has stems (audio thread).
+///
+/// With every level at 1 and nothing looped it reads the track itself, untouched. Otherwise it
+/// plays `(track − Σ stem) × mean + Σ stem′ × level`: each stem at its level, plus what the
+/// separation left in no stem at their average level (so all at 0 is silence), where `stem′`
+/// is the stem itself or, for a stem looping on its own, the stem read inside its loop.
+///
+/// One stem can also be read out on its own (`split`), for an effect on just that stem: the
+/// deck then renders it apart from the rest, and the two add up to what it would play anyway.
 final class StemMix {
     /// Set by the deck under its lock; the deck keeps the stems alive.
     unowned(unsafe) var stems: StemAudio?
     private(set) var level = SIMD4<Float>(repeating: 1)
     private var target = SIMD4<Float>(repeating: 1)
-    /// Whether the levels make any difference (stems, and a level not at 1).
+    /// Whether the mix makes any difference (stems, and a level not at 1, a loop or a split).
     private(set) var on = false
     /// A level change glides over about 10 ms, so a mute doesn't click.
     private let step: Float
+    /// Each stem's own loop (source frames; end 0 = none), in `Stem` order.
+    private var loopStart = SIMD4<Double>(repeating: 0), loopEnd = SIMD4<Double>(repeating: 0)
+    /// A loop just let go of fades back into the stem over `fadeFrames`.
+    private var fadeStart = SIMD4<Double>(repeating: 0), fadeEnd = SIMD4<Double>(repeating: 0)
+    private var fadeLeft = SIMD4<Float>(repeating: 0)
+    private let fadeFrames: Float
+    /// The stem read out on its own (-1 none).
+    private(set) var split = -1
 
-    init(sampleRate: Double) { step = Float(1 - exp(-1 / (0.01 * sampleRate))) }
+    init(sampleRate: Double) {
+        step = Float(1 - exp(-1 / (0.01 * sampleRate)))
+        fadeFrames = Float(0.006 * sampleRate)
+    }
 
     func attach(_ s: StemAudio?) {
         stems = s
         level = SIMD4(repeating: 1)
+        loopEnd = .zero
+        fadeLeft = .zero
         update()
     }
 
@@ -138,31 +157,97 @@ final class StemMix {
         update()
     }
 
-    private func update() {
-        let one = SIMD4<Float>(repeating: 1)
-        on = stems != nil && (level != one || target != one)
+    /// Loops one stem on its own between two source frames, or lets it go (nil).
+    func setLoop(_ s: Stem, _ range: (start: Double, end: Double)?) {
+        let k = s.rawValue
+        if let range, range.end > range.start + 1 {
+            loopStart[k] = range.start
+            loopEnd[k] = range.end
+            fadeLeft[k] = 0
+        } else if loopEnd[k] > 0 {
+            fadeStart[k] = loopStart[k]
+            fadeEnd[k] = loopEnd[k]
+            fadeLeft[k] = fadeFrames
+            loopEnd[k] = 0
+        }
+        update()
     }
 
-    /// One frame of the track (left, right) as the stems' levels make it.
+    func loop(_ s: Stem) -> (start: Double, end: Double)? {
+        loopEnd[s.rawValue] > 0 ? (loopStart[s.rawValue], loopEnd[s.rawValue]) : nil
+    }
+
+    /// Reads a stem out on its own (-1: none).
+    func setSplit(_ k: Int) {
+        split = (0..<4).contains(k) ? k : -1
+        update()
+    }
+
+    private func update() {
+        let one = SIMD4<Float>(repeating: 1)
+        on = stems != nil && (level != one || target != one || loopEnd.max() > 0 || fadeLeft.max() > 0 || split >= 0)
+    }
+
+    @inline(__always) private static func inLoop(_ i: Int, _ start: Double, _ end: Double) -> Int {
+        let s = Int(start), len = Int(end) - s
+        guard len > 0, i >= Int(end) else { return i }
+        return s + (i - s) % len
+    }
+
+    /// One frame of the track (left, right) as the stems' levels and loops make it.
     @inline(__always) func read(_ a: TrackAudio, _ i: Int) -> (Float, Float) {
-        guard i >= 0, i < a.frames else { return (0, 0) }
-        guard on, let s = stems, i < s.frames else { return (a.left[i], a.right[i]) }
+        let f = read4(a, i)
+        return (f.0 + f.2, f.1 + f.3)
+    }
+
+    /// One frame, as the rest (left, right) and the split stem on its own (left, right); with
+    /// no split, all of it is in the rest.
+    @inline(__always) func read4(_ a: TrackAudio, _ i: Int) -> (Float, Float, Float, Float) {
+        guard i >= 0, i < a.frames else { return (0, 0, 0, 0) }
+        guard on, let s = stems, i < s.frames else { return (a.left[i], a.right[i], 0, 0) }
         let g = level
         let mean = (g[0] + g[1] + g[2] + g[3]) * 0.25
-        let d = g - mean
         let f = s.frames
         let p = s.data.baseAddress!
-        let sl = SIMD4<Float>(Float(p[i]), Float(p[2 * f + i]), Float(p[4 * f + i]), Float(p[6 * f + i]))
-        let sr = SIMD4<Float>(Float(p[f + i]), Float(p[3 * f + i]), Float(p[5 * f + i]), Float(p[7 * f + i]))
         let k = 1 / StemAudio.scale
-        let l: Float = a.left[i] * mean + (d * sl).sum() * k
-        let r: Float = a.right[i] * mean + (d * sr).sum() * k
-        return (l, r)
+        let sl = SIMD4<Float>(Float(p[i]), Float(p[2 * f + i]), Float(p[4 * f + i]), Float(p[6 * f + i])) * k
+        let sr = SIMD4<Float>(Float(p[f + i]), Float(p[3 * f + i]), Float(p[5 * f + i]), Float(p[7 * f + i])) * k
+        var ql = sl, qr = sr
+        if loopEnd.max() > 0 || fadeLeft.max() > 0 {
+            for c in 0..<4 {
+                if loopEnd[c] > 0 {
+                    let j = Self.inLoop(i, loopStart[c], loopEnd[c])
+                    if j != i && j >= 0 && j < f {
+                        ql[c] = Float(p[2 * c * f + j]) * k
+                        qr[c] = Float(p[(2 * c + 1) * f + j]) * k
+                    }
+                } else if fadeLeft[c] > 0 {
+                    // Let go: from where the loop was back to the stem itself.
+                    let j = Self.inLoop(i, fadeStart[c], fadeEnd[c])
+                    if j != i && j >= 0 && j < f {
+                        let w = fadeLeft[c] / fadeFrames
+                        ql[c] += (Float(p[2 * c * f + j]) * k - ql[c]) * w
+                        qr[c] += (Float(p[(2 * c + 1) * f + j]) * k - qr[c]) * w
+                    }
+                }
+            }
+        }
+        var l = (a.left[i] - sl.sum()) * mean + (ql * g).sum()
+        var r = (a.right[i] - sr.sum()) * mean + (qr * g).sum()
+        guard split >= 0 else { return (l, r, 0, 0) }
+        let xl = ql[split] * g[split], xr = qr[split] * g[split]
+        l -= xl; r -= xr
+        return (l, r, xl, xr)
     }
 
     /// Moves the levels on by `n` frames towards their targets.
     @inline(__always) func advance(_ n: Int = 1) {
-        guard on, level != target else { return }
+        guard on else { return }
+        if fadeLeft.max() > 0 {
+            fadeLeft = (fadeLeft - Float(n)).replacing(with: 0, where: fadeLeft .< Float(n))
+            if fadeLeft.max() == 0 { update() }
+        }
+        guard level != target else { return }
         if n == 1 {
             level += (target - level) * step
         } else {
@@ -180,6 +265,17 @@ extension StemAudio {
     /// Each span is a line: beats joined across gaps of up to two beats, and those shorter than
     /// two beats left out (vocalPhrases joins lines into sections). Much finer than the server's
     /// analysis, which hears vocals in 10-second windows.
+    /// Drum fills and rolls (DJ-9), heard in the drum stem alone: clearer than in the whole mix.
+    public func fills(grid: BeatGrid, sections: [Double] = []) -> [Span] {
+        let curve = Fills.transients(frames: frames, channels: 2) { c, start, n, out in
+            let src = channel(.drums, c)
+            vDSP_vflt16(src.baseAddress! + start, 1, out, 1, vDSP_Length(n))
+            var k = 1 / Self.scale
+            vDSP_vsmul(out, 1, &k, out, 1, vDSP_Length(n))
+        }
+        return Fills.find(transients: curve, sampleRate: sampleRate, duration: Double(frames) / sampleRate, grid: grid, sections: sections)
+    }
+
     public func vocalSpans(grid g: BeatGrid) -> [Span] {
         let duration = Double(frames) / sampleRate
         let first = max(g.beat(at: 0), 0).rounded(.up), last = g.beat(at: duration).rounded(.down)

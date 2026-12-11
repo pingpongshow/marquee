@@ -107,10 +107,16 @@ final class StemsModel {
         Task {
             let v = await Task.detached(priority: .userInitiated) { s.vocalSpans(grid: grid) }.value
             findingVocals.remove(id)
-            if ready[id] === s { vocalSpans[id] = v }
+            if ready[id] === s {
+                vocalSpans[id] = v
+                if AppModel.isLocal(id) { app.local.setVocals(id, spans: v) }
+            }
         }
         return nil
     }
+
+    /// A track's stems, once they're made.
+    func audio(_ id: Int64) -> StemAudio? { ready[id] }
 
     /// A track's analysis with where it's sung from its stems, once they're ready.
     func analysis(_ a: TrackAnalysis, of id: Int64?) -> TrackAnalysis {
@@ -185,7 +191,7 @@ final class StemsModel {
             }
         }
         var track = app.knownTrack(id)
-        if track == nil { track = try? await app.session.djTrack(id).value1 }
+        if track == nil { track = try? await app.djTrack(id).value1 }
         guard let t = track, t.playable, canPrepareSet else { setFailed = true; return }
         let key = "\(t.id)-\(t.fileId ?? 0)"
         if storedDir(key) != nil || ready[id] != nil { return }

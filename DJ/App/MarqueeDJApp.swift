@@ -43,6 +43,7 @@ struct MarqueeDJApp: App {
                 Button("Set") { app.workspace = .set }.keyboardShortcut("2")
                 Button("Autopilot") { app.workspace = .autopilot }.keyboardShortcut("3")
                 Button("Track Prep") { app.workspace = .prep }.keyboardShortcut("5")
+                Button("Library on This Mac") { app.workspace = .library }.keyboardShortcut("6")
                 Toggle("Four Decks", isOn: Binding(get: { app.deckCount == 4 }, set: { app.deckCount = $0 ? 4 : 2 })).keyboardShortcut("4")
                 Toggle("Performance Layout", isOn: Binding(get: { app.performance }, set: { app.performance = $0 }))
                     .keyboardShortcut("p", modifiers: [.command, .shift])

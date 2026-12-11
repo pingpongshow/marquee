@@ -72,6 +72,9 @@ public struct TrackAnalysis: Codable, Sendable, Hashable {
     public var cuePoints: [String: Double] = [:]
     /// Energy per bar, 0–1.
     public var energyCurve: [Float] = []
+    /// Drum fills and rolls: from where each gets busy to the downbeat it lands on (found on
+    /// the Mac, see `Fills`).
+    public var fills: [Span] = []
     /// From Soundprint's excerpt rather than a full analysis: no exact grid.
     public var estimated = false
 
@@ -83,6 +86,13 @@ public struct TrackAnalysis: Codable, Sendable, Hashable {
 
     public func section(at t: Double) -> Section? { sections.first { t >= $0.start && t < $0.end } }
     public func sung(at t: Double) -> Bool { vocals.contains { t >= $0.start && t < $0.end } }
+    /// The fill under way at `t`: busy before it and landing after it (more than `margin`
+    /// either side).
+    public func fill(across t: Double, margin: Double) -> Span? { fills.first { $0.start < t - margin && $0.end > t + margin } }
+    /// The fill landing nearest `t` between `from` and `to`.
+    public func fill(landingNear t: Double, from: Double, to: Double) -> Span? {
+        fills.filter { $0.end >= from - 0.01 && $0.end <= to + 0.01 }.min { abs($0.end - t) < abs($1.end - t) }
+    }
 }
 
 /// The tempo map: beats from the first beat on, tempo segments where it changes, and a person's

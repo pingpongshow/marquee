@@ -12,6 +12,8 @@ struct Crate: Codable, Identifiable, Hashable {
     var serverID: String?
     var trackIDs: [Int64]
     var rules: CrateRules?
+    /// A smart crate's rules pick from the music on this Mac (otherwise the server's).
+    var onMac: Bool?
 
     var isSmart: Bool { rules != nil }
 }
@@ -83,7 +85,10 @@ struct CrateRules: Codable, Hashable {
 }
 
 enum LibrarySource: Hashable {
+    /// The Marquee server's music.
     case library
+    /// The music on this Mac.
+    case mac
     case history
     case playlist(Int64, String)
     case crate(UUID)
@@ -102,6 +107,17 @@ final class LibraryModel {
     @ObservationIgnored weak var app: AppModel?
 
     var source: LibrarySource = .library { didSet { if source != oldValue { Task { await reload() } } } }
+    /// The person picked the list (so the server coming online doesn't switch away from it).
+    @ObservationIgnored var cameFromPerson = false
+    /// The list shows tracks on this Mac (which a scan or an analysis changes).
+    var showsMac: Bool {
+        switch source {
+        case .mac: true
+        case let .crate(id): crates.first { $0.id == id }?.onMac == true || crates.first { $0.id == id }?.isSmart == false
+        case .history: true
+        default: false
+        }
+    }
     var search = "" { didSet { scheduleReload() } }
     var sort: TrackSort = .added { didSet { Task { await reload() } } }
     var descending = true { didSet { Task { await reload() } } }
@@ -163,6 +179,18 @@ final class LibraryModel {
         }
     }
 
+    /// The server's playlists (none without a server).
+    func reloadPlaylists() async {
+        guard let app, app.serverReady else { playlists = []; return }
+        playlists = (try? await app.session.playlists(kind: .audio)) ?? []
+    }
+
+    /// Loads the list again where it stands (this Mac's library changed under it).
+    func refresh() async {
+        guard !filling else { return }
+        await reload()
+    }
+
     func reload() async {
         guard let app else { return }
         fillTask?.cancel()
@@ -172,13 +200,20 @@ final class LibraryModel {
         loading = true
         error = nil
         defer { if gen == generation { loading = false } }
-        if playlists.isEmpty { playlists = (try? await app.session.playlists(kind: .audio)) ?? [] }
+        if playlists.isEmpty && app.serverReady { await reloadPlaylists() }
         do {
             var q = TrackQuery(sort: sort.api, desc: descending, limit: 500)
             if !search.trimmingCharacters(in: .whitespaces).isEmpty { q.q = search }
             switch source {
             case .library:
-                let r = try await app.session.djTracks(q)
+                let r = try await app.djTracks(q, onMac: false)
+                guard gen == generation else { return }
+                tracks = r.items
+                total = r.total
+            case .mac:
+                // This Mac's library comes whole: it's in memory.
+                q.limit = nil
+                let r = try await app.djTracks(q, onMac: true)
                 guard gen == generation else { return }
                 tracks = r.items
                 total = r.total
@@ -191,10 +226,11 @@ final class LibraryModel {
                 tracks = try await fetch(ids: entries.map(\.item.id), query: q)
                 total = tracks.count
             case let .crate(id):
-                if let rules = crates.first(where: { $0.id == id })?.rules {
+                if let crate = crates.first(where: { $0.id == id }), let rules = crate.rules {
                     var rq = rules.query(sort: sort, descending: descending)
                     if let s = q.q { rq.q = s }
-                    let r = try await app.session.djTracks(rq)
+                    if crate.onMac == true { rq.limit = nil }
+                    let r = try await app.djTracks(rq, onMac: crate.onMac == true)
                     guard gen == generation else { return }
                     tracks = r.items
                     total = r.total
@@ -221,7 +257,7 @@ final class LibraryModel {
             var failures = 0
             var page = 5000
             while let self, gen == self.generation, !Task.isCancelled, self.tracks.count < self.total, var q = self.nextQuery(),
-                  let session = self.app?.session {
+                  let session = self.app?.session, self.app?.serverReady == true {
                 // Each page costs the server a pass over the whole library, so large pages: a
                 // 30,000-track library comes in about seven. A server before 1.16.1 sends 100 for
                 // a page over 500, so then pages of 500 (the next starts after what came: nothing
@@ -253,7 +289,7 @@ final class LibraryModel {
         case .library:
             q = TrackQuery(sort: sort.api, desc: descending, limit: 500, offset: tracks.count)
         case let .crate(id):
-            guard let rules = crates.first(where: { $0.id == id })?.rules else { return nil }
+            guard let crate = crates.first(where: { $0.id == id }), crate.onMac != true, let rules = crate.rules else { return nil }
             q = rules.query(sort: sort, descending: descending, offset: tracks.count)
         default: return nil
         }
@@ -263,20 +299,8 @@ final class LibraryModel {
 
     /// Tracks by id, in the given order (a playlist's or crate's).
     func fetch(ids: [Int64], query: TrackQuery = TrackQuery()) async throws -> [DJTrack] {
-        guard let app, !ids.isEmpty else { return [] }
-        var byID: [Int64: DJTrack] = [:]
-        for chunk in stride(from: 0, to: ids.count, by: 400).map({ Array(ids[$0..<min($0 + 400, ids.count)]) }) {
-            var q = query
-            q.ids = chunk.map(String.init).joined(separator: ",")
-            q.limit = 500
-            q.sort = nil
-            for t in try await app.session.djTracks(q).items { byID[t.id] = t }
-        }
-        var seen = Set<Int64>()
-        return ids.compactMap { id in
-            guard seen.insert(id).inserted else { return nil }
-            return byID[id]
-        }
+        guard let app else { return [] }
+        return try await app.djTracks(ids: ids, query: query)
     }
 
     /// Carries on loading the list if it stopped short (after a network error).
@@ -286,9 +310,17 @@ final class LibraryModel {
     }
 
     /// How many tracks rules match (for the editor), or nil if the server can't say.
-    func count(_ rules: CrateRules) async -> Int? {
+    func count(_ rules: CrateRules, onMac: Bool) async -> Int? {
         guard let app else { return nil }
-        return try? await app.session.djTracks(rules.query(sort: .added, descending: true, limit: 1)).total
+        return try? await app.djTracks(rules.query(sort: .added, descending: true, limit: 1), onMac: onMac).total
+    }
+
+    /// Where a new smart crate picks from: this Mac when that's what's shown, or there's no server.
+    var newCratesOnMac: Bool {
+        guard let app else { return false }
+        if !app.serverReady { return true }
+        if case .library = source { return false }
+        return app.localOn && showsMac
     }
 
     /// Mixes with the track playing: tempo within 6 % (or half/double) and a compatible key.
@@ -331,7 +363,7 @@ final class LibraryModel {
 
     @discardableResult
     func newCrate(_ name: String) -> Crate {
-        let c = Crate(name: name.isEmpty ? "New crate" : name, serverID: app?.session.server?.id, trackIDs: [])
+        let c = Crate(name: name.isEmpty ? "New crate" : name, serverID: app?.serverReady == true ? app?.session.server?.id : nil, trackIDs: [])
         crates.append(c)
         saveCrates()
         return c
@@ -340,7 +372,8 @@ final class LibraryModel {
     /// A new smart crate, shown at once.
     @discardableResult
     func newSmartCrate(_ name: String, rules: CrateRules) -> Crate {
-        let c = Crate(name: name.isEmpty ? "Smart crate" : name, serverID: app?.session.server?.id, trackIDs: [], rules: rules)
+        let mac = newCratesOnMac
+        let c = Crate(name: name.isEmpty ? "Smart crate" : name, serverID: mac ? nil : app?.session.server?.id, trackIDs: [], rules: rules, onMac: mac)
         crates.append(c)
         saveCrates()
         source = .crate(c.id)
@@ -378,12 +411,16 @@ final class LibraryModel {
     func delete(_ crate: UUID) {
         crates.removeAll { $0.id == crate }
         saveCrates()
-        if source == .crate(crate) { source = .library }
+        if source == .crate(crate) { source = app?.serverReady == true ? .library : .mac }
     }
 
-    /// Crates for the server signed in to.
+    /// Crates for the server signed in to, and this Mac's.
     var serverCrates: [Crate] {
-        let sid = app?.session.server?.id
-        return crates.filter { $0.serverID == nil || $0.serverID == sid }
+        let sid = app?.serverReady == true ? app?.session.server?.id : nil
+        let mac = app?.localOn == true
+        return crates.filter { c in
+            if c.onMac == true { return mac }
+            return c.serverID == nil || c.serverID == sid
+        }
     }
 }
