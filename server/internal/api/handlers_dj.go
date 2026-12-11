@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"marquee/internal/auth"
 	"marquee/internal/dj"
@@ -94,7 +96,43 @@ func toAPIDJTrack(t dj.Track) DjTrack {
 	if out.Playable {
 		out.AudioUrl = djAudioPrefix + strconv.FormatInt(t.ID, 10)
 	}
+	if at, err := time.Parse(time.RFC3339Nano, t.AddedAt); err == nil {
+		out.AddedAt = &at
+	}
 	return out
+}
+
+// djTrackVersion fingerprints what the DJ app keeps of a track: its DjTrack, with the
+// track's own energy measurement in place of its level among the library's tracks.
+func djTrackVersion(t dj.Track) int64 {
+	a := toAPIDJTrack(t)
+	a.Energy = nil
+	b, _ := json.Marshal(a)
+	h := fnv.New32a()
+	h.Write(b)
+	h.Write([]byte(t.EnergySource()))
+	return int64(h.Sum32())
+}
+
+// DjTrackVersions lists every track with its fingerprint, for the DJ app's copy of the
+// library (DJ-3): it fetches only the tracks whose fingerprint changed.
+func (h *Handlers) DjTrackVersions(ctx context.Context, _ DjTrackVersionsRequestObject) (DjTrackVersionsResponseObject, error) {
+	_, e, unauth, ok := h.djCheck(ctx)
+	if !ok {
+		if unauth {
+			return DjTrackVersions401JSONResponse{UnauthorizedJSONResponse(e)}, nil
+		}
+		return DjTrackVersions403JSONResponse{ForbiddenJSONResponse(e)}, nil
+	}
+	list, err := h.DJ.All(ctx, itemAccess(ctx))
+	if err != nil {
+		return nil, internal(ctx, "djTrackVersions", err)
+	}
+	out := DjTrackVersions200JSONResponse{Ids: make([]int64, len(list)), Versions: make([]int64, len(list))}
+	for i, t := range list {
+		out.Ids[i], out.Versions[i] = t.ID, djTrackVersion(t)
+	}
+	return out, nil
 }
 
 func toAPIDJCues(c *dj.Cues) *DjCues {

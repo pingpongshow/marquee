@@ -126,6 +126,47 @@ func TestDJGateAndAudio(t *testing.T) {
 		}
 	}
 
+	// The DJ app's copy of the library (DJ-3): every track with a fingerprint that changes when
+	// what the app keeps of it does, and stays put otherwise; refused like the list.
+	versions := func() map[int64]int64 {
+		r, _ := h.DjTrackVersions(allowed, DjTrackVersionsRequestObject{})
+		v, ok := r.(DjTrackVersions200JSONResponse)
+		if !ok || len(v.Ids) != len(v.Versions) {
+			t.Fatalf("versions %#v", r)
+		}
+		out := map[int64]int64{}
+		for i, id := range v.Ids {
+			out[id] = v.Versions[i]
+		}
+		return out
+	}
+	if r, _ := h.DjTrackVersions(plain, DjTrackVersionsRequestObject{}); r == nil {
+		t.Error("versions: no answer")
+	} else if _, ok := r.(DjTrackVersions403JSONResponse); !ok {
+		t.Errorf("versions for plain: %#v", r)
+	}
+	v1 := versions()
+	if len(v1) != 2 || v1[1] == 0 || v1[1] == v1[2] {
+		t.Fatalf("versions %v", v1)
+	}
+	if v := versions(); v[1] != v1[1] || v[2] != v1[2] {
+		t.Errorf("versions moved with nothing changed: %v then %v", v1, v)
+	}
+	d.Exec(`UPDATE items SET title = 'Song (Remix)' WHERE id = 1`)
+	d.Exec(`INSERT INTO items(id, library_id, type, title, sort_title) VALUES (3, 1, 'track', 'New', 'new')`)
+	d.Exec(`INSERT INTO media_versions(id, item_id) VALUES (3, 3)`)
+	d.Exec(`INSERT INTO media_files(id, version_id, library_id, path, size, mtime, container, audio_codec) VALUES (3, 3, 1, '/x/new.mp3', 1, 1, 'mp3', 'mp3')`)
+	if v := versions(); v[1] == v1[1] || v[2] != v1[2] || v[3] == 0 || len(v) != 3 {
+		t.Errorf("after a change and a new track: %v then %v", v1, v)
+	}
+	if r, _ := h.DjTracks(allowed, DjTracksRequestObject{}); true {
+		for _, tr := range r.(DjTracks200JSONResponse).Items {
+			if tr.AddedAt == nil || tr.AddedAt.IsZero() {
+				t.Errorf("track %d has no addedAt", tr.Id)
+			}
+		}
+	}
+
 	// Kids can't be given the permission through the API either.
 	if !*toAPIRestrictions(auth.Restrictions{UseDJ: true}).CanUseDJ || *toAPIRestrictions(auth.Restrictions{UseDJ: true, IsKid: true}).CanUseDJ {
 		t.Error("canUseDJ")

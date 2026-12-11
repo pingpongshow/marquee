@@ -5713,6 +5713,20 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /dj/tracks/versions:
+    get:
+      tags: [dj]
+      operationId: djTrackVersions
+      summary: "Every track's id and a fingerprint of its details (DJ-3), so the DJ app keeps its own copy of the library up to date by fetching only what changed."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjTrackVersions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /dj/tracks/{itemId}:
     parameters:
       - $ref: "#/components/parameters/ItemId"
@@ -7141,6 +7155,7 @@ components:
         energy: { type: number, description: "0–1 level among the library's tracks." }
         estimated: { type: boolean, description: "bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done." }
         audioUrl: { type: string, description: "The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks." }
+        addedAt: { type: string, format: date-time, description: "When it was added to the library." }
 
     DjTrackPage:
       type: object
@@ -7148,6 +7163,14 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/DjTrack" } }
         total: { type: integer }
+
+    DjTrackVersions:
+      type: object
+      required: [ids, versions]
+      description: "Every track the person can see, each with a fingerprint of its DjTrack (DJ-3): a copy of the list kept on the Mac fetches only the tracks whose fingerprint changed, and drops those no longer here. The fingerprint leaves out the energy level, which moves a little as the library is analysed."
+      properties:
+        ids: { type: array, items: { type: integer, format: int64 } }
+        versions: { type: array, description: "Each track's fingerprint, in the same order as ids (0 to 2^32−1).", items: { type: integer, format: int64 } }
 
     DjBeatGrid:
       type: object

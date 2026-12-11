@@ -3144,6 +3144,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DjTrack/audioUrl`.
             public var audioUrl: Swift.String
+            /// When it was added to the library.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrack/addedAt`.
+            public var addedAt: Foundation.Date?
             /// Creates a new `DjTrack`.
             ///
             /// - Parameters:
@@ -3172,6 +3176,7 @@ extension Components {
             ///   - energy: 0–1 level among the library's tracks.
             ///   - estimated: bpm, key and energy are Soundprint's rough estimate from an excerpt, until the DJ analysis is done.
             ///   - audioUrl: The original file, byte for byte, with HTTP Range (authenticate like other requests). Only for playable tracks.
+            ///   - addedAt: When it was added to the library.
             public init(
                 id: Swift.Int64,
                 albumId: Swift.Int64? = nil,
@@ -3197,7 +3202,8 @@ extension Components {
                 camelot: Swift.String? = nil,
                 energy: Swift.Double? = nil,
                 estimated: Swift.Bool? = nil,
-                audioUrl: Swift.String
+                audioUrl: Swift.String,
+                addedAt: Foundation.Date? = nil
             ) {
                 self.id = id
                 self.albumId = albumId
@@ -3224,6 +3230,7 @@ extension Components {
                 self.energy = energy
                 self.estimated = estimated
                 self.audioUrl = audioUrl
+                self.addedAt = addedAt
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -3251,6 +3258,7 @@ extension Components {
                 case energy
                 case estimated
                 case audioUrl
+                case addedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/DjTrackPage`.
@@ -3274,6 +3282,33 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case items
                 case total
+            }
+        }
+        /// Every track the person can see, each with a fingerprint of its DjTrack (DJ-3): a copy of the list kept on the Mac fetches only the tracks whose fingerprint changed, and drops those no longer here. The fingerprint leaves out the energy level, which moves a little as the library is analysed.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DjTrackVersions`.
+        public struct DjTrackVersions: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DjTrackVersions/ids`.
+            public var ids: [Swift.Int64]
+            /// Each track's fingerprint, in the same order as ids (0 to 2^32−1).
+            ///
+            /// - Remark: Generated from `#/components/schemas/DjTrackVersions/versions`.
+            public var versions: [Swift.Int64]
+            /// Creates a new `DjTrackVersions`.
+            ///
+            /// - Parameters:
+            ///   - ids:
+            ///   - versions: Each track's fingerprint, in the same order as ids (0 to 2^32−1).
+            public init(
+                ids: [Swift.Int64],
+                versions: [Swift.Int64]
+            ) {
+                self.ids = ids
+                self.versions = versions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case ids
+                case versions
             }
         }
         /// - Remark: Generated from `#/components/schemas/DjBeatGrid`.
