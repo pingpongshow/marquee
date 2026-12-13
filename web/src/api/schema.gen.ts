@@ -7528,6 +7528,8 @@ export interface components {
             assSubtitles?: boolean;
             /** @description Text subtitles must come inside the HLS stream (AVPlayer). Every text track is listed as a WebVTT rendition, and a file with a subtitle selected is repackaged rather than played directly. */
             hlsSubtitles?: boolean;
+            /** @description Whether the client can play any of a file's audio tracks when it plays the file directly. False (Chrome, Firefox): a file whose chosen audio isn't the track a browser starts with is repackaged with only that track. Omitted = true. */
+            audioTrackSwitching?: boolean;
         };
         PlaybackRequest: {
             /** Format: int64 */

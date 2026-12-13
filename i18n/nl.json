@@ -4889,6 +4889,7 @@
  "there's a file at {path} already": "Er staat al een bestand op {path}",
  "there's no such theme": "Dat thema bestaat niet",
  "this Plex server isn't shared with the user": "Deze Plex-server is niet met de gebruiker gedeeld",
+ "this browser can't switch to the chosen audio track": "deze browser kan niet overschakelen naar het gekozen audiospoor",
  "this copy isn't known to have audio in that language; play it once so its tracks are read": "Van deze kopie is niet bekend dat ze audio in die taal heeft; speel haar één keer af zodat de sporen worden gelezen",
  "this device can't show text subtitles": "dit apparaat kan geen tekstondertitels tonen",
  "this group has ended": "Deze groep is beëindigd",

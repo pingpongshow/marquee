@@ -44,6 +44,7 @@ import kotlinx.serialization.Contextual
  * @param textSubtitles Can show WebVTT sidecar subtitles.
  * @param assSubtitles Can render styled ASS/SSA subtitles itself (e.g. JASSUB); they're then sent as .ass with the file's fonts.
  * @param hlsSubtitles Text subtitles must come inside the HLS stream (AVPlayer). Every text track is listed as a WebVTT rendition, and a file with a subtitle selected is repackaged rather than played directly.
+ * @param audioTrackSwitching Whether the client can play any of a file's audio tracks when it plays the file directly. False (Chrome, Firefox): a file whose chosen audio isn't the track a browser starts with is repackaged with only that track. Omitted = true.
  */
 @Serializable
 
@@ -90,7 +91,11 @@ data class DeviceProfile (
 
     /* Text subtitles must come inside the HLS stream (AVPlayer). Every text track is listed as a WebVTT rendition, and a file with a subtitle selected is repackaged rather than played directly. */
     @SerialName(value = "hlsSubtitles")
-    val hlsSubtitles: kotlin.Boolean? = null
+    val hlsSubtitles: kotlin.Boolean? = null,
+
+    /* Whether the client can play any of a file's audio tracks when it plays the file directly. False (Chrome, Firefox): a file whose chosen audio isn't the track a browser starts with is repackaged with only that track. Omitted = true. */
+    @SerialName(value = "audioTrackSwitching")
+    val audioTrackSwitching: kotlin.Boolean? = null
 
 ) {
 

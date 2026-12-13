@@ -25,6 +25,7 @@ func toProfile(p DeviceProfile) playback.DeviceProfile {
 	set(&out.TextSubtitles, p.TextSubtitles)
 	set(&out.ASSSubtitles, p.AssSubtitles)
 	set(&out.HLSSubtitles, p.HlsSubtitles)
+	out.FixedAudio = p.AudioTrackSwitching != nil && !*p.AudioTrackSwitching
 	if p.Hdr != nil {
 		for _, h := range *p.Hdr {
 			out.HDR = append(out.HDR, string(h))

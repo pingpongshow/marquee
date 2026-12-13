@@ -5007,6 +5007,7 @@
  "there's a file at {path} already": "Файл {path} уже существует",
  "there's no such theme": "Такой темы нет",
  "this Plex server isn't shared with the user": "Этот сервер Plex не открыт для пользователя",
+ "this browser can't switch to the chosen audio track": "этот браузер не может переключиться на выбранную звуковую дорожку",
  "this copy isn't known to have audio in that language; play it once so its tracks are read": "Неизвестно, есть ли у этой копии звук на этом языке; воспроизведите её один раз, чтобы считать её дорожки",
  "this device can't show text subtitles": "это устройство не может показывать текстовые субтитры",
  "this group has ended": "Эта группа завершена",

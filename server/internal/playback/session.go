@@ -669,6 +669,11 @@ func (m *Manager) load(ctx context.Context, s *Session, r Request) error {
 	if audio != nil {
 		s.Media.Audio = &AudioStream{Index: audio.index, Codec: audio.codec, Profile: streamProfile(probeJSON, audio.index), Channels: audio.channels, BitrateKbps: audio.kbps, Language: audio.lang}
 		s.AudioStreamID = audio.id
+		for i := range auds {
+			if o := &auds[i]; o.id != audio.id && (o.def || o.index < audio.index) {
+				s.Media.OtherAudioStarts = true
+			}
+		}
 	}
 
 	// Subtitles: the requested track; otherwise follow the user's subtitle mode.

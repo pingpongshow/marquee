@@ -69,9 +69,13 @@ func TestTrackChoicesCarryAcrossEpisodes(t *testing.T) {
 	// Nothing chosen yet: the default audio, forced subtitles in its language (none here).
 	if s := start(e1, 0, 0); s.AudioStreamID != t1.jpn {
 		t.Fatalf("default audio %d", s.AudioStreamID)
+	} else if s.Media.OtherAudioStarts {
+		t.Fatal("the default first track is what a player starts with")
 	}
 	// English audio and the SDH subtitles chosen at the start of episode 1…
-	start(e1, t1.eng, t1.engSDH)
+	if s := start(e1, t1.eng, t1.engSDH); !s.Media.OtherAudioStarts {
+		t.Fatal("a player would start with the default Japanese, not the chosen English")
+	}
 	// …play on episode 2 (its English tagged "en"), even with episode 1's ids sent along.
 	s := start(e2, t1.eng, t1.engSDH)
 	if s.AudioStreamID != t2.eng || s.SubtitleStreamID != t2.engSDH {

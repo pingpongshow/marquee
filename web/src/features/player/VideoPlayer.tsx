@@ -39,6 +39,7 @@ import { ignoreShortcut } from "@/lib/keys";
 import { Thumbs } from "../music/Rating";
 import { cueCss, placeCues, resolveSubtitleStyle } from "@/lib/subtitleStyle";
 import { deviceProfile, prefersNativeHLS } from "./deviceProfile";
+import { followTracks } from "./fileTracks";
 import { SubtitleSearchDialog } from "./SubtitleSearch";
 import { RatingPromptCard, showRatingPrompt } from "./RatingPrompt";
 import { UpNextScreen } from "./UpNextScreen";
@@ -342,39 +343,48 @@ export function VideoPlayer({
     [],
   );
 
-  // Subtitles turned off or back on in the browser's own player (iPhone's full screen has its
-  // own subtitle menu), which doesn't start a new session: the server remembers it for the show,
-  // so the next episode plays the same way (PLAY-8). Choices in this player's menu restart the
-  // session with the track asked for, which the server remembers by itself.
+  // The chosen tracks, kept on when the browser plays the file itself (see followTracks).
+  // Subtitles changed in the browser's own player (iPhone's full screen has its own subtitle
+  // menu) don't start a new session: the server remembers them for the show, so the next
+  // episode plays the same way (PLAY-8). Choices in this player's menu restart the session
+  // with the track asked for, which the server remembers by itself.
+  const streamsRef = useRef<MediaStream[]>([]);
+  useEffect(() => {
+    streamsRef.current = file?.streams ?? [];
+  });
   useEffect(() => {
     const v = videoRef.current;
-    const subId = sess?.subtitleStreamId;
-    if (!v || !sess || !subId || sess.subtitleFormat === "ass") return;
-    let last: number | undefined;
-    const onChange = () => {
-      const t = trackRef.current?.track;
-      if (!t) return;
-      const choice = t.mode === "showing" ? subId : -1;
-      if (choice === last) return;
-      const first = last === undefined;
-      last = choice;
-      if (first && choice === subId) return; // as the session started
-      const s = sessionRef.current;
-      if (!s || s.id !== sess.id) return;
-      api
-        .PATCH("/playback/sessions/{sessionId}", {
-          params: { path: { sessionId: s.id } },
-          body: {
-            positionMs: Math.round(v.currentTime * 1000),
-            state: v.paused ? "paused" : "playing",
-            subtitleStreamId: choice,
-          },
-        })
-        .catch(() => {});
-    };
-    onChange();
-    v.textTracks.addEventListener("change", onChange);
-    return () => v.textTracks.removeEventListener("change", onChange);
+    if (!v || !sess) return;
+    return followTracks(v, {
+      file: sess.protocol === "file",
+      audio: () => ({
+        streams: streamsRef.current.filter((s) => s.kind === "audio"),
+        want: sess.audioStreamId,
+      }),
+      ownTrack: () => {
+        const t = trackRef.current;
+        return t?.isConnected ? t.track : null;
+      },
+      subtitleId: sess.subtitleStreamId,
+      builtIn: () =>
+        streamsRef.current
+          .filter((s) => s.kind === "subtitle" && !s.external)
+          .map((s) => s.id),
+      onSubtitle: (id) => {
+        const s = sessionRef.current;
+        if (!s || s.id !== sess.id) return;
+        api
+          .PATCH("/playback/sessions/{sessionId}", {
+            params: { path: { sessionId: s.id } },
+            body: {
+              positionMs: Math.round(v.currentTime * 1000),
+              state: v.paused ? "paused" : "playing",
+              subtitleStreamId: id,
+            },
+          })
+          .catch(() => {});
+      },
+    });
   }, [sess]);
 
   const stopSession = useCallback(() => {

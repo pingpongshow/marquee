@@ -4830,6 +4830,7 @@
  "there's a file at {path} already": "{path}にすでにファイルがあります",
  "there's no such theme": "そのテーマはありません",
  "this Plex server isn't shared with the user": "このPlexサーバーはそのユーザーと共有されていません",
+ "this browser can't switch to the chosen audio track": "このブラウザでは選択した音声トラックに切り替えられません",
  "this copy isn't known to have audio in that language; play it once so its tracks are read": "このコピーにその言語の音声があるかどうかは不明です。トラックを読み取るために一度再生してください",
  "this device can't show text subtitles": "このデバイスはテキスト字幕を表示できません",
  "this group has ended": "このグループは終了しました",

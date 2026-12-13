@@ -34,6 +34,9 @@ type DeviceProfile struct {
 	ASSSubtitles bool
 	// HLSSubtitles: text subtitles must be WebVTT renditions inside HLS (AVPlayer).
 	HLSSubtitles bool
+	// FixedAudio: the client plays a file's own starting audio track and can't switch to
+	// another (Chrome and Firefox have no audioTracks).
+	FixedAudio bool
 }
 
 type Method string
@@ -56,6 +59,9 @@ type Media struct {
 	// timing errors). Played or repackaged as it is, the picture stutters; converting it puts
 	// the frames back in order, so until it's repaired the video is always converted.
 	MistimedFrames bool
+	// OtherAudioStarts: a player left to itself may start the file with an audio track other
+	// than the chosen one (it isn't the file's first, or another is marked default).
+	OtherAudioStarts bool
 }
 
 type VideoStream struct {
@@ -267,13 +273,17 @@ func Decide(m Media, p DeviceProfile, l Limits) Decision {
 	if l.Resync && p.HLS {
 		reason(i18n.K("audio sync offset needs repackaging"))
 	}
+	fixedAudio := p.FixedAudio && m.OtherAudioStarts && p.HLS
+	if fixedAudio {
+		reason(i18n.K("this browser can't switch to the chosen audio track"))
+	}
 	// Night mode needs the audio converted, so the file can't be played as-is; clients that
 	// can't play HLS keep the original audio.
 	d.NightMode = l.NightMode && a != nil && p.HLS
 	if d.NightMode {
 		reason(i18n.K("night mode converts the audio"))
 	}
-	if videoOK && audioOK && containerOK && bitrateOK && !d.BurnSubtitle && !d.SubtitleHLS && !(l.Resync && p.HLS) && !d.NightMode {
+	if videoOK && audioOK && containerOK && bitrateOK && !d.BurnSubtitle && !d.SubtitleHLS && !(l.Resync && p.HLS) && !fixedAudio && !d.NightMode {
 		d.Method = DirectPlay
 		d.VideoCopy, d.AudioCopy = true, true
 		return d

@@ -4889,6 +4889,7 @@
  "there's a file at {path} already": "Unter {path} gibt es bereits eine Datei",
  "there's no such theme": "Dieses Design gibt es nicht",
  "this Plex server isn't shared with the user": "Dieser Plex-Server ist nicht mit dem Benutzer geteilt",
+ "this browser can't switch to the chosen audio track": "Dieser Browser kann nicht auf die gewählte Tonspur umschalten",
  "this copy isn't known to have audio in that language; play it once so its tracks are read": "Für diese Kopie ist kein Ton in dieser Sprache bekannt; spiele sie einmal ab, damit ihre Spuren ausgelesen werden",
  "this device can't show text subtitles": "Dieses Gerät kann keine Textuntertitel anzeigen",
  "this group has ended": "Diese Gruppe ist beendet",
