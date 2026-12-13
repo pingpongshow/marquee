@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema.gen";
+import { canSwitchAudio } from "./fileTracks";
 
 type DeviceProfile = components["schemas"]["DeviceProfile"];
 
@@ -72,6 +73,7 @@ export function deviceProfile(): DeviceProfile {
     hlsVideoCodecs: hlsVideo,
     hlsAudioCodecs: hlsAudio,
     textSubtitles: true,
+    audioTrackSwitching: canSwitchAudio(),
     // Styled anime subtitles are drawn by JASSUB (libass in WebAssembly).
     assSubtitles:
       typeof WebAssembly === "object" &&

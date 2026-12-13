@@ -10442,6 +10442,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DeviceProfile/hlsSubtitles`.
             public var hlsSubtitles: Swift.Bool?
+            /// Whether the client can play any of a file's audio tracks when it plays the file directly. False (Chrome, Firefox): a file whose chosen audio isn't the track a browser starts with is repackaged with only that track. Omitted = true.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DeviceProfile/audioTrackSwitching`.
+            public var audioTrackSwitching: Swift.Bool?
             /// Creates a new `DeviceProfile`.
             ///
             /// - Parameters:
@@ -10458,6 +10462,7 @@ extension Components {
             ///   - textSubtitles: Can show WebVTT sidecar subtitles.
             ///   - assSubtitles: Can render styled ASS/SSA subtitles itself (e.g. JASSUB); they're then sent as .ass with the file's fonts.
             ///   - hlsSubtitles: Text subtitles must come inside the HLS stream (AVPlayer). Every text track is listed as a WebVTT rendition, and a file with a subtitle selected is repackaged rather than played directly.
+            ///   - audioTrackSwitching: Whether the client can play any of a file's audio tracks when it plays the file directly. False (Chrome, Firefox): a file whose chosen audio isn't the track a browser starts with is repackaged with only that track. Omitted = true.
             public init(
                 containers: [Swift.String],
                 videoCodecs: [Swift.String],
@@ -10471,7 +10476,8 @@ extension Components {
                 hlsAudioCodecs: [Swift.String],
                 textSubtitles: Swift.Bool? = nil,
                 assSubtitles: Swift.Bool? = nil,
-                hlsSubtitles: Swift.Bool? = nil
+                hlsSubtitles: Swift.Bool? = nil,
+                audioTrackSwitching: Swift.Bool? = nil
             ) {
                 self.containers = containers
                 self.videoCodecs = videoCodecs
@@ -10486,6 +10492,7 @@ extension Components {
                 self.textSubtitles = textSubtitles
                 self.assSubtitles = assSubtitles
                 self.hlsSubtitles = hlsSubtitles
+                self.audioTrackSwitching = audioTrackSwitching
             }
             public enum CodingKeys: String, CodingKey {
                 case containers
@@ -10501,6 +10508,7 @@ extension Components {
                 case textSubtitles
                 case assSubtitles
                 case hlsSubtitles
+                case audioTrackSwitching
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlaybackRequest`.

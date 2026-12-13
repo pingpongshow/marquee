@@ -31,6 +31,31 @@ func TestDirectPlayMP4(t *testing.T) {
 	}
 }
 
+// A browser that can't switch audio tracks gets the file repackaged with the chosen one, unless
+// it's the track the file starts with; clients that can, or don't say, play the file itself.
+func TestChosenAudioOnAFixedAudioBrowser(t *testing.T) {
+	m := Media{Container: "mp4", BitrateKbps: 5000, OtherAudioStarts: true,
+		Video: &VideoStream{Codec: "h264", Height: 1080, BitDepth: 8}, Audio: &AudioStream{Index: 2, Codec: "aac", Channels: 2}}
+	fixed := chrome
+	fixed.FixedAudio = true
+	d := Decide(m, fixed, Limits{})
+	if d.Method != DirectStream || !d.VideoCopy || !d.AudioCopy || len(d.Reasons) != 1 {
+		t.Fatalf("fixed audio: %+v", d)
+	}
+	if d := Decide(m, chrome, Limits{}); d.Method != DirectPlay {
+		t.Fatalf("a client that can switch: %+v", d)
+	}
+	m.OtherAudioStarts = false
+	if d := Decide(m, fixed, Limits{}); d.Method != DirectPlay {
+		t.Fatalf("the file's own starting track: %+v", d)
+	}
+	// Without HLS there's nothing to repackage into: the file still plays.
+	m.OtherAudioStarts, fixed.HLS = true, false
+	if d := Decide(m, fixed, Limits{}); d.Method != DirectPlay {
+		t.Fatalf("no HLS: %+v", d)
+	}
+}
+
 func TestArcherOnChromeTranscodes(t *testing.T) {
 	d := Decide(archer(), chrome, Limits{})
 	if d.Method != Transcode || d.VideoCodec != "h264" || d.AudioCopy || d.AudioChannels != 2 || d.Height != 1080 {

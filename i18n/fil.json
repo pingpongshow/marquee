@@ -4889,6 +4889,7 @@
  "there's a file at {path} already": "May file na sa {path}",
  "there's no such theme": "Walang ganoong tema",
  "this Plex server isn't shared with the user": "Hindi ibinahagi sa user ang Plex server na ito",
+ "this browser can't switch to the chosen audio track": "Hindi makalipat ang browser na ito sa napiling audio track",
  "this copy isn't known to have audio in that language; play it once so its tracks are read": "Hindi alam kung may audio sa wikang iyan ang kopyang ito; i-play ito nang isang beses para mabasa ang mga track nito",
  "this device can't show text subtitles": "Hindi kayang magpakita ng device na ito ng text subtitle",
  "this group has ended": "Natapos na ang grupong ito",

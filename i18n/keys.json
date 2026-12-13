@@ -30089,6 +30089,12 @@
    "server/internal/plexsync/client.go"
   ]
  },
+ "this browser can't switch to the chosen audio track": {
+  "in": "server",
+  "files": [
+   "server/internal/playback/decide.go"
+  ]
+ },
  "this copy isn't known to have audio in that language; play it once so its tracks are read": {
   "in": "server",
   "files": [
