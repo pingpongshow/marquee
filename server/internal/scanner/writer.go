@@ -3,6 +3,7 @@ package scanner
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"marquee/internal/db"
 	"os"
 	"path/filepath"
@@ -334,6 +335,71 @@ func tidy(ctx context.Context, tx *sql.Tx, lib int64) error {
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q, lib); err != nil {
+			return err
+		}
+	}
+	return repairEmbeddedCovers(ctx, tx, lib)
+}
+
+// repairEmbeddedCovers fixes album covers read from a song file that's no longer in the
+// library (moved, renamed or deleted): the cover is read from another of the album's songs
+// that has one, or, with none left, it goes and the album's best other picture is chosen.
+// Left alone, such a cover can't be shown, and the album has no picture.
+func repairEmbeddedCovers(ctx context.Context, tx *sql.Tx, lib int64) error {
+	type stale struct {
+		id, item int64
+		kind     string
+		selected bool
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT a.id, a.item_id, a.kind, a.selected FROM artwork a JOIN items i ON i.id = a.item_id
+		WHERE i.library_id = ? AND a.source = 'embedded'
+		  AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.path = a.local_path)`, lib)
+	if err != nil {
+		return err
+	}
+	var list []stale
+	for rows.Next() {
+		var s stale
+		if err := rows.Scan(&s.id, &s.item, &s.kind, &s.selected); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, s := range list {
+		var path string
+		err := tx.QueryRowContext(ctx, `SELECT f.path FROM items t JOIN media_versions v ON v.item_id = t.id
+			JOIN media_files f ON f.version_id = v.id
+			WHERE t.parent_id = ? AND f.available = 1
+			  AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(f.probe_json) THEN f.probe_json END, '$.streams') st
+				WHERE json_extract(st.value, '$.disposition.attached_pic') = 1)
+			ORDER BY t.disc, t.idx, f.path LIMIT 1`, s.item).Scan(&path)
+		switch {
+		case err == nil:
+			if _, err := tx.ExecContext(ctx, `UPDATE artwork SET local_path = ? WHERE id = ?`, path, s.id); err != nil {
+				return err
+			}
+		case errors.Is(err, sql.ErrNoRows):
+			if _, err := tx.ExecContext(ctx, `DELETE FROM artwork WHERE id = ?`, s.id); err != nil {
+				return err
+			}
+			if s.selected {
+				if _, err := tx.ExecContext(ctx, `UPDATE artwork SET selected = 1 WHERE id = (SELECT id FROM artwork
+					WHERE item_id = ?1 AND kind = ?2
+					ORDER BY CASE source WHEN 'local' THEN 0 WHEN 'embedded' THEN 1 WHEN 'plex' THEN 3 WHEN 'generated' THEN 9 WHEN 'frame' THEN 9 ELSE 2 END, id
+					LIMIT 1)
+					AND NOT EXISTS (SELECT 1 FROM artwork WHERE item_id = ?1 AND kind = ?2 AND selected = 1)`, s.item, s.kind); err != nil {
+					return err
+				}
+			}
+		default:
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`, s.item); err != nil {
 			return err
 		}
 	}
