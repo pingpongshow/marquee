@@ -99,6 +99,11 @@ public final class AppSession {
     /// until it can, and signs nobody out. Only changes when it flips, so what reads it doesn't
     /// redraw at every check.
     public private(set) var isOffline = false
+    /// On mobile data (or a phone's hotspot): music is asked for at a lower bitrate, so a slow
+    /// connection doesn't run out of song part-way.
+    @ObservationIgnored public private(set) var onMobileData = false
+    /// Whether the last check of the addresses reached the server.
+    @ObservationIgnored public private(set) var lastCheckReached = false
     /// Called when the signed-in person goes away or changes (sign out, profile switch,
     /// forgetting the server), so playback that belongs to them can stop.
     @ObservationIgnored public var onUserChange: (() -> Void)?
@@ -143,7 +148,11 @@ public final class AppSession {
             let signature = "\(path.status)|" + kinds.filter { path.usesInterfaceType($0) }.map { "\($0)" }.joined(separator: ",")
                 + "|" + path.availableInterfaces.map(\.name).joined(separator: ",")
             let satisfied = path.status == .satisfied
-            Task { @MainActor in self?.pathChanged(signature, satisfied: satisfied) }
+            let mobile = path.isExpensive || path.usesInterfaceType(.cellular)
+            Task { @MainActor in
+                self?.onMobileData = mobile
+                self?.pathChanged(signature, satisfied: satisfied)
+            }
         }
         pathMonitor.start(queue: .global(qos: .utility))
     }
@@ -332,6 +341,12 @@ public final class AppSession {
 
     /// Picks the best address for the current network and checks the session. Calls while
     /// one is already running wait for it rather than starting another.
+    /// Checks the addresses again (or joins a check under way) and says whether the server answered.
+    public func serverReachable() async -> Bool {
+        await reconnect()
+        return lastCheckReached
+    }
+
     public func reconnect() async {
         // Only a reconnect to the current server is joined: one still running for a server
         // that was forgotten or replaced meanwhile gives up when it notices, without connecting.
@@ -357,6 +372,7 @@ public final class AppSession {
         }
         guard let (url, info) = chosen, server?.id == record.id else {
             if server?.id == record.id {
+                lastCheckReached = false
                 lastError = t("Can't reach {server}. Check that you're on the home network or connected to Tailscale.", ["server": record.name])
                 state = token == nil ? .signedOut : .signedIn
                 updateReachability { $0.checked(reached: false) }
@@ -366,6 +382,7 @@ public final class AppSession {
             return
         }
         updateReachability { $0.checked(reached: true) }
+        lastCheckReached = true
         // Learn the remote address the server advertises (Settings → Remote Access).
         if record.remoteURL == nil, let r = info.remoteUrl, let u = URL(string: r) {
             record.remoteURL = u

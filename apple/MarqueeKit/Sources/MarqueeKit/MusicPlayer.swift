@@ -231,6 +231,16 @@ public final class MusicPlayer {
     @ObservationIgnored private var ending: [UUID: Task<Void, Never>] = [:]
     /// The entry already retried after a failure (one retry, then on to the next track).
     @ObservationIgnored private var retriedEntry: Int?
+    /// The current item whose failure is being handled: a failure is often reported more than
+    /// once (the item's status, the end-of-track notification, the stall watch), and a second
+    /// report used to skip the track while the first was still trying it again.
+    @ObservationIgnored private var failingItem: ObjectIdentifier?
+    /// Waits for the server to answer again after a stream was lost with it (the phone between
+    /// networks, say), then carries on where the track stopped.
+    @ObservationIgnored private var connectionWait: Task<Void, Never>?
+    /// The current track stopped where its stream was lost (not a queue put back from the
+    /// device): Play waits for the server rather than skip it.
+    @ObservationIgnored private var resumeAfterLoss = false
     /// Watches a stall of the current item (waiting for data that may never come: a stream
     /// whose session the server ended).
     @ObservationIgnored private var stallTask: Task<Void, Never>?
@@ -349,7 +359,7 @@ public final class MusicPlayer {
     /// Playing, paused or waiting for data. `playing` is what the person asked for (waiting
     /// counts as playing); Now Playing's clock only runs while audio actually plays.
     private func statusChanged(_ status: AVPlayer.TimeControlStatus, checked: Bool = false) {
-        guard remote == nil else { return }
+        guard remote == nil, connectionWait == nil else { return }
         // Shown after a second: every track waits a moment as it starts.
         if status == .waitingToPlayAtSpecifiedRate, player.reasonForWaitingToPlay == .toMinimizeStalls {
             if waitingTask == nil, !waiting {
@@ -574,7 +584,7 @@ public final class MusicPlayer {
         if player.currentItem == nil, queue.current != nil {
             startFailures = 0
             let at = resumeAt ?? 0
-            rebuild(at: at)
+            rebuild(at: at, resuming: resumeAfterLoss)
             return
         }
         userPaused = false
@@ -586,6 +596,7 @@ public final class MusicPlayer {
     public func pause() {
         if let remote { remote.pause(); return }
         userPaused = true
+        if connectionWait != nil { stopWaitingForConnection(); return }
         cancelFade()
         player.pause()
         savePosition()
@@ -611,6 +622,9 @@ public final class MusicPlayer {
     }
 
     public func stop() {
+        connectionWait?.cancel()
+        connectionWait = nil
+        failingItem = nil
         cancelFade()
         pauseCheck?.cancel()
         pauseCheck = nil
@@ -680,7 +694,10 @@ public final class MusicPlayer {
         }
         guard let client = app.client, !app.isOffline else { return nil }
         // The context goes with preloads too: the play counts once the track starts (MUSIC-17).
-        guard let s = try? await client.startPlayback(body: .json(.init(itemId: entry.item.id, startMs: 0, preload: preload,
+        // On mobile data, music comes at most at 320 kbps: lossless files (FLAC, ~1.5 Mbps) are
+        // converted to AAC, so a slow connection doesn't run out of song part-way.
+        let maxKbps = app.onMobileData ? Self.mobileDataKbps : nil
+        guard let s = try? await client.startPlayback(body: .json(.init(itemId: entry.item.id, startMs: 0, maxBitrateKbps: maxKbps, preload: preload,
                                                                          profile: AppleDeviceProfile.current(),
                                                                          context: entry.playContext))).ok.body.json,
               let url = app.absolute(s.url) else { return nil }
@@ -722,23 +739,35 @@ public final class MusicPlayer {
             return
         }
         guard let item = player.currentItem, ObjectIdentifier(item) == id, let entry = queue.current else { return }
+        guard failingItem != id else { return } // already being handled
+        failingItem = id
         stallTask?.cancel()
         stallTask = nil
         stallItem = nil
         pauseCheck?.cancel()
         pauseCheck = nil
         let at = time
-        if retriedEntry != entry.id {
-            beginRecovery() // until the reloaded track plays
-            retriedEntry = entry.id
-            let gen = buildGeneration
-            Task {
-                await app.reconnect() // the network may have changed under us
-                guard gen == buildGeneration, queue.current?.id == entry.id, remote == nil else { return }
-                rebuild(at: at)
+        beginRecovery() // until the track plays again
+        let gen = buildGeneration
+        Task {
+            // The network may have changed under us: the addresses are checked again first.
+            let reached = await app.serverReachable()
+            guard gen == buildGeneration, queue.current?.id == entry.id, remote == nil,
+                  player.currentItem.map(ObjectIdentifier.init) == id else { return }
+            // The server can't be reached (the phone between networks, say): wait for it and
+            // carry on from here, rather than skip the track.
+            guard reached else { waitForConnection(at: at); return }
+            if retriedEntry != entry.id {
+                retriedEntry = entry.id
+                rebuild(at: at, resuming: true)
+                return
             }
-            return
+            gaveUp(on: entry)
         }
+    }
+
+    /// The current track failed again after its retry: say so and move on.
+    private func gaveUp(on entry: PlayQueue.Entry) {
         showError(t("Couldn't play {title}.", ["title": entry.item.title]))
         if queue.skipIndex >= 0 {
             beginRecovery()
@@ -752,6 +781,73 @@ public final class MusicPlayer {
             endRecovery()
             waitForRadio()
         }
+    }
+
+    /// The bitrate music is asked for on mobile data (the server converts what's above it).
+    static let mobileDataKbps = 320
+
+    /// The stream was lost and the server can't be reached: the track waits where it stopped
+    /// (still showing as playing) and carries on from there once the server answers. After a
+    /// minute offline it moves on to music on the device, if there is any; after ten minutes it
+    /// stops, and Play carries on from where the track stopped.
+    private func waitForConnection(at: Double) {
+        guard remote == nil, queue.current != nil else { return }
+        connectionWait?.cancel()
+        cancelFade()
+        buildGeneration += 1 // what was under way for the lost stream is dropped
+        let gen = buildGeneration
+        failingItem = nil
+        for item in player.items() { endSession(for: item) }
+        player.removeAllItems()
+        time = at
+        resumeAt = at
+        resumeAfterLoss = true
+        playing = true
+        waiting = true
+        updateNowPlaying()
+        savePosition()
+        beginRecovery()
+        connectionWait = Task { [weak self] in
+            let since = Date()
+            var pause = 2.0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(pause))
+                guard let self, !Task.isCancelled, gen == self.buildGeneration else { return }
+                let reached = await self.app.serverReachable()
+                guard !Task.isCancelled, gen == self.buildGeneration, self.remote == nil else { return }
+                if reached {
+                    self.connectionWait = nil
+                    self.waiting = false
+                    self.rebuild(at: at, resuming: true)
+                    return
+                }
+                let waited = Date().timeIntervalSince(since)
+                if waited > 60, self.app.isOffline, let i = self.nextPlayable(),
+                   self.downloads?.localURL(self.queue.entries[i].item.id) != nil {
+                    self.connectionWait = nil
+                    self.waiting = false
+                    self.queue.setIndex(i)
+                    self.rebuild()
+                    return
+                }
+                if waited > 600 {
+                    self.stopWaitingForConnection()
+                    return
+                }
+                pause = min(pause * 1.5, 15)
+            }
+        }
+    }
+
+    /// Stops waiting for the server: paused where the track stopped, and Play carries on from there.
+    private func stopWaitingForConnection() {
+        connectionWait?.cancel()
+        connectionWait = nil
+        waiting = false
+        playing = false
+        updateNowPlaying()
+        savePosition()
+        endRecovery()
     }
 
     /// The player paused, and the listener didn't ask it to. The system pauses it for a call,
@@ -856,8 +952,17 @@ public final class MusicPlayer {
 
     /// Replaces everything in the player with the current entry and what follows it.
     /// `autoplay` false loads it paused; `load` false only clears the player (the queue ended).
-    private func rebuild(at start: Double = 0, autoplay: Bool = true, load: Bool = true) {
+    /// `resuming` carries a track on where it stopped (after a lost stream): if it won't start
+    /// because the server can't be reached, it waits for the server rather than skip the track.
+    private func rebuild(at start: Double = 0, autoplay: Bool = true, load: Bool = true, resuming: Bool = false) {
         resumeAt = nil
+        resumeAfterLoss = false
+        failingItem = nil
+        if connectionWait != nil {
+            connectionWait?.cancel()
+            connectionWait = nil
+            waiting = false
+        }
         // A room picked before anything played takes it from the first note.
         if remote == nil, load, willPlayHere?() == true { return }
         cancelFade()
@@ -887,6 +992,11 @@ public final class MusicPlayer {
         Task {
             guard let item = await makeItem(entry, preload: false) else {
                 guard gen == buildGeneration, queue.current?.id == entry.id, remote == nil else { return }
+                if resuming, autoplay, await !app.serverReachable() {
+                    guard gen == buildGeneration, queue.current?.id == entry.id, remote == nil else { return }
+                    waitForConnection(at: start)
+                    return
+                }
                 startFailed(entry, autoplay: autoplay)
                 return
             }
@@ -1121,6 +1231,7 @@ public final class MusicPlayer {
         if let i = queue.entries.firstIndex(where: { $0.id == s.entry }), i != queue.index { queue.setIndex(i) }
         // A new track gets its own retry.
         if retriedEntry != s.entry { retriedEntry = nil }
+        if failingItem != ObjectIdentifier(item) { failingItem = nil }
         time = max(0, player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0)
         duration = Double(queue.current?.item.durationMs ?? 0) / 1000
         // A fresh observer for each track (see installTimeObserver).

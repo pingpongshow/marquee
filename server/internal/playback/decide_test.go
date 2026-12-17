@@ -240,3 +240,20 @@ func TestMistimedFramesAreConverted(t *testing.T) {
 		t.Errorf("without the error: %s %v", d.Method, d.Reasons)
 	}
 }
+
+// Music on mobile data: the iPhone asks for at most 320 kbps, so a FLAC is converted to AAC at
+// 256 kbps while an MP3 at 320 kbps plays as it is.
+func TestMusicOnMobileData(t *testing.T) {
+	flac := Media{Container: "flac", BitrateKbps: 1550, Audio: &AudioStream{Codec: "flac", Channels: 2}}
+	mp3 := Media{Container: "mp3", BitrateKbps: 320, Audio: &AudioStream{Codec: "mp3", Channels: 2}}
+	p := DeviceProfile{AudioCodecs: []string{"aac", "mp3", "flac", "alac"}}
+	if d := Decide(flac, p, Limits{MaxKbps: 320, Remote: true}); d.Method != Transcode || d.AudioCodec != "aac" || d.AudioKbps != 256 {
+		t.Fatalf("FLAC on mobile data: %+v", d)
+	}
+	if d := Decide(mp3, p, Limits{MaxKbps: 320, Remote: true}); d.Method != DirectPlay {
+		t.Fatalf("MP3 on mobile data: %+v", d)
+	}
+	if d := Decide(flac, p, Limits{Remote: true}); d.Method != DirectPlay {
+		t.Fatalf("FLAC without a limit: %+v", d)
+	}
+}
