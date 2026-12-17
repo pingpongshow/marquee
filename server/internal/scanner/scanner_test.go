@@ -19,7 +19,7 @@ import (
 )
 
 // fakeProber returns a fixed video result, or music tags derived from the file name
-// ("Artist|Album|NN|Title.flac").
+// ("Artist|Album|NN|Title.flac"; a title with "+pic" has an embedded cover).
 type fakeProber struct{ video *probe.Result }
 
 func (f fakeProber) Probe(_ context.Context, p string) (*probe.Result, error) {
@@ -27,8 +27,13 @@ func (f fakeProber) Probe(_ context.Context, p string) (*probe.Result, error) {
 		parts := strings.Split(strings.TrimSuffix(filepath.Base(p), ".flac"), "|")
 		tags := map[string]string{"album_artist": parts[0], "artist": parts[0], "album": parts[1], "track": parts[2], "title": parts[3]}
 		// As ffprobe reports it, so the tags are kept with the file (probe_json).
+		streams := []map[string]any{{"index": 0, "codec_type": "audio", "codec_name": "flac"}}
+		if strings.Contains(parts[3], "+pic") { // an embedded cover
+			streams = append(streams, map[string]any{"index": 1, "codec_type": "video", "codec_name": "mjpeg",
+				"disposition": map[string]any{"attached_pic": 1}})
+		}
 		raw, _ := json.Marshal(map[string]any{"format": map[string]any{"format_name": "flac", "duration": "200", "tags": tags},
-			"streams": []map[string]any{{"index": 0, "codec_type": "audio", "codec_name": "flac"}}})
+			"streams": streams})
 		return probe.Parse(raw)
 	}
 	return f.video, nil
