@@ -18,23 +18,31 @@ final class SongBuffer {
 
     private final class Song {
         let url: URL
+        /// The song's length in seconds, to tell its bitrate from its size.
+        let seconds: Double
         var data = Data()
         var length: Int?
         var mime: String?
         var complete = false
         var task: Task<Void, Never>?
-        init(url: URL) { self.url = url }
+        init(url: URL, seconds: Double) {
+            self.url = url
+            self.seconds = seconds
+        }
     }
 
     private var songs: [Int: Song] = [:]
     /// Called when an entry's song is all in memory.
     var onComplete: ((Int) -> Void)?
+    /// How fast a song is arriving (kbps), and the song's own bitrate when it's known: called
+    /// every second or so while it downloads (from 3 s in), and when it's done.
+    var onSpeed: ((_ entry: Int, _ kbps: Double, _ songKbps: Double?) -> Void)?
 
     /// Starts holding an entry's song (a playback session's stream address), unless it already is.
-    func fetch(entry: Int, from url: URL) {
+    func fetch(entry: Int, from url: URL, seconds: Double) {
         if let s = songs[entry], s.url == url { return }
         songs[entry]?.task?.cancel()
-        let song = Song(url: url)
+        let song = Song(url: url, seconds: seconds)
         songs[entry] = song
         song.task = Task { [weak self] in await self?.download(song, entry: entry) }
     }
@@ -45,6 +53,12 @@ final class SongBuffer {
             s.task?.cancel()
             songs[e] = nil
         }
+    }
+
+    /// Lets go of one entry's song (to fetch it again at another quality).
+    func drop(_ entry: Int) {
+        songs[entry]?.task?.cancel()
+        songs[entry] = nil
     }
 
     func isComplete(_ entry: Int) -> Bool { songs[entry]?.complete == true }
@@ -71,6 +85,17 @@ final class SongBuffer {
 
     private static let scheme = "marquee-memory"
 
+    /// Tells how fast a download is going. A moment's burst says little, so it waits 3 s,
+    /// unless a song of at least a megabyte arrived sooner than that.
+    private func measured(_ song: Song, entry: Int, bytes: Int, total: Int?, since: Date, done: Bool) {
+        guard songs[entry] === song, bytes > 0 else { return }
+        let elapsed = Date().timeIntervalSince(since)
+        guard elapsed >= 3 || (done && bytes >= 1_000_000 && elapsed > 0) else { return }
+        let kbps = Double(bytes) * 8 / elapsed / 1000
+        let songKbps = (song.length ?? total).flatMap { song.seconds > 0 ? Double($0) * 8 / song.seconds / 1000 : nil }
+        onSpeed?(entry, kbps, songKbps)
+    }
+
     /// Bytes held (or about to be) by every song but one.
     private func heldBytes(besides entry: Int) -> Int {
         songs.filter { $0.key != entry }.values.reduce(0) { $0 + max($1.data.count, $1.length ?? 0) }
@@ -83,8 +108,12 @@ final class SongBuffer {
             let from = song.data.count
             if from > 0 { request.setValue("bytes=\(from)-", forHTTPHeaderField: "Range") }
             let room = Self.limitBytes - heldBytes(besides: entry) - from
-            let got = await Fetch.run(request, limit: room)
+            let started = Date()
+            let got = await Fetch.run(request, limit: room) { [weak self] bytes, total in
+                Task { @MainActor in self?.measured(song, entry: entry, bytes: bytes, total: total, since: started, done: false) }
+            }
             guard !Task.isCancelled, songs[entry] === song else { return }
+            measured(song, entry: entry, bytes: got.data.count, total: got.total, since: started, done: got.error == nil)
             if let http = got.response {
                 guard (200..<300).contains(http.statusCode), let mime = http.mimeType, UTType(mimeType: mime)?.conforms(to: .audio) == true, !got.tooBig else {
                     // The session ended (404/410), the server refused, it can't be played from
@@ -122,17 +151,25 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
         var data = Data()
         var error: Error?
         var tooBig = false
+        /// The whole file's size, when the server says it.
+        var total: Int?
     }
 
     private let lock = NSLock()
     private var result = Result()
     private let limit: Int
+    private let progress: @Sendable (_ bytes: Int, _ total: Int?) -> Void
+    private var lastProgress = Date()
     private var continuation: CheckedContinuation<Result, Never>?
 
-    private init(limit: Int) { self.limit = limit }
+    private init(limit: Int, progress: @escaping @Sendable (Int, Int?) -> Void) {
+        self.limit = limit
+        self.progress = progress
+    }
 
-    static func run(_ request: URLRequest, limit: Int) async -> Result {
-        let fetch = Fetch(limit: limit)
+    /// `progress` hears the bytes so far (and the file's size), about once a second.
+    static func run(_ request: URLRequest, limit: Int, progress: @escaping @Sendable (Int, Int?) -> Void) async -> Result {
+        let fetch = Fetch(limit: limit, progress: progress)
         let config = URLSessionConfiguration.ephemeral
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         let session = URLSession(configuration: config, delegate: fetch, delegateQueue: nil)
@@ -150,20 +187,31 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let http = response as? HTTPURLResponse
         let over = response.expectedContentLength > Int64(limit)
+        // 200: the whole file; 206: "bytes 1000-4999/5000".
+        var total: Int?
+        if http?.statusCode == 206 {
+            total = (http?.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last).flatMap { Int($0) }
+        } else if response.expectedContentLength > 0 {
+            total = Int(response.expectedContentLength)
+        }
         lock.withLock {
             result.response = http
             result.tooBig = over
+            result.total = total
         }
         completionHandler(over || !(200..<300).contains(http?.statusCode ?? 0) ? .cancel : .allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        let over = lock.withLock {
+        let (over, tell, total) = lock.withLock { () -> (Bool, Int?, Int?) in
             result.data.append(data)
             if result.data.count > limit { result.tooBig = true }
-            return result.tooBig
+            guard Date().timeIntervalSince(lastProgress) >= 1 else { return (result.tooBig, nil, nil) }
+            lastProgress = Date()
+            return (result.tooBig, result.data.count, result.total)
         }
         if over { dataTask.cancel() }
+        if let tell { progress(tell, total) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {

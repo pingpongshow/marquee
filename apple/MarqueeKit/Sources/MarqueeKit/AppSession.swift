@@ -99,9 +99,9 @@ public final class AppSession {
     /// until it can, and signs nobody out. Only changes when it flips, so what reads it doesn't
     /// redraw at every check.
     public private(set) var isOffline = false
-    /// On mobile data (or a phone's hotspot): music is asked for at a lower bitrate, so a slow
-    /// connection doesn't run out of song part-way.
-    @ObservationIgnored public private(set) var onMobileData = false
+    /// Posted when the phone moves to another network (Wi-Fi ↔ mobile data, another Wi-Fi),
+    /// once the server's address has been checked again on it.
+    public static let networkChanged = Notification.Name("MarqueeNetworkChanged")
     /// Whether the last check of the addresses reached the server.
     @ObservationIgnored public private(set) var lastCheckReached = false
     /// Called when the signed-in person goes away or changes (sign out, profile switch,
@@ -148,9 +148,7 @@ public final class AppSession {
             let signature = "\(path.status)|" + kinds.filter { path.usesInterfaceType($0) }.map { "\($0)" }.joined(separator: ",")
                 + "|" + path.availableInterfaces.map(\.name).joined(separator: ",")
             let satisfied = path.status == .satisfied
-            let mobile = path.isExpensive || path.usesInterfaceType(.cellular)
             Task { @MainActor in
-                self?.onMobileData = mobile
                 self?.pathChanged(signature, satisfied: satisfied)
             }
         }
@@ -173,6 +171,7 @@ public final class AppSession {
             guard !Task.isCancelled, let self, self.server != nil else { return }
             self.updateReachability { $0.networkChanged(satisfied: satisfied) }
             await self.reconnect()
+            NotificationCenter.default.post(name: Self.networkChanged, object: self)
         }
     }
 

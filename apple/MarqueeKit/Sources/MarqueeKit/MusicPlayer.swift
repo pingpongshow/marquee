@@ -172,6 +172,9 @@ public final class MusicPlayer {
         /// it's set on, so the crossfade tail plays at the same level.
         var gain = 1.0
         var trackID: CMPersistentTrackID?
+        /// Asked for at the lighter bitrate (a slow connection), and whether that converted it.
+        var capped = false
+        var light = false
     }
     @ObservationIgnored private var sessions: [ObjectIdentifier: Loaded] = [:]
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
@@ -243,6 +246,10 @@ public final class MusicPlayer {
     @ObservationIgnored private var resumeAfterLoss = false
     /// The song playing and the next one, held in memory so a dropout doesn't stop the music.
     @ObservationIgnored private let buffer = SongBuffer()
+    /// The connection has been too slow for the songs' own quality: music is asked for at
+    /// `lightKbps` until it's fast again, the network changes, or five minutes pass.
+    @ObservationIgnored private var slowConnection = false
+    @ObservationIgnored private var slowSince: Date?
     /// Watches a stall of the current item (waiting for data that may never come: a stream
     /// whose session the server ended).
     @ObservationIgnored private var stallTask: Task<Void, Never>?
@@ -291,6 +298,10 @@ public final class MusicPlayer {
         }
         setUpRemoteCommands()
         buffer.onComplete = { [weak self] entry in self?.songBuffered(entry) }
+        buffer.onSpeed = { [weak self] entry, kbps, songKbps in self?.speedMeasured(entry, kbps: kbps, songKbps: songKbps) }
+        NotificationCenter.default.addObserver(forName: AppSession.networkChanged, object: app, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.networkChanged() }
+        }
         #if os(iOS) || os(tvOS)
         // Going to the background: where the music is goes on the device, in case the system
         // ends the app before it's opened again.
@@ -420,6 +431,13 @@ public final class MusicPlayer {
                 self.stallTask = nil
                 self.stallItem = nil
                 self.itemFailed(id)
+                return
+            }
+            // Too slow for this song's quality: the lighter one, from here.
+            if self.slowConnection, self.canLighten(item) {
+                self.stallTask = nil
+                self.stallItem = nil
+                self.lighten(item)
                 return
             }
             try? await Task.sleep(for: .seconds(6))
@@ -707,9 +725,14 @@ public final class MusicPlayer {
         }
         guard let client = app.client, !app.isOffline else { return nil }
         // The context goes with preloads too: the play counts once the track starts (MUSIC-17).
-        // On mobile data, music comes at most at 320 kbps: lossless files (FLAC, ~1.5 Mbps) are
-        // converted to AAC, so a slow connection doesn't run out of song part-way.
-        let maxKbps = app.onMobileData ? Self.mobileDataKbps : nil
+        // On a slow connection music comes at most at 320 kbps: lossless files (FLAC, ~1.5 Mbps)
+        // are converted to AAC, so the song doesn't run out part-way. After five minutes the
+        // next song tries the full quality again (and drops back if it's still slow).
+        if preload, slowConnection, let since = slowSince, Date().timeIntervalSince(since) > 300 {
+            slowConnection = false
+            slowSince = nil
+        }
+        let maxKbps = slowConnection ? Self.lightKbps : nil
         guard let s = try? await client.startPlayback(body: .json(.init(itemId: entry.item.id, startMs: 0, maxBitrateKbps: maxKbps, preload: preload,
                                                                          profile: AppleDeviceProfile.current(),
                                                                          context: entry.playContext))).ok.body.json,
@@ -721,10 +744,13 @@ public final class MusicPlayer {
         let hls = url.path().hasSuffix(".m3u8")
         // All in memory already (it was next, and is loaded again): played from there.
         let item = buffer.item(for: entry.id) ?? AVPlayerItem(url: url)
-        if !hls, !buffer.isComplete(entry.id) { buffer.fetch(entry: entry.id, from: url) }
-        streamed[entry.id] = StreamedAudio(s.decision)
+        if !hls, !buffer.isComplete(entry.id) {
+            buffer.fetch(entry: entry.id, from: url, seconds: Double(entry.item.durationMs ?? 0) / 1000)
+        }
+        let converted = StreamedAudio(s.decision)
+        streamed[entry.id] = converted
         sessions[ObjectIdentifier(item)] = Loaded(entry: entry.id, session: s.id, trackGain: s.trackGainDb, albumGain: s.albumGainDb, peak: s.peak,
-                                                  hls: hls)
+                                                  hls: hls, capped: maxKbps != nil, light: maxKbps != nil && converted != nil)
         watch(item)
         // The level is set before the item reaches the player: the first sample is levelled.
         await applyLevel(item)
@@ -867,8 +893,72 @@ public final class MusicPlayer {
         }
     }
 
-    /// The bitrate music is asked for on mobile data (the server converts what's above it).
-    static let mobileDataKbps = 320
+    // MARK: - Quality for the connection
+
+    /// The bitrate music is asked for on a slow connection (the server converts what's above it).
+    static let lightKbps = 320
+    /// A connection this fast plays any song at its own quality (lossless is about 1.5 Mbps).
+    static let fastKbps = 3000.0
+
+    /// A song download's speed. Slower than half as much again as the song's own bitrate (the
+    /// song plays while it downloads, and the stream shares the connection): the connection is
+    /// slow. Fast enough for lossless: it isn't.
+    private func speedMeasured(_ entry: Int, kbps: Double, songKbps: Double?) {
+        if !slowConnection, let songKbps, kbps < songKbps * 1.5 {
+            setSlow(true)
+        } else if slowConnection, kbps >= Self.fastKbps {
+            setSlow(false)
+        }
+    }
+
+    /// Another network: the full quality is tried again (a slow one is soon noticed).
+    private func networkChanged() {
+        if slowConnection { setSlow(false) }
+    }
+
+    private func setSlow(_ slow: Bool) {
+        guard slowConnection != slow else { return }
+        slowConnection = slow
+        slowSince = slow ? Date() : nil
+        // Already held up waiting for data: the lighter quality at once.
+        if slow, playing, player.timeControlStatus == .waitingToPlayAtSpecifiedRate, let item = player.currentItem, canLighten(item) {
+            lighten(item)
+            return
+        }
+        // The song playing carries on as it is; the next one comes at the quality for the
+        // connection now.
+        _ = requeueNext()
+    }
+
+    /// A song streaming at its own quality, not yet all in memory.
+    private func canLighten(_ item: AVPlayerItem) -> Bool {
+        guard remote == nil, connectionWait == nil, fadeTask == nil, player.currentItem === item,
+              let l = sessions[ObjectIdentifier(item)], !l.session.isEmpty, !l.capped, !l.hls,
+              let url = (item.asset as? AVURLAsset)?.url, !SongBuffer.isMemory(url) else { return false }
+        return !buffer.isComplete(l.entry)
+    }
+
+    /// The song playing carries on at the lighter quality from where it is.
+    private func lighten(_ item: AVPlayerItem) {
+        reportProblem(item, "slow connection; lighter quality from here")
+        rebuild(at: time, resuming: true)
+    }
+
+    /// The next song, lined up at the quality for a connection it no longer has, is loaded again
+    /// (unless it's all in memory at its own quality already, or its turn is too near).
+    private func requeueNext() -> Bool {
+        let items = player.items()
+        guard remote == nil, fadeTask == nil, items.count >= 2, let l = sessions[ObjectIdentifier(items[1])],
+              !l.session.isEmpty, duration - time > 20 else { return false }
+        // Slow: one asked for at its own quality, unless it's all here already. Fast again:
+        // one that came converted.
+        guard slowConnection ? !l.capped && !buffer.isComplete(l.entry) : l.light else { return false }
+        buffer.drop(l.entry)
+        endSession(for: items[1])
+        player.remove(items[1])
+        refreshFollowing()
+        return true
+    }
 
     /// The stream was lost and the server can't be reached: the track waits where it stopped
     /// (still showing as playing) and carries on from there once the server answers. After a
@@ -1237,6 +1327,8 @@ public final class MusicPlayer {
             // It failed while loading (a dead address): load it again shortly.
             if item.status == .failed {
                 itemFailed(ObjectIdentifier(item))
+            } else if requeueNext() {
+                // The connection's speed changed while it loaded: loaded again at the quality for it.
             } else if buffer.isComplete(want.id) {
                 songBuffered(want.id) // all in memory before it was lined up
             }
