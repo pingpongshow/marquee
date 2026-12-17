@@ -241,6 +241,8 @@ public final class MusicPlayer {
     /// The current track stopped where its stream was lost (not a queue put back from the
     /// device): Play waits for the server rather than skip it.
     @ObservationIgnored private var resumeAfterLoss = false
+    /// The song playing and the next one, held in memory so a dropout doesn't stop the music.
+    @ObservationIgnored private let buffer = SongBuffer()
     /// Watches a stall of the current item (waiting for data that may never come: a stream
     /// whose session the server ended).
     @ObservationIgnored private var stallTask: Task<Void, Never>?
@@ -288,6 +290,7 @@ public final class MusicPlayer {
             }
         }
         setUpRemoteCommands()
+        buffer.onComplete = { [weak self] entry in self?.songBuffered(entry) }
         #if os(iOS) || os(tvOS)
         // Going to the background: where the music is goes on the device, in case the system
         // ends the app before it's opened again.
@@ -410,12 +413,21 @@ public final class MusicPlayer {
         stallItem = id
         let url = (item.asset as? AVURLAsset)?.url
         stallTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(8))
+            // The song is all in memory: it carries on from there without waiting long.
+            try? await Task.sleep(for: .seconds(2))
             guard let self, !Task.isCancelled, self.stalled(id) else { return }
+            if let e = self.sessions[id]?.entry, self.buffer.isComplete(e), let url, !SongBuffer.isMemory(url) {
+                self.stallTask = nil
+                self.stallItem = nil
+                self.itemFailed(id)
+                return
+            }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled, self.stalled(id) else { return }
             self.beginRecovery()
             self.reportProblem(item, "waiting for data")
             var gone = false
-            if let url, !url.isFileURL { gone = await Self.streamGone(url) }
+            if let url, !url.isFileURL, !SongBuffer.isMemory(url) { gone = await Self.streamGone(url) }
             guard !Task.isCancelled, self.stalled(id) else { return }
             if !gone {
                 try? await Task.sleep(for: .seconds(22))
@@ -622,6 +634,7 @@ public final class MusicPlayer {
     }
 
     public func stop() {
+        buffer.keep(only: [])
         connectionWait?.cancel()
         connectionWait = nil
         failingItem = nil
@@ -705,10 +718,13 @@ public final class MusicPlayer {
             killNextPreload = false
             _ = try? await client.stopPlayback(path: .init(sessionId: s.id))
         }
-        let item = AVPlayerItem(url: url)
+        let hls = url.path().hasSuffix(".m3u8")
+        // All in memory already (it was next, and is loaded again): played from there.
+        let item = buffer.item(for: entry.id) ?? AVPlayerItem(url: url)
+        if !hls, !buffer.isComplete(entry.id) { buffer.fetch(entry: entry.id, from: url) }
         streamed[entry.id] = StreamedAudio(s.decision)
         sessions[ObjectIdentifier(item)] = Loaded(entry: entry.id, session: s.id, trackGain: s.trackGainDb, albumGain: s.albumGainDb, peak: s.peak,
-                                                  hls: url.path().hasSuffix(".m3u8"))
+                                                  hls: hls)
         watch(item)
         // The level is set before the item reaches the player: the first sample is levelled.
         await applyLevel(item)
@@ -747,6 +763,11 @@ public final class MusicPlayer {
         pauseCheck?.cancel()
         pauseCheck = nil
         let at = time
+        // The song is all in memory: it carries on from there, with no need of the server.
+        if let url = (item.asset as? AVURLAsset)?.url, !SongBuffer.isMemory(url), buffer.isComplete(entry.id) {
+            playFromMemory(item, entry: entry.id, at: at)
+            return
+        }
         beginRecovery() // until the track plays again
         let gen = buildGeneration
         Task {
@@ -780,6 +801,69 @@ public final class MusicPlayer {
             updateNowPlaying()
             endRecovery()
             waitForRadio()
+        }
+    }
+
+    // MARK: - Songs held in memory
+
+    /// Only the song playing and the next one stay in memory.
+    private func keepBuffered() {
+        let fi = queue.followingIndex
+        let next = queue.entries.indices.contains(fi) ? queue.entries[fi].id : nil
+        buffer.keep(only: Set([queue.current?.id, next].compactMap { $0 }))
+    }
+
+    /// A song is all in memory. The next one, waiting its turn as a stream, is swapped for it
+    /// (with its server session, so the play still counts); the song playing stays on its
+    /// stream, and moves to memory only if that's lost.
+    private func songBuffered(_ entry: Int) {
+        guard remote == nil, fadeTask == nil else { return }
+        let items = player.items()
+        guard items.count >= 2, let cur = player.currentItem, items[0] === cur else { return }
+        let next = items[1]
+        guard sessions[ObjectIdentifier(next)]?.entry == entry, let url = (next.asset as? AVURLAsset)?.url,
+              !url.isFileURL, !SongBuffer.isMemory(url), duration - time > 10,
+              let record = sessions[ObjectIdentifier(next)], let mem = buffer.item(for: entry) else { return }
+        sessions[ObjectIdentifier(mem)] = record
+        Task {
+            await applyLevel(mem)
+            let now = player.items()
+            guard remote == nil, fadeTask == nil, now.count >= 2, now[0] === cur, now[1] === next, player.currentItem === cur else {
+                sessions.removeValue(forKey: ObjectIdentifier(mem))
+                return
+            }
+            sessions.removeValue(forKey: ObjectIdentifier(next))
+            itemObservers.removeValue(forKey: ObjectIdentifier(next))
+            watch(mem)
+            player.remove(next)
+            player.insert(mem, after: cur)
+        }
+    }
+
+    /// The song playing lost its stream, and it's all in memory: it carries on from there at
+    /// the same point, on the same server session.
+    private func playFromMemory(_ item: AVPlayerItem, entry: Int, at: Double) {
+        guard let record = sessions[ObjectIdentifier(item)], let mem = buffer.item(for: entry) else { return }
+        reportProblem(item, "stream lost; playing on from memory")
+        sessions[ObjectIdentifier(mem)] = record
+        Task {
+            await applyLevel(mem)
+            guard remote == nil, player.currentItem === item else {
+                sessions.removeValue(forKey: ObjectIdentifier(mem))
+                return
+            }
+            // Its record moves over, so leaving the old item isn't counted as the song's end.
+            sessions.removeValue(forKey: ObjectIdentifier(item))
+            itemObservers.removeValue(forKey: ObjectIdentifier(item))
+            watch(mem)
+            player.insert(mem, after: item)
+            player.remove(item)
+            await player.seek(to: CMTime(seconds: at, preferredTimescale: 600))
+            time = at
+            if playing, !userPaused {
+                activateAudioSession()
+                player.play()
+            }
         }
     }
 
@@ -975,6 +1059,7 @@ public final class MusicPlayer {
         player.removeAllItems()
         time = start
         duration = Double(queue.current?.item.durationMs ?? 0) / 1000
+        keepBuffered()
         guard let entry = queue.current else { playing = false; updateNowPlaying(); return }
         guard load else {
             remote?.pause()
@@ -1119,6 +1204,7 @@ public final class MusicPlayer {
         let items = player.items()
         let fi = queue.followingIndex
         let want = queue.entries.indices.contains(fi) ? queue.entries[fi] : nil
+        keepBuffered()
         // Drop queued items that no longer follow.
         for item in items.dropFirst() where sessions[ObjectIdentifier(item)]?.entry != want?.id || items.firstIndex(of: item) != 1 {
             endSession(for: item)
@@ -1149,7 +1235,11 @@ public final class MusicPlayer {
             // (Failures are counted until the track starts, so one that keeps failing backs off.)
             player.insert(item, after: cur)
             // It failed while loading (a dead address): load it again shortly.
-            if item.status == .failed { itemFailed(ObjectIdentifier(item)) }
+            if item.status == .failed {
+                itemFailed(ObjectIdentifier(item))
+            } else if buffer.isComplete(want.id) {
+                songBuffered(want.id) // all in memory before it was lined up
+            }
         }
     }
 
@@ -1205,7 +1295,8 @@ public final class MusicPlayer {
                     sleep = nil
                     rebuild(autoplay: false)
                 } else {
-                    rebuild()
+                    // Waits for the server if it can't be reached, rather than skip on.
+                    rebuild(resuming: true)
                 }
             } else {
                 // Reached the end of the queue; a sleep timer for the end of the track is done too.
@@ -1232,6 +1323,7 @@ public final class MusicPlayer {
         // A new track gets its own retry.
         if retriedEntry != s.entry { retriedEntry = nil }
         if failingItem != ObjectIdentifier(item) { failingItem = nil }
+        keepBuffered()
         time = max(0, player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0)
         duration = Double(queue.current?.item.durationMs ?? 0) / 1000
         // A fresh observer for each track (see installTimeObserver).
@@ -1396,7 +1488,7 @@ public final class MusicPlayer {
         if let s = sessions[ObjectIdentifier(item)], let i = queue.entries.firstIndex(where: { $0.id == s.entry }), albumContinues(at: i) { return }
         let begun = time
         guard SmartCrossfade.shouldPrepare(time: time, duration: duration, secs: secs, points: outgoingPoints(item, from: begun)) else { return }
-        let tail = AVPlayerItem(url: url)
+        let tail = buffer.item(for: url) ?? AVPlayerItem(url: url)
         // The same level (a boost too), with a tap of its own (a tap can't serve two items).
         if let l = sessions[ObjectIdentifier(item)], let trackID = l.trackID {
             tail.audioMix = mix(trackID: trackID, gain: l.gain, eq: equalizer.enabled && !l.hls)
