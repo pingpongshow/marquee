@@ -4945,6 +4945,34 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /system/update:
+    get:
+      tags: [system]
+      operationId: getUpdateStatus
+      summary: Whether a newer Marquee release is out (admin only), from the last check; GitHub isn't asked.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /system/update/check:
+    post:
+      tags: [system]
+      operationId: checkForUpdate
+      summary: Ask GitHub for the latest Marquee release now (admin only), even with checkForUpdates off. A newer one is announced as for the daily check.
+      responses:
+        "200":
+          description: The status after the check; a failed check sets error.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /libraries/{libraryId}/filters:
     parameters:
       - $ref: "#/components/parameters/LibraryId"
@@ -6504,6 +6532,19 @@ components:
         inTown: { type: boolean, description: "An admin turned In Town on (MUSIC-27). It's for the whole server, as this needs no sign-in: apps show its button and artist banners only when the signed-in user's restrictions.isKid isn't true too." }
         muse: { type: boolean, description: "False when an admin turned Muse off (USER-15, MUSIC-5): apps hide it. Missing (an older server) means on." }
 
+    UpdateStatus:
+      type: object
+      description: "The running version and the latest Marquee release on GitHub. Marquee doesn't install updates: the admin updates the container the way they installed it."
+      required: [currentVersion, updateAvailable, checkEnabled]
+      properties:
+        currentVersion: { type: string, example: "1.17.3" }
+        latestVersion: { type: string, example: "1.17.4", description: "The latest release, once a check has succeeded." }
+        releaseUrl: { type: string, description: "The latest release's page (its notes)." }
+        updateAvailable: { type: boolean, description: "latestVersion is newer than currentVersion. False for a development build." }
+        checkEnabled: { type: boolean, description: "GeneralSettings.checkForUpdates: GitHub is asked once a day." }
+        checkedAt: { type: string, format: date-time, description: "When GitHub was last asked; kept across restarts once a check has succeeded." }
+        error: { type: string, description: "Why the last check failed, if it did (since the server started). latestVersion stays from the last check that succeeded." }
+
     Health:
       type: object
       required: [status, checks]
@@ -6804,6 +6845,7 @@ components:
         optimizeFailedAlert: { type: boolean, description: "The optimize_failed alert is emailed: a Library Health → Large files conversion failed (not one skipped for saving too little). Emailed by default. (Not in AlertType; notifications carry type optimize_failed.)" }
         fileDamagedAlert: { type: boolean, description: "The file_damaged alert is emailed: a newly added file failed its playback check (see Library Health → Unplayable files). Not emailed by default. (Not in AlertType; notifications carry type file_damaged.)" }
         libraryUnreadableAlert: { type: boolean, description: "The library_unreadable alert is emailed: a scan couldn't read one of a library's folders (offline drive, permissions), so its titles were kept as they were. Emailed by default. (Not in AlertType; notifications carry type library_unreadable.)" }
+        updateAvailableAlert: { type: boolean, description: "The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.)" }
         recipientsAllAdmins: { type: boolean, description: Mail alerts to every administrator with an email address. }
         recipients:
           type: array
@@ -6832,6 +6874,7 @@ components:
         optimizeFailedAlert: { type: boolean }
         libraryUnreadableAlert: { type: boolean }
         fileDamagedAlert: { type: boolean }
+        updateAvailableAlert: { type: boolean }
         recipientsAllAdmins: { type: boolean }
         recipients:
           type: array
@@ -7376,6 +7419,7 @@ components:
         metadataLanguage: { type: string, example: en-US }
         ratingPrompt: { type: boolean, description: "Ask people to rate a movie or episode when they finish it (USER-19). Default off." }
         muse: { type: boolean, description: "Muse for music, movies and shows (USER-15, MUSIC-5). Off hides it in every app, and its requests answer 503 with the code muse_off. Default on." }
+        checkForUpdates: { type: boolean, description: "Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on." }
 
     NetworkSettings:
       type: object

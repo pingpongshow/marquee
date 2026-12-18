@@ -74,7 +74,7 @@ export const settingsGroups: { label: string; sections: SettingsSection[] }[] =
           label: tk("General"),
           icon: Server,
           component: GeneralSettings,
-          keywords: "server name language restart reboot rating prompt rate stars ask muse",
+          keywords: "server name language restart reboot rating prompt rate stars ask muse update updates version new release upgrade github",
           description: tk("Server identity and defaults."),
         },
         {

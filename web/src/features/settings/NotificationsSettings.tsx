@@ -47,6 +47,7 @@ export function NotificationsSettings() {
       optimizeFailedAlert: x.optimizeFailedAlert,
       libraryUnreadableAlert: x.libraryUnreadableAlert,
       fileDamagedAlert: x.fileDamagedAlert,
+      updateAvailableAlert: x.updateAvailableAlert,
       recipientsAllAdmins: x.recipientsAllAdmins,
       recipients: x.recipients,
       diskThresholdPercent: x.diskThresholdPercent,
@@ -123,7 +124,7 @@ export function NotificationsSettings() {
 
         <Card
           title={t("Email alerts")}
-          description={t("Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures and unreadable library folders are chosen by default. The same alert is raised at most once an hour.")}
+          description={t("Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures, unreadable library folders and new releases are chosen by default. The same alert is raised at most once an hour.")}
         >
           <div className="space-y-3">
             {alertTypes.map((a) => (
@@ -158,6 +159,12 @@ export function NotificationsSettings() {
               help={t("A newly added file failed its playback check (its start or end doesn't decode); it's listed in Library Health → Unplayable files.")}
               checked={!!d.fileDamagedAlert}
               onChange={(v) => update({ fileDamagedAlert: v })}
+            />
+            <Toggle
+              label={t("A newer Marquee release is out")}
+              help={t("Once per release, when Check for updates is on in Settings → General. Its notice stays under the bell until it's closed. Emailed by default.")}
+              checked={!!d.updateAvailableAlert}
+              onChange={(v) => update({ updateAvailableAlert: v })}
             />
           </div>
           <Field label={t("Low disk space threshold")} help={t("Alert when a volume has less free space than this.")}>

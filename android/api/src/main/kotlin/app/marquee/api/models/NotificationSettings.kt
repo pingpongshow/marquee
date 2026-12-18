@@ -47,6 +47,7 @@ import kotlinx.serialization.Contextual
  * @param optimizeFailedAlert The optimize_failed alert is emailed: a Library Health → Large files conversion failed (not one skipped for saving too little). Emailed by default. (Not in AlertType; notifications carry type optimize_failed.)
  * @param fileDamagedAlert The file_damaged alert is emailed: a newly added file failed its playback check (see Library Health → Unplayable files). Not emailed by default. (Not in AlertType; notifications carry type file_damaged.)
  * @param libraryUnreadableAlert The library_unreadable alert is emailed: a scan couldn't read one of a library's folders (offline drive, permissions), so its titles were kept as they were. Emailed by default. (Not in AlertType; notifications carry type library_unreadable.)
+ * @param updateAvailableAlert The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.)
  * @param recipientsAllAdmins Mail alerts to every administrator with an email address.
  * @param recipients Administrators (user ids) who get alert mail when recipientsAllAdmins is off.
  * @param diskThresholdPercent Alert when a volume has less free space than this.
@@ -108,6 +109,10 @@ data class NotificationSettings (
     /* The library_unreadable alert is emailed: a scan couldn't read one of a library's folders (offline drive, permissions), so its titles were kept as they were. Emailed by default. (Not in AlertType; notifications carry type library_unreadable.) */
     @SerialName(value = "libraryUnreadableAlert")
     val libraryUnreadableAlert: kotlin.Boolean? = null,
+
+    /* The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.) */
+    @SerialName(value = "updateAvailableAlert")
+    val updateAvailableAlert: kotlin.Boolean? = null,
 
     /* Mail alerts to every administrator with an email address. */
     @SerialName(value = "recipientsAllAdmins")

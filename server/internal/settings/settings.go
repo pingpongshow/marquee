@@ -237,19 +237,24 @@ const (
 	// isn't in the API's AlertType enum, and it has no API flag yet, so it isn't emailed (it
 	// shows in the bell and goes to webhooks).
 	AlertFileDamaged = "file_damaged"
+	// AlertUpdateAvailable: a newer Marquee release is out (General.CheckForUpdates). Its
+	// notification stays in the bell until an administrator dismisses it. Like dvr_quota it
+	// isn't in the API's AlertType enum; the API exposes it as
+	// NotificationSettings.updateAvailableAlert.
+	AlertUpdateAvailable = "update_available"
 )
 
 // AlertTypes lists every alert type.
 var AlertTypes = []string{AlertTaskFailed, AlertDiskLow, AlertRecordingFailed, AlertSourceFailed,
 	AlertIntegrationDown, AlertFailedSignIns, AlertNewAdminDevice, AlertPlaybackFailed, AlertVODSaveFailed, AlertVODSaveDone, AlertDVRQuota, AlertPlexSync,
-	AlertOptimizeFailed, AlertLibraryUnreadable, AlertFileDamaged}
+	AlertOptimizeFailed, AlertLibraryUnreadable, AlertFileDamaged, AlertUpdateAvailable}
 
 // DefaultAlerts are on for new servers, and were turned on once for existing ones by the
 // alerts version 2 upgrade (an admin can turn them off; they stay off).
-var DefaultAlerts = []string{AlertVODSaveFailed, AlertOptimizeFailed, AlertLibraryUnreadable}
+var DefaultAlerts = []string{AlertVODSaveFailed, AlertOptimizeFailed, AlertLibraryUnreadable, AlertUpdateAvailable}
 
 // AlertsVersion is the current Notifications.AlertsVersion.
-const AlertsVersion = 3
+const AlertsVersion = 4
 
 // Notifications configures outgoing email (SMTP) and which alerts administrators get.
 type Notifications struct {
@@ -456,6 +461,9 @@ type General struct {
 	RatingPrompt bool `json:"ratingPrompt"`
 	// Muse lets people describe music, movies and shows in words (USER-15, MUSIC-5). On by default.
 	Muse bool `json:"muse"`
+	// CheckForUpdates asks GitHub once a day for the latest Marquee release and tells the
+	// administrators when a newer one is out (ADM-5). On by default.
+	CheckForUpdates bool `json:"checkForUpdates"`
 }
 
 type Network struct {
@@ -530,7 +538,7 @@ type Tasks struct {
 func Defaults() Settings {
 	return Settings{
 		Security: Security{PinSignIn: "local"},
-		General:  General{ServerName: "Marquee", MetadataLanguage: "en-US", Muse: true},
+		General:  General{ServerName: "Marquee", MetadataLanguage: "en-US", Muse: true, CheckForUpdates: true},
 		// A new background starts part way to the theme's own, so text on it stays readable.
 		Appearance: Appearance{BackgroundMode: "tile", BackgroundDim: 40},
 		Network: Network{
@@ -639,6 +647,9 @@ func upgradeAlerts(n *Notifications) bool {
 	}
 	if n.AlertsVersion < 3 && !n.AlertOn(AlertLibraryUnreadable) {
 		n.Alerts = append(n.Alerts, AlertLibraryUnreadable)
+	}
+	if n.AlertsVersion < 4 && !n.AlertOn(AlertUpdateAvailable) {
+		n.Alerts = append(n.Alerts, AlertUpdateAvailable)
 	}
 	n.AlertsVersion = AlertsVersion
 	return true

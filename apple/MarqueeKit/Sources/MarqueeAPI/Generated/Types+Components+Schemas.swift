@@ -139,6 +139,73 @@ extension Components {
                 case muse
             }
         }
+        /// The running version and the latest Marquee release on GitHub. Marquee doesn't install updates: the admin updates the container the way they installed it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/UpdateStatus`.
+        public struct UpdateStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/currentVersion`.
+            public var currentVersion: Swift.String
+            /// The latest release, once a check has succeeded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/latestVersion`.
+            public var latestVersion: Swift.String?
+            /// The latest release's page (its notes).
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/releaseUrl`.
+            public var releaseUrl: Swift.String?
+            /// latestVersion is newer than currentVersion. False for a development build.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/updateAvailable`.
+            public var updateAvailable: Swift.Bool
+            /// GeneralSettings.checkForUpdates: GitHub is asked once a day.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/checkEnabled`.
+            public var checkEnabled: Swift.Bool
+            /// When GitHub was last asked; kept across restarts once a check has succeeded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/checkedAt`.
+            public var checkedAt: Foundation.Date?
+            /// Why the last check failed, if it did (since the server started). latestVersion stays from the last check that succeeded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateStatus/error`.
+            public var error: Swift.String?
+            /// Creates a new `UpdateStatus`.
+            ///
+            /// - Parameters:
+            ///   - currentVersion:
+            ///   - latestVersion: The latest release, once a check has succeeded.
+            ///   - releaseUrl: The latest release's page (its notes).
+            ///   - updateAvailable: latestVersion is newer than currentVersion. False for a development build.
+            ///   - checkEnabled: GeneralSettings.checkForUpdates: GitHub is asked once a day.
+            ///   - checkedAt: When GitHub was last asked; kept across restarts once a check has succeeded.
+            ///   - error: Why the last check failed, if it did (since the server started). latestVersion stays from the last check that succeeded.
+            public init(
+                currentVersion: Swift.String,
+                latestVersion: Swift.String? = nil,
+                releaseUrl: Swift.String? = nil,
+                updateAvailable: Swift.Bool,
+                checkEnabled: Swift.Bool,
+                checkedAt: Foundation.Date? = nil,
+                error: Swift.String? = nil
+            ) {
+                self.currentVersion = currentVersion
+                self.latestVersion = latestVersion
+                self.releaseUrl = releaseUrl
+                self.updateAvailable = updateAvailable
+                self.checkEnabled = checkEnabled
+                self.checkedAt = checkedAt
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case currentVersion
+                case latestVersion
+                case releaseUrl
+                case updateAvailable
+                case checkEnabled
+                case checkedAt
+                case error
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Health`.
         public struct Health: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Health/status`.
@@ -1473,6 +1540,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NotificationSettings/libraryUnreadableAlert`.
             public var libraryUnreadableAlert: Swift.Bool?
+            /// The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.)
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettings/updateAvailableAlert`.
+            public var updateAvailableAlert: Swift.Bool?
             /// Mail alerts to every administrator with an email address.
             ///
             /// - Remark: Generated from `#/components/schemas/NotificationSettings/recipientsAllAdmins`.
@@ -1503,6 +1574,7 @@ extension Components {
             ///   - optimizeFailedAlert: The optimize_failed alert is emailed: a Library Health → Large files conversion failed (not one skipped for saving too little). Emailed by default. (Not in AlertType; notifications carry type optimize_failed.)
             ///   - fileDamagedAlert: The file_damaged alert is emailed: a newly added file failed its playback check (see Library Health → Unplayable files). Not emailed by default. (Not in AlertType; notifications carry type file_damaged.)
             ///   - libraryUnreadableAlert: The library_unreadable alert is emailed: a scan couldn't read one of a library's folders (offline drive, permissions), so its titles were kept as they were. Emailed by default. (Not in AlertType; notifications carry type library_unreadable.)
+            ///   - updateAvailableAlert: The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.)
             ///   - recipientsAllAdmins: Mail alerts to every administrator with an email address.
             ///   - recipients: Administrators (user ids) who get alert mail when recipientsAllAdmins is off.
             ///   - diskThresholdPercent: Alert when a volume has less free space than this.
@@ -1522,6 +1594,7 @@ extension Components {
                 optimizeFailedAlert: Swift.Bool? = nil,
                 fileDamagedAlert: Swift.Bool? = nil,
                 libraryUnreadableAlert: Swift.Bool? = nil,
+                updateAvailableAlert: Swift.Bool? = nil,
                 recipientsAllAdmins: Swift.Bool? = nil,
                 recipients: [Swift.Int64]? = nil,
                 diskThresholdPercent: Swift.Int? = nil
@@ -1541,6 +1614,7 @@ extension Components {
                 self.optimizeFailedAlert = optimizeFailedAlert
                 self.fileDamagedAlert = fileDamagedAlert
                 self.libraryUnreadableAlert = libraryUnreadableAlert
+                self.updateAvailableAlert = updateAvailableAlert
                 self.recipientsAllAdmins = recipientsAllAdmins
                 self.recipients = recipients
                 self.diskThresholdPercent = diskThresholdPercent
@@ -1561,6 +1635,7 @@ extension Components {
                 case optimizeFailedAlert
                 case fileDamagedAlert
                 case libraryUnreadableAlert
+                case updateAvailableAlert
                 case recipientsAllAdmins
                 case recipients
                 case diskThresholdPercent
@@ -1606,6 +1681,8 @@ extension Components {
             public var libraryUnreadableAlert: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/fileDamagedAlert`.
             public var fileDamagedAlert: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/updateAvailableAlert`.
+            public var updateAvailableAlert: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/recipientsAllAdmins`.
             public var recipientsAllAdmins: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/NotificationSettingsUpdate/recipients`.
@@ -1629,6 +1706,7 @@ extension Components {
             ///   - optimizeFailedAlert:
             ///   - libraryUnreadableAlert:
             ///   - fileDamagedAlert:
+            ///   - updateAvailableAlert:
             ///   - recipientsAllAdmins:
             ///   - recipients:
             ///   - diskThresholdPercent:
@@ -1647,6 +1725,7 @@ extension Components {
                 optimizeFailedAlert: Swift.Bool? = nil,
                 libraryUnreadableAlert: Swift.Bool? = nil,
                 fileDamagedAlert: Swift.Bool? = nil,
+                updateAvailableAlert: Swift.Bool? = nil,
                 recipientsAllAdmins: Swift.Bool? = nil,
                 recipients: [Swift.Int64]? = nil,
                 diskThresholdPercent: Swift.Int? = nil
@@ -1665,6 +1744,7 @@ extension Components {
                 self.optimizeFailedAlert = optimizeFailedAlert
                 self.libraryUnreadableAlert = libraryUnreadableAlert
                 self.fileDamagedAlert = fileDamagedAlert
+                self.updateAvailableAlert = updateAvailableAlert
                 self.recipientsAllAdmins = recipientsAllAdmins
                 self.recipients = recipients
                 self.diskThresholdPercent = diskThresholdPercent
@@ -1684,6 +1764,7 @@ extension Components {
                 case optimizeFailedAlert
                 case libraryUnreadableAlert
                 case fileDamagedAlert
+                case updateAvailableAlert
                 case recipientsAllAdmins
                 case recipients
                 case diskThresholdPercent
@@ -4254,6 +4335,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/GeneralSettings/muse`.
             public var muse: Swift.Bool?
+            /// Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/GeneralSettings/checkForUpdates`.
+            public var checkForUpdates: Swift.Bool?
             /// Creates a new `GeneralSettings`.
             ///
             /// - Parameters:
@@ -4261,22 +4346,26 @@ extension Components {
             ///   - metadataLanguage:
             ///   - ratingPrompt: Ask people to rate a movie or episode when they finish it (USER-19). Default off.
             ///   - muse: Muse for music, movies and shows (USER-15, MUSIC-5). Off hides it in every app, and its requests answer 503 with the code muse_off. Default on.
+            ///   - checkForUpdates: Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on.
             public init(
                 serverName: Swift.String? = nil,
                 metadataLanguage: Swift.String? = nil,
                 ratingPrompt: Swift.Bool? = nil,
-                muse: Swift.Bool? = nil
+                muse: Swift.Bool? = nil,
+                checkForUpdates: Swift.Bool? = nil
             ) {
                 self.serverName = serverName
                 self.metadataLanguage = metadataLanguage
                 self.ratingPrompt = ratingPrompt
                 self.muse = muse
+                self.checkForUpdates = checkForUpdates
             }
             public enum CodingKeys: String, CodingKey {
                 case serverName
                 case metadataLanguage
                 case ratingPrompt
                 case muse
+                case checkForUpdates
             }
         }
         /// - Remark: Generated from `#/components/schemas/NetworkSettings`.

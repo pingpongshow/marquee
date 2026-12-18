@@ -319,6 +319,18 @@
    "web/src/features/playlists/Combine.tsx"
   ]
  },
+ "A newer Marquee release is available": {
+  "in": "server",
+  "files": [
+   "server/internal/updates/updates.go"
+  ]
+ },
+ "A newer Marquee release is out": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/NotificationsSettings.tsx"
+  ]
+ },
  "A newly added file failed its playback check (its start or end doesn't decode); it's listed in Library Health → Unplayable files.": {
   "in": "web",
   "files": [
@@ -2156,6 +2168,12 @@
    "apple/App/Shared/BazarrViews.swift"
   ]
  },
+ "Asks GitHub whether a newer Marquee release is out, and tells the administrators once when one is (the bell, and email when chosen in Settings → Notifications). Marquee doesn't install it: update the container the way you installed it. Turned off in Settings → General.": {
+  "in": "server",
+  "files": [
+   "server/cmd/marquee/main.go"
+  ]
+ },
  "Asks ListenBrainz (free and open) about artists with a MusicBrainz id, a few requests a second, and Last.fm too once a Last.fm API key is set below. Only artist and track names and MusicBrainz ids are sent. The first run takes a while for a large library (an hour or more with Last.fm); later runs cover new music and refresh old lookups.": {
   "in": "web",
   "files": [
@@ -3351,6 +3369,19 @@
   "in": "apple",
   "files": [
    "apple/App/macOS/MarqueeMacApp.swift"
+  ]
+ },
+ "Check for updates": {
+  "in": "server,web",
+  "files": [
+   "server/cmd/marquee/main.go",
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
+ "Check now": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
   ]
  },
  "Checked whenever the channel and film lists refresh.": {
@@ -7670,7 +7701,7 @@
    "web/src/features/settings/VodSettings.tsx"
   ]
  },
- "Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures and unreadable library folders are chosen by default. The same alert is raised at most once an hour.": {
+ "Every alert appears under the bell in the top bar for administrators, and goes to webhooks subscribed to “Alerts”. Choose which are also emailed to the recipients below (when email is set up); VOD download failures, Large files conversion failures, unreadable library folders and new releases are chosen by default. The same alert is raised at most once an hour.": {
   "in": "web",
   "files": [
    "web/src/features/settings/NotificationsSettings.tsx"
@@ -10603,6 +10634,12 @@
    "web/src/features/users/UsersSettings.tsx"
   ]
  },
+ "Last checked {date}": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
  "Last error ({date}): {error}": {
   "in": "web",
   "files": [
@@ -11831,6 +11868,12 @@
    "apple/App/macOS/MacWindows.swift"
   ]
  },
+ "Marquee asks GitHub once a day whether a newer release is out, and tells administrators under the bell until they close the notice. It doesn't install anything: update the container the way you installed it (Unraid, Docker Compose, …).": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
  "Marquee can reach {service} again.": {
   "in": "server",
   "files": [
@@ -11894,6 +11937,12 @@
    "web/src/features/settings/PlexSyncSettings.tsx"
   ]
  },
+ "Marquee is up to date": {
+  "in": "server",
+  "files": [
+   "server/internal/updates/updates.go"
+  ]
+ },
  "Marquee listens to every track on this server's GPU to power radios, “sounds like” suggestions, Sound Journey, Muse and daily mixes. Audio never leaves the server.": {
   "in": "web",
   "files": [
@@ -11940,6 +11989,24 @@
   "in": "web",
   "files": [
    "web/src/features/settings/MusicSettings.tsx"
+  ]
+ },
+ "Marquee {current} is the latest release.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
+ "Marquee {latest} is available": {
+  "in": "server",
+  "files": [
+   "server/internal/updates/updates.go"
+  ]
+ },
+ "Marquee {latest} is available. This server runs {current}.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
   ]
  },
  "Marquee {version} is available": {
@@ -14228,6 +14295,12 @@
    "web/src/features/livetv/LiveTvPage.tsx"
   ]
  },
+ "Not checked yet": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
  "Not connected": {
   "in": "apple",
   "files": [
@@ -15134,6 +15207,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
+ "Once per release, when Check for updates is on in Settings → General. Its notice stays under the bell until it's closed. Emailed by default.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/NotificationsSettings.tsx"
   ]
  },
  "One of those playlists is gone.": {
@@ -22712,6 +22791,12 @@
    "web/src/features/users/AccountPage.tsx"
   ]
  },
+ "The last check failed: {error}": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
  "The last copy can't be deleted from here.": {
   "in": "apple",
   "files": [
@@ -23579,6 +23664,24 @@
   "in": "web",
   "files": [
    "web/src/features/settings/SettingsSectionPage.tsx"
+  ]
+ },
+ "This server runs Marquee {current}.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
+  ]
+ },
+ "This server runs Marquee {current}. Update the container the way you installed it (Unraid, Docker Compose, …); your settings and library are kept. What's new: {url}": {
+  "in": "server",
+  "files": [
+   "server/internal/updates/updates.go"
+  ]
+ },
+ "This server runs Marquee {current}; the latest release is {latest}.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
   ]
  },
  "This show isn't available on this profile": {
@@ -24870,6 +24973,12 @@
    "web/src/features/music/InTown.tsx"
   ]
  },
+ "Update checks are off": {
+  "in": "server",
+  "files": [
+   "server/internal/updates/updates.go"
+  ]
+ },
  "Update collections": {
   "in": "server",
   "files": [
@@ -24889,9 +24998,10 @@
   ]
  },
  "Updates": {
-  "in": "apple",
+  "in": "apple,web",
   "files": [
-   "apple/App/macOS/MacUpdates.swift"
+   "apple/App/macOS/MacUpdates.swift",
+   "web/src/features/settings/ServerSections.tsx"
   ]
  },
  "Updates query statistics and compacts the write-ahead log.": {
@@ -25988,6 +26098,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/sections.tsx"
+  ]
+ },
+ "What's new": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/ServerSections.tsx"
   ]
  },
  "When a movie is started from the beginning, play trailers of other movies in your library first, like at the cinema. Each person can turn this off in their account.": {
