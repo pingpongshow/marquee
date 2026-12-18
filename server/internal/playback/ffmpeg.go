@@ -123,6 +123,10 @@ func (j Job) forceStyle() string {
 	return ":force_style=" + escapeFilterPath(j.SubForceStyle)
 }
 
+// ForceKeyFrames places a transcode's keyframes, so segment boundaries, on the plan's
+// fixed grid: the first frame, then the first frame at or after every SegmentSeconds from it.
+var ForceKeyFrames = fmt.Sprintf("expr:gte(t,n_forced*%d-0.001)", SegmentSeconds)
+
 // SegmentStart is where segment k begins, in seconds.
 func (j Job) SegmentStart(k int) float64 {
 	if k < len(j.Plan) {
@@ -270,10 +274,15 @@ func (j Job) Args() []string {
 				a = append(a, "-tag:v", "hvc1") // Apple players need hvc1
 			}
 			a = append(a, rate...)
-			// A keyframe on the first frame and every SegmentSeconds after it. Transcodes start
-			// exactly on a segment boundary, so these stay aligned with the plan after seeks.
+			// A keyframe on the first frame and on the first frame at or after each multiple of
+			// SegmentSeconds from it (FFmpeg's t counts from the first frame). Transcodes start
+			// exactly on a segment boundary, so these stay on the plan's grid after seeks.
+			// Counting from the previous keyframe instead made each segment a frame long at
+			// 23.976 or 29.97 fps (6.006 s): the picture drifted 0.6 s every 100 segments
+			// behind the playlist, and Apple TV, asking for picture it then found missing,
+			// fetched segments behind the transcode and restarted it: brief freezes.
 			if j.OutputFile == "" {
-				a = append(a, "-force_key_frames", fmt.Sprintf("expr:if(isnan(prev_forced_t),1,gte(t,prev_forced_t+%d-0.001))", SegmentSeconds))
+				a = append(a, "-force_key_frames", ForceKeyFrames)
 			}
 		}
 	}

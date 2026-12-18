@@ -10,7 +10,7 @@ func TestJobArgs(t *testing.T) {
 	j := Job{Input: "/m/a.mkv", Decision: d, VideoIndex: 0, AudioIndex: 4, SubIndex: -1, StartSegment: 10, Dir: "/t/s", Encoder: "nvenc", Preset: "balanced"}
 	cmd := strings.Join(j.Args(), " ")
 	for _, want := range []string{"-hwaccel cuda", "-ss 60.000", "-copyts", "scale_cuda=w=-2:h=1080:format=nv12", "h264_nvenc", "-no-scenecut 1",
-		"gte(t,prev_forced_t+6-0.001)", "+frag_discont pipe:1", "-c:a aac -ac 2", "-map 0:4"} {
+		"-force_key_frames expr:gte(t,n_forced*6-0.001)", "+frag_discont pipe:1", "-c:a aac -ac 2", "-map 0:4"} {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("missing %q in\n%s", want, cmd)
 		}
