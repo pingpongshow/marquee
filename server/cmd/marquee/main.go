@@ -70,6 +70,7 @@ import (
 	"marquee/internal/sysstats"
 	"marquee/internal/tasks"
 	"marquee/internal/thumbs"
+	"marquee/internal/transfer"
 	"marquee/internal/trickplay"
 	"marquee/internal/updates"
 	"marquee/internal/vod"
@@ -429,6 +430,10 @@ func run() error {
 				Title: title, Message: strings.Join(lines, "\n") + "\n\nDamaged files won't play properly; see Settings → Library Health → Unplayable files."})
 		}}
 	scheduler.Register(fileCheck.Task())
+	// Exports for moving to a new server, restored during its setup (ADM-3).
+	transferSvc := &transfer.Service{DB: database, ConfigDir: cfg.ConfigDir, Version: config.Version,
+		ServerName: func() string { return store.Get().General.ServerName }}
+	transferSvc.CleanUp()
 	// A newer Marquee release is announced to the administrators (ADM-5).
 	updateChecker := &updates.Checker{DB: database, Settings: store, Alerts: alerts, Current: config.Version}
 	scheduler.Register(tasks.Task{ID: updates.TaskID, Name: i18n.K("Check for updates"), Every: 24 * time.Hour,
@@ -849,7 +854,8 @@ func run() error {
 	apiHandlers := &api.Handlers{
 		DB: database, Auth: authSvc, Settings: store, Libraries: libraries,
 		Items: itemStore, Scans: scans, Version: config.Version, Updates: updateChecker,
-		Tasks: scheduler, Trickplay: trick, Webhooks: hooks, Subtitles: subs, Downloads: dl, Backups: backups, Restart: stop, Soundprint: soundprintSvc, Lyrics: lyricsSvc,
+		Transfer: transferSvc,
+		Tasks:    scheduler, Trickplay: trick, Webhooks: hooks, Subtitles: subs, Downloads: dl, Backups: backups, Restart: stop, Soundprint: soundprintSvc, Lyrics: lyricsSvc,
 		Requests:    &requests.Service{DB: database, Settings: store},
 		LiveTV:      live,
 		VOD:         vodSvc,

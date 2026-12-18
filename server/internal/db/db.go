@@ -157,3 +157,32 @@ func ReapplySpokenLanguages(ctx context.Context, q interface {
 			AND d.size = f.size AND d.mtime = f.mtime AND d.language IS NOT NULL)`, fileID)
 	return err
 }
+
+// SchemaVersion is the schema version of the database file at path (0 for none), read
+// without changing it.
+func SchemaVersion(path string) (int64, error) {
+	d, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		return 0, err
+	}
+	defer d.Close()
+	var v sql.NullInt64
+	if err := d.QueryRow(`SELECT MAX(version_id) FROM goose_db_version WHERE is_applied = 1`).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v.Int64, nil
+}
+
+// LatestSchema is the schema version this build migrates databases to.
+func LatestSchema() (int64, error) {
+	goose.SetBaseFS(migrations)
+	all, err := goose.CollectMigrations("migrations", 0, goose.MaxVersion)
+	if err != nil {
+		return 0, err
+	}
+	last, err := all.Last()
+	if err != nil {
+		return 0, err
+	}
+	return last.Version, nil
+}

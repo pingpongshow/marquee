@@ -14947,6 +14947,230 @@ extension Components {
                 case kind
             }
         }
+        /// essentials: the database (libraries, users, watch history, ratings, playlists, settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Always included.
+        /// artwork: artwork and image caches (posters, backdrops, thumbnails, Plex, VOD and Live TV images). Downloaded or made again when left out.
+        /// previews: seek previews (trickplay). Made again by the Make seek previews task, over many nights for a large library.
+        /// fingerprints: intro detection fingerprints. Made again as episodes are checked.
+        /// caches: other caches (converted subtitles, lookup lists, In Town).
+        /// backups: the database backups.
+        /// logs: the server's logs.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ExportPartId`.
+        @frozen public enum ExportPartId: String, Codable, Hashable, Sendable, CaseIterable {
+            case essentials = "essentials"
+            case artwork = "artwork"
+            case previews = "previews"
+            case fingerprints = "fingerprints"
+            case caches = "caches"
+            case backups = "backups"
+            case logs = "logs"
+        }
+        /// - Remark: Generated from `#/components/schemas/ExportPart`.
+        public struct ExportPart: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExportPart/id`.
+            public var id: Components.Schemas.ExportPartId
+            /// Bytes on disk now (the database's share is its live size; the export compresses it).
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExportPart/size`.
+            public var size: Swift.Int64
+            /// Always included (essentials).
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExportPart/required`.
+            public var required: Swift.Bool
+            /// Creates a new `ExportPart`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - size: Bytes on disk now (the database's share is its live size; the export compresses it).
+            ///   - required: Always included (essentials).
+            public init(
+                id: Components.Schemas.ExportPartId,
+                size: Swift.Int64,
+                required: Swift.Bool
+            ) {
+                self.id = id
+                self.size = size
+                self.required = required
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case size
+                case required
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExportOptions`.
+        public struct ExportOptions: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ExportOptions/parts`.
+            public var parts: [Components.Schemas.ExportPart]
+            /// Creates a new `ExportOptions`.
+            ///
+            /// - Parameters:
+            ///   - parts:
+            public init(parts: [Components.Schemas.ExportPart]) {
+                self.parts = parts
+            }
+            public enum CodingKeys: String, CodingKey {
+                case parts
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExportRequest`.
+        public struct ExportRequest: Codable, Hashable, Sendable {
+            /// Parts to include besides the essentials, which are always included.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExportRequest/parts`.
+            public var parts: [Components.Schemas.ExportPartId]
+            /// Creates a new `ExportRequest`.
+            ///
+            /// - Parameters:
+            ///   - parts: Parts to include besides the essentials, which are always included.
+            public init(parts: [Components.Schemas.ExportPartId]) {
+                self.parts = parts
+            }
+            public enum CodingKeys: String, CodingKey {
+                case parts
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ExportLink`.
+        public struct ExportLink: Codable, Hashable, Sendable {
+            /// Path to GET, e.g. /api/v1/system/export/…
+            ///
+            /// - Remark: Generated from `#/components/schemas/ExportLink/downloadUrl`.
+            public var downloadUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ExportLink/expiresAt`.
+            public var expiresAt: Foundation.Date
+            /// Creates a new `ExportLink`.
+            ///
+            /// - Parameters:
+            ///   - downloadUrl: Path to GET, e.g. /api/v1/system/export/…
+            ///   - expiresAt:
+            public init(
+                downloadUrl: Swift.String,
+                expiresAt: Foundation.Date
+            ) {
+                self.downloadUrl = downloadUrl
+                self.expiresAt = expiresAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case downloadUrl
+                case expiresAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestoreFolder`.
+        public struct RestoreFolder: Codable, Hashable, Sendable {
+            /// A library folder as the exported server saw it (inside its container).
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoreFolder/path`.
+            public var path: Swift.String
+            /// This server can read the folder. When it can't, map the media to the same path in this container before restoring, or the library's titles show as missing (a scan removes them).
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoreFolder/found`.
+            public var found: Swift.Bool
+            /// Creates a new `RestoreFolder`.
+            ///
+            /// - Parameters:
+            ///   - path: A library folder as the exported server saw it (inside its container).
+            ///   - found: This server can read the folder. When it can't, map the media to the same path in this container before restoring, or the library's titles show as missing (a scan removes them).
+            public init(
+                path: Swift.String,
+                found: Swift.Bool
+            ) {
+                self.path = path
+                self.found = found
+            }
+            public enum CodingKeys: String, CodingKey {
+                case path
+                case found
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestoreLibrary`.
+        public struct RestoreLibrary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RestoreLibrary/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestoreLibrary/folders`.
+            public var folders: [Components.Schemas.RestoreFolder]
+            /// Creates a new `RestoreLibrary`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - folders:
+            public init(
+                name: Swift.String,
+                folders: [Components.Schemas.RestoreFolder]
+            ) {
+                self.name = name
+                self.folders = folders
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case folders
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestorePreview`.
+        public struct RestorePreview: Codable, Hashable, Sendable {
+            /// The export's file name in the config folder.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/file`.
+            public var file: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/size`.
+            public var size: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/serverName`.
+            public var serverName: Swift.String
+            /// The Marquee version that made the export.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/version`.
+            public var version: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/parts`.
+            public var parts: [Components.Schemas.ExportPartId]
+            /// Accounts in the export.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/users`.
+            public var users: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/RestorePreview/libraries`.
+            public var libraries: [Components.Schemas.RestoreLibrary]
+            /// Creates a new `RestorePreview`.
+            ///
+            /// - Parameters:
+            ///   - file: The export's file name in the config folder.
+            ///   - size:
+            ///   - serverName:
+            ///   - version: The Marquee version that made the export.
+            ///   - createdAt:
+            ///   - parts:
+            ///   - users: Accounts in the export.
+            ///   - libraries:
+            public init(
+                file: Swift.String,
+                size: Swift.Int64,
+                serverName: Swift.String,
+                version: Swift.String,
+                createdAt: Foundation.Date,
+                parts: [Components.Schemas.ExportPartId],
+                users: Swift.Int,
+                libraries: [Components.Schemas.RestoreLibrary]
+            ) {
+                self.file = file
+                self.size = size
+                self.serverName = serverName
+                self.version = version
+                self.createdAt = createdAt
+                self.parts = parts
+                self.users = users
+                self.libraries = libraries
+            }
+            public enum CodingKeys: String, CodingKey {
+                case file
+                case size
+                case serverName
+                case version
+                case createdAt
+                case parts
+                case users
+                case libraries
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/BandwidthSample`.
         public struct BandwidthSample: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/BandwidthSample/at`.

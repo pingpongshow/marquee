@@ -370,8 +370,10 @@ Backups cover libraries, users, watch history and settings. Media files aren't i
 | `config/logs/` | Logs (`marquee.log`, rotated at 10 MB, five kept). Also under **Settings → Logs**. |
 | `config/subtitles/` | Subtitles downloaded from OpenSubtitles. |
 | `config/avatars/` | Profile pictures. |
+| `config/appearance/` | The custom background. |
 | `config/plex-import/` | Working files for a Plex import. |
-| `config/cache/` | Artwork, seek previews, intro fingerprints and other caches. Safe to delete; rebuilt as needed (seek previews and intro detection take a few nights). |
+| `config/cache/images/uploads/` | Artwork and playlist covers you uploaded. Keep these. |
+| `config/cache/` (the rest) | Artwork, seek previews, intro fingerprints and other caches. Safe to delete; rebuilt as needed (seek previews and intro detection take a few nights). |
 | `models/` | Soundprint's models; downloaded again if deleted. |
 | `recordings/` | Your Live TV recordings. |
 
@@ -384,6 +386,18 @@ docker compose start marquee
 ```
 
 ## Moving to a new server
+
+The easiest way is an export:
+
+1. On the old server, open **Settings → Scheduled Tasks → Export for a new server**. The essentials are always included: the database (libraries, users, watch history, ratings, playlists, settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Tick anything else you'd like to bring along rather than have rebuilt (artwork, seek previews, intro detection data, other caches, backups, logs); each shows its size. Press **Download export**.
+2. Install Marquee on the new server with the same container paths for your media: `/media/video`, `/media/music`, `/recordings` (see step 3 below).
+3. Open the new server in a browser. On the first screen choose **Moving from another Marquee server? Restore an export**, and choose the file. A large export goes faster by hand: copy it into the new server's `config` folder, keeping a name that starts with `marquee-export`, and press **Look again**.
+4. Check the preview. Library folders the new server can't see are shown in red: fix the mounts and look again before restoring, or those titles are removed by the next scan.
+5. Press **Restore**. Marquee restarts as the old server, and everyone signs in with their old password.
+
+The export holds your settings, including passwords and keys for connected services, so keep it somewhere safe and delete it once you've moved. Recordings aren't in it: copy the `recordings` folder across yourself.
+
+To copy the folders by hand instead:
 
 1. Stop Marquee on the old server.
 2. Copy the whole `config` folder (and `recordings`, if you use Live TV) to the new server.

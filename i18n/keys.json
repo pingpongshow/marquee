@@ -305,6 +305,12 @@
    "web/src/features/settings/InTownSettings.tsx"
   ]
  },
+ "A large export uploads faster by hand: copy it into this server's config folder, keeping a name that starts with marquee-export, then look again.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "A new collection": {
   "in": "apple,web",
   "files": [
@@ -551,6 +557,12 @@
   "in": "apple",
   "files": [
    "apple/MarqueeKit/Sources/MarqueeKit/Downloads.swift"
+  ]
+ },
+ "About {size} before compression": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "About {theme}": {
@@ -2060,6 +2072,12 @@
    "server/internal/api/handlers_music.go"
   ]
  },
+ "Artwork": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "As Marquee reaches it, with the port.": {
   "in": "web",
   "files": [
@@ -3178,6 +3196,12 @@
    "web/src/app/router.tsx"
   ]
  },
+ "Carry on with another Marquee server's libraries, users, watch history and settings.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/SetupPage.tsx"
+  ]
+ },
  "Cast": {
   "in": "android,apple,web",
   "files": [
@@ -3432,6 +3456,12 @@
    "apple/App/Shared/SmartDownloadsViews.swift"
   ]
  },
+ "Checking the export…": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "Checking the new file…": {
   "in": "web",
   "files": [
@@ -3598,6 +3628,12 @@
    "web/src/features/settings/LibraryDialog.tsx"
   ]
  },
+ "Choose export": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "Choose the MusicBrainz album. Its details replace the current ones; fields you edited stay as they are. A MusicBrainz link or ID works too.": {
   "in": "android,apple,web",
   "files": [
@@ -3612,6 +3648,12 @@
    "android/app/src/main/java/app/marquee/ui/MusicFixes.kt",
    "apple/App/iOS/MusicFixViews.swift",
    "web/src/features/browse/MusicFixes.tsx"
+  ]
+ },
+ "Choose the export you downloaded from your old server (Settings → Scheduled Tasks → Export for a new server).": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Choose the order of your Home rows and hide the ones you don't use. Pin collections and playlists from their pages.": {
@@ -4378,6 +4420,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/LargeFiles.tsx"
+  ]
+ },
+ "Converted subtitles, lookup lists and In Town. Made again as needed.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "Converting": {
@@ -6872,6 +6920,12 @@
    "web/src/features/browse/Download.tsx"
   ]
  },
+ "Download export": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "Download failed ({reason})": {
   "in": "android",
   "files": [
@@ -7664,6 +7718,12 @@
    "web/src/features/settings/LogsSettings.tsx"
   ]
  },
+ "Essentials": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "Estimated stream bitrate, sampled each minute": {
   "in": "web",
   "files": [
@@ -7810,6 +7870,12 @@
    "web/src/features/playlists/Sharing.tsx"
   ]
  },
+ "Everything": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "Everywhere, including remote": {
   "in": "web",
   "files": [
@@ -7834,6 +7900,18 @@
   "in": "web",
   "files": [
    "web/src/features/users/Invites.tsx"
+  ]
+ },
+ "Export for a new server": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
+ "Exported {date} from Marquee {version}": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "External": {
@@ -8724,6 +8802,12 @@
    "android/app/src/main/java/app/marquee/ui/PlayerScreen.kt",
    "android/app/src/main/java/app/marquee/ui/Vod.kt",
    "apple/App/Shared/PlayerView.swift"
+  ]
+ },
+ "Found": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Found by description": {
@@ -10093,6 +10177,12 @@
    "web/src/features/settings/PlexImportSettings.tsx"
   ]
  },
+ "Intro detection data": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "Invite": {
   "in": "android,apple,web",
   "files": [
@@ -11350,6 +11440,7 @@
  "Logs": {
   "in": "web",
   "files": [
+   "web/src/features/settings/TasksSettings.tsx",
    "web/src/features/settings/sections.tsx"
   ]
  },
@@ -11359,6 +11450,12 @@
    "android/app/src/main/java/app/marquee/music/YearInMusic.kt",
    "apple/App/Shared/RecapView.swift",
    "web/src/features/music/Recap.tsx"
+  ]
+ },
+ "Look again": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Look up artists and albums online": {
@@ -11611,6 +11708,18 @@
    "android/app/src/main/java/app/marquee/ui/PlayerScreen.kt",
    "apple/App/Shared/FindSheets.swift",
    "web/src/features/player/SubtitleSearch.tsx"
+  ]
+ },
+ "Made again as episodes are checked.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
+ "Made again by the Make seek previews task, which can take many nights for a large library.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "Made for this file": {
@@ -12809,6 +12918,12 @@
   "in": "apple",
   "files": [
    "apple/App/Shared/SearchView.swift"
+  ]
+ },
+ "Moving from another Marquee server? Restore an export": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/SetupPage.tsx"
   ]
  },
  "Muse & Stations": {
@@ -14334,6 +14449,12 @@
    "apple/App/Shared/VodFollowViews.swift"
   ]
  },
+ "Not found": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "Not in English": {
   "in": "server",
   "files": [
@@ -15215,6 +15336,12 @@
    "web/src/features/settings/NotificationsSettings.tsx"
   ]
  },
+ "One file with what a new Marquee server needs to carry on where this one is: restore it on the new server's setup screen. Media files aren't included; the new server needs them at the same paths inside its container.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "One of those playlists is gone.": {
   "in": "apple",
   "files": [
@@ -15388,6 +15515,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/PlexSyncSettings.tsx"
+  ]
+ },
+ "Only what's needed": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "Only whoever scheduled this recording, or an admin, can stop it": {
@@ -15826,6 +15959,12 @@
   "files": [
    "web/src/features/settings/LibrariesSettings.tsx",
    "web/src/features/settings/LibraryDialog.tsx"
+  ]
+ },
+ "Other caches": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "Other copies:": {
@@ -17029,6 +17168,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/PlexImportSettings.tsx"
+  ]
+ },
+ "Posters, backdrops, thumbnails and other images. Downloaded or made again when left out.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "Postponed": {
@@ -18402,6 +18547,18 @@
    "web/src/features/settings/LiveTvSettings.tsx"
   ]
  },
+ "Remove this export": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
+ "Remove this file": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "Remove this save folder": {
   "in": "web",
   "files": [
@@ -18950,6 +19107,7 @@
  "Restore": {
   "in": "web",
   "files": [
+   "web/src/features/auth/RestoreExport.tsx",
    "web/src/features/settings/TasksSettings.tsx"
   ]
  },
@@ -18957,6 +19115,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
+ "Restore from an export": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/SetupPage.tsx"
   ]
  },
  "Restore original": {
@@ -18979,10 +19143,22 @@
    "web/src/features/settings/LargeFiles.tsx"
   ]
  },
+ "Restored. The server is restarting with the export; this page reloads when it's back, and you sign in as before.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
+  ]
+ },
  "Restoring the backup. The server is restarting; this page reloads when it's back.": {
   "in": "web",
   "files": [
    "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
+ "Restoring… a large export takes a few minutes.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Results for “{query}”": {
@@ -19997,6 +20173,12 @@
    "web/src/features/player/VideoPlayer.tsx"
   ]
  },
+ "Seek previews": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "Seerr (requests)": {
   "in": "apple",
   "files": [
@@ -20272,6 +20454,12 @@
   "in": "android",
   "files": [
    "android/app/src/main/java/app/marquee/ui/DownloadsScreen.kt"
+  ]
+ },
+ "Set up a new server instead": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Set up remote access": {
@@ -21066,6 +21254,12 @@
   "in": "server",
   "files": [
    "server/internal/muse/music.go"
+  ]
+ },
+ "Some library folders aren't on this server. Map your media to the same paths in this container (in its Docker or Unraid settings), restart it and look again. Restored as it is, those libraries' titles show as missing, and the next scan removes them with their watch history.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Someone": {
@@ -22564,6 +22758,12 @@
    "web/src/features/settings/TasksSettings.tsx"
   ]
  },
+ "The backups listed above.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
+  ]
+ },
  "The channel isn't available right now": {
   "in": "apple",
   "files": [
@@ -22610,6 +22810,12 @@
   "in": "android",
   "files": [
    "android/app/src/main/java/app/marquee/core/Downloads.kt"
+  ]
+ },
+ "The database (libraries, users, watch history, ratings, playlists and settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Always included.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "The download was cancelled.": {
@@ -22708,6 +22914,12 @@
    "android/app/src/main/java/app/marquee/ui/ItemScreen.kt",
    "apple/App/Shared/ItemDetailView.swift",
    "web/src/features/browse/ItemPage.tsx"
+  ]
+ },
+ "The file is made while it downloads, from a consistent copy of the database, so playback and the server carry on meanwhile. It holds your settings, including passwords and keys for connected services: keep it somewhere safe.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "The file isn't changed. The track keeps its plays, ratings and favourite, and stays on the album you choose when the library is scanned again.": {
@@ -23062,6 +23274,7 @@
  "The server hasn't come back yet. Check that its container is running, then reload this page.": {
   "in": "web",
   "files": [
+   "web/src/features/auth/RestoreExport.tsx",
    "web/src/features/settings/TasksSettings.tsx"
   ]
  },
@@ -23087,6 +23300,12 @@
   "in": "apple",
   "files": [
    "apple/MarqueeKit/Sources/MarqueeKit/OfflineSync.swift"
+  ]
+ },
+ "The server's logs.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TasksSettings.tsx"
   ]
  },
  "The source couldn't play this episode just now. Try again in a moment.": {
@@ -23161,6 +23380,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/NotificationsSettings.tsx"
+  ]
+ },
+ "The upload was interrupted.": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "The user's XC password.": {
@@ -25112,6 +25337,12 @@
   "in": "web",
   "files": [
    "web/src/features/browse/EditMetadata.tsx"
+  ]
+ },
+ "Uploading… {percent}%": {
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "Use": {
@@ -28652,6 +28883,12 @@
    "web/src/features/settings/NotificationsSettings.tsx"
   ]
  },
+ "no export is waiting to be restored": {
+  "in": "server",
+  "files": [
+   "server/internal/transfer/transfer.go"
+  ]
+ },
  "no image": {
   "in": "server,web",
   "files": [
@@ -29336,7 +29573,8 @@
  "setup has already been completed": {
   "in": "server",
   "files": [
-   "server/internal/api/handlers.go"
+   "server/internal/api/handlers.go",
+   "server/internal/api/handlers_transfer.go"
   ]
  },
  "shared upload bandwidth": {
@@ -30223,6 +30461,24 @@
    "server/internal/playback/decide.go"
   ]
  },
+ "this export link has expired: make a new one": {
+  "in": "server",
+  "files": [
+   "server/internal/api/handlers_transfer.go"
+  ]
+ },
+ "this export was made by a newer version of Marquee: update this server first": {
+  "in": "server",
+  "files": [
+   "server/internal/transfer/transfer.go"
+  ]
+ },
+ "this file isn't a Marquee export": {
+  "in": "server",
+  "files": [
+   "server/internal/transfer/transfer.go"
+  ]
+ },
  "this group has ended": {
   "in": "server",
   "files": [
@@ -30771,6 +31027,13 @@
   "in": "server",
   "files": [
    "server/internal/api/handlers_items.go"
+  ]
+ },
+ "{count} accounts; everyone signs in with their old password.": {
+  "one": "{count} account; everyone signs in with their old password.",
+  "in": "web",
+  "files": [
+   "web/src/features/auth/RestoreExport.tsx"
   ]
  },
  "{count} albums": {

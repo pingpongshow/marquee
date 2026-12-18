@@ -30,6 +30,9 @@ import okhttp3.HttpUrl
 import app.marquee.api.models.AdminNotificationList
 import app.marquee.api.models.Backup
 import app.marquee.api.models.Error
+import app.marquee.api.models.ExportLink
+import app.marquee.api.models.ExportOptions
+import app.marquee.api.models.ExportRequest
 import app.marquee.api.models.Health
 import app.marquee.api.models.SpeedTestResult
 import app.marquee.api.models.StorageReport
@@ -202,6 +205,80 @@ open class SystemApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/backups",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /system/export
+     * Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database.
+     * 
+     * @param exportRequest 
+     * @return ExportLink
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun createExport(exportRequest: ExportRequest) : ExportLink {
+        val localVarResponse = createExportWithHttpInfo(exportRequest = exportRequest)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ExportLink
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /system/export
+     * Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database.
+     * 
+     * @param exportRequest 
+     * @return ApiResponse<ExportLink?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun createExportWithHttpInfo(exportRequest: ExportRequest) : ApiResponse<ExportLink?> {
+        val localVariableConfig = createExportRequestConfig(exportRequest = exportRequest)
+
+        return request<ExportRequest, ExportLink>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation createExport
+     *
+     * @param exportRequest 
+     * @return RequestConfig
+     */
+    fun createExportRequestConfig(exportRequest: ExportRequest) : RequestConfig<ExportRequest> {
+        val localVariableBody = exportRequest
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/system/export",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -417,6 +494,149 @@ open class SystemApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/backups/{name}".replace("{"+"name"+"}", encodeURIComponent(name.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /system/export/{token}
+     * Download an export prepared with POST /system/export. The link carries its own authorization.
+     * 
+     * @param token 
+     * @return java.io.File
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun downloadExport(token: kotlin.String) : java.io.File {
+        val localVarResponse = downloadExportWithHttpInfo(token = token)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as java.io.File
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /system/export/{token}
+     * Download an export prepared with POST /system/export. The link carries its own authorization.
+     * 
+     * @param token 
+     * @return ApiResponse<java.io.File?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun downloadExportWithHttpInfo(token: kotlin.String) : ApiResponse<java.io.File?> {
+        val localVariableConfig = downloadExportRequestConfig(token = token)
+
+        return request<Unit, java.io.File>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation downloadExport
+     *
+     * @param token 
+     * @return RequestConfig
+     */
+    fun downloadExportRequestConfig(token: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/system/export/{token}".replace("{"+"token"+"}", encodeURIComponent(token.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /system/export
+     * What an export of this server can hold, with each part&#39;s size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out.
+     * 
+     * @return ExportOptions
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getExportOptions() : ExportOptions {
+        val localVarResponse = getExportOptionsWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ExportOptions
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /system/export
+     * What an export of this server can hold, with each part&#39;s size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out.
+     * 
+     * @return ApiResponse<ExportOptions?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getExportOptionsWithHttpInfo() : ApiResponse<ExportOptions?> {
+        val localVariableConfig = getExportOptionsRequestConfig()
+
+        return request<Unit, ExportOptions>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getExportOptions
+     *
+     * @return RequestConfig
+     */
+    fun getExportOptionsRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/system/export",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

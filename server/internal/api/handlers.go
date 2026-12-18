@@ -48,6 +48,7 @@ import (
 	"marquee/internal/sysstats"
 	"marquee/internal/tasks"
 	"marquee/internal/timelimit"
+	"marquee/internal/transfer"
 	"marquee/internal/trickplay"
 	"marquee/internal/updates"
 	"marquee/internal/vod"
@@ -98,6 +99,8 @@ type Handlers struct {
 	// Updates tells administrators about newer Marquee releases (ADM-5); without it the
 	// status knows only the running version.
 	Updates *updates.Checker
+	// Transfer makes exports for moving to a new server and restores them during setup (ADM-3).
+	Transfer *transfer.Service
 	// Remote is remote control (USER-14).
 	Remote *remote.Hub
 	// Speakers plays music on Sonos rooms (MUSIC-26); nil finds none.

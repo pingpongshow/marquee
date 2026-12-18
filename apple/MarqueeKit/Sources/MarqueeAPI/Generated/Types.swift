@@ -31,6 +31,26 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /setup`.
     /// - Remark: Generated from `#/paths//setup/post(completeSetup)`.
     func completeSetup(_ input: Operations.CompleteSetup.Input) async throws -> Operations.CompleteSetup.Output
+    /// The Marquee export waiting to be restored on this new server (ADM-3): one uploaded with PUT, or a marquee-export-*.zip copied into the config folder (the way for a large export). Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `GET /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/get(getRestorePreview)`.
+    func getRestorePreview(_ input: Operations.GetRestorePreview.Input) async throws -> Operations.GetRestorePreview.Output
+    /// Upload a Marquee export (a .zip made by POST /system/export) to restore on this new server. It's kept in the config folder until it's restored or cancelled, and replaces one uploaded before. Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `PUT /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/put(uploadRestore)`.
+    func uploadRestore(_ input: Operations.UploadRestore.Input) async throws -> Operations.UploadRestore.Output
+    /// Remove the export waiting to be restored (uploaded or copied into the config folder). Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `DELETE /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/delete(cancelRestore)`.
+    func cancelRestore(_ input: Operations.CancelRestore.Input) async throws -> Operations.CancelRestore.Output
+    /// Restore the waiting export: its files are written to the config folder (a large export takes a while; the answer comes when they're written), then the server restarts with the export's database, users and settings, and setup is done: sign in as before. The export file is removed. Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `POST /setup/restore/apply`.
+    /// - Remark: Generated from `#/paths//setup/restore/apply/post(applyRestore)`.
+    func applyRestore(_ input: Operations.ApplyRestore.Input) async throws -> Operations.ApplyRestore.Output
     /// - Remark: HTTP `POST /auth/login`.
     /// - Remark: Generated from `#/paths//auth/login/post(login)`.
     func login(_ input: Operations.Login.Input) async throws -> Operations.Login.Output
@@ -1552,6 +1572,21 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /backups/{name}`.
     /// - Remark: Generated from `#/paths//backups/{name}/delete(deleteBackup)`.
     func deleteBackup(_ input: Operations.DeleteBackup.Input) async throws -> Operations.DeleteBackup.Output
+    /// What an export of this server can hold, with each part's size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out.
+    ///
+    /// - Remark: HTTP `GET /system/export`.
+    /// - Remark: Generated from `#/paths//system/export/get(getExportOptions)`.
+    func getExportOptions(_ input: Operations.GetExportOptions.Input) async throws -> Operations.GetExportOptions.Output
+    /// Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database.
+    ///
+    /// - Remark: HTTP `POST /system/export`.
+    /// - Remark: Generated from `#/paths//system/export/post(createExport)`.
+    func createExport(_ input: Operations.CreateExport.Input) async throws -> Operations.CreateExport.Output
+    /// Download an export prepared with POST /system/export. The link carries its own authorization.
+    ///
+    /// - Remark: HTTP `GET /system/export/{token}`.
+    /// - Remark: Generated from `#/paths//system/export/{token}/get(downloadExport)`.
+    func downloadExport(_ input: Operations.DownloadExport.Input) async throws -> Operations.DownloadExport.Output
     /// Restore a backup (admin only). The server restarts to apply it; the current database is kept as a "pre-restore" backup.
     ///
     /// - Remark: HTTP `POST /backups/{name}/restore`.
@@ -1804,6 +1839,40 @@ extension APIProtocol {
             headers: headers,
             body: body
         ))
+    }
+    /// The Marquee export waiting to be restored on this new server (ADM-3): one uploaded with PUT, or a marquee-export-*.zip copied into the config folder (the way for a large export). Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `GET /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/get(getRestorePreview)`.
+    public func getRestorePreview(headers: Operations.GetRestorePreview.Input.Headers = .init()) async throws -> Operations.GetRestorePreview.Output {
+        try await getRestorePreview(Operations.GetRestorePreview.Input(headers: headers))
+    }
+    /// Upload a Marquee export (a .zip made by POST /system/export) to restore on this new server. It's kept in the config folder until it's restored or cancelled, and replaces one uploaded before. Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `PUT /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/put(uploadRestore)`.
+    public func uploadRestore(
+        headers: Operations.UploadRestore.Input.Headers = .init(),
+        body: Operations.UploadRestore.Input.Body
+    ) async throws -> Operations.UploadRestore.Output {
+        try await uploadRestore(Operations.UploadRestore.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the export waiting to be restored (uploaded or copied into the config folder). Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `DELETE /setup/restore`.
+    /// - Remark: Generated from `#/paths//setup/restore/delete(cancelRestore)`.
+    public func cancelRestore(headers: Operations.CancelRestore.Input.Headers = .init()) async throws -> Operations.CancelRestore.Output {
+        try await cancelRestore(Operations.CancelRestore.Input(headers: headers))
+    }
+    /// Restore the waiting export: its files are written to the config folder (a large export takes a while; the answer comes when they're written), then the server restarts with the export's database, users and settings, and setup is done: sign in as before. The export file is removed. Only while setupRequired is true.
+    ///
+    /// - Remark: HTTP `POST /setup/restore/apply`.
+    /// - Remark: Generated from `#/paths//setup/restore/apply/post(applyRestore)`.
+    public func applyRestore(headers: Operations.ApplyRestore.Input.Headers = .init()) async throws -> Operations.ApplyRestore.Output {
+        try await applyRestore(Operations.ApplyRestore.Input(headers: headers))
     }
     /// - Remark: HTTP `POST /auth/login`.
     /// - Remark: Generated from `#/paths//auth/login/post(login)`.
@@ -5544,6 +5613,39 @@ extension APIProtocol {
         headers: Operations.DeleteBackup.Input.Headers = .init()
     ) async throws -> Operations.DeleteBackup.Output {
         try await deleteBackup(Operations.DeleteBackup.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// What an export of this server can hold, with each part's size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out.
+    ///
+    /// - Remark: HTTP `GET /system/export`.
+    /// - Remark: Generated from `#/paths//system/export/get(getExportOptions)`.
+    public func getExportOptions(headers: Operations.GetExportOptions.Input.Headers = .init()) async throws -> Operations.GetExportOptions.Output {
+        try await getExportOptions(Operations.GetExportOptions.Input(headers: headers))
+    }
+    /// Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database.
+    ///
+    /// - Remark: HTTP `POST /system/export`.
+    /// - Remark: Generated from `#/paths//system/export/post(createExport)`.
+    public func createExport(
+        headers: Operations.CreateExport.Input.Headers = .init(),
+        body: Operations.CreateExport.Input.Body
+    ) async throws -> Operations.CreateExport.Output {
+        try await createExport(Operations.CreateExport.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Download an export prepared with POST /system/export. The link carries its own authorization.
+    ///
+    /// - Remark: HTTP `GET /system/export/{token}`.
+    /// - Remark: Generated from `#/paths//system/export/{token}/get(downloadExport)`.
+    public func downloadExport(
+        path: Operations.DownloadExport.Input.Path,
+        headers: Operations.DownloadExport.Input.Headers = .init()
+    ) async throws -> Operations.DownloadExport.Output {
+        try await downloadExport(Operations.DownloadExport.Input(
             path: path,
             headers: headers
         ))
