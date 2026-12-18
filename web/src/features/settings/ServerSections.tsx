@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Gauge } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Gauge, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { api, unwrap } from "@/api/client";
 import { systemInfoQuery, useUpdateSettings } from "@/api/queries";
@@ -77,10 +77,66 @@ export function GeneralSettings() {
         />
       </Card>
       <div className="mt-6">
+        <Updates enabled={!!s.draft.checkForUpdates} onEnabled={(v) => s.update({ checkForUpdates: v })} />
+      </div>
+      <div className="mt-6">
         <RestartServer />
       </div>
       <SaveBar dirty={s.dirty} saving={s.saving} error={s.error} savedAt={s.savedAt} onSave={s.save} onReset={s.reset} />
     </>
+  );
+}
+
+const updateKey = ["system", "update"];
+
+/** Whether a newer Marquee release is out (ADM-5); the switch is part of the General draft. */
+function Updates({ enabled, onEnabled }: { enabled: boolean; onEnabled: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: updateKey, queryFn: () => unwrap(api.GET("/system/update")) });
+  const check = useMutation({
+    mutationFn: () => unwrap(api.POST("/system/update/check")),
+    onSuccess: (d) => {
+      qc.setQueryData(updateKey, d);
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+  const u = status.data;
+  return (
+    <Card
+      title={t("Updates")}
+      description={t("Marquee asks GitHub once a day whether a newer release is out, and tells administrators under the bell until they close the notice. It doesn't install anything: update the container the way you installed it (Unraid, Docker Compose, …).")}
+    >
+      <Toggle label={t("Check for updates")} checked={enabled} onChange={onEnabled} />
+      {u && (
+        <div className="space-y-2 text-sm">
+          {u.updateAvailable && u.latestVersion ? (
+            <Alert tone="info">
+              {t("Marquee {latest} is available. This server runs {current}.", { latest: u.latestVersion, current: u.currentVersion })}{" "}
+              {u.releaseUrl && (
+                <a className="underline" href={u.releaseUrl} target="_blank" rel="noreferrer">
+                  {t("What's new")}
+                </a>
+              )}
+            </Alert>
+          ) : (
+            <p className="text-muted">
+              {!u.latestVersion
+                ? t("This server runs Marquee {current}.", { current: u.currentVersion })
+                : u.latestVersion === u.currentVersion
+                  ? t("Marquee {current} is the latest release.", { current: u.currentVersion })
+                  : t("This server runs Marquee {current}; the latest release is {latest}.", { current: u.currentVersion, latest: u.latestVersion })}
+            </p>
+          )}
+          {u.error && <Alert tone="error">{t("The last check failed: {error}", { error: u.error })}</Alert>}
+          <p className="text-faint">{u.checkedAt ? t("Last checked {date}", { date: new Date(u.checkedAt).toLocaleString(locale()) }) : t("Not checked yet")}</p>
+        </div>
+      )}
+      <div>
+        <Button onClick={() => check.mutate()} loading={check.isPending}>
+          <RefreshCw className="size-4" /> {t("Check now")}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

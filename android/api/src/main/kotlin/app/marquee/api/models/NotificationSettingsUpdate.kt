@@ -46,6 +46,7 @@ import kotlinx.serialization.Contextual
  * @param optimizeFailedAlert 
  * @param libraryUnreadableAlert 
  * @param fileDamagedAlert 
+ * @param updateAvailableAlert 
  * @param recipientsAllAdmins 
  * @param recipients 
  * @param diskThresholdPercent 
@@ -96,6 +97,9 @@ data class NotificationSettingsUpdate (
 
     @SerialName(value = "fileDamagedAlert")
     val fileDamagedAlert: kotlin.Boolean? = null,
+
+    @SerialName(value = "updateAvailableAlert")
+    val updateAvailableAlert: kotlin.Boolean? = null,
 
     @SerialName(value = "recipientsAllAdmins")
     val recipientsAllAdmins: kotlin.Boolean? = null,

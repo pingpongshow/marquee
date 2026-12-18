@@ -1359,6 +1359,16 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /system/status`.
     /// - Remark: Generated from `#/paths//system/status/get(systemStatus)`.
     func systemStatus(_ input: Operations.SystemStatus.Input) async throws -> Operations.SystemStatus.Output
+    /// Whether a newer Marquee release is out (admin only), from the last check; GitHub isn't asked.
+    ///
+    /// - Remark: HTTP `GET /system/update`.
+    /// - Remark: Generated from `#/paths//system/update/get(getUpdateStatus)`.
+    func getUpdateStatus(_ input: Operations.GetUpdateStatus.Input) async throws -> Operations.GetUpdateStatus.Output
+    /// Ask GitHub for the latest Marquee release now (admin only), even with checkForUpdates off. A newer one is announced as for the daily check.
+    ///
+    /// - Remark: HTTP `POST /system/update/check`.
+    /// - Remark: Generated from `#/paths//system/update/check/post(checkForUpdate)`.
+    func checkForUpdate(_ input: Operations.CheckForUpdate.Input) async throws -> Operations.CheckForUpdate.Output
     /// Values for the library filter bar, and where each letter starts for the A–Z jump bar (title sort).
     ///
     /// - Remark: HTTP `GET /libraries/{libraryId}/filters`.
@@ -5036,6 +5046,20 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//system/status/get(systemStatus)`.
     public func systemStatus(headers: Operations.SystemStatus.Input.Headers = .init()) async throws -> Operations.SystemStatus.Output {
         try await systemStatus(Operations.SystemStatus.Input(headers: headers))
+    }
+    /// Whether a newer Marquee release is out (admin only), from the last check; GitHub isn't asked.
+    ///
+    /// - Remark: HTTP `GET /system/update`.
+    /// - Remark: Generated from `#/paths//system/update/get(getUpdateStatus)`.
+    public func getUpdateStatus(headers: Operations.GetUpdateStatus.Input.Headers = .init()) async throws -> Operations.GetUpdateStatus.Output {
+        try await getUpdateStatus(Operations.GetUpdateStatus.Input(headers: headers))
+    }
+    /// Ask GitHub for the latest Marquee release now (admin only), even with checkForUpdates off. A newer one is announced as for the daily check.
+    ///
+    /// - Remark: HTTP `POST /system/update/check`.
+    /// - Remark: Generated from `#/paths//system/update/check/post(checkForUpdate)`.
+    public func checkForUpdate(headers: Operations.CheckForUpdate.Input.Headers = .init()) async throws -> Operations.CheckForUpdate.Output {
+        try await checkForUpdate(Operations.CheckForUpdate.Input(headers: headers))
     }
     /// Values for the library filter bar, and where each letter starts for the A–Z jump bar (title sort).
     ///

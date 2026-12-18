@@ -71,6 +71,7 @@ import (
 	"marquee/internal/tasks"
 	"marquee/internal/thumbs"
 	"marquee/internal/trickplay"
+	"marquee/internal/updates"
 	"marquee/internal/vod"
 	"marquee/internal/vodsave"
 	"marquee/internal/vodsuggest"
@@ -428,6 +429,11 @@ func run() error {
 				Title: title, Message: strings.Join(lines, "\n") + "\n\nDamaged files won't play properly; see Settings → Library Health → Unplayable files."})
 		}}
 	scheduler.Register(fileCheck.Task())
+	// A newer Marquee release is announced to the administrators (ADM-5).
+	updateChecker := &updates.Checker{DB: database, Settings: store, Alerts: alerts, Current: config.Version}
+	scheduler.Register(tasks.Task{ID: updates.TaskID, Name: i18n.K("Check for updates"), Every: 24 * time.Hour,
+		Description: i18n.K("Asks GitHub whether a newer Marquee release is out, and tells the administrators once when one is (the bell, and email when chosen in Settings → Notifications). Marquee doesn't install it: update the container the way you installed it. Turned off in Settings → General."),
+		Run:         updateChecker.Task()})
 	runEmbed := func() {
 		scheduler.Trigger(ctx, "embeddings")
 		scheduler.Trigger(ctx, "thumbnails") // thumbnails for new episodes TMDB has no still for
@@ -842,7 +848,7 @@ func run() error {
 
 	apiHandlers := &api.Handlers{
 		DB: database, Auth: authSvc, Settings: store, Libraries: libraries,
-		Items: itemStore, Scans: scans, Version: config.Version,
+		Items: itemStore, Scans: scans, Version: config.Version, Updates: updateChecker,
 		Tasks: scheduler, Trickplay: trick, Webhooks: hooks, Subtitles: subs, Downloads: dl, Backups: backups, Restart: stop, Soundprint: soundprintSvc, Lyrics: lyricsSvc,
 		Requests:    &requests.Service{DB: database, Settings: store},
 		LiveTV:      live,

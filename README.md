@@ -352,6 +352,8 @@ docker image prune -f               # optional: remove the old images
 
 Database changes are applied automatically on start. A backup is taken first.
 
+Administrators are told when a newer release is out: a notice under the bell that stays until it's closed, and an email if mail is set up. It's on by default and can be turned off under **Settings → General → Check for updates**; Marquee never installs anything itself.
+
 **Backups:** Marquee backs up its database every night (keep as many days as you like under **Settings → Scheduled Tasks**), and you can make or restore one there at any time. Backups live in `config/backups/`. To move or rebuild a server, copy the whole `config` folder.
 
 **Where things live**

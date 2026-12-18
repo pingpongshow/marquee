@@ -3988,6 +3988,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a newer Marquee release is out (admin only), from the last check; GitHub isn't asked. */
+        get: operations["getUpdateStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask GitHub for the latest Marquee release now (admin only), even with checkForUpdates off. A newer one is announced as for the daily check. */
+        post: operations["checkForUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/libraries/{libraryId}/filters": {
         parameters: {
             query?: never;
@@ -5133,6 +5167,29 @@ export interface components {
             /** @description False when an admin turned Muse off (USER-15, MUSIC-5): apps hide it. Missing (an older server) means on. */
             muse?: boolean;
         };
+        /** @description The running version and the latest Marquee release on GitHub. Marquee doesn't install updates: the admin updates the container the way they installed it. */
+        UpdateStatus: {
+            /** @example 1.17.3 */
+            currentVersion: string;
+            /**
+             * @description The latest release, once a check has succeeded.
+             * @example 1.17.4
+             */
+            latestVersion?: string;
+            /** @description The latest release's page (its notes). */
+            releaseUrl?: string;
+            /** @description latestVersion is newer than currentVersion. False for a development build. */
+            updateAvailable: boolean;
+            /** @description GeneralSettings.checkForUpdates: GitHub is asked once a day. */
+            checkEnabled: boolean;
+            /**
+             * Format: date-time
+             * @description When GitHub was last asked; kept across restarts once a check has succeeded.
+             */
+            checkedAt?: string;
+            /** @description Why the last check failed, if it did (since the server started). latestVersion stays from the last check that succeeded. */
+            error?: string;
+        };
         Health: {
             /** @enum {string} */
             status: "ok" | "degraded" | "error";
@@ -5435,6 +5492,8 @@ export interface components {
             fileDamagedAlert?: boolean;
             /** @description The library_unreadable alert is emailed: a scan couldn't read one of a library's folders (offline drive, permissions), so its titles were kept as they were. Emailed by default. (Not in AlertType; notifications carry type library_unreadable.) */
             libraryUnreadableAlert?: boolean;
+            /** @description The update_available alert is emailed: a newer Marquee release is out (GeneralSettings.checkForUpdates). Its notification stays in the bell, listed first, until it's dismissed; a later release replaces it. Emailed by default. (Not in AlertType; notifications carry type update_available.) */
+            updateAvailableAlert?: boolean;
             /** @description Mail alerts to every administrator with an email address. */
             recipientsAllAdmins?: boolean;
             /** @description Administrators (user ids) who get alert mail when recipientsAllAdmins is off. */
@@ -5460,6 +5519,7 @@ export interface components {
             optimizeFailedAlert?: boolean;
             libraryUnreadableAlert?: boolean;
             fileDamagedAlert?: boolean;
+            updateAvailableAlert?: boolean;
             recipientsAllAdmins?: boolean;
             recipients?: number[];
             diskThresholdPercent?: number;
@@ -6078,6 +6138,8 @@ export interface components {
             ratingPrompt?: boolean;
             /** @description Muse for music, movies and shows (USER-15, MUSIC-5). Off hides it in every app, and its requests answer 503 with the code muse_off. Default on. */
             muse?: boolean;
+            /** @description Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on. */
+            checkForUpdates?: boolean;
         };
         NetworkSettings: {
             /** @description CIDRs treated as the local network. Everything else (including Tailscale) is remote. */
@@ -16665,6 +16727,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUpdateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    checkForUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status after the check; a failed check sets error. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
             401: components["responses"]["Unauthorized"];

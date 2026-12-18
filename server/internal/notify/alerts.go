@@ -20,8 +20,12 @@ import (
 // DedupWindow: the same alert (type and subject) is raised at most once in this time.
 const DedupWindow = time.Hour
 
-// Keep is how long notifications stay in the list.
+// Keep is how long notifications stay in the list, except sticky ones.
 const Keep = 30 * 24 * time.Hour
+
+// sticky is the alert type whose notification stays in the list, first, until an
+// administrator dismisses it, and is replaced by the next one: a newer Marquee release.
+const sticky = settings.AlertUpdateAvailable
 
 // Alert is something an administrator may want to know about.
 type Alert struct {
@@ -95,6 +99,11 @@ func (a *Alerts) Raise(ctx context.Context, al Alert) bool {
 	a.mu.Unlock()
 
 	ctx = context.WithoutCancel(ctx)
+	if al.Type == sticky {
+		if _, err := a.DB.ExecContext(ctx, `DELETE FROM notifications WHERE type = ?`, sticky); err != nil {
+			slog.Warn("replace notification", "err", err)
+		}
+	}
 	if _, err := a.DB.ExecContext(ctx, `INSERT INTO notifications (type, subject, title, message, args, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
 		al.Type, al.Subject, al.Title, al.Message, encodeArgs(al.Args), now.UTC().Format("2006-01-02T15:04:05.000Z")); err != nil {
 		slog.Warn("store notification", "err", err)
@@ -232,15 +241,15 @@ func decodeArgs(s string) []any {
 
 // ---------- the in-app list ----------
 
-// List returns the newest notifications (at most limit), in the language of ctx, and how
-// many are unread.
+// List returns the newest notifications (at most limit), the sticky one first, in the
+// language of ctx, and how many are unread.
 func (a *Alerts) List(ctx context.Context, limit int) ([]Notification, int, error) {
 	var unread int
 	if err := a.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM notifications WHERE read_at IS NULL`).Scan(&unread); err != nil {
 		return nil, 0, err
 	}
 	rows, err := a.DB.QueryContext(ctx, `SELECT id, type, subject, title, message, args, created_at, read_at IS NOT NULL
-		FROM notifications ORDER BY id DESC LIMIT ?`, limit)
+		FROM notifications ORDER BY type = ? DESC, id DESC LIMIT ?`, sticky, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -292,9 +301,10 @@ func (a *Alerts) Dismiss(ctx context.Context, id int64) error {
 	return nil
 }
 
-// Prune deletes notifications older than Keep.
+// Prune deletes notifications older than Keep, except the sticky one.
 func (a *Alerts) Prune(ctx context.Context) {
-	a.DB.ExecContext(ctx, `DELETE FROM notifications WHERE created_at < ?`, a.now().UTC().Add(-Keep).Format("2006-01-02T15:04:05.000Z"))
+	a.DB.ExecContext(ctx, `DELETE FROM notifications WHERE created_at < ? AND type != ?`,
+		a.now().UTC().Add(-Keep).Format("2006-01-02T15:04:05.000Z"), sticky)
 }
 
 // ---------- periodic checks ----------

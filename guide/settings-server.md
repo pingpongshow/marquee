@@ -27,6 +27,17 @@ Everything here is under **Settings** in the web app and needs an administrator 
 | Default metadata language | English (US) | Titles, summaries and artwork are fetched in this language. Each library can override it. |
 | Ask people to rate movies and episodes when they finish them | Off | Shows a card with stars when a movie or episode ends (on the Apple TV, a screen of its own, so the remote reaches the stars). Each person can turn it off for themselves under **Account → Ask me to rate after watching**. |
 | Muse | On | Lets people describe the music, movies and shows they want in words. Off hides Muse on this server in the web app and the iPhone, iPad, Apple TV, Mac and Android apps. Apps notice when they next come to the foreground, and older apps show “Muse is turned off on this server” if someone tries it. Radios, mixes and recommendations keep working, and so does the background analysis they need. |
+| Check for updates | On | Asks GitHub once a day for the latest Marquee release. See [Updates](#updates). |
+
+### Updates
+
+With **Check for updates** on, Marquee asks GitHub once a day whether a newer release is out. When one is, administrators get a notice under the bell, such as *Marquee 1.17.4 is available*, with a link to what's new. The notice stays there, at the top of the list, until an administrator closes it, and it isn't announced again after that. If another release comes out before it's closed, its notice replaces the older one. It's also emailed, unless **A newer Marquee release is out** is turned off in [Email alerts](#email-alerts).
+
+The **Updates** card shows the version this server runs, the latest release and when GitHub was last asked. **Check now** asks straight away, even with checks turned off.
+
+Marquee doesn't install anything. To update, pull the new image the way you installed Marquee (on Unraid, **Check for Updates** then **Apply Update** on the Docker tab; with Docker Compose, as in [Updating](../README.md#updating-backups-and-data)). Your settings, library and watch history are kept.
+
+Turning **Check for updates** off stops the daily request to GitHub; nothing else about your server is sent with it.
 
 **Restart server** stops all playback and restarts Marquee. Docker starts it again within a few seconds, and the page reloads when it's back. Anyone watching or listening is interrupted.
 
@@ -197,7 +208,7 @@ Many providers only accept a **From address** that belongs to the account you si
 
 Alerts tell administrators when something goes wrong. **Every alert appears under the bell** in the top bar for administrators, and goes to any webhook subscribed to **Alerts**. The switches here choose which alerts are **also emailed** to the recipients below, once email is set up. The same alert is raised at most once an hour.
 
-Three are emailed by default (VOD download failed, Large files conversion failed and Library folder can't be read).
+Four are emailed by default (VOD download failed, Large files conversion failed, Library folder can't be read and A newer Marquee release is out).
 
 | Emailed | Default | What it's about |
 |---|---|---|
@@ -217,6 +228,7 @@ Three are emailed by default (VOD download failed, Large files conversion failed
 | Large files conversion failed | **On** | A conversion in Library Health → Large files failed (not one skipped for saving too little). The original is unchanged. |
 | Library folder can't be read | **On** | A scan couldn't read one of a library's folders (a drive that's offline, permissions). Its titles are kept until it can be read again; another notice says when it can. |
 | New file is damaged | Off | A newly added file failed its playback check (its start or end doesn't decode). It's listed in Library Health → Unplayable files. |
+| A newer Marquee release is out | **On** | Once per release, while **Check for updates** is on in Settings → General. Its notice stays under the bell until it's closed. See [Updates](#updates). |
 
 
 
@@ -285,6 +297,7 @@ Each task shows its schedule, when it last ran, its last result, and a **Running
 | Task | Schedule | What it does |
 |---|---|---|
 | Back up database | Daily in the maintenance window | Saves a copy of the database and removes old copies beyond the number to keep. See [Backups and restore](#backups-and-restore). |
+| Check for updates | Every day | Asks GitHub whether a newer Marquee release is out, and tells the administrators once when one is. Does nothing while **Check for updates** is off in Settings → General. See [Updates](#updates). |
 | Optimize database | Daily in the maintenance window | Updates query statistics and compacts the database's write-ahead log. |
 | Empty media trash | Daily in the maintenance window | Permanently deletes everything in the `.marquee-trash` folders in library folders: files deleted from Library Health, originals the Large files optimizer or commercial removal kept, and recordings removed for the DVR quota. Nothing outside those folders is touched, and a file that's playing is skipped. |
 | Scan all libraries | Manual | Looks for new, changed and removed files in every library now. Libraries also rescan on their own schedule, and the file watcher catches most changes as they happen. |

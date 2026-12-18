@@ -49,6 +49,7 @@ import (
 	"marquee/internal/tasks"
 	"marquee/internal/timelimit"
 	"marquee/internal/trickplay"
+	"marquee/internal/updates"
 	"marquee/internal/vod"
 	"marquee/internal/vodsave"
 	"marquee/internal/vodsuggest"
@@ -94,6 +95,9 @@ type Handlers struct {
 	// Restart stops the server gracefully; Docker starts it again.
 	Restart func()
 	Version string
+	// Updates tells administrators about newer Marquee releases (ADM-5); without it the
+	// status knows only the running version.
+	Updates *updates.Checker
 	// Remote is remote control (USER-14).
 	Remote *remote.Hub
 	// Speakers plays music on Sonos rooms (MUSIC-26); nil finds none.

@@ -78,7 +78,7 @@ export function NotificationBell() {
                 {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-label={t("Unread")} />}
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">{n.title}</div>
-                  {n.message && <div className="mt-0.5 text-xs break-words text-muted">{n.message}</div>}
+                  {n.message && <div className="mt-0.5 text-xs break-words whitespace-pre-line text-muted">{linkify(n.message)}</div>}
                   <div className="mt-1 text-[11px] text-faint">{timeAgo(n.createdAt)}</div>
                 </div>
                 <div className="flex shrink-0 gap-0.5">
@@ -100,5 +100,18 @@ export function NotificationBell() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Web addresses in a notice (a release's notes) open in a new tab. */
+function linkify(text: string) {
+  return text.split(/(https:\/\/[^\s)]+)/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} className="underline hover:text-text" href={part} target="_blank" rel="noreferrer">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
   );
 }

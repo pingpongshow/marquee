@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param metadataLanguage 
  * @param ratingPrompt Ask people to rate a movie or episode when they finish it (USER-19). Default off.
  * @param muse Muse for music, movies and shows (USER-15, MUSIC-5). Off hides it in every app, and its requests answer 503 with the code muse_off. Default on.
+ * @param checkForUpdates Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on.
  */
 @Serializable
 
@@ -52,7 +53,11 @@ data class GeneralSettings (
 
     /* Muse for music, movies and shows (USER-15, MUSIC-5). Off hides it in every app, and its requests answer 503 with the code muse_off. Default on. */
     @SerialName(value = "muse")
-    val muse: kotlin.Boolean? = null
+    val muse: kotlin.Boolean? = null,
+
+    /* Ask GitHub once a day for the latest Marquee release and tell administrators when a newer one is out: a notification that stays in the bell until it's closed (alert update_available), mailed when updateAvailableAlert is on. Default on. */
+    @SerialName(value = "checkForUpdates")
+    val checkForUpdates: kotlin.Boolean? = null
 
 ) {
 
