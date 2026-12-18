@@ -249,6 +249,19 @@ func (t *Transcoder) Segment(ctx context.Context, k int) (string, error) {
 	running := t.cmd != nil && t.exitErr == nil && !isClosed(t.exited)
 	// Restart when the viewer jumped behind this run or well ahead of what it has produced.
 	if !running || k < t.startSeg || k > t.produced+3 {
+		if t.gen > 0 {
+			// A restart mid-playback is a pause the viewer sees: logged, with why, so stalls
+			// and freezes can be traced (the first start is logged as "playback started").
+			why := "behind this run"
+			switch {
+			case !running:
+				why = "transcoder not running"
+			case k > t.produced+3:
+				why = "ahead of this run"
+			}
+			slog.Info("transcode restarted", "session", filepath.Base(t.Job.Dir), "segment", k, "reason", why,
+				"run", fmt.Sprintf("%d-%d", t.startSeg, t.produced))
+		}
 		if err := t.start(k); err != nil {
 			t.mu.Unlock()
 			return "", err
