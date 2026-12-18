@@ -352,7 +352,23 @@ Each backup in the list has:
 - **Restore:** asks for confirmation, then restarts Marquee with the database as it was at that time. Anything that changed since (watch history, playlists, settings) is lost. The current database is saved first as a *Before restore* backup, so you can undo it. The page reloads when the server is back.
 - **Delete:** removes the backup for good.
 
-**To move to a new server or rebuild one,** copy the whole `config` folder across before starting Marquee. To restore a downloaded backup instead, put the `.db` file in `config/backups/` (keep a name made of letters, numbers, dots, dashes and underscores), and it appears in the list to restore.
+### Export for a new server
+
+The **Export for a new server** card, below the backups, downloads one `.zip` file a new Marquee server restores on its first screen (**Moving from another Marquee server? Restore an export**). See [Moving to a new server](install.md#moving-to-a-new-server).
+
+| Part | Included | Without it |
+|---|---|---|
+| Essentials | Always: the database, downloaded subtitles, profile pictures, uploaded artwork and the custom background | — |
+| Artwork | Posters, backdrops, thumbnails, Plex, VOD and Live TV images | Downloaded or made again |
+| Seek previews | Trickplay images | Made again by *Make seek previews*, over many nights for a large library |
+| Intro detection data | Audio fingerprints | Made again as episodes are checked |
+| Other caches | Converted subtitles, lookup lists, In Town | Made again as needed |
+| Database backups | The backups above | Not carried over |
+| Logs | The server's logs | Not carried over |
+
+Each part shows its size; **Everything** ticks them all and **Only what's needed** clears them. The file is made while it downloads, from a consistent copy of the database, so the server keeps working meanwhile. The download link works for an hour. A restore is only offered while the new server has no accounts, and refuses an export from a newer Marquee version.
+
+**To rebuild a server by hand,** copy the whole `config` folder across before starting Marquee. To restore a downloaded backup instead, put the `.db` file in `config/backups/` (keep a name made of letters, numbers, dots, dashes and underscores), and it appears in the list to restore.
 
 ## Dashboard
 

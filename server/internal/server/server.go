@@ -85,6 +85,9 @@ func bodyLimit(r *http.Request) int64 {
 	if r.Method == http.MethodPut && r.URL.Path == "/api/v1/appearance/background" {
 		return appearance.MaxBytes + 1<<20
 	}
+	if r.Method == http.MethodPut && r.URL.Path == "/api/v1/setup/restore" {
+		return 1 << 50 // an export, which can hold every cache: only while setup isn't done
+	}
 	return maxBodyBytes
 }
 

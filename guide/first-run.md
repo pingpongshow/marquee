@@ -24,6 +24,8 @@ Open `http://<server>:32500` in a browser, for example `http://192.168.1.20:3250
 
 Choose **Create server**. You're signed in and taken to **Settings → Libraries**.
 
+Moving from another Marquee server? Choose **Moving from another Marquee server? Restore an export** instead, and restore the export you downloaded from the old one: see [Moving to a new server](install.md#moving-to-a-new-server).
+
 The Home screen shows a **Finish setting up Marquee** checklist (libraries, TMDB key, Plex import, people, remote access) until you've done each step or choose **Hide setup checklist**.
 
 ## Add your libraries

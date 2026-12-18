@@ -106,6 +106,60 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /setup/restore:
+    get:
+      tags: [auth]
+      operationId: getRestorePreview
+      summary: "The Marquee export waiting to be restored on this new server (ADM-3): one uploaded with PUT, or a marquee-export-*.zip copied into the config folder (the way for a large export). Only while setupRequired is true."
+      security: []
+      responses:
+        "200":
+          description: The export found, checked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    put:
+      tags: [auth]
+      operationId: uploadRestore
+      summary: Upload a Marquee export (a .zip made by POST /system/export) to restore on this new server. It's kept in the config folder until it's restored or cancelled, and replaces one uploaded before. Only while setupRequired is true.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Uploaded and checked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [auth]
+      operationId: cancelRestore
+      summary: Remove the export waiting to be restored (uploaded or copied into the config folder). Only while setupRequired is true.
+      security: []
+      responses:
+        "204": { description: Removed. }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /setup/restore/apply:
+    post:
+      tags: [auth]
+      operationId: applyRestore
+      summary: "Restore the waiting export: its files are written to the config folder (a large export takes a while; the answer comes when they're written), then the server restarts with the export's database, users and settings, and setup is done: sign in as before. The export file is removed. Only while setupRequired is true."
+      security: []
+      responses:
+        "202": { description: Restored; the server is restarting. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /auth/login:
     post:
       tags: [auth]
@@ -5642,6 +5696,58 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /system/export:
+    get:
+      tags: [system]
+      operationId: getExportOptions
+      summary: What an export of this server can hold, with each part's size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportOptions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [system]
+      operationId: createExport
+      summary: "Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportRequest" }
+      responses:
+        "200":
+          description: The download link.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportLink" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /system/export/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [system]
+      operationId: downloadExport
+      summary: Download an export prepared with POST /system/export. The link carries its own authorization.
+      security: []
+      responses:
+        "200":
+          description: The export (.zip).
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /backups/{name}/restore:
     parameters:
       - $ref: "#/components/parameters/BackupName"
@@ -9670,6 +9776,75 @@ components:
         size: { type: integer, format: int64 }
         createdAt: { type: string, format: date-time }
         kind: { type: string, enum: [scheduled, manual, pre-migration, pre-restore] }
+
+    ExportPartId:
+      type: string
+      description: |
+        essentials: the database (libraries, users, watch history, ratings, playlists, settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Always included.
+        artwork: artwork and image caches (posters, backdrops, thumbnails, Plex, VOD and Live TV images). Downloaded or made again when left out.
+        previews: seek previews (trickplay). Made again by the Make seek previews task, over many nights for a large library.
+        fingerprints: intro detection fingerprints. Made again as episodes are checked.
+        caches: other caches (converted subtitles, lookup lists, In Town).
+        backups: the database backups.
+        logs: the server's logs.
+      enum: [essentials, artwork, previews, fingerprints, caches, backups, logs]
+
+    ExportPart:
+      type: object
+      required: [id, size, required]
+      properties:
+        id: { $ref: "#/components/schemas/ExportPartId" }
+        size: { type: integer, format: int64, description: "Bytes on disk now (the database's share is its live size; the export compresses it)." }
+        required: { type: boolean, description: "Always included (essentials)." }
+
+    ExportOptions:
+      type: object
+      required: [parts]
+      properties:
+        parts: { type: array, items: { $ref: "#/components/schemas/ExportPart" } }
+
+    ExportRequest:
+      type: object
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          description: Parts to include besides the essentials, which are always included.
+          items: { $ref: "#/components/schemas/ExportPartId" }
+
+    ExportLink:
+      type: object
+      required: [downloadUrl, expiresAt]
+      properties:
+        downloadUrl: { type: string, description: "Path to GET, e.g. /api/v1/system/export/…" }
+        expiresAt: { type: string, format: date-time }
+
+    RestoreFolder:
+      type: object
+      required: [path, found]
+      properties:
+        path: { type: string, description: A library folder as the exported server saw it (inside its container). }
+        found: { type: boolean, description: "This server can read the folder. When it can't, map the media to the same path in this container before restoring, or the library's titles show as missing (a scan removes them)." }
+
+    RestoreLibrary:
+      type: object
+      required: [name, folders]
+      properties:
+        name: { type: string }
+        folders: { type: array, items: { $ref: "#/components/schemas/RestoreFolder" } }
+
+    RestorePreview:
+      type: object
+      required: [file, size, serverName, version, createdAt, parts, users, libraries]
+      properties:
+        file: { type: string, description: The export's file name in the config folder. }
+        size: { type: integer, format: int64 }
+        serverName: { type: string }
+        version: { type: string, description: The Marquee version that made the export. }
+        createdAt: { type: string, format: date-time }
+        parts: { type: array, items: { $ref: "#/components/schemas/ExportPartId" } }
+        users: { type: integer, description: Accounts in the export. }
+        libraries: { type: array, items: { $ref: "#/components/schemas/RestoreLibrary" } }
 
     BandwidthSample:
       type: object

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Play, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Download, PackageOpen, Play, RotateCcw, Save, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { useState } from "react";
 import { api, session, unwrap } from "@/api/client";
 import { settingsQuery, useUpdateSettings } from "@/api/queries";
 import type { Backup } from "@/api/types";
+import type { components } from "@/api/schema.gen";
 import { Alert, Badge, Button, Card, Dialog, Field, Input, Spinner } from "@/components/ui";
 import { toast } from "@/components/Toast";
 import { locale, t, tk } from "@/i18n";
@@ -17,7 +18,7 @@ const kindLabel: Record<Backup["kind"], string> = { scheduled: tk("Daily"), manu
 
 /** Waits for the server to come back after a restart, then reloads the page. False when it
  * hasn't come back after about a minute. */
-async function waitForRestart(): Promise<boolean> {
+export async function waitForRestart(): Promise<boolean> {
   await new Promise((r) => setTimeout(r, 2000));
   for (let i = 0; i < 60; i++) {
     try {
@@ -341,7 +342,86 @@ export function ScheduledTasksSettings() {
       <MaintenanceWindow />
       <Tasks />
       <Backups />
+      <Export />
     </div>
+  );
+}
+
+type ExportPartId = components["schemas"]["ExportPartId"];
+
+/** What each part of an export holds (ADM-3). */
+export const exportParts: Record<ExportPartId, { label: string; help: string }> = {
+  essentials: {
+    label: tk("Essentials"),
+    help: tk("The database (libraries, users, watch history, ratings, playlists and settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Always included."),
+  },
+  artwork: { label: tk("Artwork"), help: tk("Posters, backdrops, thumbnails and other images. Downloaded or made again when left out.") },
+  previews: { label: tk("Seek previews"), help: tk("Made again by the Make seek previews task, which can take many nights for a large library.") },
+  fingerprints: { label: tk("Intro detection data"), help: tk("Made again as episodes are checked.") },
+  caches: { label: tk("Other caches"), help: tk("Converted subtitles, lookup lists and In Town. Made again as needed.") },
+  backups: { label: tk("Database backups"), help: tk("The backups listed above.") },
+  logs: { label: tk("Logs"), help: tk("The server's logs.") },
+};
+
+/** An export of the server for moving it to a new install (ADM-3). */
+function Export() {
+  const options = useQuery({ queryKey: ["system", "export"], queryFn: () => unwrap(api.GET("/system/export")) });
+  const [extra, setExtra] = useState<ExportPartId[]>([]);
+  const create = useMutation({
+    mutationFn: () => unwrap(api.POST("/system/export", { body: { parts: extra } })),
+    // The browser downloads the file itself, straight to disk, however large it is.
+    onSuccess: (link) => {
+      const a = document.createElement("a");
+      a.href = link.downloadUrl;
+      a.download = "";
+      a.click();
+    },
+  });
+  const parts = options.data?.parts ?? [];
+  const optional = parts.filter((p) => !p.required);
+  const all = optional.length > 0 && optional.every((p) => extra.includes(p.id));
+  const size = parts.filter((p) => p.required || extra.includes(p.id)).reduce((n, p) => n + p.size, 0);
+  const toggle = (id: ExportPartId, on: boolean) => setExtra((x) => (on ? [...x.filter((y) => y !== id), id] : x.filter((y) => y !== id)));
+  return (
+    <Card
+      title={t("Export for a new server")}
+      description={t("One file with what a new Marquee server needs to carry on where this one is: restore it on the new server's setup screen. Media files aren't included; the new server needs them at the same paths inside its container.")}
+    >
+      {options.isPending && <Spinner />}
+      {options.isError && <Alert tone="error">{options.error.message}</Alert>}
+      {parts.length > 0 && (
+        <div className="space-y-3">
+          {parts.map((p) => (
+            <label key={p.id} className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 accent-[var(--color-accent)]"
+                checked={p.required || extra.includes(p.id)}
+                disabled={p.required}
+                onChange={(e) => toggle(p.id, e.target.checked)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="font-medium">{t(exportParts[p.id].label)}</span> <span className="text-faint">· {formatBytes(p.size)}</span>
+                <span className="block text-muted">{t(exportParts[p.id].help)}</span>
+              </span>
+            </label>
+          ))}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button size="sm" variant="ghost" onClick={() => setExtra(all ? [] : optional.map((p) => p.id))}>
+              {all ? t("Only what's needed") : t("Everything")}
+            </Button>
+            <span className="text-sm text-muted">{t("About {size} before compression", { size: formatBytes(size) })}</span>
+          </div>
+          <div>
+            <Button variant="primary" loading={create.isPending} onClick={() => create.mutate()}>
+              <PackageOpen className="size-4" /> {t("Download export")}
+            </Button>
+          </div>
+          {create.isError && <Alert tone="error">{create.error.message}</Alert>}
+          <p className="text-sm text-muted">{t("The file is made while it downloads, from a consistent copy of the database, so playback and the server carry on meanwhile. It holds your settings, including passwords and keys for connected services: keep it somewhere safe.")}</p>
+        </div>
+      )}
+    </Card>
   );
 }
 

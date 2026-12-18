@@ -72,6 +72,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/setup/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Marquee export waiting to be restored on this new server (ADM-3): one uploaded with PUT, or a marquee-export-*.zip copied into the config folder (the way for a large export). Only while setupRequired is true. */
+        get: operations["getRestorePreview"];
+        /** Upload a Marquee export (a .zip made by POST /system/export) to restore on this new server. It's kept in the config folder until it's restored or cancelled, and replaces one uploaded before. Only while setupRequired is true. */
+        put: operations["uploadRestore"];
+        post?: never;
+        /** Remove the export waiting to be restored (uploaded or copied into the config folder). Only while setupRequired is true. */
+        delete: operations["cancelRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup/restore/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore the waiting export: its files are written to the config folder (a large export takes a while; the answer comes when they're written), then the server restarts with the export's database, users and settings, and setup is done: sign in as before. The export file is removed. Only while setupRequired is true. */
+        post: operations["applyRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -4457,6 +4493,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an export of this server can hold, with each part's size (admin only). The essentials are always included; the other parts are rebuilt by a new server if left out. */
+        get: operations["getExportOptions"];
+        put?: never;
+        /** Prepare an export of the chosen parts (admin only, ADM-3), for moving to a new server: a link the browser downloads from directly, valid for an hour. The file (a .zip) is made while it downloads, from a consistent copy of the database. */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/export/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /** Download an export prepared with POST /system/export. The link carries its own authorization. */
+        get: operations["downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups/{name}/restore": {
         parameters: {
             query?: never;
@@ -8634,6 +8707,65 @@ export interface components {
             /** @enum {string} */
             kind: "scheduled" | "manual" | "pre-migration" | "pre-restore";
         };
+        /**
+         * @description essentials: the database (libraries, users, watch history, ratings, playlists, settings), downloaded subtitles, profile pictures, uploaded artwork and the custom background. Always included.
+         *     artwork: artwork and image caches (posters, backdrops, thumbnails, Plex, VOD and Live TV images). Downloaded or made again when left out.
+         *     previews: seek previews (trickplay). Made again by the Make seek previews task, over many nights for a large library.
+         *     fingerprints: intro detection fingerprints. Made again as episodes are checked.
+         *     caches: other caches (converted subtitles, lookup lists, In Town).
+         *     backups: the database backups.
+         *     logs: the server's logs.
+         * @enum {string}
+         */
+        ExportPartId: "essentials" | "artwork" | "previews" | "fingerprints" | "caches" | "backups" | "logs";
+        ExportPart: {
+            id: components["schemas"]["ExportPartId"];
+            /**
+             * Format: int64
+             * @description Bytes on disk now (the database's share is its live size; the export compresses it).
+             */
+            size: number;
+            /** @description Always included (essentials). */
+            required: boolean;
+        };
+        ExportOptions: {
+            parts: components["schemas"]["ExportPart"][];
+        };
+        ExportRequest: {
+            /** @description Parts to include besides the essentials, which are always included. */
+            parts: components["schemas"]["ExportPartId"][];
+        };
+        ExportLink: {
+            /** @description Path to GET, e.g. /api/v1/system/export/… */
+            downloadUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        RestoreFolder: {
+            /** @description A library folder as the exported server saw it (inside its container). */
+            path: string;
+            /** @description This server can read the folder. When it can't, map the media to the same path in this container before restoring, or the library's titles show as missing (a scan removes them). */
+            found: boolean;
+        };
+        RestoreLibrary: {
+            name: string;
+            folders: components["schemas"]["RestoreFolder"][];
+        };
+        RestorePreview: {
+            /** @description The export's file name in the config folder. */
+            file: string;
+            /** Format: int64 */
+            size: number;
+            serverName: string;
+            /** @description The Marquee version that made the export. */
+            version: string;
+            /** Format: date-time */
+            createdAt: string;
+            parts: components["schemas"]["ExportPartId"][];
+            /** @description Accounts in the export. */
+            users: number;
+            libraries: components["schemas"]["RestoreLibrary"][];
+        };
         BandwidthSample: {
             /** Format: date-time */
             at: string;
@@ -9685,6 +9817,95 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getRestorePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export found, checked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestorePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    uploadRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Uploaded and checked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestorePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
+    applyRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored; the server is restarting. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
     };
@@ -17773,6 +17994,79 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getExportOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description The download link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export (.zip). */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
             404: components["responses"]["NotFound"];
         };
     };

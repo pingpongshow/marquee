@@ -354,7 +354,9 @@ Database changes are applied automatically on start. A backup is taken first.
 
 Administrators are told when a newer release is out: a notice under the bell that stays until it's closed, and an email if mail is set up. It's on by default and can be turned off under **Settings → General → Check for updates**; Marquee never installs anything itself.
 
-**Backups:** Marquee backs up its database every night (keep as many days as you like under **Settings → Scheduled Tasks**), and you can make or restore one there at any time. Backups live in `config/backups/`. To move or rebuild a server, copy the whole `config` folder.
+**Backups:** Marquee backs up its database every night (keep as many days as you like under **Settings → Scheduled Tasks**), and you can make or restore one there at any time. Backups live in `config/backups/`.
+
+**Moving to a new server:** under **Settings → Scheduled Tasks → Export for a new server**, download one file with the database, downloaded subtitles, profile pictures, uploaded artwork and the custom background; tick artwork, seek previews and the other caches too if you'd rather not have the new server rebuild them. On the new server's first screen choose **Restore an export**. Media must be mounted at the same paths inside the container. Copying the whole `config` folder with Marquee stopped works too.
 
 **Where things live**
 
@@ -363,8 +365,9 @@ Administrators are told when a newer release is out: a notice under the bell tha
 | `config/marquee.db` | The database: libraries, people, watch history, ratings, settings |
 | `config/backups/` | Database backups |
 | `config/logs/` | Logs (also under **Settings → Logs**) |
-| `config/subtitles/`, `config/avatars/` | Downloaded subtitles and profile pictures (keep these) |
-| `config/` (the rest) | Artwork, thumbnails and other caches; safe to delete, rebuilt as needed |
+| `config/subtitles/`, `config/avatars/`, `config/appearance/` | Downloaded subtitles, profile pictures and the custom background (keep these) |
+| `config/cache/images/uploads/` | Artwork and playlist covers you uploaded (keep these) |
+| `config/cache/` (the rest) | Artwork, thumbnails, seek previews and other caches; safe to delete, rebuilt as needed |
 | `models/` | Soundprint's models |
 
 ## Troubleshooting

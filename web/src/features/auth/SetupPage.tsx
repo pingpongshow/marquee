@@ -6,6 +6,7 @@ import { systemInfoQuery } from "@/api/queries";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { AuthLayout } from "./AuthLayout";
+import { RestoreExport } from "./RestoreExport";
 import { t } from "@/i18n";
 
 /** First-run setup (ADM-1): name the server and create the admin account. */
@@ -17,6 +18,7 @@ export function SetupPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [restoring, setRestoring] = useState(false);
   const mismatch = confirm.length > 0 && confirm !== password;
 
   const setup = useMutation({
@@ -37,6 +39,13 @@ export function SetupPage() {
     e.preventDefault();
     if (!mismatch) setup.mutate();
   };
+
+  if (restoring)
+    return (
+      <AuthLayout title={t("Restore from an export")} subtitle={t("Carry on with another Marquee server's libraries, users, watch history and settings.")}>
+        <RestoreExport onBack={() => setRestoring(false)} />
+      </AuthLayout>
+    );
 
   return (
     <AuthLayout
@@ -105,6 +114,9 @@ export function SetupPage() {
         >
           {t("Create server")}
         </Button>
+        <button type="button" className="w-full text-center text-sm text-muted hover:text-text" onClick={() => setRestoring(true)}>
+          {t("Moving from another Marquee server? Restore an export")}
+        </button>
       </form>
     </AuthLayout>
   );
