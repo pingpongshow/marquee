@@ -920,6 +920,7 @@
  "Create server": "サーバーを作成",
  "Create user": "ユーザーを作成",
  "Created": "制作",
+ "Created by": "制作",
  "Created {date}": "{date}に作成",
  "Creators": {
   "other": "クリエイター"
@@ -4099,6 +4100,7 @@
  "Using": "使用量",
  "Using the DJ app away from home isn't allowed for this account.": "このアカウントでは外出先からDJアプリを使うことは許可されていません。",
  "VOD": "VOD",
+ "VOD Download": "VODダウンロード",
  "VOD Movies": "VODの映画",
  "VOD Shows": "VODの番組",
  "VOD Shows · {category}": "VODの番組 · {category}",
@@ -5396,6 +5398,7 @@
  "{language} ({flags})": "{language}（{flags}）",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "{language}をBazarrから取得中です。まもなく字幕リストに表示されます。",
  "{language}, downloaded": "{language}、ダウンロード済み",
+ "{length} an episode": "1話 {length}",
  "{library} (recordings)": "{library}（録画）",
  "{linked} linked, {created} created": "{linked}件リンク、{created}件作成",
  "{matched} of {total}": "{total}件中{matched}件",

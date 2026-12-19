@@ -39,6 +39,7 @@ import app.marquee.api.models.RequestableShow
 import app.marquee.api.models.RequestsStatus
 import app.marquee.api.models.TestSeerr200Response
 import app.marquee.api.models.TestSeerrRequest
+import app.marquee.api.models.TitleDetails
 import app.marquee.api.models.TitleRatings
 
 import kotlinx.serialization.SerialName
@@ -1042,6 +1043,99 @@ open class RequestsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/requests/seerr/test",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * enum for parameter mediaType
+     */
+     enum class MediaTypeTitleDetails(val value: kotlin.String) {
+         @SerialName(value = "movie") MOVIE("movie"),
+         @SerialName(value = "tv") TV("tv");
+
+        /**
+         * Override [toString()] to avoid using the enum variable name as the value, and instead use
+         * the actual value defined in the API spec file.
+         *
+         * This solves a problem when the variable name and its value are different, and ensures that
+         * the client sends the correct enum values to the server always.
+         */
+        override fun toString(): kotlin.String = "$value"
+     }
+
+    /**
+     * GET /requests/details/{mediaType}/{tmdbId}
+     * A title&#39;s details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day.
+     * 
+     * @param mediaType 
+     * @param tmdbId 
+     * @return TitleDetails
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun titleDetails(mediaType: MediaTypeTitleDetails, tmdbId: kotlin.Long) : TitleDetails {
+        val localVarResponse = titleDetailsWithHttpInfo(mediaType = mediaType, tmdbId = tmdbId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as TitleDetails
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /requests/details/{mediaType}/{tmdbId}
+     * A title&#39;s details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day.
+     * 
+     * @param mediaType 
+     * @param tmdbId 
+     * @return ApiResponse<TitleDetails?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun titleDetailsWithHttpInfo(mediaType: MediaTypeTitleDetails, tmdbId: kotlin.Long) : ApiResponse<TitleDetails?> {
+        val localVariableConfig = titleDetailsRequestConfig(mediaType = mediaType, tmdbId = tmdbId)
+
+        return request<Unit, TitleDetails>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation titleDetails
+     *
+     * @param mediaType 
+     * @param tmdbId 
+     * @return RequestConfig
+     */
+    fun titleDetailsRequestConfig(mediaType: MediaTypeTitleDetails, tmdbId: kotlin.Long) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/requests/details/{mediaType}/{tmdbId}".replace("{"+"mediaType"+"}", encodeURIComponent(mediaType.value.toString())).replace("{"+"tmdbId"+"}", encodeURIComponent(tmdbId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

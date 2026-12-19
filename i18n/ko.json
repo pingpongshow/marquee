@@ -920,6 +920,7 @@
  "Create server": "서버 만들기",
  "Create user": "사용자 만들기",
  "Created": "제작",
+ "Created by": "제작",
  "Created {date}": "{date} 생성",
  "Creators": {
   "other": "제작자"
@@ -4099,6 +4100,7 @@
  "Using": "사용 중",
  "Using the DJ app away from home isn't allowed for this account.": "이 계정은 외부에서 DJ 앱을 사용할 수 없어요.",
  "VOD": "VOD",
+ "VOD Download": "VOD 다운로드",
  "VOD Movies": "VOD 영화",
  "VOD Shows": "VOD 시리즈",
  "VOD Shows · {category}": "VOD 시리즈 · {category}",
@@ -5396,6 +5398,7 @@
  "{language} ({flags})": "{language}({flags})",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "{language} 자막을 Bazarr에서 가져오는 중이에요. 잠시 후 자막 목록에 표시돼요.",
  "{language}, downloaded": "{language}, 다운로드됨",
+ "{length} an episode": "회당 {length}",
  "{library} (recordings)": "{library}(녹화)",
  "{linked} linked, {created} created": "{linked}개 연결됨, {created}개 생성됨",
  "{matched} of {total}": "{total} 중 {matched}",

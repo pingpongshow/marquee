@@ -347,3 +347,57 @@ func (s *Seerr) Users(ctx context.Context) ([]User, error) {
 	err := s.do(ctx, http.MethodGet, "/user?take=200", nil, &r)
 	return r.Results, err
 }
+
+// DetailsRaw are the parts of Seerr's movie or show details that Discover shows (REQ-2).
+type DetailsRaw struct {
+	Tagline        string  `json:"tagline"`
+	Runtime        int     `json:"runtime"`        // films
+	EpisodeRunTime []int   `json:"episodeRunTime"` // shows
+	ReleaseDate    string  `json:"releaseDate"`
+	FirstAirDate   string  `json:"firstAirDate"`
+	Status         string  `json:"status"`
+	Genres         []Genre `json:"genres"`
+	Seasons        int     `json:"numberOfSeasons"`
+	Episodes       int     `json:"numberOfEpisodes"`
+	Networks       []struct {
+		Name string `json:"name"`
+	} `json:"networks"`
+	CreatedBy []struct {
+		Name string `json:"name"`
+	} `json:"createdBy"`
+	Credits struct {
+		Cast []struct {
+			Name      string `json:"name"`
+			Character string `json:"character"`
+		} `json:"cast"`
+		Crew []struct {
+			Name string `json:"name"`
+			Job  string `json:"job"`
+		} `json:"crew"`
+	} `json:"credits"`
+	Releases struct { // films' age ratings, by country
+		Results []struct {
+			Country string `json:"iso_3166_1"`
+			Dates   []struct {
+				Certification string `json:"certification"`
+			} `json:"release_dates"`
+		} `json:"results"`
+	} `json:"releases"`
+	ContentRatings struct { // shows' age ratings, by country
+		Results []struct {
+			Country string `json:"iso_3166_1"`
+			Rating  string `json:"rating"`
+		} `json:"results"`
+	} `json:"contentRatings"`
+}
+
+// Details fetches a movie's or show's details.
+func (s *Seerr) Details(ctx context.Context, mediaType string, tmdbID int64) (DetailsRaw, error) {
+	var out DetailsRaw
+	path := fmt.Sprintf("/movie/%d", tmdbID)
+	if mediaType == "tv" {
+		path = fmt.Sprintf("/tv/%d", tmdbID)
+	}
+	err := s.do(ctx, http.MethodGet, path, nil, &out)
+	return out, err
+}

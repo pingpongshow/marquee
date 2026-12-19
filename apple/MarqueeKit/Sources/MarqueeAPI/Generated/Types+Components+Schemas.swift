@@ -8049,6 +8049,130 @@ extension Components {
                 case imdb
             }
         }
+        /// What Discover shows about a title besides its summary and ratings. Each part is absent (or empty) when unknown.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TitleDetails`.
+        public struct TitleDetails: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/tagline`.
+            public var tagline: Swift.String?
+            /// A film's length, or a show's usual episode length.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/runtimeMinutes`.
+            public var runtimeMinutes: Swift.Int?
+            /// A film's release date, or a show's first air date (YYYY-MM-DD).
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/releaseDate`.
+            public var releaseDate: Swift.String?
+            /// As TMDB gives it, e.g. Released, Returning Series, Ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/status`.
+            public var status: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/genres`.
+            public var genres: [Swift.String]
+            /// The age rating (the US one when there is one), e.g. PG-13, TV-MA.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/certification`.
+            public var certification: Swift.String?
+            /// A film's directors, or a show's creators.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/creators`.
+            public var creators: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/CastPayload`.
+            public struct CastPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TitleDetails/CastPayload/name`.
+                public var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TitleDetails/CastPayload/character`.
+                public var character: Swift.String?
+                /// Creates a new `CastPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                ///   - character:
+                public init(
+                    name: Swift.String,
+                    character: Swift.String? = nil
+                ) {
+                    self.name = name
+                    self.character = character
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                    case character
+                }
+            }
+            /// The main cast, up to 10.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/cast`.
+            public typealias CastPayload = [Components.Schemas.TitleDetails.CastPayloadPayload]
+            /// The main cast, up to 10.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/cast`.
+            public var cast: Components.Schemas.TitleDetails.CastPayload
+            /// Shows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/seasons`.
+            public var seasons: Swift.Int?
+            /// Shows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/episodes`.
+            public var episodes: Swift.Int?
+            /// Shows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TitleDetails/network`.
+            public var network: Swift.String?
+            /// Creates a new `TitleDetails`.
+            ///
+            /// - Parameters:
+            ///   - tagline:
+            ///   - runtimeMinutes: A film's length, or a show's usual episode length.
+            ///   - releaseDate: A film's release date, or a show's first air date (YYYY-MM-DD).
+            ///   - status: As TMDB gives it, e.g. Released, Returning Series, Ended.
+            ///   - genres:
+            ///   - certification: The age rating (the US one when there is one), e.g. PG-13, TV-MA.
+            ///   - creators: A film's directors, or a show's creators.
+            ///   - cast: The main cast, up to 10.
+            ///   - seasons: Shows.
+            ///   - episodes: Shows.
+            ///   - network: Shows.
+            public init(
+                tagline: Swift.String? = nil,
+                runtimeMinutes: Swift.Int? = nil,
+                releaseDate: Swift.String? = nil,
+                status: Swift.String? = nil,
+                genres: [Swift.String],
+                certification: Swift.String? = nil,
+                creators: [Swift.String],
+                cast: Components.Schemas.TitleDetails.CastPayload,
+                seasons: Swift.Int? = nil,
+                episodes: Swift.Int? = nil,
+                network: Swift.String? = nil
+            ) {
+                self.tagline = tagline
+                self.runtimeMinutes = runtimeMinutes
+                self.releaseDate = releaseDate
+                self.status = status
+                self.genres = genres
+                self.certification = certification
+                self.creators = creators
+                self.cast = cast
+                self.seasons = seasons
+                self.episodes = episodes
+                self.network = network
+            }
+            public enum CodingKeys: String, CodingKey {
+                case tagline
+                case runtimeMinutes
+                case releaseDate
+                case status
+                case genres
+                case certification
+                case creators
+                case cast
+                case seasons
+                case episodes
+                case network
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/DiscoverPage`.
         public struct DiscoverPage: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/DiscoverPage/results`.

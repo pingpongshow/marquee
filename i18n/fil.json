@@ -929,6 +929,7 @@
  "Create server": "Gumawa ng server",
  "Create user": "Gumawa ng user",
  "Created": "Ginawa",
+ "Created by": "Ginawa ni",
  "Created {date}": "Ginawa noong {date}",
  "Creators": {
   "one": "Gumawa",
@@ -4152,6 +4153,7 @@
  "Using": "Ginagamit",
  "Using the DJ app away from home isn't allowed for this account.": "Hindi pinapayagan ang account na ito na gamitin ang DJ app kapag malayo sa bahay.",
  "VOD": "VOD",
+ "VOD Download": "I-download sa VOD",
  "VOD Movies": "Mga pelikula sa VOD",
  "VOD Shows": "Mga palabas sa VOD",
  "VOD Shows · {category}": "Mga palabas sa VOD · {category}",
@@ -5567,6 +5569,7 @@
  "{language} ({flags})": "{language} ({flags})",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "Papunta na mula sa Bazarr ang {language}. Lalabas ito sa listahan ng subtitle sa ilang sandali.",
  "{language}, downloaded": "{language}, na-download",
+ "{length} an episode": "{length} bawat episode",
  "{library} (recordings)": "{library} (mga recording)",
  "{linked} linked, {created} created": "{linked} na-link, {created} ginawa",
  "{matched} of {total}": "{matched} sa {total}",

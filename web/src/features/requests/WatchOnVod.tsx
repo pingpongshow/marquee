@@ -12,7 +12,7 @@ export function WatchOnVod({ item, size = "md" }: { item: DiscoverItem; size?: "
     "inline-flex items-center gap-1.5 bg-accent font-medium text-on-accent hover:brightness-110",
     size === "xs" ? "justify-center rounded px-2 py-0.5 text-[11px]" : size === "sm" ? "rounded-md px-2 py-1 text-xs" : "rounded-md px-4 py-2 text-sm",
   );
-  const label = size === "md" ? t("Watch now on VOD") : "VOD";
+  const label = size === "xs" ? "VOD" : t("Watch now on VOD");
   return v.kind === "movie" ? (
     <Link to="/vod/$movieId" params={{ movieId: String(v.id) }} className={cls} title={t("Watch now on VOD")}>
       <Play className={size === "xs" ? "size-3" : "size-3.5"} aria-hidden /> {label}

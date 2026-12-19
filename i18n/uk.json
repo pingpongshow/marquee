@@ -947,6 +947,7 @@
  "Create server": "Створити сервер",
  "Create user": "Створити користувача",
  "Created": "Автор ідеї",
+ "Created by": "Творці:",
  "Created {date}": "Створено {date}",
  "Creators": {
   "one": "Творець",
@@ -4258,6 +4259,7 @@
  "Using": "Використовується",
  "Using the DJ app away from home isn't allowed for this account.": "Цьому обліковому запису не дозволено користуватися DJ-застосунком поза домом.",
  "VOD": "VOD",
+ "VOD Download": "Завантажити з VOD",
  "VOD Movies": "Фільми VOD",
  "VOD Shows": "Серіали VOD",
  "VOD Shows · {category}": "Серіали VOD · {category}",
@@ -5909,6 +5911,7 @@
  "{language} ({flags})": "{language} ({flags})",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "{language} уже надходять із Bazarr. За мить вони з’являться в списку субтитрів.",
  "{language}, downloaded": "{language}, завантажено",
+ "{length} an episode": "{length} на серію",
  "{library} (recordings)": "{library} (записи)",
  "{linked} linked, {created} created": "Пов’язано: {linked}, створено: {created}",
  "{matched} of {total}": "{matched} з {total}",

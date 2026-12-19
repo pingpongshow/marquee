@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
-import { Search, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, unwrap } from "@/api/client";
 import {
@@ -18,9 +18,12 @@ import {
   requestsStatusQuery,
 } from "./api";
 import { RequestDialog } from "./RequestDialog";
+import { toast } from "@/components/Toast";
+import { formatDuration } from "../browse/format";
+import { useVodWatchlist, vodMovieQuery, vodSeriesQuery } from "../livetv/vodApi";
 import { DownloadFromVod } from "./DownloadFromVod";
 import { WatchOnVod } from "./WatchOnVod";
-import { t, tk } from "@/i18n";
+import { t, tk, tn } from "@/i18n";
 
 const categories = [
   { id: "trending", label: tk("Trending") },
@@ -291,7 +294,8 @@ const requestable = (item: DiscoverItem) =>
   item.availability === "none" ||
   (item.mediaType === "tv" && item.availability === "partial");
 
-/** A title's description, with Request or Open (REQ-2). */
+/** A title's details, with what can be done with it (REQ-2): on demand, watch it, put it on the
+ *  watchlist or download it; Request; or open it in the library. */
 function DetailsDialog({
   item,
   onClose,
@@ -305,6 +309,7 @@ function DetailsDialog({
   return (
     <Dialog
       open
+      wide
       onClose={onClose}
       title={item.title}
       footer={
@@ -321,8 +326,6 @@ function DetailsDialog({
               {t("Open in library")}
             </Link>
           ) : null}
-          <WatchOnVod item={item} />
-          <DownloadFromVod item={item} />
           {requestable(item) && (
             <Button variant={item.vod ? "secondary" : "primary"} onClick={onRequest}>
               {t("Request")}
@@ -347,20 +350,128 @@ function DetailsDialog({
               className="w-28 shrink-0 rounded-md object-cover"
             />
           )}
-          <div className="space-y-2">
-            <p className="text-sm text-muted">
-              {[item.year, item.mediaType === "tv" ? t("Series") : t("Movie"), label && t(label)]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+          <div className="min-w-0 space-y-2">
+            <TitleFacts item={item} label={label} />
             <TitleRatings item={item} />
+            {item.vod && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <WatchOnVod item={item} size="sm" />
+                <VodWatchlistButton item={item} />
+                <DownloadFromVod item={item} size="sm" label={t("Download from VOD")} />
+              </div>
+            )}
             <p className="text-sm leading-relaxed">
               {item.overview || t("No description available.")}
             </p>
+            <TitleCredits item={item} />
           </div>
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** A title's details from Seerr (tagline, length, genres, age rating, cast), cached a day. */
+function useTitleDetails(item: DiscoverItem) {
+  return useQuery({
+    queryKey: ["requests", "details", item.mediaType, item.tmdbId],
+    queryFn: () =>
+      unwrap(
+        api.GET("/requests/details/{mediaType}/{tmdbId}", {
+          params: { path: { mediaType: item.mediaType, tmdbId: item.tmdbId } },
+        }),
+      ),
+    staleTime: 24 * 3_600_000,
+    retry: false,
+  });
+}
+
+/** The line under the title: year, kind, age rating, length, seasons, network and where it stands. */
+function TitleFacts({ item, label }: { item: DiscoverItem; label?: string }) {
+  const d = useTitleDetails(item).data;
+  const tv = item.mediaType === "tv";
+  const length = d?.runtimeMinutes ? formatDuration(d.runtimeMinutes * 60_000) : "";
+  return (
+    <div className="space-y-1">
+      {d?.tagline && <p className="text-sm italic text-muted">{d.tagline}</p>}
+      <p className="text-sm text-muted">
+        {[
+          item.year,
+          tv ? t("Series") : t("Movie"),
+          d?.certification,
+          length && (tv ? t("{length} an episode", { length }) : length),
+          tv && d?.seasons ? tn("{count} season", "{count} seasons", d.seasons) : "",
+          tv && d?.network,
+          label && t(label),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {!!d?.genres.length && <p className="text-xs text-faint">{d.genres.join(", ")}</p>}
+    </div>
+  );
+}
+
+/** Who made it and the main cast. */
+function TitleCredits({ item }: { item: DiscoverItem }) {
+  const d = useTitleDetails(item).data;
+  if (!d || (!d.creators.length && !d.cast.length)) return null;
+  return (
+    <div className="space-y-1 text-sm">
+      {!!d.creators.length && (
+        <p>
+          <span className="text-muted">
+            {item.mediaType === "tv" ? t("Created by") : t("Directed by")}{" "}
+          </span>
+          {d.creators.join(", ")}
+        </p>
+      )}
+      {!!d.cast.length && (
+        <p>
+          <span className="text-muted">{t("Starring")} </span>
+          {d.cast.map((c, i) => (
+            <span key={`${c.name}-${i}`}>
+              {i > 0 && ", "}
+              {c.name}
+              {c.character && <span className="text-faint"> ({c.character})</span>}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Puts the title on demand on the watchlist, or takes it off (USER-8). */
+function VodWatchlistButton({ item }: { item: DiscoverItem }) {
+  const v = item.vod;
+  const movie = useQuery({ ...vodMovieQuery(v?.id ?? 0), enabled: v?.kind === "movie" });
+  const show = useQuery({ ...vodSeriesQuery(v?.id ?? 0), enabled: v?.kind === "series" });
+  const watchlist = useVodWatchlist();
+  if (!v) return null;
+  const detail = v.kind === "movie" ? movie.data : show.data;
+  // Optimistic while the change is on its way; otherwise what the server says.
+  const listed = watchlist.isPending ? !!watchlist.variables?.on : !!detail?.watchlisted;
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1.5 rounded-md bg-surface-3 px-2 py-1 text-xs font-medium text-text hover:bg-border disabled:opacity-70"
+      disabled={!detail || watchlist.isPending}
+      aria-pressed={listed}
+      onClick={() =>
+        watchlist.mutate(
+          { kind: v.kind, id: v.id, on: !listed },
+          { onError: (e) => toast(e.message, { tone: "error" }) },
+        )
+      }
+    >
+      {listed ? (
+        <BookmarkCheck className="size-3.5 text-accent" aria-hidden />
+      ) : (
+        <Bookmark className="size-3.5" aria-hidden />
+      )}
+      {listed ? t("On watchlist") : t("Watchlist")}
+    </button>
   );
 }
 
@@ -530,8 +641,12 @@ function Card({
           what the library already has all of. */}
       {(item.vod || requestable(item)) && (
         <div className="flex flex-col gap-1 pt-0.5">
-          <WatchOnVod item={item} size="xs" />
-          <DownloadFromVod item={item} size="xs" />
+          {/* On demand: VOD Download queues it when the caller can download, else VOD plays it. */}
+          {item.vod?.canSave ? (
+            <DownloadFromVod item={item} size="xs" label={t("VOD Download")} />
+          ) : (
+            <WatchOnVod item={item} size="xs" />
+          )}
           {requestable(item) && (
             <button
               type="button"

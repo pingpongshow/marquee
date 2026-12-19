@@ -4775,6 +4775,24 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
+  /requests/details/{mediaType}/{tmdbId}:
+    parameters:
+      - { name: mediaType, in: path, required: true, schema: { type: string, enum: [movie, tv] } }
+      - { name: tmdbId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [requests]
+      operationId: titleDetails
+      summary: "A title's details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day."
+      responses:
+        "200":
+          description: The details.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TitleDetails" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
   /requests:
     get:
       tags: [requests]
@@ -8258,6 +8276,31 @@ components:
           properties:
             rating: { type: number, description: "IMDb user rating, 0–10." }
             url: { type: string }
+
+    TitleDetails:
+      type: object
+      description: What Discover shows about a title besides its summary and ratings. Each part is absent (or empty) when unknown.
+      required: [genres, creators, cast]
+      properties:
+        tagline: { type: string }
+        runtimeMinutes: { type: integer, description: "A film's length, or a show's usual episode length." }
+        releaseDate: { type: string, description: "A film's release date, or a show's first air date (YYYY-MM-DD)." }
+        status: { type: string, description: "As TMDB gives it, e.g. Released, Returning Series, Ended." }
+        genres: { type: array, items: { type: string } }
+        certification: { type: string, description: "The age rating (the US one when there is one), e.g. PG-13, TV-MA." }
+        creators: { type: array, items: { type: string }, description: "A film's directors, or a show's creators." }
+        cast:
+          type: array
+          description: The main cast, up to 10.
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+              character: { type: string }
+        seasons: { type: integer, description: Shows. }
+        episodes: { type: integer, description: Shows. }
+        network: { type: string, description: Shows. }
 
     DiscoverPage:
       type: object

@@ -383,6 +383,37 @@ func (h *Handlers) TitleRatings(ctx context.Context, req TitleRatingsRequestObje
 	return TitleRatings200JSONResponse(out), nil
 }
 
+func (h *Handlers) TitleDetails(ctx context.Context, req TitleDetailsRequestObject) (TitleDetailsResponseObject, error) {
+	if _, ok := session(ctx); !ok {
+		return TitleDetails401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
+	}
+	d, err := h.Requests.Details(ctx, string(req.MediaType), req.TmdbId)
+	if err != nil {
+		if na, e := seerrErr(err); na {
+			return TitleDetails503JSONResponse{ServiceUnavailableJSONResponse(e)}, nil
+		} else {
+			return TitleDetails502JSONResponse{BadGatewayJSONResponse(e)}, nil
+		}
+	}
+	count := func(n int) *int {
+		if n <= 0 {
+			return nil
+		}
+		return &n
+	}
+	out := TitleDetails{Tagline: nz(d.Tagline), RuntimeMinutes: count(d.Runtime), ReleaseDate: nz(d.ReleaseDate), Status: nz(d.Status),
+		Genres: append([]string{}, d.Genres...), Certification: nz(d.Certification), Creators: append([]string{}, d.Creators...),
+		Seasons: count(d.Seasons), Episodes: count(d.Episodes), Network: nz(d.Network)}
+	out.Cast = make([]struct {
+		Character *string `json:"character,omitempty"`
+		Name      string  `json:"name"`
+	}, len(d.Cast))
+	for i, c := range d.Cast {
+		out.Cast[i].Name, out.Cast[i].Character = c.Name, nz(c.Character)
+	}
+	return TitleDetails200JSONResponse(out), nil
+}
+
 func toNamed(list []requests.Genre) []NamedId {
 	out := make([]NamedId, len(list))
 	for i, g := range list {

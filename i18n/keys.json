@@ -5726,6 +5726,12 @@
    "web/src/features/browse/PersonPage.tsx"
   ]
  },
+ "Created by": {
+  "in": "web",
+  "files": [
+   "web/src/features/requests/DiscoverPage.tsx"
+  ]
+ },
  "Created {date}": {
   "in": "web",
   "files": [
@@ -6680,7 +6686,8 @@
  "Directed by": {
   "in": "web",
   "files": [
-   "web/src/features/livetv/Vod.tsx"
+   "web/src/features/livetv/Vod.tsx",
+   "web/src/features/requests/DiscoverPage.tsx"
   ]
  },
  "Directed by {name}": {
@@ -6935,6 +6942,7 @@
  "Download from VOD": {
   "in": "web",
   "files": [
+   "web/src/features/requests/DiscoverPage.tsx",
    "web/src/features/requests/DownloadFromVod.tsx"
   ]
  },
@@ -21608,7 +21616,8 @@
  "Starring": {
   "in": "web",
   "files": [
-   "web/src/features/livetv/VodShows.tsx"
+   "web/src/features/livetv/VodShows.tsx",
+   "web/src/features/requests/DiscoverPage.tsx"
   ]
  },
  "Stars to tap when a movie or episode ends.": {
@@ -25601,6 +25610,12 @@
   "in": "web",
   "files": [
    "web/src/features/settings/sections.tsx"
+  ]
+ },
+ "VOD Download": {
+  "in": "web",
+  "files": [
+   "web/src/features/requests/DiscoverPage.tsx"
   ]
  },
  "VOD Movies": {
@@ -32356,6 +32371,12 @@
   "in": "apple",
   "files": [
    "apple/App/Shared/BazarrViews.swift"
+  ]
+ },
+ "{length} an episode": {
+  "in": "web",
+  "files": [
+   "web/src/features/requests/DiscoverPage.tsx"
   ]
  },
  "{library} (recordings)": {

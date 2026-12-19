@@ -15,9 +15,12 @@ import type { DiscoverItem } from "./api";
 export function DownloadFromVod({
   item,
   size = "md",
+  label,
 }: {
   item: DiscoverItem;
   size?: "xs" | "sm" | "md";
+  /** In place of Download from VOD (md) or Download, until it's queued. */
+  label?: string;
 }) {
   const v = item.vod;
   const save = useSaveVod();
@@ -74,7 +77,7 @@ export function DownloadFromVod({
       ) : (
         <HardDriveDownload className={icon} aria-hidden />
       )}
-      {status ?? (size === "md" ? t("Download from VOD") : t("Download"))}
+      {status ?? label ?? (size === "md" ? t("Download from VOD") : t("Download"))}
     </button>
   );
 }
