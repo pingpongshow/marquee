@@ -33,6 +33,7 @@ type Service struct {
 	approveMu sync.Mutex
 	ratingsMu sync.Mutex
 	ratings   map[string]cachedRatings
+	details   map[string]cachedDetails
 	genres    [][]Genre
 	genresAt  time.Time
 }
@@ -41,6 +42,112 @@ type cachedRatings struct {
 	r   RatingsRaw
 	at  time.Time
 	ttl time.Duration
+}
+
+type cachedDetails struct {
+	d  Details
+	at time.Time
+}
+
+// Details are what Discover shows about a title besides its summary and ratings (REQ-2).
+type Details struct {
+	Tagline       string
+	Runtime       int // minutes: a film's length, or a show's usual episode length
+	ReleaseDate   string
+	Status        string
+	Genres        []string
+	Certification string   // the age rating, US first
+	Creators      []string // a film's directors, or a show's creators
+	Cast          []CastMember
+	Seasons       int
+	Episodes      int
+	Network       string
+}
+
+// CastMember is one of a title's main actors.
+type CastMember struct{ Name, Character string }
+
+// detailsCast is how many of a title's actors Details keeps.
+const detailsCast = 10
+
+// Details fetches what Discover shows about a title, kept for a day.
+func (s *Service) Details(ctx context.Context, mediaType string, tmdbID int64) (Details, error) {
+	key := fmt.Sprintf("%s/%d", mediaType, tmdbID)
+	s.ratingsMu.Lock()
+	if c, ok := s.details[key]; ok && time.Since(c.at) < 24*time.Hour {
+		s.ratingsMu.Unlock()
+		return c.d, nil
+	}
+	s.ratingsMu.Unlock()
+	if !s.Enabled() {
+		return Details{}, ErrNotConfigured
+	}
+	raw, err := s.seerr().Details(ctx, mediaType, tmdbID)
+	if err != nil {
+		return Details{}, err
+	}
+	d := toDetails(raw, mediaType == "tv")
+	s.ratingsMu.Lock()
+	if s.details == nil || len(s.details) > 2000 {
+		s.details = map[string]cachedDetails{}
+	}
+	s.details[key] = cachedDetails{d, time.Now()}
+	s.ratingsMu.Unlock()
+	return d, nil
+}
+
+func toDetails(r DetailsRaw, tv bool) Details {
+	d := Details{Tagline: r.Tagline, Status: r.Status, Seasons: r.Seasons, Episodes: r.Episodes}
+	for _, g := range r.Genres {
+		d.Genres = append(d.Genres, g.Name)
+	}
+	for _, c := range r.Credits.Cast {
+		if len(d.Cast) == detailsCast {
+			break
+		}
+		d.Cast = append(d.Cast, CastMember{c.Name, c.Character})
+	}
+	// The age rating: the US one when there is one, else the first given.
+	var ratings []struct{ country, rating string }
+	if tv {
+		d.ReleaseDate = r.FirstAirDate
+		if len(r.EpisodeRunTime) > 0 {
+			d.Runtime = r.EpisodeRunTime[0]
+		}
+		if len(r.Networks) > 0 {
+			d.Network = r.Networks[0].Name
+		}
+		for _, c := range r.CreatedBy {
+			d.Creators = append(d.Creators, c.Name)
+		}
+		for _, x := range r.ContentRatings.Results {
+			ratings = append(ratings, struct{ country, rating string }{x.Country, x.Rating})
+		}
+	} else {
+		d.ReleaseDate, d.Runtime = r.ReleaseDate, r.Runtime
+		for _, c := range r.Credits.Crew {
+			if c.Job == "Director" && !slices.Contains(d.Creators, c.Name) {
+				d.Creators = append(d.Creators, c.Name)
+			}
+		}
+		for _, x := range r.Releases.Results {
+			for _, rd := range x.Dates {
+				if rd.Certification != "" {
+					ratings = append(ratings, struct{ country, rating string }{x.Country, rd.Certification})
+					break
+				}
+			}
+		}
+	}
+	for _, x := range ratings {
+		if x.rating != "" && (d.Certification == "" || x.country == "US") {
+			d.Certification = x.rating
+			if x.country == "US" {
+				break
+			}
+		}
+	}
+	return d
 }
 
 // Ratings are a title's public critic and audience ratings (REQ-2), kept for a day. Titles

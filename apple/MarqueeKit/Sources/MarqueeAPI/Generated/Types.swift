@@ -1324,6 +1324,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /requests/ratings/{mediaType}/{tmdbId}`.
     /// - Remark: Generated from `#/paths//requests/ratings/{mediaType}/{tmdbId}/get(titleRatings)`.
     func titleRatings(_ input: Operations.TitleRatings.Input) async throws -> Operations.TitleRatings.Output
+    /// A title's details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day.
+    ///
+    /// - Remark: HTTP `GET /requests/details/{mediaType}/{tmdbId}`.
+    /// - Remark: Generated from `#/paths//requests/details/{mediaType}/{tmdbId}/get(titleDetails)`.
+    func titleDetails(_ input: Operations.TitleDetails.Input) async throws -> Operations.TitleDetails.Output
     /// Requests, newest first. Users see their own; admins can ask for everyone's.
     ///
     /// - Remark: HTTP `GET /requests`.
@@ -4985,6 +4990,19 @@ extension APIProtocol {
         headers: Operations.TitleRatings.Input.Headers = .init()
     ) async throws -> Operations.TitleRatings.Output {
         try await titleRatings(Operations.TitleRatings.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// A title's details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day.
+    ///
+    /// - Remark: HTTP `GET /requests/details/{mediaType}/{tmdbId}`.
+    /// - Remark: Generated from `#/paths//requests/details/{mediaType}/{tmdbId}/get(titleDetails)`.
+    public func titleDetails(
+        path: Operations.TitleDetails.Input.Path,
+        headers: Operations.TitleDetails.Input.Headers = .init()
+    ) async throws -> Operations.TitleDetails.Output {
+        try await titleDetails(Operations.TitleDetails.Input(
             path: path,
             headers: headers
         ))

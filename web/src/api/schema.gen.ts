@@ -3847,6 +3847,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests/details/{mediaType}/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaType: "movie" | "tv";
+                tmdbId: number;
+            };
+            cookie?: never;
+        };
+        /** A title's details for Discover (REQ-2), through Seerr: tagline, length, genres, age rating, who made it and its main cast. Kept for a day. */
+        get: operations["titleDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/requests": {
         parameters: {
             query?: never;
@@ -7124,6 +7144,32 @@ export interface components {
                 rating?: number;
                 url?: string;
             };
+        };
+        /** @description What Discover shows about a title besides its summary and ratings. Each part is absent (or empty) when unknown. */
+        TitleDetails: {
+            tagline?: string;
+            /** @description A film's length, or a show's usual episode length. */
+            runtimeMinutes?: number;
+            /** @description A film's release date, or a show's first air date (YYYY-MM-DD). */
+            releaseDate?: string;
+            /** @description As TMDB gives it, e.g. Released, Returning Series, Ended. */
+            status?: string;
+            genres: string[];
+            /** @description The age rating (the US one when there is one), e.g. PG-13, TV-MA. */
+            certification?: string;
+            /** @description A film's directors, or a show's creators. */
+            creators: string[];
+            /** @description The main cast, up to 10. */
+            cast: {
+                name: string;
+                character?: string;
+            }[];
+            /** @description Shows. */
+            seasons?: number;
+            /** @description Shows. */
+            episodes?: number;
+            /** @description Shows. */
+            network?: string;
         };
         DiscoverPage: {
             results: components["schemas"]["DiscoverItem"][];
@@ -16655,6 +16701,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    titleDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaType: "movie" | "tv";
+                tmdbId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleDetails"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            502: components["responses"]["BadGateway"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

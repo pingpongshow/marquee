@@ -929,6 +929,7 @@
  "Create server": "Server maken",
  "Create user": "Gebruiker maken",
  "Created": "Bedacht",
+ "Created by": "Gemaakt door",
  "Created {date}": "Gemaakt op {date}",
  "Creators": {
   "one": "Maker",
@@ -4152,6 +4153,7 @@
  "Using": "In gebruik",
  "Using the DJ app away from home isn't allowed for this account.": "Buitenshuis de DJ-app gebruiken is voor dit account niet toegestaan.",
  "VOD": "VOD",
+ "VOD Download": "VOD-download",
  "VOD Movies": "VOD-films",
  "VOD Shows": "VOD-series",
  "VOD Shows · {category}": "VOD-series · {category}",
@@ -5567,6 +5569,7 @@
  "{language} ({flags})": "{language} ({flags})",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "{language} komt eraan via Bazarr. Hij verschijnt zo in de lijst met ondertitels.",
  "{language}, downloaded": "{language}, gedownload",
+ "{length} an episode": "{length} per aflevering",
  "{library} (recordings)": "{library} (opnamen)",
  "{linked} linked, {created} created": "{linked} gekoppeld, {created} aangemaakt",
  "{matched} of {total}": "{matched} van {total}",

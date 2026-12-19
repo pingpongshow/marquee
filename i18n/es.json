@@ -929,6 +929,7 @@
  "Create server": "Crear servidor",
  "Create user": "Crear usuario",
  "Created": "Creación",
+ "Created by": "Creada por",
  "Created {date}": "Creada el {date}",
  "Creators": {
   "one": "Creador",
@@ -4152,6 +4153,7 @@
  "Using": "En uso",
  "Using the DJ app away from home isn't allowed for this account.": "Esta cuenta no puede usar la app DJ fuera de casa.",
  "VOD": "VOD",
+ "VOD Download": "Descarga VOD",
  "VOD Movies": "Películas VOD",
  "VOD Shows": "Series VOD",
  "VOD Shows · {category}": "Series VOD · {category}",
@@ -5567,6 +5569,7 @@
  "{language} ({flags})": "{language} ({flags})",
  "{language} is on its way from Bazarr. It appears in the subtitle list in a moment.": "{language} está llegando desde Bazarr. Aparecerá en la lista de subtítulos en un momento.",
  "{language}, downloaded": "{language}, descargado",
+ "{length} an episode": "{length} por episodio",
  "{library} (recordings)": "{library} (grabaciones)",
  "{linked} linked, {created} created": "{linked} vinculados, {created} creados",
  "{matched} of {total}": "{matched} de {total}",
