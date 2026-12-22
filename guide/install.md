@@ -21,7 +21,7 @@ Run Marquee in Docker from the published images, build it yourself, or install i
 | **Server** | Linux with Docker and Docker Compose (Unraid, TrueNAS SCALE, Synology or QNAP with Container Manager, or a plain Linux box). The published images are for 64-bit Intel and AMD processors (`linux/amd64`). |
 | **CPU and memory** | 4 cores and 4 GB of RAM are comfortable for direct play and a CPU transcode. Add RAM for the transcode scratch space, which is held in memory (8 GB by default). |
 | **Hardware transcoding** (optional) | An NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), an Intel CPU with Quick Sync, or AMD Radeon graphics through VA-API (both `/dev/dri`). Without one, Marquee transcodes on the CPU and still direct-plays whatever your devices support. |
-| **Music analysis** (optional) | Soundprint runs on the CPU, or much faster on an NVIDIA GPU. Its models take about 1.5 GB of disk, downloaded on first start. |
+| **Music analysis** (optional) | Soundprint runs on the CPU, or much faster on an NVIDIA GPU or AMD Radeon graphics (ROCm). Its models take about 1.5 GB of disk, downloaded on first start. |
 | **Disk for Marquee itself** | A few GB for the `config` folder (database, artwork, seek previews), growing with your library. Seek previews take roughly 3–7 MB per film. Put `config` on an SSD if you can. |
 | **TMDB API key** | Free from [themoviedb.org → Settings → API](https://www.themoviedb.org/settings/api). Needed for film and TV metadata. You enter it after installing. |
 
@@ -32,9 +32,10 @@ Marquee doesn't need a cloud account or a licence. It serves plain HTTP on port 
 Each release is published to the GitHub Container Registry:
 
 - `ghcr.io/pingpongshow/marquee:latest`: the server, web app, FFmpeg and Comskip.
-- `ghcr.io/pingpongshow/marquee-soundprint:latest`: music analysis and natural-language search (Muse, radios, "sounds like").
+- `ghcr.io/pingpongshow/marquee-soundprint:latest`: music analysis and natural-language search (Muse, radios, "sounds like"), on the CPU or an NVIDIA GPU.
+- `ghcr.io/pingpongshow/marquee-soundprint:rocm`: the same, for AMD Radeon graphics. It's a larger download, and Soundprint falls back to the CPU in it too.
 
-Releases are also tagged by version (for example `:1.4.0`) if you'd rather pin one.
+Releases are also tagged by version (for example `:1.4.0`, and `:1.4.0-rocm`) if you'd rather pin one.
 
 **1. Make a folder and a settings file**
 
@@ -133,6 +134,27 @@ services:
       - "${RENDER_GID:-109}"
 ```
 
+For AMD Radeon graphics, create `compose.amd.yaml` instead: it adds VA-API transcoding, and runs Soundprint on the GPU with the ROCm image. Set `RENDER_GID` in `.env` to the group that owns `/dev/dri/renderD128` and `/dev/kfd`:
+
+```yaml
+services:
+  marquee:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+  soundprint:
+    image: ghcr.io/pingpongshow/marquee-soundprint:rocm
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+      - "${VIDEO_GID:-44}"
+```
+
+The ROCm image runs Soundprint on Radeon RX 6800/6900 (RDNA 2), RX 7000 and RX 9000 cards, and on Ryzen integrated graphics (Radeon 780M, 890M and the Ryzen AI Max's 8060S). The host needs the `amdgpu` kernel driver, which provides `/dev/kfd`; nothing else from ROCm has to be installed on the host.
+
 **4. Start it**
 
 ```bash
@@ -142,8 +164,11 @@ docker compose up -d
 # NVIDIA GPU
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d
 
-# Intel Quick Sync or AMD VA-API
+# Intel Quick Sync or VA-API
 docker compose -f compose.yaml -f compose.intel.yaml up -d
+
+# AMD Radeon (VA-API and Soundprint on the GPU)
+docker compose -f compose.yaml -f compose.amd.yaml up -d
 ```
 
 Open `http://<server>:32500` and carry on with [First run](first-run.md).
@@ -167,8 +192,11 @@ docker compose up -d --build
 # NVIDIA GPU
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
-# Intel Quick Sync or AMD VA-API (set RENDER_GID in .env)
+# Intel Quick Sync or VA-API (set RENDER_GID in .env)
 docker compose -f compose.yaml -f compose.intel.yaml up -d --build
+
+# AMD Radeon: VA-API and Soundprint on the GPU (set RENDER_GID in .env)
+docker compose -f compose.yaml -f compose.amd.yaml up -d --build
 ```
 
 The first build takes a few minutes: it compiles the web app, the server and Comskip. Remove the `soundprint` service from `compose.yaml` if you don't want music analysis.
@@ -223,6 +251,8 @@ The template's *Extra Parameters* (switch on **Advanced View**) are:
 | Unload when idle (minutes) | `IDLE_UNLOAD_MINUTES` | `5` | Frees the models from the GPU after this many idle minutes. |
 
 Its *Extra Parameters* are `--runtime=nvidia --user 99:100`; remove `--runtime=nvidia` without an NVIDIA GPU, as above.
+
+For **AMD Radeon graphics**, set *Repository* to `ghcr.io/pingpongshow/marquee-soundprint:rocm`, and replace `--runtime=nvidia` with `--device=/dev/kfd --device=/dev/dri --group-add=<render group id>` (`stat -c %g /dev/kfd`). The NVIDIA fields do nothing there and can stay.
 
 ### A separate DVR folder on Unraid
 
@@ -313,7 +343,8 @@ You rarely need to change these: the image and compose file set them. Everything
 | `PLEX_DIR` | (empty) | Host folder for `/plex`. |
 | `MODELS_DIR` | `./models` | Host folder for Soundprint's `/models`. |
 | `TRANSCODE_SIZE` | `8g` | RAM for the transcode scratch space. |
-| `RENDER_GID` | `109` | Intel or AMD only: the group that owns `/dev/dri/renderD128`. |
+| `RENDER_GID` | `109` | Intel or AMD only: the group that owns `/dev/dri/renderD128` (and `/dev/kfd` for AMD). |
+| `VIDEO_GID` | `44` | AMD only (`compose.amd.yaml`): the host's `video` group, which owns `/dev/kfd` on some systems. |
 | `MARQUEE_VERSION` | `latest` | Option B: the tag given to the images you build. |
 
 **Ports**

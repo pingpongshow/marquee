@@ -1,6 +1,7 @@
 # Builds the server and Soundprint images and publishes them to GitHub Container Registry
-# (ghcr.io/<owner>/marquee and ghcr.io/<owner>/marquee-soundprint) for each release, and on
-# demand. The Unraid templates (github.com/pingpongshow/unraid-templates) install these.
+# (ghcr.io/<owner>/marquee and ghcr.io/<owner>/marquee-soundprint, whose :rocm tag is the AMD GPU
+# build) for each release, and on demand. The Unraid templates
+# (github.com/pingpongshow/unraid-templates) install these.
 name: Container images
 
 on:
@@ -21,14 +22,26 @@ jobs:
         include:
           # paths: what the image is built from. A release builds only the images whose paths
           # changed since the release before it; the others keep their :latest.
+          # suffix: added to the version tag; latest: the moving tag.
           - image: marquee
             context: .
             file: deploy/Dockerfile
             paths: server web api deploy/Dockerfile deploy/comskip.ini
+            suffix: ""
+            latest: latest
           - image: marquee-soundprint
             context: soundprint
             file: soundprint/Dockerfile
             paths: soundprint
+            suffix: ""
+            latest: latest
+          # AMD GPUs (PyTorch for ROCm): marquee-soundprint:rocm and :<version>-rocm.
+          - image: marquee-soundprint
+            context: soundprint
+            file: soundprint/Dockerfile.rocm
+            paths: soundprint
+            suffix: -rocm
+            latest: rocm
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,12 +56,12 @@ jobs:
             prev="$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)"
             if [ -n "$prev" ] && git diff --quiet "$prev" "$tag" -- ${{ matrix.paths }}; then
               build=false
-              echo "${{ matrix.image }} unchanged since $prev: not built"
+              echo "${{ matrix.image }}${{ matrix.suffix }} unchanged since $prev: not built"
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
-      # The Soundprint image (PyTorch and CUDA) is large: make room on the runner.
+      # The Soundprint images (PyTorch with CUDA or ROCm) are large: make room on the runner.
       - name: Free disk space
         if: steps.changed.outputs.build == 'true'
         run: |
@@ -90,8 +103,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.v.outputs.version }}
             org.opencontainers.image.licenses=AGPL-3.0-or-later
-          # A release, or a manual run (an intentional publish), also moves :latest, which the
-          # Unraid templates install.
+          # A release, or a manual run (an intentional publish), also moves :latest (or :rocm),
+          # which the Unraid templates install.
           tags: |
-            ghcr.io/${{ steps.v.outputs.owner }}/${{ matrix.image }}:${{ steps.v.outputs.version }}
-            ghcr.io/${{ steps.v.outputs.owner }}/${{ matrix.image }}:latest
+            ghcr.io/${{ steps.v.outputs.owner }}/${{ matrix.image }}:${{ steps.v.outputs.version }}${{ matrix.suffix }}
+            ghcr.io/${{ steps.v.outputs.owner }}/${{ matrix.image }}:${{ matrix.latest }}
