@@ -215,7 +215,7 @@ In **Settings → Notifications**:
 | Quality | Original | **Original** keeps the file as it is (an MPEG-TS or other unusual container becomes MKV). **Remux to MKV** copies every stream into MKV. **Transcode** converts with the settings below. |
 | Saves at once per source | `1` | 1 to 5. Used when Marquee doesn't know the provider's limit. |
 | Resolution | 1080p | Transcode only. A cap (2160p, 1080p, 720p or 480p); smaller videos aren't upscaled. |
-| Video codec | HEVC (H.265) | Transcode only. HEVC or H.264, on NVENC, Quick Sync or the CPU. |
+| Video codec | HEVC (H.265) | Transcode only. HEVC or H.264, on NVENC, Quick Sync, VA-API or the CPU. |
 | Video quality | Balanced | Transcode only. High, Balanced or Small files (constant quality). |
 | Video bitrate (kbps) | empty | Transcode only. A target bitrate instead of the quality setting. |
 | Audio | Copy (as it is) | Transcode only. Copy, AAC stereo, or AAC up to 5.1. |

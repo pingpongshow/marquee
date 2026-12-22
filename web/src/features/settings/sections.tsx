@@ -121,7 +121,7 @@ export const settingsGroups: { label: string; sections: SettingsSection[] }[] =
           icon: Cpu,
           component: TranscoderSettings,
           keywords:
-            "nvenc qsv quick sync gpu hardware encoder hevc tone mapping quality ladder preset max transcodes throttle",
+            "nvenc qsv quick sync vaapi va-api amd radeon gpu hardware encoder hevc tone mapping quality ladder preset max transcodes throttle",
           description:
             tk("Hardware encoders, quality and the automatic remote quality ladder."),
         },

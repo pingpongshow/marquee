@@ -401,7 +401,7 @@ func (m *Manager) Start(ctx context.Context, r Request) (*Session, error) {
 			return nil, ErrBusy
 		}
 		job := Job{Input: s.Path, Decision: s.Decision, VideoIndex: -1, AudioIndex: -1, SubIndex: -1, SubRelIndex: -1,
-			Dir: filepath.Join(m.TranscodeDir, s.ID), Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, Plan: plan,
+			Dir: filepath.Join(m.TranscodeDir, s.ID), Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, VAAPIDevice: m.Encoders.VAAPIDevice, Plan: plan,
 			AudioOffsetMS: s.AudioOffsetMS, SubOffsetMS: s.SubtitleOffsetMS}
 		if v := s.Media.Video; v != nil {
 			job.VideoIndex, job.VideoCodec = v.Index, v.Codec

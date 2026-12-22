@@ -1,4 +1,4 @@
-# Intel Quick Sync (or other VA-API) transcoding through /dev/dri.
+# Intel Quick Sync, or VA-API (AMD Radeon graphics, or Intel), transcoding through /dev/dri.
 # RENDER_GID is the group that owns /dev/dri/renderD128 on the host: stat -c %g /dev/dri/renderD128
 services:
   marquee:

@@ -66,10 +66,11 @@ type Service struct {
 	// FFmpeg and FFprobe cut and check files.
 	FFmpeg, FFprobe string
 	// Encoders are the video encoders to try for a re-encode, best first (nvenc, qsv,
-	// software); nil = software. Preset is the transcoder's speed preset.
-	Encoders  func() []string
-	Preset    func() string
-	QSVDevice string
+	// vaapi, software); nil = software. Preset is the transcoder's speed preset.
+	Encoders    func() []string
+	Preset      func() string
+	QSVDevice   string
+	VAAPIDevice string
 	// Dir holds recordings: only files inside it are looked at. Work files go in Dir/.commercials.
 	Dir string
 	// Roots, when set, are more folders holding recordings (the recordings folder chosen in

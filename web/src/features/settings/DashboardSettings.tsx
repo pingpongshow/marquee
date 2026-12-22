@@ -11,7 +11,7 @@ import { StorageCard } from "./StorageCard";
 type Session = components["schemas"]["PlaybackSessionInfo"];
 
 const methodLabel = { direct_play: tk("Direct Play"), direct_stream: tk("Direct Stream"), transcode: tk("Transcode") } as const;
-const encoderLabel: Record<string, string> = { nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", software: "CPU", copy: tk("Copy") };
+const encoderLabel: Record<string, string> = { nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", vaapi: "VA-API", software: "CPU", copy: tk("Copy") };
 
 function mbps(kbps: number) {
   return `${(kbps / 1000).toFixed(1)} Mbps`;

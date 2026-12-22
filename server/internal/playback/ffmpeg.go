@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"marquee/internal/encode"
 )
 
 // SegmentSeconds is the HLS segment length. Transcodes force keyframes on these boundaries
@@ -20,7 +22,13 @@ const SegmentSeconds = 6
 type Encoders struct {
 	NVENC     bool
 	QSVDevice string // e.g. /dev/dri/renderD128, "" if Quick Sync is unavailable
+	// VAAPIDevice is the render device VA-API encodes on (AMD, or Intel through its VA-API
+	// driver), "" if VA-API is unavailable.
+	VAAPIDevice string
 }
+
+// renderDevices are the render devices tried for Quick Sync and VA-API, first that works.
+var renderDevices = []string{"/dev/dri/renderD128", "/dev/dri/renderD129", "/dev/dri/renderD130"}
 
 // DetectEncoders test-encodes a fraction of a second with each hardware encoder.
 func DetectEncoders(ctx context.Context, ffmpeg string) Encoders {
@@ -33,7 +41,7 @@ func DetectEncoders(ctx context.Context, ffmpeg string) Encoders {
 	}
 	test := []string{"-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10:duration=0.5"}
 	e.NVENC = run(append(test, "-c:v", "h264_nvenc", "-f", "null", "-")...)
-	for _, dev := range []string{"/dev/dri/renderD128", "/dev/dri/renderD129", "/dev/dri/renderD130"} {
+	for _, dev := range renderDevices {
 		if _, err := os.Stat(dev); err != nil {
 			continue
 		}
@@ -43,7 +51,17 @@ func DetectEncoders(ctx context.Context, ffmpeg string) Encoders {
 			break
 		}
 	}
-	slog.Info("hardware encoders", "nvenc", e.NVENC, "qsv", e.QSVDevice != "")
+	for _, dev := range renderDevices {
+		if _, err := os.Stat(dev); err != nil {
+			continue
+		}
+		args := append([]string{"-init_hw_device", "vaapi=va:" + dev, "-filter_hw_device", "va"}, test...)
+		if run(append(args, "-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi", "-f", "null", "-")...) {
+			e.VAAPIDevice = dev
+			break
+		}
+	}
+	slog.Info("hardware encoders", "nvenc", e.NVENC, "qsv", e.QSVDevice != "", "vaapi", e.VAAPIDevice != "")
 	return e
 }
 
@@ -52,7 +70,7 @@ func (e Encoders) Available(order []string) []string {
 	var out []string
 	for _, k := range order {
 		switch {
-		case k == "nvenc" && e.NVENC, k == "qsv" && e.QSVDevice != "", k == "software":
+		case k == "nvenc" && e.NVENC, k == "qsv" && e.QSVDevice != "", k == "vaapi" && e.VAAPIDevice != "", k == "software":
 			out = append(out, k)
 		}
 	}
@@ -61,6 +79,10 @@ func (e Encoders) Available(order []string) []string {
 	}
 	return out
 }
+
+// vaapiDecodes are the source codecs VA-API playback decodes on the GPU: those AMD and
+// Intel drivers decode (AV1 and VP9 only on recent GPUs, so on the CPU here).
+var vaapiDecodes = map[string]bool{"h264": true, "hevc": true, "mpeg2video": true}
 
 // Job describes one FFmpeg run producing HLS for a session.
 type Job struct {
@@ -79,8 +101,9 @@ type Job struct {
 	StartSegment  int
 	Plan          []float64 // segment start times (seconds); nil = every SegmentSeconds
 	Dir           string
-	Encoder       string // nvenc, qsv, software
+	Encoder       string // nvenc, qsv, vaapi, software
 	QSVDevice     string
+	VAAPIDevice   string
 	Preset        string // speed, balanced, quality
 	// Timing offsets (PLAY-17), in ms: positive plays the audio / shows burned-in subtitles later.
 	AudioOffsetMS, SubOffsetMS int
@@ -101,6 +124,8 @@ func presetFor(encoder, p string) string {
 		return map[string]string{"speed": "p2", "balanced": "p4", "quality": "p6"}[p]
 	case "qsv":
 		return map[string]string{"speed": "veryfast", "balanced": "medium", "quality": "slow"}[p]
+	case "vaapi":
+		return "" // VA-API has no presets
 	}
 	return map[string]string{"speed": "superfast", "balanced": "veryfast", "quality": "fast"}[p]
 }
@@ -149,17 +174,23 @@ func (j Job) Args() []string {
 	a = append(a, "-hide_banner", "-v", "warning", "-nostdin", "-y")
 
 	burn := d.BurnSubtitle && (j.SubIndex >= 0 || j.SubExternal != "")
-	// Full-GPU decoding unless frames need CPU work (subtitle overlay, or tone mapping off NVIDIA).
-	gpuDecode := !d.VideoCopy && !burn && (j.Encoder == "nvenc" || (j.Encoder == "qsv" && !d.ToneMap))
+	// Full-GPU decoding unless frames need CPU work (subtitle overlay, or tone mapping off
+	// NVIDIA). VA-API decodes on the GPU only codecs its drivers commonly decode: another
+	// would come back as CPU frames its scaler can't take.
+	gpuDecode := !d.VideoCopy && !burn && (j.Encoder == "nvenc" || (j.Encoder == "qsv" && !d.ToneMap) ||
+		(j.Encoder == "vaapi" && !d.ToneMap && vaapiDecodes[j.VideoCodec]))
 	if gpuDecode {
 		switch j.Encoder {
 		case "nvenc":
 			a = append(a, "-hwaccel", "cuda", "-hwaccel_output_format", "cuda")
 		case "qsv":
 			a = append(a, "-init_hw_device", "qsv=qs:"+j.QSVDevice, "-filter_hw_device", "qs", "-hwaccel", "qsv", "-hwaccel_output_format", "qsv")
+		case "vaapi":
+			a = append(a, "-init_hw_device", "vaapi=va:"+j.VAAPIDevice, "-filter_hw_device", "va",
+				"-hwaccel", "vaapi", "-hwaccel_device", "va", "-hwaccel_output_format", "vaapi")
 		}
-	} else if j.Encoder == "qsv" && !d.VideoCopy {
-		a = append(a, "-init_hw_device", "qsv=qs:"+j.QSVDevice, "-filter_hw_device", "qs")
+	} else if !d.VideoCopy {
+		a = append(a, encode.HWInit(j.Encoder, encode.Device(j.Encoder, j.QSVDevice, j.VAAPIDevice))...)
 	}
 	a = append(a, j.InputArgs...)
 	if start > 0 {
@@ -206,6 +237,8 @@ func (j Job) Args() []string {
 				chain = append(chain, fmt.Sprintf("scale_cuda=w=-2:h=%d:format=nv12", h))
 			case gpuDecode && j.Encoder == "qsv":
 				chain = append(chain, fmt.Sprintf("scale_qsv=w=-1:h=%d:format=nv12", h))
+			case gpuDecode && j.Encoder == "vaapi":
+				chain = append(chain, fmt.Sprintf("scale_vaapi=w=-2:h=%d:format=nv12", h))
 			default:
 				// CPU frames: draw subtitles at source size, tone map, scale, then hand the
 				// frames to the hardware encoder.
@@ -232,12 +265,15 @@ func (j Job) Args() []string {
 				if d.ToneMap {
 					chain = append(chain, "tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709:format=yuv420p")
 				}
-				chain = append(chain, fmt.Sprintf("scale=-2:%d", h), "format=yuv420p")
+				chain = append(chain, fmt.Sprintf("scale=-2:%d", h))
 				switch j.Encoder {
 				case "nvenc":
-					chain = append(chain, "hwupload_cuda")
-				case "qsv":
-					chain = append(chain, "hwupload=extra_hw_frames=64", "format=qsv")
+					chain = append(chain, "format=yuv420p", "hwupload_cuda")
+				case "vaapi":
+					chain = append(chain, "format=nv12", "hwupload")
+				default:
+					chain = append(chain, "format=yuv420p")
+					chain = append(chain, encode.Upload(j.Encoder)...)
 				}
 			}
 			graph := in + strings.Join(chain, ",")
@@ -263,6 +299,13 @@ func (j Job) Args() []string {
 				// forced_idr: QSV otherwise ignores forced keyframes and keeps its own ~10 s GOP,
 				// leaving some 6 s segments without a keyframe to start on.
 				a = append(a, "-c:v", codec, "-preset", preset, "-look_ahead", "0", "-forced_idr", "1")
+			case "vaapi":
+				codec := "h264_vaapi"
+				if d.VideoCodec == "hevc" {
+					codec = "hevc_vaapi"
+				}
+				// VA-API makes each forced keyframe an IDR, so segments start on one.
+				a = append(a, "-c:v", codec, "-rc_mode", "VBR")
 			default:
 				if d.VideoCodec == "hevc" {
 					a = append(a, "-c:v", "libx265", "-preset", preset, "-x265-params", "log-level=error:scenecut=0")

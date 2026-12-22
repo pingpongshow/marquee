@@ -188,7 +188,7 @@ func (s *Service) join(ctx context.Context, work, list, out string) error {
 		"-map", "0", "-c", "copy", "-max_muxing_queue_size", "4096", out)
 }
 
-// encoderArgs are the video encoding options for an encoder (nvenc, qsv, software).
+// encoderArgs are the video encoding options for an encoder (nvenc, qsv, vaapi, software).
 func (s *Service) encoderArgs(encoder string, pi probeInfo) (pre, enc []string) {
 	preset := "balanced"
 	if s.Preset != nil {
@@ -205,6 +205,10 @@ func (s *Service) encoderArgs(encoder string, pi probeInfo) (pre, enc []string) 
 		p := map[string]string{"speed": "veryfast", "balanced": "medium", "quality": "slow"}[preset]
 		return []string{"-init_hw_device", "qsv=qs:" + s.QSVDevice, "-filter_hw_device", "qs"},
 			[]string{"-vf", "format=nv12,hwupload=extra_hw_frames=64,format=qsv", "-c:v", codec, "-preset", or(p, "medium"), "-global_quality", "20"}
+	case "vaapi":
+		codec := map[bool]string{true: "hevc_vaapi", false: "h264_vaapi"}[hevc]
+		return []string{"-init_hw_device", "vaapi=va:" + s.VAAPIDevice, "-filter_hw_device", "va"},
+			[]string{"-vf", "format=nv12,hwupload", "-c:v", codec, "-rc_mode", "CQP", "-qp", "20"}
 	}
 	p := map[string]string{"speed": "superfast", "balanced": "veryfast", "quality": "fast"}[preset]
 	if hevc {

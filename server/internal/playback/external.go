@@ -230,7 +230,7 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	}
 	job := Job{Input: r.URL, InputArgs: ExternalInputArgs(r.UserAgent), Decision: s.Decision, VideoIndex: s.Media.Video.Index,
 		VideoCodec: s.Media.Video.Codec, AudioIndex: -1, SubIndex: -1, SubRelIndex: -1, Dir: filepath.Join(m.TranscodeDir, s.ID),
-		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, Plan: plan}
+		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, VAAPIDevice: m.Encoders.VAAPIDevice, Plan: plan}
 	if a := s.Media.Audio; a != nil {
 		job.AudioIndex, job.AudioCodec, job.AudioChannels = a.Index, a.Codec, a.Channels
 	}

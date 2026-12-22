@@ -159,7 +159,7 @@ Friends outside your household join through an invite link instead; see [Apps an
 Once your libraries are scanning, work through these in order. Each links to the page that explains it.
 
 1. **Check the server basics.** Name the server and set the default metadata language in **Settings → General**. Check **Settings → Network** lists your home network's subnet, so your devices count as local and get full quality. → [Server settings](settings-server.md)
-2. **Check hardware transcoding.** In **Settings → Transcoder**, make sure NVIDIA NVENC or Intel Quick Sync is first in the encoder list if you have one. Play something that needs a transcode and look at **Settings → Dashboard**: it shows the encoder each session uses. → [Media settings](settings-media.md)
+2. **Check hardware transcoding.** In **Settings → Transcoder**, make sure NVIDIA NVENC, Intel Quick Sync or VA-API (AMD) is first in the encoder list if you have one. Play something that needs a transcode and look at **Settings → Dashboard**: it shows the encoder each session uses. → [Media settings](settings-media.md)
 3. **Turn on optional metadata.** OMDb for IMDb, Rotten Tomatoes and Metacritic ratings; Fanart.tv for logos; OpenSubtitles for subtitle search. → [Media settings](settings-media.md)
 4. **Start music analysis.** If Soundprint is running, **Settings → Music** shows its progress. A large library takes a while the first time. → [Media settings](settings-media.md)
 5. **Import from Plex** if you're moving over: watch history, ratings, playlists and markers, under **Settings → Plex**. → [Media settings](settings-media.md)

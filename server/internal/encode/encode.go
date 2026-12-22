@@ -1,5 +1,5 @@
 // Package encode holds the FFmpeg pieces shared by the background re-encoders (VOD saves,
-// the library optimizer): the video encoder options per encoder (NVENC, Quick Sync,
+// the library optimizer): the video encoder options per encoder (NVENC, Quick Sync, VA-API,
 // software) and quality, running FFmpeg with progress, decode checks and running at low
 // priority.
 package encode
@@ -20,7 +20,8 @@ import (
 )
 
 // CRF is the constant-quality level for an encoder, codec and quality (high, balanced,
-// small): -crf for the software encoders, -cq for NVENC, -global_quality for Quick Sync.
+// small): -crf for the software encoders, -cq for NVENC, -global_quality for Quick Sync,
+// -qp for VA-API.
 func CRF(encoder, codec, quality string) int {
 	i := map[string]int{"high": 0, "balanced": 1, "small": 2}[quality]
 	switch {
@@ -31,19 +32,19 @@ func CRF(encoder, codec, quality string) int {
 	case encoder == "software":
 		return []int{20, 23, 26}[i]
 	}
-	return []int{20, 24, 28}[i] // NVENC -cq, Quick Sync -global_quality
+	return []int{20, 24, 28}[i] // NVENC -cq, Quick Sync -global_quality, VA-API -qp
 }
 
 // Video is how a video stream is encoded.
 type Video struct {
-	Encoder string // nvenc, qsv, software
+	Encoder string // nvenc, qsv, vaapi, software
 	Codec   string // hevc, h264, av1
 	Preset  string // the encoder's own preset name (playback.EncoderPreset)
 	Quality string // high, balanced, small (used unless Kbps is set)
 	Kbps    int    // a target bitrate; 0 = constant quality
 	// MaxKbps caps a constant-quality encode's bitrate (a capped CRF/CQ, through the VBV):
-	// scenes that need less stay smaller, none goes over. 0 = no cap. Quick Sync's constant
-	// quality can't be capped, so there it becomes the target bitrate.
+	// scenes that need less stay smaller, none goes over. 0 = no cap. Quick Sync's and
+	// VA-API's constant quality can't be capped, so there it becomes the target bitrate.
 	MaxKbps int
 	// TenBit makes a 10-bit (Main 10) stream.
 	TenBit bool
@@ -56,6 +57,7 @@ type Video struct {
 var encoderNames = map[string]map[string]string{
 	"nvenc":    {"hevc": "hevc_nvenc", "av1": "av1_nvenc", "h264": "h264_nvenc"},
 	"qsv":      {"hevc": "hevc_qsv", "av1": "av1_qsv", "h264": "h264_qsv"},
+	"vaapi":    {"hevc": "hevc_vaapi", "av1": "av1_vaapi", "h264": "h264_vaapi"},
 	"software": {"hevc": "libx265", "av1": "libsvtav1", "h264": "libx264"},
 }
 
@@ -78,7 +80,7 @@ func (v Video) codecName() string { return EncoderName(v.Encoder, v.Codec) }
 // HDR10 tagging when asked.
 func (v Video) Args() []string {
 	var a []string
-	if v.Kbps == 0 && v.MaxKbps > 0 && v.Encoder == "qsv" {
+	if v.Kbps == 0 && v.MaxKbps > 0 && (v.Encoder == "qsv" || v.Encoder == "vaapi") {
 		v.Kbps = v.MaxKbps
 	}
 	q := CRF(v.Encoder, v.Codec, v.Quality)
@@ -95,6 +97,18 @@ func (v Video) Args() []string {
 		a = append(a, "-c:v", v.codecName(), "-preset", v.Preset)
 		if v.Kbps == 0 {
 			a = append(a, "-global_quality", strconv.Itoa(q))
+		}
+		if v.TenBit && v.Codec == "hevc" {
+			a = append(a, "-profile:v", "main10")
+		}
+	case "vaapi":
+		// VA-API has no presets; constant quality is a fixed QP (the one rate control every
+		// driver, AMD's and Intel's, offers), a bitrate is variable.
+		a = append(a, "-c:v", v.codecName())
+		if v.Kbps == 0 {
+			a = append(a, "-rc_mode", "CQP", "-qp", strconv.Itoa(q))
+		} else {
+			a = append(a, "-rc_mode", "VBR")
 		}
 		if v.TenBit && v.Codec == "hevc" {
 			a = append(a, "-profile:v", "main10")
@@ -145,16 +159,32 @@ func svtPreset(p string) string {
 	return "7"
 }
 
-// HWInit are the input options an encoder needs before -i (Quick Sync's device).
-func HWInit(encoder, qsvDevice string) []string {
-	if encoder == "qsv" {
-		return []string{"-init_hw_device", "qsv=qs:" + qsvDevice, "-filter_hw_device", "qs"}
+// Device is the render device an encoder works on: Quick Sync's or VA-API's (e.g.
+// /dev/dri/renderD128), "" for the others.
+func Device(encoder, qsvDevice, vaapiDevice string) string {
+	switch encoder {
+	case "qsv":
+		return qsvDevice
+	case "vaapi":
+		return vaapiDevice
+	}
+	return ""
+}
+
+// HWInit are the input options an encoder needs before -i: the render device Quick Sync or
+// VA-API works on (see Device), as the device filters upload to.
+func HWInit(encoder, device string) []string {
+	switch encoder {
+	case "qsv":
+		return []string{"-init_hw_device", "qsv=qs:" + device, "-filter_hw_device", "qs"}
+	case "vaapi":
+		return []string{"-init_hw_device", "vaapi=va:" + device, "-filter_hw_device", "va"}
 	}
 	return nil
 }
 
 // PixelFormat ends a software filter chain in the pixel format the encoder takes (and
-// uploads the frames to Quick Sync).
+// uploads the frames to Quick Sync or VA-API).
 func PixelFormat(encoder string, tenBit bool) []string {
 	var chain []string
 	switch {
@@ -162,13 +192,25 @@ func PixelFormat(encoder string, tenBit bool) []string {
 		chain = append(chain, "format=yuv420p10le")
 	case tenBit:
 		chain = append(chain, "format=p010le")
+	case encoder == "vaapi":
+		chain = append(chain, "format=nv12")
 	default:
 		chain = append(chain, "format=yuv420p")
 	}
-	if encoder == "qsv" {
-		chain = append(chain, "hwupload=extra_hw_frames=64", "format=qsv")
+	return append(chain, Upload(encoder)...)
+}
+
+// Upload are the filters that hand CPU frames, already in a format the encoder takes
+// (nv12 or p010 for the device encoders), to a hardware encoder that needs them on its
+// device: Quick Sync and VA-API.
+func Upload(encoder string) []string {
+	switch encoder {
+	case "qsv":
+		return []string{"hwupload=extra_hw_frames=64", "format=qsv"}
+	case "vaapi":
+		return []string{"hwupload"}
 	}
-	return chain
+	return nil
 }
 
 // ToneMap is the filter that tone-maps HDR to SDR (BT.709), as playback does.

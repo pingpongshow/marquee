@@ -62,7 +62,7 @@ func (m *Manager) OfflineJob(ctx context.Context, r Request, quality, out string
 	d := Decision{Method: Transcode, VideoCodec: "hevc", Height: h, VideoKbps: kbps, AudioCodec: "aac", AudioChannels: 2,
 		ToneMap: v.HDR != "" && cfg.Transcoder.ToneMapping}
 	job := Job{Input: s.Path, Decision: d, VideoIndex: v.Index, AudioIndex: -1, SubIndex: -1, SubRelIndex: -1, VideoCodec: v.Codec,
-		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, OutputFile: out}
+		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, VAAPIDevice: m.Encoders.VAAPIDevice, OutputFile: out}
 	if a := s.Media.Audio; a != nil {
 		job.AudioIndex, job.AudioCodec = a.Index, a.Codec
 	}

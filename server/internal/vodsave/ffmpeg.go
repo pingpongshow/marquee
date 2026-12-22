@@ -104,11 +104,11 @@ var mkvSubtitles = map[string]bool{"subrip": true, "srt": true, "ass": true, "ss
 // downloaded file into an MKV at out. Transcodes follow the save settings: the resolution
 // capped (never upscaled), HEVC or H.264 on the given encoder at a constant quality or
 // bitrate, HDR tone-mapped to SDR when the transcoder does that, audio copied or made AAC.
-func processArgs(c settings.VODSave, mode, in, out string, mi mediaInfo, encoder, preset, qsvDevice string, toneMap, withSubs bool) []string {
+func processArgs(c settings.VODSave, mode, in, out string, mi mediaInfo, encoder, preset, device string, toneMap, withSubs bool) []string {
 	a := []string{"-hide_banner", "-v", "error", "-nostdin", "-y"}
 	transcode := mode == "transcode"
 	if transcode {
-		a = append(a, encode.HWInit(encoder, qsvDevice)...)
+		a = append(a, encode.HWInit(encoder, device)...)
 	}
 	a = append(a, "-i", in)
 	if transcode {
@@ -175,7 +175,7 @@ func (s *Service) process(ctx context.Context, j *job, c settings.VODSave, mode,
 	var err error
 	for _, subs := range []bool{true, false} {
 		for _, enc := range encoders {
-			args := processArgs(c, mode, in, out, mi, enc, playback.EncoderPreset(enc, tc.Preset), s.QSVDevice, tc.ToneMapping, subs)
+			args := processArgs(c, mode, in, out, mi, enc, playback.EncoderPreset(enc, tc.Preset), encode.Device(enc, s.QSVDevice, s.VAAPIDevice), tc.ToneMapping, subs)
 			if err = s.ffmpeg(ctx, args, mi.DurationMS, j.setProgress); err == nil || ctx.Err() != nil {
 				return err
 			}

@@ -77,6 +77,7 @@
  "AI": "AI",
  "AI is off": "AI jest wyłączona",
  "AI is turned off": "AI jest wyłączona",
+ "AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.": "Grafika AMD Radeon lub grafika Intel przez VA-API. Używana, gdy NVENC i Quick Sync są zajęte lub niedostępne.",
  "API key": "Klucz API",
  "API key (set)": "Klucz API (ustawiony)",
  "AV1 (smallest, slow without a recent GPU)": "AV1 (najmniejsze, wolne bez nowego GPU)",
@@ -176,9 +177,9 @@
  "Added": "Dodano",
  "Added in the last (days)": "Dodane w ciągu ostatnich (dni)",
  "Added in the last {count} days": {
-  "one": "Dodane w ciągu ostatniego dnia",
   "few": "Dodane w ciągu ostatnich {count} dni",
   "many": "Dodane w ciągu ostatnich {count} dni",
+  "one": "Dodane w ciągu ostatniego dnia",
   "other": "Dodane w ciągu ostatnich {count} dnia"
  },
  "Added to the server-wide ignore patterns. Example: *_staging.*": "Dodawane do ogólnoserwerowych wzorców ignorowania. Przykład: *_staging.*",
@@ -520,9 +521,9 @@
  "Changes discarded.": "Zmiany odrzucone.",
  "Changes waiting to sync": "Zmiany czekające na synchronizację",
  "Changes waiting to sync: {count}": {
-  "one": "Zmiany czekające na synchronizację: {count}",
   "few": "Zmiany czekające na synchronizację: {count}",
   "many": "Zmiany czekające na synchronizację: {count}",
+  "one": "Zmiany czekające na synchronizację: {count}",
   "other": "Zmiany czekające na synchronizację: {count}"
  },
  "Channel down": "Poprzedni kanał",
@@ -644,9 +645,9 @@
  "Commercials removed ({duration})": "Reklamy usunięte ({duration})",
  "Commercials: failed. {error}": "Reklamy: niepowodzenie. {error}",
  "Commercials: found {count} breaks ({duration})": {
-  "one": "Reklamy: znaleziono {count} blok ({duration})",
   "few": "Reklamy: znaleziono {count} bloki ({duration})",
   "many": "Reklamy: znaleziono {count} bloków ({duration})",
+  "one": "Reklamy: znaleziono {count} blok ({duration})",
   "other": "Reklamy: znaleziono {count} bloku ({duration})"
  },
  "Commercials: none found": "Reklamy: nie znaleziono",
@@ -657,36 +658,36 @@
  "Commercials: working on it…": "Reklamy: trwa przetwarzanie…",
  "Community": "Społeczność",
  "Community rating {rating} from {count} ratings": {
-  "one": "Ocena społeczności {rating} z {count} oceny",
   "few": "Ocena społeczności {rating} z {count} ocen",
   "many": "Ocena społeczności {rating} z {count} ocen",
+  "one": "Ocena społeczności {rating} z {count} oceny",
   "other": "Ocena społeczności {rating} z {count} oceny"
  },
  "Community rating {rating} stars from {count} ratings": {
-  "one": "Ocena społeczności {rating} gwiazdki z {count} oceny",
   "few": "Ocena społeczności {rating} gwiazdki z {count} ocen",
   "many": "Ocena społeczności {rating} gwiazdki z {count} ocen",
+  "one": "Ocena społeczności {rating} gwiazdki z {count} oceny",
   "other": "Ocena społeczności {rating} gwiazdki z {count} oceny"
  },
  "Community rating {rating} stars, {count} ratings": {
-  "one": "Ocena społeczności {rating} gwiazdki, {count} ocena",
   "few": "Ocena społeczności {rating} gwiazdki, {count} oceny",
   "many": "Ocena społeczności {rating} gwiazdki, {count} ocen",
+  "one": "Ocena społeczności {rating} gwiazdki, {count} ocena",
   "other": "Ocena społeczności {rating} gwiazdki, {count} oceny"
  },
  "Community rating {rating}, {count} ratings. Ratings & comments": {
-  "one": "Ocena społeczności {rating}, {count} ocena. Oceny i komentarze",
   "few": "Ocena społeczności {rating}, {count} oceny. Oceny i komentarze",
   "many": "Ocena społeczności {rating}, {count} ocen. Oceny i komentarze",
+  "one": "Ocena społeczności {rating}, {count} ocena. Oceny i komentarze",
   "other": "Ocena społeczności {rating}, {count} oceny. Oceny i komentarze"
  },
  "Community rating {stars} stars": "Ocena społeczności w gwiazdkach: {stars}",
  "Compare Files": "Porównaj pliki",
  "Compare files": "Porównaj pliki",
  "Compare {count} Files": {
-  "one": "Porównaj {count} plik",
   "few": "Porównaj {count} pliki",
   "many": "Porównaj {count} plików",
+  "one": "Porównaj {count} plik",
   "other": "Porównaj {count} pliku"
  },
  "Compares the audio of episodes in each season to find intros and end credits for Skip Intro and Skip Credits.": "Porównuje dźwięk odcinków w każdym sezonie, aby znaleźć czołówki i napisy końcowe dla Pomiń czołówkę i Pomiń napisy końcowe.",
@@ -737,9 +738,9 @@
  "Converting {percent}%": "Konwertowanie {percent}%",
  "Converting {title}": "Konwertowanie: {title}",
  "Converting · {count} more queued": {
-  "one": "Konwertowanie · jeszcze {count} w kolejce",
   "few": "Konwertowanie · jeszcze {count} w kolejce",
   "many": "Konwertowanie · jeszcze {count} w kolejce",
+  "one": "Konwertowanie · jeszcze {count} w kolejce",
   "other": "Konwertowanie · jeszcze {count} w kolejce"
  },
  "Converts HDR to SDR when a device can’t display HDR, so colours aren’t washed out.": "Konwertuje HDR na SDR, gdy urządzenie nie wyświetla HDR, aby kolory nie były wyblakłe.",
@@ -950,9 +951,9 @@
  "Created by": "Twórcy",
  "Created {date}": "Utworzono {date}",
  "Creators": {
-  "one": "Twórca",
   "few": "Twórcy",
   "many": "Twórcy",
+  "one": "Twórca",
   "other": "Twórcy"
  },
  "Crime Stories": "Historie kryminalne",
@@ -964,9 +965,9 @@
  "Crossfade": "Przenikanie",
  "Crossfade off": "Przenikanie wył.",
  "Crossfade {count} seconds": {
-  "one": "Przenikanie {count} sekunda",
   "few": "Przenikanie {count} sekundy",
   "many": "Przenikanie {count} sekund",
+  "one": "Przenikanie {count} sekunda",
   "other": "Przenikanie {count} sekundy"
  },
  "Crossfade {seconds} s": "Przenikanie {seconds} s",
@@ -1050,9 +1051,9 @@
  "Delete folder?": "Usunąć folder?",
  "Delete invite {name}": "Usuń zaproszenie {name}",
  "Delete kept originals ({count} files, {size})": {
-  "one": "Usuń zachowane oryginały ({count} plik, {size})",
   "few": "Usuń zachowane oryginały ({count} pliki, {size})",
   "many": "Usuń zachowane oryginały ({count} plików, {size})",
+  "one": "Usuń zachowane oryginały ({count} plik, {size})",
   "other": "Usuń zachowane oryginały ({count} pliku, {size})"
  },
  "Delete library": "Usuń bibliotekę",
@@ -1066,9 +1067,9 @@
  "Delete the originals afterwards (yours only)": "Następnie usuń oryginały (tylko Twoje)",
  "Delete the recording of {title}?": "Usunąć nagranie {title}?",
  "Delete the {count} originals kept in the media trash? They can't be restored afterwards.": {
-  "one": "Usunąć {count} oryginał przechowywany w koszu multimediów? Potem nie da się go przywrócić.",
   "few": "Usunąć {count} oryginały przechowywane w koszu multimediów? Potem nie da się ich przywrócić.",
   "many": "Usunąć {count} oryginałów przechowywanych w koszu multimediów? Potem nie da się ich przywrócić.",
+  "one": "Usunąć {count} oryginał przechowywany w koszu multimediów? Potem nie da się go przywrócić.",
   "other": "Usunąć {count} oryginału przechowywanego w koszu multimediów? Potem nie da się ich przywrócić."
  },
  "Delete this backup?": "Usunąć tę kopię zapasową?",
@@ -1084,9 +1085,9 @@
  "Delete “{title}”?": "Usunąć „{title}”?",
  "Deleted scene": "Usunięta scena",
  "Deleted {count} originals, freeing {size}.": {
-  "one": "Usunięto {count} oryginał, zwalniając {size}.",
   "few": "Usunięto {count} oryginały, zwalniając {size}.",
   "many": "Usunięto {count} oryginałów, zwalniając {size}.",
+  "one": "Usunięto {count} oryginał, zwalniając {size}.",
   "other": "Usunięto {count} oryginału, zwalniając {size}."
  },
  "Deletes shows whose date has passed, and compacts the file from time to time. They're also removed at startup.": "Usuwa koncerty, których data minęła, i co jakiś czas kompaktuje plik. Są usuwane także przy uruchomieniu.",
@@ -1123,9 +1124,9 @@
  "Directed by {name}": "Reżyseria: {name}",
  "Directing": "Reżyseria",
  "Directors": {
-  "one": "Reżyser",
   "few": "Reżyserzy",
   "many": "Reżyserzy",
+  "one": "Reżyser",
   "other": "Reżyserzy"
  },
  "Disable {name}": "Wyłącz {name}",
@@ -1176,9 +1177,9 @@
  "Download with Bazarr": "Pobierz przez Bazarr",
  "Download with Bazarr…": "Pobierz przez Bazarr…",
  "Download {count} episodes": {
-  "one": "Pobierz {count} odcinek",
   "few": "Pobierz {count} odcinki",
   "many": "Pobierz {count} odcinków",
+  "one": "Pobierz {count} odcinek",
   "other": "Pobierz {count} odcinka"
  },
  "Download {download} Mbps · Upload {upload} Mbps · Latency {latency} ms": "Pobieranie {download} Mb/s · Wysyłanie {upload} Mb/s · Opóźnienie {latency} ms",
@@ -1190,24 +1191,24 @@
  "Downloaded · Remove": "Pobrane · Usuń",
  "Downloading": "Pobieranie",
  "Downloading ({count} connections)": {
-  "one": "Pobieranie ({count} połączenie)",
   "few": "Pobieranie ({count} połączenia)",
   "many": "Pobieranie ({count} połączeń)",
+  "one": "Pobieranie ({count} połączenie)",
   "other": "Pobieranie ({count} połączenia)"
  },
  "Downloading away from home isn't allowed for this account.": "Pobieranie poza domem jest niedozwolone dla tego konta.",
  "Downloading metadata": "Pobieranie metadanych",
  "Downloading {count} items": {
-  "one": "Pobieranie {count} elementu",
   "few": "Pobieranie {count} elementów",
   "many": "Pobieranie {count} elementów",
+  "one": "Pobieranie {count} elementu",
   "other": "Pobieranie {count} elementu"
  },
  "Downloading {title}": "Pobieranie: {title}",
  "Downloading {title} ({count} connections)": {
-  "one": "Pobieranie: {title} ({count} połączenie)",
   "few": "Pobieranie: {title} ({count} połączenia)",
   "many": "Pobieranie: {title} ({count} połączeń)",
+  "one": "Pobieranie: {title} ({count} połączenie)",
   "other": "Pobieranie: {title} ({count} połączenia)"
  },
  "Downloading… {percent}%": "Pobieranie… {percent}%",
@@ -1321,21 +1322,21 @@
  "Every matched movie and show has its details": "Każdy dopasowany film i serial ma już swoje szczegóły",
  "Every track plays at an even volume.": "Każdy utwór gra z wyrównaną głośnością.",
  "Every {count} days": {
-  "one": "Co {count} dzień",
   "few": "Co {count} dni",
   "many": "Co {count} dni",
+  "one": "Co {count} dzień",
   "other": "Co {count} dnia"
  },
  "Every {count} hours": {
-  "one": "Co {count} godzinę",
   "few": "Co {count} godziny",
   "many": "Co {count} godzin",
+  "one": "Co {count} godzinę",
   "other": "Co {count} godziny"
  },
  "Every {count} minutes": {
-  "one": "Co {count} minutę",
   "few": "Co {count} minuty",
   "many": "Co {count} minut",
+  "one": "Co {count} minutę",
   "other": "Co {count} minuty"
  },
  "Everyone": "Wszyscy",
@@ -1395,12 +1396,12 @@
  "File unavailable": "Plik niedostępny",
  "File {name}": "Plik {name}",
  "Files": {
-  "one": "Plik",
   "few": "Pliki",
   "many": "Pliki",
+  "one": "Plik",
   "other": "Pliki"
  },
- "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.": "Pliki są kodowane na GPU NVIDIA, jeśli jest dostępne, w przeciwnym razie przez Quick Sync, a na końcu przez CPU.",
+ "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.": "Pliki są kodowane na GPU NVIDIA, jeśli jest, w przeciwnym razie przez Quick Sync lub VA-API (AMD), a w ostateczności na CPU.",
  "Files at once": "Plików naraz",
  "Files paired": "Sparowane pliki",
  "Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong.": "Pliki, których nie udało się odczytać (brak dźwięku lub obrazu, brak czasu trwania albo błąd ffprobe), oraz nowe pliki wideo, które są uszkodzone: ich początek lub koniec nie daje się zdekodować albo ich długość jest nieprawidłowa.",
@@ -1529,7 +1530,6 @@
  "General": "Ogólne",
  "General (all kinds of sound)": "Ogólny (wszelkie dźwięki)",
  "Generate missing thumbnails": "Wygeneruj brakujące miniatury",
- "Generic Linux hardware encoding (AMD / Intel).": "Ogólne kodowanie sprzętowe w Linuksie (AMD / Intel).",
  "Genre": "Gatunek",
  "Genre radios": "Radia gatunków",
  "Genres": "Gatunki",
@@ -1682,9 +1682,9 @@
  "In your library": "W Twojej bibliotece",
  "In your library · <a>Open its page</a>": "W Twojej bibliotece · <a>Otwórz jego stronę</a>",
  "In {count} minutes": {
-  "one": "Za {count} minutę",
   "few": "Za {count} minuty",
   "many": "Za {count} minut",
+  "one": "Za {count} minutę",
   "other": "Za {count} minuty"
  },
  "In {year} you listened for": "Twój czas słuchania w {year}:",
@@ -1871,9 +1871,9 @@
  "Link address": "Adres w linkach",
  "Link expires in": "Link wygasa za",
  "Link expires in {count} days": {
-  "one": "Link wygasa za {count} dzień",
   "few": "Link wygasa za {count} dni",
   "many": "Link wygasa za {count} dni",
+  "one": "Link wygasa za {count} dzień",
   "other": "Link wygasa za {count} dnia"
  },
  "Link lasts": "Ważność linku",
@@ -2123,9 +2123,9 @@
  "Moved “{name}” to the trash.": "Przeniesiono „{name}” do kosza.",
  "Moved “{title}”": "Przeniesiono „{title}”",
  "Moved “{title}” to the trash ({count} files).": {
-  "one": "Przeniesiono „{title}” do kosza ({count} plik).",
   "few": "Przeniesiono „{title}” do kosza ({count} pliki).",
   "many": "Przeniesiono „{title}” do kosza ({count} plików).",
+  "one": "Przeniesiono „{title}” do kosza ({count} plik).",
   "other": "Przeniesiono „{title}” do kosza ({count} pliku)."
  },
  "Movie": "Film",
@@ -2525,9 +2525,9 @@
  "On your Apple TV, choose Quick Connect and enter its code here.": "Na Apple TV wybierz Quick Connect i wpisz tutaj wyświetlony kod.",
  "On your phone or computer, open Marquee → Account → Link a device (or go to {address}) and enter this code.": "Na telefonie lub komputerze otwórz Marquee → Konto → Połącz urządzenie (lub wejdź na {address}) i wpisz ten kod.",
  "On · {count} recovery codes left.": {
-  "one": "Włączona · został {count} kod odzyskiwania.",
   "few": "Włączona · zostały {count} kody odzyskiwania.",
   "many": "Włączona · zostało {count} kodów odzyskiwania.",
+  "one": "Włączona · został {count} kod odzyskiwania.",
   "other": "Włączona · zostało {count} kodu odzyskiwania."
  },
  "On: each original goes to the media trash once its new file is in place, and can be restored until the media trash is emptied (every night, in Scheduled Tasks). Off frees the space at once, and saving it off also deletes originals kept earlier; originals can't be restored. Either way the original is only touched after the new file has been checked.": "Włączone: każdy oryginał trafia do kosza multimediów, gdy nowy plik jest już na miejscu, i można go przywrócić do opróżnienia kosza (co noc, w Zaplanowanych zadaniach). Wyłączone od razu zwalnia miejsce, a zapisanie wyłączonej opcji usuwa też zachowane wcześniej oryginały; oryginałów nie da się wtedy przywrócić. W obu przypadkach oryginał jest ruszany dopiero po sprawdzeniu nowego pliku.",
@@ -2778,16 +2778,16 @@
  "Plays here when you start something": "Zagra tutaj, gdy coś uruchomisz",
  "Plays in Plex appear in Marquee's history. Plays in Marquee reach Plex when the sync runs, so Plex shows the sync time, not when you played them.": "Odtworzenia w Plex pojawiają się w historii Marquee. Odtworzenia w Marquee trafiają do Plex podczas synchronizacji, więc Plex pokazuje czas synchronizacji, a nie moment odtworzenia.",
  "Plays in {count} seconds": {
-  "one": "Odtwarzanie za {count} sekundę",
   "few": "Odtwarzanie za {count} sekundy",
   "many": "Odtwarzanie za {count} sekund",
+  "one": "Odtwarzanie za {count} sekundę",
   "other": "Odtwarzanie za {count} sekundy"
  },
  "Plays per day": "Odtworzenia dziennie",
  "Plays per day over {count} days, at most {max} in a day": {
-  "one": "Odtworzenia dziennie w ciągu {count} dnia, najwyżej {max} dziennie",
   "few": "Odtworzenia dziennie w ciągu {count} dni, najwyżej {max} dziennie",
   "many": "Odtworzenia dziennie w ciągu {count} dni, najwyżej {max} dziennie",
+  "one": "Odtworzenia dziennie w ciągu {count} dnia, najwyżej {max} dziennie",
   "other": "Odtworzenia dziennie w ciągu {count} dnia, najwyżej {max} dziennie"
  },
  "Plex": "Plex",
@@ -2878,24 +2878,24 @@
  "Queue the episodes the library doesn't have in the VOD download tool": "Dodaj odcinki, których brakuje w bibliotece, do kolejki pobierania z VOD",
  "Queue this film in the VOD download tool": "Dodaj ten film do kolejki pobierania z VOD",
  "Queue {count} files": {
-  "one": "Dodaj {count} plik do kolejki",
   "few": "Dodaj {count} pliki do kolejki",
   "many": "Dodaj {count} plików do kolejki",
+  "one": "Dodaj {count} plik do kolejki",
   "other": "Dodaj {count} pliku do kolejki"
  },
  "Queue – {date}": "Kolejka – {date}",
  "Queued": "W kolejce",
  "Queued files only convert inside the maintenance window, set in <link>Scheduled Tasks</link>.": "Pliki z kolejki są konwertowane tylko w oknie konserwacji ustawionym w <link>Zaplanowanych zadaniach</link>.",
  "Queued {count} files ({skipped} already queued or not available).": {
-  "one": "Dodano do kolejki {count} plik (pominięte, bo już w kolejce lub niedostępne: {skipped}).",
   "few": "Dodano do kolejki {count} pliki (pominięte, bo już w kolejce lub niedostępne: {skipped}).",
   "many": "Dodano do kolejki {count} plików (pominięte, bo już w kolejce lub niedostępne: {skipped}).",
+  "one": "Dodano do kolejki {count} plik (pominięte, bo już w kolejce lub niedostępne: {skipped}).",
   "other": "Dodano do kolejki {count} pliku (pominięte, bo już w kolejce lub niedostępne: {skipped})."
  },
  "Queued {count} files.": {
-  "one": "Dodano do kolejki {count} plik.",
   "few": "Dodano do kolejki {count} pliki.",
   "many": "Dodano do kolejki {count} plików.",
+  "one": "Dodano do kolejki {count} plik.",
   "other": "Dodano do kolejki {count} pliku."
  },
  "Quick Connect": "Quick Connect",
@@ -2918,23 +2918,23 @@
  "Rate this movie": "Oceń ten film",
  "Rate this track": "Oceń ten utwór",
  "Rate {count} stars": {
-  "one": "Oceń na {count} gwiazdkę",
   "few": "Oceń na {count} gwiazdki",
   "many": "Oceń na {count} gwiazdek",
+  "one": "Oceń na {count} gwiazdkę",
   "other": "Oceń na {count} gwiazdki"
  },
  "Rate {title}": "Oceń {title}",
  "Rated 4★+": "Ocenione na 4★+",
  "Rated {count} stars": {
-  "one": "Ocena: {count} gwiazdka",
   "few": "Ocena: {count} gwiazdki",
   "many": "Ocena: {count} gwiazdek",
+  "one": "Ocena: {count} gwiazdka",
   "other": "Ocena: {count} gwiazdki"
  },
  "Rated {count} stars: {title}": {
-  "one": "Ocena: {count} gwiazdka: {title}",
   "few": "Ocena: {count} gwiazdki: {title}",
   "many": "Ocena: {count} gwiazdek: {title}",
+  "one": "Ocena: {count} gwiazdka: {title}",
   "other": "Ocena: {count} gwiazdki: {title}"
  },
  "Rated {rating}": "Ocena: {rating}",
@@ -3074,15 +3074,15 @@
  "Remove webhook": "Usuń webhook",
  "Remove {channel} from favourites": "Usuń {channel} z ulubionych",
  "Remove {count} Duplicates": {
-  "one": "Usuń {count} duplikat",
   "few": "Usuń {count} duplikaty",
   "many": "Usuń {count} duplikatów",
+  "one": "Usuń {count} duplikat",
   "other": "Usuń {count} duplikatu"
  },
  "Remove {count} duplicates": {
-  "one": "Usuń {count} duplikat",
   "few": "Usuń {count} duplikaty",
   "many": "Usuń {count} duplikatów",
+  "one": "Usuń {count} duplikat",
   "other": "Usuń {count} duplikatu"
  },
  "Remove {name}": "Usuń {name}",
@@ -3096,22 +3096,22 @@
  "Remove “{title}”?": "Usunąć „{title}”?",
  "Removed when you save": "Zostanie usunięte po zapisaniu",
  "Removed {count} duplicates.": {
-  "one": "Usunięto {count} duplikat.",
   "few": "Usunięto {count} duplikaty.",
   "many": "Usunięto {count} duplikatów.",
+  "one": "Usunięto {count} duplikat.",
   "other": "Usunięto {count} duplikatu."
  },
  "Removed {count} entries.": {
-  "one": "Usunięto {count} pozycję.",
   "few": "Usunięto {count} pozycje.",
   "many": "Usunięto {count} pozycji.",
+  "one": "Usunięto {count} pozycję.",
   "other": "Usunięto {count} pozycji."
  },
  "Removed {count} past shows": "Usunięte minione koncerty: {count}",
  "Removed {count} titles.": {
-  "one": "Usunięto {count} tytuł.",
   "few": "Usunięto {count} tytuły.",
   "many": "Usunięto {count} tytułów.",
+  "one": "Usunięto {count} tytuł.",
   "other": "Usunięto {count} tytułu."
  },
  "Removes what smart downloads fetched. While a switch is on, it downloads them again.": "Usuwa to, co pobrało inteligentne pobieranie. Dopóki przełącznik jest włączony, pobierze to ponownie.",
@@ -3144,21 +3144,21 @@
  "Replace": "Zastąp",
  "Replace image": "Zastąp obraz",
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the library's shows folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą i zapisz brakujące ({missing}) w folderze seriali biblioteki. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "few": "Zastąp kopie {count} odcinków w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze seriali biblioteki. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "many": "Zastąp kopie {count} odcinków w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze seriali biblioteki. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
+  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą i zapisz brakujące ({missing}) w folderze seriali biblioteki. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "other": "Zastąp kopie {count} odcinka w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze seriali biblioteki. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów."
  },
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the {folder} folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą i zapisz brakujące ({missing}) w folderze {folder}. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "few": "Zastąp kopie {count} odcinków w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze {folder}. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "many": "Zastąp kopie {count} odcinków w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze {folder}. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
+  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą i zapisz brakujące ({missing}) w folderze {folder}. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "other": "Zastąp kopie {count} odcinka w bibliotece lepszymi i zapisz brakujące ({missing}) w folderze {folder}. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów."
  },
  "Replace the library's copies of {count} episodes with better ones. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "few": "Zastąp kopie {count} odcinków w bibliotece lepszymi. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "many": "Zastąp kopie {count} odcinków w bibliotece lepszymi. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
+  "one": "Zastąp kopię {count} odcinka w bibliotece lepszą. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów.",
   "other": "Zastąp kopie {count} odcinka w bibliotece lepszymi. Ulepszenie zastępuje kopię w jej obecnym folderze; stare pliki trafiają do kosza multimediów."
  },
  "Replaced {path} (moved to the media trash)": "Zastąpiono {path} (przeniesiono do kosza multimediów)",
@@ -3265,27 +3265,27 @@
  "Save season": "Zapisz sezon",
  "Save show": "Zapisz serial",
  "Save the {count} episodes of this season the library doesn't have into the library's shows folder.": {
-  "one": "Zapisz {count} odcinek tego sezonu, którego brakuje w bibliotece, w folderze seriali biblioteki.",
   "few": "Zapisz {count} odcinki tego sezonu, których brakuje w bibliotece, w folderze seriali biblioteki.",
   "many": "Zapisz {count} odcinków tego sezonu, których brakuje w bibliotece, w folderze seriali biblioteki.",
+  "one": "Zapisz {count} odcinek tego sezonu, którego brakuje w bibliotece, w folderze seriali biblioteki.",
   "other": "Zapisz {count} odcinka tego sezonu, których brakuje w bibliotece, w folderze seriali biblioteki."
  },
  "Save the {count} episodes of this season the library doesn't have into the {folder} folder.": {
-  "one": "Zapisz {count} odcinek tego sezonu, którego brakuje w bibliotece, w folderze {folder}.",
   "few": "Zapisz {count} odcinki tego sezonu, których brakuje w bibliotece, w folderze {folder}.",
   "many": "Zapisz {count} odcinków tego sezonu, których brakuje w bibliotece, w folderze {folder}.",
+  "one": "Zapisz {count} odcinek tego sezonu, którego brakuje w bibliotece, w folderze {folder}.",
   "other": "Zapisz {count} odcinka tego sezonu, których brakuje w bibliotece, w folderze {folder}."
  },
  "Save the {count} episodes of this show the library doesn't have into the library's shows folder.": {
-  "one": "Zapisz {count} odcinek tego serialu, którego brakuje w bibliotece, w folderze seriali biblioteki.",
   "few": "Zapisz {count} odcinki tego serialu, których brakuje w bibliotece, w folderze seriali biblioteki.",
   "many": "Zapisz {count} odcinków tego serialu, których brakuje w bibliotece, w folderze seriali biblioteki.",
+  "one": "Zapisz {count} odcinek tego serialu, którego brakuje w bibliotece, w folderze seriali biblioteki.",
   "other": "Zapisz {count} odcinka tego serialu, których brakuje w bibliotece, w folderze seriali biblioteki."
  },
  "Save the {count} episodes of this show the library doesn't have into the {folder} folder.": {
-  "one": "Zapisz {count} odcinek tego serialu, którego brakuje w bibliotece, w folderze {folder}.",
   "few": "Zapisz {count} odcinki tego serialu, których brakuje w bibliotece, w folderze {folder}.",
   "many": "Zapisz {count} odcinków tego serialu, których brakuje w bibliotece, w folderze {folder}.",
+  "one": "Zapisz {count} odcinek tego serialu, którego brakuje w bibliotece, w folderze {folder}.",
   "other": "Zapisz {count} odcinka tego serialu, których brakuje w bibliotece, w folderze {folder}."
  },
  "Save to": "Zapisz w",
@@ -3368,9 +3368,9 @@
  "Seasons": "Sezony",
  "Seasons only show when you choose them.": "Pory roku wyświetlają się tylko wtedy, gdy je wybierzesz.",
  "Seasons {seasons}": {
-  "one": "Sezon {seasons}",
   "few": "Sezony {seasons}",
   "many": "Sezony {seasons}",
+  "one": "Sezon {seasons}",
   "other": "Sezony {seasons}"
  },
  "Secret": "Sekret",
@@ -3396,9 +3396,9 @@
  "Select None": "Odznacz wszystko",
  "Select all": "Zaznacz wszystko",
  "Select all {count} matching": {
-  "one": "Zaznacz wszystkie pasujące ({count})",
   "few": "Zaznacz wszystkie pasujące ({count})",
   "many": "Zaznacz wszystkie pasujące ({count})",
+  "one": "Zaznacz wszystkie pasujące ({count})",
   "other": "Zaznacz wszystkie pasujące ({count})"
  },
  "Select none": "Odznacz wszystko",
@@ -3452,9 +3452,9 @@
  "Shared with you": "Udostępnione Tobie",
  "Shared with {count}": "Udostępniono: {count}",
  "Shared with {count} people": {
-  "one": "Udostępniono {count} osobie",
   "few": "Udostępniono {count} osobom",
   "many": "Udostępniono {count} osobom",
+  "one": "Udostępniono {count} osobie",
   "other": "Udostępniono {count} osoby"
  },
  "Share…": "Udostępnij…",
@@ -3487,9 +3487,9 @@
  "Shows on demand": "Seriale na żądanie",
  "Shows on demand aren't available on this profile": "Seriale VOD nie są dostępne w tym profilu",
  "Shows: the next {count} episodes": {
-  "one": "Seriale: następny {count} odcinek",
   "few": "Seriale: następne {count} odcinki",
   "many": "Seriale: następne {count} odcinków",
+  "one": "Seriale: następny {count} odcinek",
   "other": "Seriale: następne {count} odcinka"
  },
  "Shows: {error}": "Seriale: {error}",
@@ -3566,15 +3566,15 @@
  "Some library folders aren't on this server. Map your media to the same paths in this container (in its Docker or Unraid settings), restart it and look again. Restored as it is, those libraries' titles show as missing, and the next scan removes them with their watch history.": "Niektórych folderów bibliotek nie ma na tym serwerze. Zamapuj multimedia pod tymi samymi ścieżkami w tym kontenerze (w ustawieniach Dockera lub Unraid), uruchom go ponownie i sprawdź jeszcze raz. Po przywróceniu w tej postaci tytuły tych bibliotek będą widoczne jako brakujące, a następne skanowanie usunie je razem z historią oglądania.",
  "Someone": "Ktoś",
  "Someone (hopefully you) asked to reset the PIN for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie PIN-u do Twojego konta na {server}. Poniższy link działa raz, przez {count} minutę.",
   "few": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie PIN-u do Twojego konta na {server}. Poniższy link działa raz, przez {count} minuty.",
   "many": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie PIN-u do Twojego konta na {server}. Poniższy link działa raz, przez {count} minut.",
+  "one": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie PIN-u do Twojego konta na {server}. Poniższy link działa raz, przez {count} minutę.",
   "other": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie PIN-u do Twojego konta na {server}. Poniższy link działa raz, przez {count} minuty."
  },
  "Someone (hopefully you) asked to reset the password for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie hasła do Twojego konta na {server}. Poniższy link działa raz, przez {count} minutę.",
   "few": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie hasła do Twojego konta na {server}. Poniższy link działa raz, przez {count} minuty.",
   "many": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie hasła do Twojego konta na {server}. Poniższy link działa raz, przez {count} minut.",
+  "one": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie hasła do Twojego konta na {server}. Poniższy link działa raz, przez {count} minutę.",
   "other": "Ktoś (miejmy nadzieję, że Ty) poprosił o zresetowanie hasła do Twojego konta na {server}. Poniższy link działa raz, przez {count} minuty."
  },
  "Someone is over their recording quota": "Ktoś przekroczył limit nagrań",
@@ -4506,9 +4506,9 @@
  "Your password was changed, and every device was signed out. Sign in with the new one.": "Twoje hasło zostało zmienione, a wszystkie urządzenia wylogowane. Zaloguj się nowym.",
  "Your rating": "Twoja ocena",
  "Your rating: {count} stars": {
-  "one": "Twoja ocena: {count} gwiazdka",
   "few": "Twoja ocena: {count} gwiazdki",
   "many": "Twoja ocena: {count} gwiazdek",
+  "one": "Twoja ocena: {count} gwiazdka",
   "other": "Twoja ocena: {count} gwiazdki"
  },
  "Your recordings": "Twoje nagrania",
@@ -4589,9 +4589,9 @@
  "bitrate {bitrate} kbps over the {limit} kbps limit": "Przepływność {bitrate} kb/s przekracza limit {limit} kb/s",
  "browse root \"{folder}\" must be an absolute path": "Katalog główny przeglądania „{folder}” musi być ścieżką bezwzględną",
  "busiest day: {count} plays": {
-  "one": "rekordowy dzień: {count} odtworzenie",
   "few": "rekordowy dzień: {count} odtworzenia",
   "many": "rekordowy dzień: {count} odtworzeń",
+  "one": "rekordowy dzień: {count} odtworzenie",
   "other": "rekordowy dzień: {count} odtworzenia"
  },
  "can't sync (shared user): the owner's token can't act for this account": "Nie można synchronizować (użytkownik udostępniony): token właściciela nie może działać w imieniu tego konta",
@@ -4636,9 +4636,9 @@
  "current password is incorrect": "Obecne hasło jest nieprawidłowe",
  "days": "dni",
  "days in a row": {
-  "one": "dzień z rzędu",
   "few": "dni z rzędu",
   "many": "dni z rzędu",
+  "one": "dzień z rzędu",
   "other": "dnia z rzędu"
  },
  "decade must be a year like 1990": "Dekada musi być rokiem, np. 1990",
@@ -4780,9 +4780,9 @@
  "midnight": "północ",
  "miles": "mile",
  "minutes": {
-  "one": "minuta",
   "few": "minuty",
   "many": "minut",
+  "one": "minuta",
   "other": "minuty"
  },
  "missed: the server wasn't running": "Nie nagrano: serwer nie działał",
@@ -4791,15 +4791,15 @@
  "music": "muzyczny",
  "never": "nigdy",
  "new artists": {
-  "one": "nowy wykonawca",
   "few": "nowych wykonawców",
   "many": "nowych wykonawców",
+  "one": "nowy wykonawca",
   "other": "nowego wykonawcy"
  },
  "new artists found their way to you": {
-  "one": "nowy wykonawca trafił do Ciebie",
   "few": "nowi wykonawcy trafili do Ciebie",
   "many": "nowych wykonawców trafiło do Ciebie",
+  "one": "nowy wykonawca trafił do Ciebie",
   "other": "nowego wykonawcy trafiło do Ciebie"
  },
  "new users need a username": "Nowi użytkownicy muszą mieć nazwę użytkownika",
@@ -5143,16 +5143,16 @@
  "{action} to {folder}": "{action} do {folder}",
  "{agreed} agreed, {applied} taken from Plex, {kept} kept Marquee's": "zgodne: {agreed}, przejęte z Plex: {applied}, zachowane z Marquee: {kept}",
  "{analyzed} of {count} tracks analysed": {
-  "one": "Przeanalizowano {analyzed} z {count} utworu",
   "few": "Przeanalizowano {analyzed} z {count} utworów",
   "many": "Przeanalizowano {analyzed} z {count} utworów",
+  "one": "Przeanalizowano {analyzed} z {count} utworu",
   "other": "Przeanalizowano {analyzed} z {count} utworu"
  },
  "{artists} and more": "{artists} i inni",
  "{artist} has {count} upcoming shows": {
-  "one": "{artist} ma {count} nadchodzący koncert",
   "few": "{artist} ma {count} nadchodzące koncerty",
   "many": "{artist} ma {count} nadchodzących koncertów",
+  "one": "{artist} ma {count} nadchodzący koncert",
   "other": "{artist} ma {count} nadchodzącego koncertu"
  },
  "{artist} – Top Songs": "{artist} – najpopularniejsze utwory",
@@ -5166,72 +5166,72 @@
  "{channel}, unavailable: {reason}": "{channel}, niedostępny: {reason}",
  "{checked} checked, {damaged} damaged": "Sprawdzone: {checked}, uszkodzone: {damaged}",
  "{checked} of {count} artists checked, {matched} matched": {
-  "one": "Sprawdzono {checked} z {count} wykonawcy, dopasowano: {matched}",
   "few": "Sprawdzono {checked} z {count} wykonawców, dopasowano: {matched}",
   "many": "Sprawdzono {checked} z {count} wykonawców, dopasowano: {matched}",
+  "one": "Sprawdzono {checked} z {count} wykonawcy, dopasowano: {matched}",
   "other": "Sprawdzono {checked} z {count} wykonawcy, dopasowano: {matched}"
  },
  "{command} needs streamId": "{command} wymaga streamId",
  "{copied} copied": "skopiowano: {copied}",
  "{copied} copied, {missing} not found": "skopiowano: {copied}, nie znaleziono: {missing}",
  "{count} CPU threads": {
-  "one": "{count} wątek CPU",
   "few": "{count} wątki CPU",
   "many": "{count} wątków CPU",
+  "one": "{count} wątek CPU",
   "other": "{count} wątku CPU"
  },
  "{count} Plex items not in Marquee": {
-  "one": "{count} element Plex, którego nie ma w Marquee",
   "few": "{count} elementy Plex, których nie ma w Marquee",
   "many": "{count} elementów Plex, których nie ma w Marquee",
+  "one": "{count} element Plex, którego nie ma w Marquee",
   "other": "{count} elementu Plex, których nie ma w Marquee"
  },
  "{count} VOD downloads waiting": {
-  "one": "{count} pobranie VOD czeka",
   "few": "{count} pobrania VOD czekają",
   "many": "{count} pobrań VOD czeka",
+  "one": "{count} pobranie VOD czeka",
   "other": "{count} pobrania VOD czeka"
  },
  "{count} accounts; everyone signs in with their old password.": {
-  "one": "{count} konto; wszyscy logują się starym hasłem.",
   "few": "{count} konta; wszyscy logują się starym hasłem.",
   "many": "{count} kont; wszyscy logują się starym hasłem.",
+  "one": "{count} konto; wszyscy logują się starym hasłem.",
   "other": "{count} konta; wszyscy logują się starym hasłem."
  },
  "{count} albums": {
-  "one": "{count} album",
   "few": "{count} albumy",
   "many": "{count} albumów",
+  "one": "{count} album",
   "other": "{count} albumu"
  },
  "{count} already in step": {
-  "one": "zgodne: {count}",
   "few": "zgodne: {count}",
   "many": "zgodne: {count}",
+  "one": "zgodne: {count}",
   "other": "zgodne: {count}"
  },
  "{count} already in the library": {
-  "one": "już w bibliotece: {count}",
   "few": "już w bibliotece: {count}",
   "many": "już w bibliotece: {count}",
+  "one": "już w bibliotece: {count}",
   "other": "już w bibliotece: {count}"
  },
  "{count} already in the library as well or better.": {
-  "one": "Już w bibliotece w tej samej lub lepszej jakości: {count}.",
   "few": "Już w bibliotece w tej samej lub lepszej jakości: {count}.",
   "many": "Już w bibliotece w tej samej lub lepszej jakości: {count}.",
+  "one": "Już w bibliotece w tej samej lub lepszej jakości: {count}.",
   "other": "Już w bibliotece w tej samej lub lepszej jakości: {count}."
  },
  "{count} already queued or saved": {
-  "one": "już w kolejce lub zapisane: {count}",
   "few": "już w kolejce lub zapisane: {count}",
   "many": "już w kolejce lub zapisane: {count}",
+  "one": "już w kolejce lub zapisane: {count}",
   "other": "już w kolejce lub zapisane: {count}"
  },
  "{count} artists": {
-  "one": "{count} wykonawca",
   "few": "{count} wykonawców",
   "many": "{count} wykonawców",
+  "one": "{count} wykonawca",
   "other": "{count} wykonawcy"
  },
  "{count} artists on Last.fm": "wykonawcy w Last.fm: {count}",
@@ -5239,217 +5239,217 @@
  "{count} artists' tags (ListenBrainz)": "tagi wykonawców (ListenBrainz): {count}",
  "{count} being watched, left for next time": "oglądane teraz: {count}, odłożone na następny raz",
  "{count} calls today": {
-  "one": "{count} zapytanie dziś",
   "few": "{count} zapytania dziś",
   "many": "{count} zapytań dziś",
+  "one": "{count} zapytanie dziś",
   "other": "{count} zapytania dziś"
  },
  "{count} categories": {
-  "one": "{count} kategoria",
   "few": "{count} kategorie",
   "many": "{count} kategorii",
+  "one": "{count} kategoria",
   "other": "{count} kategorii"
  },
  "{count} ch": "{count} kan.",
  "{count} channels, guide until {date}.": {
-  "one": "{count} kanał, program TV do {date}.",
   "few": "{count} kanały, program TV do {date}.",
   "many": "{count} kanałów, program TV do {date}.",
+  "one": "{count} kanał, program TV do {date}.",
   "other": "{count} kanału, program TV do {date}."
  },
  "{count} channels, {programmes} guide entries": {
-  "one": "{count} kanał, pozycje programu: {programmes}",
   "few": "{count} kanały, pozycje programu: {programmes}",
   "many": "{count} kanałów, pozycje programu: {programmes}",
+  "one": "{count} kanał, pozycje programu: {programmes}",
   "other": "{count} kanału, pozycje programu: {programmes}"
  },
  "{count} channels.": {
-  "one": "{count} kanał.",
   "few": "{count} kanały.",
   "many": "{count} kanałów.",
+  "one": "{count} kanał.",
   "other": "{count} kanału."
  },
  "{count} collections": {
-  "one": "{count} kolekcja",
   "few": "{count} kolekcje",
   "many": "{count} kolekcji",
+  "one": "{count} kolekcja",
   "other": "{count} kolekcji"
  },
  "{count} connections in use": {
-  "one": "{count} połączenie w użyciu",
   "few": "{count} połączenia w użyciu",
   "many": "{count} połączeń w użyciu",
+  "one": "{count} połączenie w użyciu",
   "other": "{count} połączenia w użyciu"
  },
  "{count} copies in this library": {
-  "one": "{count} kopia w tej bibliotece",
   "few": "{count} kopie w tej bibliotece",
   "many": "{count} kopii w tej bibliotece",
+  "one": "{count} kopia w tej bibliotece",
   "other": "{count} kopii w tej bibliotece"
  },
  "{count} couldn't be read (tried again next time)": "nieczytelne: {count} (ponowna próba następnym razem)",
  "{count} d": "{count} d",
  "{count} days": {
-  "one": "{count} dzień",
   "few": "{count} dni",
   "many": "{count} dni",
+  "one": "{count} dzień",
   "other": "{count} dnia"
  },
  "{count} days in a row": {
-  "one": "{count} dzień z rzędu",
   "few": "{count} dni z rzędu",
   "many": "{count} dni z rzędu",
+  "one": "{count} dzień z rzędu",
   "other": "{count} dnia z rzędu"
  },
  "{count} downloading": {
-  "one": "pobierane: {count}",
   "few": "pobierane: {count}",
   "many": "pobierane: {count}",
+  "one": "pobierane: {count}",
   "other": "pobierane: {count}"
  },
  "{count} downloads": {
-  "one": "{count} pobranie",
   "few": "{count} pobrania",
   "many": "{count} pobrań",
+  "one": "{count} pobranie",
   "other": "{count} pobrania"
  },
  "{count} episodes": {
-  "one": "{count} odcinek",
   "few": "{count} odcinki",
   "many": "{count} odcinków",
+  "one": "{count} odcinek",
   "other": "{count} odcinka"
  },
  "{count} episodes of {shows}": {
-  "one": "{count} odcinek z: {shows}",
   "few": "{count} odcinki z: {shows}",
   "many": "{count} odcinków z: {shows}",
+  "one": "{count} odcinek z: {shows}",
   "other": "{count} odcinka z: {shows}"
  },
  "{count} episodes of {title} as one zip of the original files, with a folder per season.": {
-  "one": "{count} odcinek {title} jako jeden plik zip z oryginalnymi plikami, z folderem na każdy sezon.",
   "few": "{count} odcinki {title} jako jeden plik zip z oryginalnymi plikami, z folderem na każdy sezon.",
   "many": "{count} odcinków {title} jako jeden plik zip z oryginalnymi plikami, z folderem na każdy sezon.",
+  "one": "{count} odcinek {title} jako jeden plik zip z oryginalnymi plikami, z folderem na każdy sezon.",
   "other": "{count} odcinka {title} jako jeden plik zip z oryginalnymi plikami, z folderem na każdy sezon."
  },
  "{count} episodes of {title} as one zip of the original files.": {
-  "one": "{count} odcinek {title} jako jeden plik zip z oryginalnymi plikami.",
   "few": "{count} odcinki {title} jako jeden plik zip z oryginalnymi plikami.",
   "many": "{count} odcinków {title} jako jeden plik zip z oryginalnymi plikami.",
+  "one": "{count} odcinek {title} jako jeden plik zip z oryginalnymi plikami.",
   "other": "{count} odcinka {title} jako jeden plik zip z oryginalnymi plikami."
  },
  "{count} episodes saved": {
-  "one": "Zapisano {count} odcinek",
   "few": "Zapisano {count} odcinki",
   "many": "Zapisano {count} odcinków",
+  "one": "Zapisano {count} odcinek",
   "other": "Zapisano {count} odcinka"
  },
  "{count} episodes · {size}": {
-  "one": "{count} odcinek · {size}",
   "few": "{count} odcinki · {size}",
   "many": "{count} odcinków · {size}",
+  "one": "{count} odcinek · {size}",
   "other": "{count} odcinka · {size}"
  },
  "{count} errors · {message}": {
-  "one": "{count} błąd · {message}",
   "few": "{count} błędy · {message}",
   "many": "{count} błędów · {message}",
+  "one": "{count} błąd · {message}",
   "other": "{count} błędu · {message}"
  },
  "{count} failed": "nieudane: {count}",
  "{count} favourites": {
-  "one": "Ulubione: {count}",
   "few": "Ulubione: {count}",
   "many": "Ulubione: {count}",
+  "one": "Ulubione: {count}",
   "other": "Ulubione: {count}"
  },
  "{count} files": {
-  "one": "{count} plik",
   "few": "{count} pliki",
   "many": "{count} plików",
+  "one": "{count} plik",
   "other": "{count} pliku"
  },
  "{count} files queued for repair": {
-  "one": "{count} plik dodano do kolejki naprawy",
   "few": "{count} pliki dodano do kolejki naprawy",
   "many": "{count} plików dodano do kolejki naprawy",
+  "one": "{count} plik dodano do kolejki naprawy",
   "other": "{count} pliku dodano do kolejki naprawy"
  },
  "{count} files queued for repair.": {
-  "one": "{count} plik dodano do kolejki naprawy.",
   "few": "{count} pliki dodano do kolejki naprawy.",
   "many": "{count} plików dodano do kolejki naprawy.",
+  "one": "{count} plik dodano do kolejki naprawy.",
   "other": "{count} pliku dodano do kolejki naprawy."
  },
  "{count} films": {
-  "one": "{count} film",
   "few": "{count} filmy",
   "many": "{count} filmów",
+  "one": "{count} film",
   "other": "{count} filmu"
  },
  "{count} films, {matched} matched to TMDB": {
-  "one": "{count} film, dopasowane do TMDB: {matched}",
   "few": "{count} filmy, dopasowane do TMDB: {matched}",
   "many": "{count} filmów, dopasowane do TMDB: {matched}",
+  "one": "{count} film, dopasowane do TMDB: {matched}",
   "other": "{count} filmu, dopasowane do TMDB: {matched}"
  },
  "{count} films, {matched} matched to TMDB, {unmatched} without a match": {
-  "one": "{count} film, dopasowane do TMDB: {matched}, bez dopasowania: {unmatched}",
   "few": "{count} filmy, dopasowane do TMDB: {matched}, bez dopasowania: {unmatched}",
   "many": "{count} filmów, dopasowane do TMDB: {matched}, bez dopasowania: {unmatched}",
+  "one": "{count} film, dopasowane do TMDB: {matched}, bez dopasowania: {unmatched}",
   "other": "{count} filmu, dopasowane do TMDB: {matched}, bez dopasowania: {unmatched}"
  },
  "{count} found": {
-  "one": "znaleziono: {count}",
   "few": "znaleziono: {count}",
   "many": "znaleziono: {count}",
+  "one": "znaleziono: {count}",
   "other": "znaleziono: {count}"
  },
  "{count} hours": {
-  "one": "{count} godzina",
   "few": "{count} godziny",
   "many": "{count} godzin",
+  "one": "{count} godzina",
   "other": "{count} godziny"
  },
  "{count} hr ago": {
-  "one": "{count} godz. temu",
   "few": "{count} godz. temu",
   "many": "{count} godz. temu",
+  "one": "{count} godz. temu",
   "other": "{count} godz. temu"
  },
  "{count} in all": {
-  "one": "łącznie {count}",
   "few": "łącznie {count}",
   "many": "łącznie {count}",
+  "one": "łącznie {count}",
   "other": "łącznie {count}"
  },
  "{count} in progress": {
-  "one": "w trakcie: {count}",
   "few": "w trakcie: {count}",
   "many": "w trakcie: {count}",
+  "one": "w trakcie: {count}",
   "other": "w trakcie: {count}"
  },
  "{count} issues": {
-  "one": "{count} problem",
   "few": "{count} problemy",
   "many": "{count} problemów",
+  "one": "{count} problem",
   "other": "{count} problemu"
  },
  "{count} items": {
-  "one": "{count} element",
   "few": "{count} elementy",
   "many": "{count} elementów",
+  "one": "{count} element",
   "other": "{count} elementu"
  },
  "{count} items · {duration}": {
-  "one": "{count} element · {duration}",
   "few": "{count} elementy · {duration}",
   "many": "{count} elementów · {duration}",
+  "one": "{count} element · {duration}",
   "other": "{count} elementu · {duration}"
  },
  "{count} items · {size}": {
-  "one": "{count} element · {size}",
   "few": "{count} elementy · {size}",
   "many": "{count} elementów · {size}",
+  "one": "{count} element · {size}",
   "other": "{count} elementu · {size}"
  },
  "{count} left for later": "odłożone na później: {count}",
@@ -5457,366 +5457,366 @@
  "{count} left for the next maintenance window": "odłożone do następnego okna konserwacji: {count}",
  "{count} left for the next run": "odłożone do następnego uruchomienia: {count}",
  "{count} left on the key": {
-  "one": "pozostało na kluczu: {count}",
   "few": "pozostało na kluczu: {count}",
   "many": "pozostało na kluczu: {count}",
+  "one": "pozostało na kluczu: {count}",
   "other": "pozostało na kluczu: {count}"
  },
  "{count} matches": {
-  "one": "{count} wynik",
   "few": "{count} wyniki",
   "many": "{count} wyników",
+  "one": "{count} wynik",
   "other": "{count} wyniku"
  },
  "{count} matching": {
-  "one": "pasujące: {count}",
   "few": "pasujące: {count}",
   "many": "pasujące: {count}",
+  "one": "pasujące: {count}",
   "other": "pasujące: {count}"
  },
  "{count} min": {
-  "one": "{count} min",
   "few": "{count} min",
   "many": "{count} min",
+  "one": "{count} min",
   "other": "{count} min"
  },
  "{count} min ago": {
-  "one": "{count} min temu",
   "few": "{count} min temu",
   "many": "{count} min temu",
+  "one": "{count} min temu",
   "other": "{count} min temu"
  },
  "{count} min left": {
-  "one": "{count} min do końca",
   "few": "{count} min do końca",
   "many": "{count} min do końca",
+  "one": "{count} min do końca",
   "other": "{count} min do końca"
  },
  "{count} minutes": {
-  "one": "{count} minuta",
   "few": "{count} minuty",
   "many": "{count} minut",
+  "one": "{count} minuta",
   "other": "{count} minuty"
  },
  "{count} minutes left": {
-  "one": "Została {count} minuta",
   "few": "Zostały {count} minuty",
   "many": "Zostało {count} minut",
+  "one": "Została {count} minuta",
   "other": "Zostało {count} minuty"
  },
  "{count} minutes of music": {
-  "one": "{count} minuta muzyki",
   "few": "{count} minuty muzyki",
   "many": "{count} minut muzyki",
+  "one": "{count} minuta muzyki",
   "other": "{count} minuty muzyki"
  },
  "{count} minutes of music in one day.": {
-  "one": "{count} minuta muzyki w jeden dzień.",
   "few": "{count} minuty muzyki w jeden dzień.",
   "many": "{count} minut muzyki w jeden dzień.",
+  "one": "{count} minuta muzyki w jeden dzień.",
   "other": "{count} minuty muzyki w jeden dzień."
  },
  "{count} minutes of watching left today": {
-  "one": "Na dziś została {count} minuta oglądania",
   "few": "Na dziś zostały {count} minuty oglądania",
   "many": "Na dziś zostało {count} minut oglądania",
+  "one": "Na dziś została {count} minuta oglądania",
   "other": "Na dziś zostało {count} minuty oglądania"
  },
  "{count} minutes together": {
-  "one": "{count} minuta razem",
   "few": "{count} minuty razem",
   "many": "{count} minut razem",
+  "one": "{count} minuta razem",
   "other": "{count} minuty razem"
  },
  "{count} more": "jeszcze {count}",
  "{count} movies": {
-  "one": "{count} film",
   "few": "{count} filmy",
   "many": "{count} filmów",
+  "one": "{count} film",
   "other": "{count} filmu"
  },
  "{count} movies from {sources}": {
-  "one": "{count} film z: {sources}",
   "few": "{count} filmy z: {sources}",
   "many": "{count} filmów z: {sources}",
+  "one": "{count} film z: {sources}",
   "other": "{count} filmu z: {sources}"
  },
  "{count} movies · {matched} matched to TMDB": {
-  "one": "{count} film · dopasowane do TMDB: {matched}",
   "few": "{count} filmy · dopasowane do TMDB: {matched}",
   "many": "{count} filmów · dopasowane do TMDB: {matched}",
+  "one": "{count} film · dopasowane do TMDB: {matched}",
   "other": "{count} filmu · dopasowane do TMDB: {matched}"
  },
  "{count} near you": {
-  "one": "Jeden w pobliżu",
   "few": "{count} w pobliżu",
   "many": "{count} w pobliżu",
+  "one": "Jeden w pobliżu",
   "other": "{count} w pobliżu"
  },
  "{count} of 4 digits entered": "Wpisano {count} z 4 cyfr",
  "{count} of {total} match": "Pasujące: {count} z {total}",
  "{count} optimized": {
-  "one": "zoptymalizowane: {count}",
   "few": "zoptymalizowane: {count}",
   "many": "zoptymalizowane: {count}",
+  "one": "zoptymalizowane: {count}",
   "other": "zoptymalizowane: {count}"
  },
  "{count} optimized files": {
-  "one": "{count} zoptymalizowany plik",
   "few": "{count} zoptymalizowane pliki",
   "many": "{count} zoptymalizowanych plików",
+  "one": "{count} zoptymalizowany plik",
   "other": "{count} zoptymalizowanego pliku"
  },
  "{count} people": {
-  "one": "{count} osoba",
   "few": "{count} osoby",
   "many": "{count} osób",
+  "one": "{count} osoba",
   "other": "{count} osoby"
  },
  "{count} photos": {
-  "one": "{count} zdjęcie",
   "few": "{count} zdjęcia",
   "many": "{count} zdjęć",
+  "one": "{count} zdjęcie",
   "other": "{count} zdjęcia"
  },
  "{count} playlists": {
-  "one": "{count} playlista",
   "few": "{count} playlisty",
   "many": "{count} playlist",
+  "one": "{count} playlista",
   "other": "{count} playlisty"
  },
  "{count} plays": {
-  "one": "{count} odtworzenie",
   "few": "{count} odtworzenia",
   "many": "{count} odtworzeń",
+  "one": "{count} odtworzenie",
   "other": "{count} odtworzenia"
  },
  "{count} plays from Plex's history": {
-  "one": "{count} odtworzenie z historii Plex",
   "few": "{count} odtworzenia z historii Plex",
   "many": "{count} odtworzeń z historii Plex",
+  "one": "{count} odtworzenie z historii Plex",
   "other": "{count} odtworzenia z historii Plex"
  },
  "{count} queued": {
-  "one": "w kolejce: {count}",
   "few": "w kolejce: {count}",
   "many": "w kolejce: {count}",
+  "one": "w kolejce: {count}",
   "other": "w kolejce: {count}"
  },
  "{count} rated 4★ or more": "Ocenione na 4★ lub wyżej: {count}",
  "{count} ratings": {
-  "one": "{count} ocena",
   "few": "{count} oceny",
   "many": "{count} ocen",
+  "one": "{count} ocena",
   "other": "{count} oceny"
  },
  "{count} recordings": {
-  "one": "{count} nagranie",
   "few": "{count} nagrania",
   "many": "{count} nagrań",
+  "one": "{count} nagranie",
   "other": "{count} nagrania"
  },
  "{count} repairs waiting or running, two at a time.": {
-  "one": "{count} naprawa czeka lub trwa, po dwie naraz.",
   "few": "{count} naprawy czekają lub trwają, po dwie naraz.",
   "many": "{count} napraw czeka lub trwa, po dwie naraz.",
+  "one": "{count} naprawa czeka lub trwa, po dwie naraz.",
   "other": "{count} naprawy czeka lub trwa, po dwie naraz."
  },
  "{count} repairs waiting or running, two at a time. Each takes a few minutes for a film.": {
-  "one": "{count} naprawa czeka lub trwa, po dwie naraz. Każda zajmuje kilka minut na film.",
   "few": "{count} naprawy czekają lub trwają, po dwie naraz. Każda zajmuje kilka minut na film.",
   "many": "{count} napraw czeka lub trwa, po dwie naraz. Każda zajmuje kilka minut na film.",
+  "one": "{count} naprawa czeka lub trwa, po dwie naraz. Każda zajmuje kilka minut na film.",
   "other": "{count} naprawy czeka lub trwa, po dwie naraz. Każda zajmuje kilka minut na film."
  },
  "{count} s left": {
-  "one": "{count} s do końca",
   "few": "{count} s do końca",
   "many": "{count} s do końca",
+  "one": "{count} s do końca",
   "other": "{count} s do końca"
  },
  "{count} saved": {
-  "one": "zapisane: {count}",
   "few": "zapisane: {count}",
   "many": "zapisane: {count}",
+  "one": "zapisane: {count}",
   "other": "zapisane: {count}"
  },
  "{count} saving": {
-  "one": "zapisywane: {count}",
   "few": "zapisywane: {count}",
   "many": "zapisywane: {count}",
+  "one": "zapisywane: {count}",
   "other": "zapisywane: {count}"
  },
  "{count} seasons": {
-  "one": "{count} sezon",
   "few": "{count} sezony",
   "many": "{count} sezonów",
+  "one": "{count} sezon",
   "other": "{count} sezonu"
  },
  "{count} seconds": {
-  "one": "{count} sekunda",
   "few": "{count} sekundy",
   "many": "{count} sekund",
+  "one": "{count} sekunda",
   "other": "{count} sekundy"
  },
  "{count} selected": "Zaznaczono: {count}",
  "{count} shows": {
-  "one": "{count} serial",
   "few": "{count} seriale",
   "many": "{count} seriali",
+  "one": "{count} serial",
   "other": "{count} serialu"
  },
  "{count} shows from {sources}": {
-  "one": "{count} serial z: {sources}",
   "few": "{count} seriale z: {sources}",
   "many": "{count} seriali z: {sources}",
+  "one": "{count} serial z: {sources}",
   "other": "{count} serialu z: {sources}"
  },
  "{count} shows stored": {
-  "one": "Zapisano {count} koncert",
   "few": "Zapisano {count} koncerty",
   "many": "Zapisano {count} koncertów",
+  "one": "Zapisano {count} koncert",
   "other": "Zapisano {count} koncertu"
  },
  "{count} songs": {
-  "one": "{count} utwór",
   "few": "{count} utwory",
   "many": "{count} utworów",
+  "one": "{count} utwór",
   "other": "{count} utworu"
  },
  "{count} sources": {
-  "one": "{count} źródło",
   "few": "{count} źródła",
   "many": "{count} źródeł",
+  "one": "{count} źródło",
   "other": "{count} źródła"
  },
  "{count} stars": {
-  "one": "{count} gwiazdka",
   "few": "{count} gwiazdki",
   "many": "{count} gwiazdek",
+  "one": "{count} gwiazdka",
   "other": "{count} gwiazdki"
  },
  "{count} steps left. Everything can be changed later in Settings.": {
-  "one": "Został {count} krok. Wszystko możesz później zmienić w Ustawieniach.",
   "few": "Zostały {count} kroki. Wszystko możesz później zmienić w Ustawieniach.",
   "many": "Zostało {count} kroków. Wszystko możesz później zmienić w Ustawieniach.",
+  "one": "Został {count} krok. Wszystko możesz później zmienić w Ustawieniach.",
   "other": "Zostało {count} kroku. Wszystko możesz później zmienić w Ustawieniach."
  },
  "{count} still being checked.": {
-  "one": "Wciąż sprawdzane: {count}.",
   "few": "Wciąż sprawdzane: {count}.",
   "many": "Wciąż sprawdzane: {count}.",
+  "one": "Wciąż sprawdzane: {count}.",
   "other": "Wciąż sprawdzane: {count}."
  },
  "{count} titles": {
-  "one": "{count} tytuł",
   "few": "{count} tytuły",
   "many": "{count} tytułów",
+  "one": "{count} tytuł",
   "other": "{count} tytułu"
  },
  "{count} titles in your libraries": {
-  "one": "{count} tytuł w Twoich bibliotekach",
   "few": "{count} tytuły w Twoich bibliotekach",
   "many": "{count} tytułów w Twoich bibliotekach",
+  "one": "{count} tytuł w Twoich bibliotekach",
   "other": "{count} tytułu w Twoich bibliotekach"
  },
  "{count} titles in {name} whose files are gone will be removed, with their watch history. Files on a drive that's offline are left alone.": {
-  "one": "{count} tytuł w {name}, którego pliki zniknęły, zostanie usunięty wraz z historią oglądania. Pliki na dysku offline pozostaną nietknięte.",
   "few": "{count} tytuły w {name}, których pliki zniknęły, zostaną usunięte wraz z historią oglądania. Pliki na dysku offline pozostaną nietknięte.",
   "many": "{count} tytułów w {name}, których pliki zniknęły, zostanie usuniętych wraz z historią oglądania. Pliki na dysku offline pozostaną nietknięte.",
+  "one": "{count} tytuł w {name}, którego pliki zniknęły, zostanie usunięty wraz z historią oglądania. Pliki na dysku offline pozostaną nietknięte.",
   "other": "{count} tytułu w {name}, których pliki zniknęły, zostanie usunięte wraz z historią oglądania. Pliki na dysku offline pozostaną nietknięte."
  },
  "{count} titles with files gone": {
-  "one": "{count} tytuł bez plików",
   "few": "{count} tytuły bez plików",
   "many": "{count} tytułów bez plików",
+  "one": "{count} tytuł bez plików",
   "other": "{count} tytułu bez plików"
  },
  "{count} to go": {
-  "one": "pozostał {count}",
   "few": "pozostały {count}",
   "many": "pozostało {count}",
+  "one": "pozostał {count}",
   "other": "pozostało {count}"
  },
  "{count} tracks": {
-  "one": "{count} utwór",
   "few": "{count} utwory",
   "many": "{count} utworów",
+  "one": "{count} utwór",
   "other": "{count} utworu"
  },
  "{count} tracks are in formats the app can't play (they're listed, flagged, and never converted).": {
-  "one": "{count} utwór jest w formacie, którego aplikacja nie odtwarza (jest na liście, oznaczony i nigdy nie jest konwertowany).",
   "few": "{count} utwory są w formatach, których aplikacja nie odtwarza (są na liście, oznaczone i nigdy nie są konwertowane).",
   "many": "{count} utworów jest w formatach, których aplikacja nie odtwarza (są na liście, oznaczone i nigdy nie są konwertowane).",
+  "one": "{count} utwór jest w formacie, którego aplikacja nie odtwarza (jest na liście, oznaczony i nigdy nie jest konwertowany).",
   "other": "{count} utworu jest w formatach, których aplikacja nie odtwarza (są na liście, oznaczone i nigdy nie są konwertowane)."
  },
  "{count} tracks couldn't be read": {
-  "one": "Nie udało się odczytać {count} utworu",
   "few": "Nie udało się odczytać {count} utworów",
   "many": "Nie udało się odczytać {count} utworów",
+  "one": "Nie udało się odczytać {count} utworu",
   "other": "Nie udało się odczytać {count} utworu"
  },
  "{count} tracks in all": {
-  "one": "łącznie {count} utwór",
   "few": "łącznie {count} utwory",
   "many": "łącznie {count} utworów",
+  "one": "łącznie {count} utwór",
   "other": "łącznie {count} utworu"
  },
  "{count} tracks in this order.": {
-  "one": "{count} utwór w tej kolejności.",
   "few": "{count} utwory w tej kolejności.",
   "many": "{count} utworów w tej kolejności.",
+  "one": "{count} utwór w tej kolejności.",
   "other": "{count} utworu w tej kolejności."
  },
  "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": "Utwory powiązane z utworami odtwarzanymi lub zachowywanymi razem z nimi: {count} (sesje słuchania: {sessions})",
  "{count} tracks · {size}": {
-  "one": "{count} utwór · {size}",
   "few": "{count} utwory · {size}",
   "many": "{count} utworów · {size}",
+  "one": "{count} utwór · {size}",
   "other": "{count} utworu · {size}"
  },
  "{count} tracks' tags (Last.fm)": "tagi utworów (Last.fm): {count}",
  "{count} tracks' tags (ListenBrainz)": "tagi utworów (ListenBrainz): {count}",
  "{count} trailers": {
-  "one": "{count} zwiastun",
   "few": "{count} zwiastuny",
   "many": "{count} zwiastunów",
+  "one": "{count} zwiastun",
   "other": "{count} zwiastuna"
  },
  "{count} unreadable": {
-  "one": "nieczytelne: {count}",
   "few": "nieczytelne: {count}",
   "many": "nieczytelne: {count}",
+  "one": "nieczytelne: {count}",
   "other": "nieczytelne: {count}"
  },
  "{count} unwatched": "nieobejrzane: {count}",
  "{count} upcoming": {
-  "one": "nadchodzące: {count}",
   "few": "nadchodzące: {count}",
   "many": "nadchodzące: {count}",
+  "one": "nadchodzące: {count}",
   "other": "nadchodzące: {count}"
  },
  "{count} upcoming shows": {
-  "one": "{count} nadchodzący koncert",
   "few": "{count} nadchodzące koncerty",
   "many": "{count} nadchodzących koncertów",
+  "one": "{count} nadchodzący koncert",
   "other": "{count} nadchodzącego koncertu"
  },
  "{count} videos": {
-  "one": "{count} nagranie wideo",
   "few": "{count} nagrania wideo",
   "many": "{count} nagrań wideo",
+  "one": "{count} nagranie wideo",
   "other": "{count} nagrania wideo"
  },
  "{count} votes": {
-  "one": "{count} głos",
   "few": "{count} głosy",
   "many": "{count} głosów",
+  "one": "{count} głos",
   "other": "{count} głosu"
  },
  "{count} watched": {
-  "one": "obejrzane: {count}",
   "few": "obejrzane: {count}",
   "many": "obejrzane: {count}",
+  "one": "obejrzane: {count}",
   "other": "obejrzane: {count}"
  },
  "{date}: {video} video, {music} music": "{date}: wideo {video}, muzyka {music}",
@@ -5827,9 +5827,9 @@
  "{decoded} of {total} frames decoded, so their order can't be worked out": "Zdekodowano {decoded} z {total} klatek, więc nie da się ustalić ich kolejności",
  "{distance} km away": "{distance} km stąd",
  "{distance} miles away": {
-  "one": "{distance} mila stąd",
   "few": "{distance} mile stąd",
   "many": "{distance} mil stąd",
+  "one": "{distance} mila stąd",
   "other": "{distance} mili stąd"
  },
  "{done} of {count}": "{done} z {count}",
@@ -5841,9 +5841,9 @@
  "{elapsed} in · {left} left": "Minęło {elapsed} · zostało {left}",
  "{elapsed} of {total}": "{elapsed} z {total}",
  "{entered} of {count} digits entered": {
-  "one": "Wpisano {entered} z {count} cyfry",
   "few": "Wpisano {entered} z {count} cyfr",
   "many": "Wpisano {entered} z {count} cyfr",
+  "one": "Wpisano {entered} z {count} cyfry",
   "other": "Wpisano {entered} z {count} cyfry"
  },
  "{episode} · resume": "{episode} · wznów",
@@ -5873,21 +5873,21 @@
  "{imported} imported": "zaimportowano: {imported}",
  "{imported} imported, {skipped} already present": "zaimportowano: {imported}, już istniało: {skipped}",
  "{inUse} of {count} connections in use": {
-  "one": "W użyciu: {inUse} z {count} połączenia",
   "few": "W użyciu: {inUse} z {count} połączeń",
   "many": "W użyciu: {inUse} z {count} połączeń",
+  "one": "W użyciu: {inUse} z {count} połączenia",
   "other": "W użyciu: {inUse} z {count} połączenia"
  },
  "{indexed} of {count} movies and shows indexed": {
-  "one": "Zaindeksowano {indexed} z {count} filmów i seriali",
   "few": "Zaindeksowano {indexed} z {count} filmów i seriali",
   "many": "Zaindeksowano {indexed} z {count} filmów i seriali",
+  "one": "Zaindeksowano {indexed} z {count} filmów i seriali",
   "other": "Zaindeksowano {indexed} z {count} filmów i seriali"
  },
  "{indexed} of {count} tracks with lyrics indexed": {
-  "one": "Zaindeksowano {indexed} z {count} utworu z tekstem",
   "few": "Zaindeksowano {indexed} z {count} utworów z tekstem",
   "many": "Zaindeksowano {indexed} z {count} utworów z tekstem",
+  "one": "Zaindeksowano {indexed} z {count} utworu z tekstem",
   "other": "Zaindeksowano {indexed} z {count} utworu z tekstem"
  },
  "{items} · shared by {name}": "{items} · udostępnione przez: {name}",
@@ -5926,9 +5926,9 @@
  "{model} on the GPU": "{model} na GPU",
  "{m} min": "{m} min",
  "{names} are watching together": {
-  "one": "{names} ogląda razem",
   "few": "{names} oglądają razem",
   "many": "{names} oglądają razem",
+  "one": "{names} ogląda razem",
   "other": "{names} oglądają razem"
  },
  "{name} (loading)": "{name} (wczytywanie)",
@@ -5948,9 +5948,9 @@
  "{name} sees this with the request.": "{name} zobaczy to razem z prośbą.",
  "{name} shared this collection with you · {titles}": "{name} udostępnia Ci tę kolekcję · {titles}",
  "{name} shared this playlist with you · {count} tracks": {
-  "one": "{name} udostępnia Ci tę playlistę · {count} utwór",
   "few": "{name} udostępnia Ci tę playlistę · {count} utwory",
   "many": "{name} udostępnia Ci tę playlistę · {count} utworów",
+  "one": "{name} udostępnia Ci tę playlistę · {count} utwór",
   "other": "{name} udostępnia Ci tę playlistę · {count} utworu"
  },
  "{name} style": "Styl: {name}",
@@ -5968,9 +5968,9 @@
  "{name}: start": "{name}: start",
  "{name}: {action}": "{name}: {action}",
  "{name}: {matched} of {count} files": {
-  "one": "{name}: {matched} z {count} pliku",
   "few": "{name}: {matched} z {count} plików",
   "many": "{name}: {matched} z {count} plików",
+  "one": "{name}: {matched} z {count} pliku",
   "other": "{name}: {matched} z {count} pliku"
  },
  "{name}: {percent}% used": "{name}: zajęte {percent}%",
@@ -5986,37 +5986,37 @@
  "{percent}% watched": "Obejrzano {percent}%",
  "{phase}: {done} of {total}": "{phase}: {done} z {total}",
  "{playlists} ({count} items)": {
-  "one": "{playlists} ({count} element)",
   "few": "{playlists} ({count} elementy)",
   "many": "{playlists} ({count} elementów)",
+  "one": "{playlists} ({count} element)",
   "other": "{playlists} ({count} elementu)"
  },
  "{playlists} ({count} items, {missing} not in your library)": {
-  "one": "{playlists} ({count} element, brak w Twojej bibliotece: {missing})",
   "few": "{playlists} ({count} elementy, brak w Twojej bibliotece: {missing})",
   "many": "{playlists} ({count} elementów, brak w Twojej bibliotece: {missing})",
+  "one": "{playlists} ({count} element, brak w Twojej bibliotece: {missing})",
   "other": "{playlists} ({count} elementu, brak w Twojej bibliotece: {missing})"
  },
  "{position} of {duration}": "{position} z {duration}",
  "{quality} · Recommended": "{quality} · zalecana",
  "{queued} queued ({count} upgrades)": {
-  "one": "W kolejce: {queued} ({count} ulepszenie)",
   "few": "W kolejce: {queued} ({count} ulepszenia)",
   "many": "W kolejce: {queued} ({count} ulepszeń)",
+  "one": "W kolejce: {queued} ({count} ulepszenie)",
   "other": "W kolejce: {queued} ({count} ulepszenia)"
  },
  "{rate} Mb/s": "{rate} Mb/s",
  "{rating} or under": "{rating} lub niżej",
  "{rating} · {count} ratings": {
-  "one": "{rating} · {count} ocena",
   "few": "{rating} · {count} oceny",
   "many": "{rating} · {count} ocen",
+  "one": "{rating} · {count} ocena",
   "other": "{rating} · {count} oceny"
  },
  "{reason} · {count} queued": {
-  "one": "{reason} · {count} w kolejce",
   "few": "{reason} · {count} w kolejce",
   "many": "{reason} · {count} w kolejce",
+  "one": "{reason} · {count} w kolejce",
   "other": "{reason} · {count} w kolejce"
  },
  "{resolution} · {rate} Mbps": "{resolution} · {rate} Mb/s",
@@ -6032,15 +6032,15 @@
  "{size} saved": "zaoszczędzono {size}",
  "{size} · removed again once watched or no longer wanted": "{size} · usuwane po obejrzeniu lub gdy przestaną być potrzebne",
  "{size} · {count} episodes": {
-  "one": "{size} · {count} odcinek",
   "few": "{size} · {count} odcinki",
   "many": "{size} · {count} odcinków",
+  "one": "{size} · {count} odcinek",
   "other": "{size} · {count} odcinka"
  },
  "{size} · {count} songs": {
-  "one": "{size} · {count} utwór",
   "few": "{size} · {count} utwory",
   "many": "{size} · {count} utworów",
+  "one": "{size} · {count} utwór",
   "other": "{size} · {count} utworu"
  },
  "{speed} MB/s": "{speed} MB/s",
@@ -6083,9 +6083,9 @@
  "“{title}” is ignored for {check}.": "„{title}” jest ignorowany w teście {check}.",
  "“{title}” is queued to be optimized again.": "„{title}” czeka w kolejce na ponowną optymalizację.",
  "“{title}” now has {count} songs": {
-  "one": "„{title}” ma teraz {count} utwór",
   "few": "„{title}” ma teraz {count} utwory",
   "many": "„{title}” ma teraz {count} utworów",
+  "one": "„{title}” ma teraz {count} utwór",
   "other": "„{title}” ma teraz {count} utworu"
  },
  "“{title}” will be deleted. The media in it isn’t affected.": "Playlista „{title}” zostanie usunięta. Multimedia w niej pozostaną nietknięte.",

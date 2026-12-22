@@ -111,11 +111,11 @@ func devPlexPreview(args []string) int {
 
 // devTranscode runs the real transcode pipeline on a file and times the first segments.
 //
-//	marquee dev-transcode -path /media/... [-encoder nvenc|qsv|software] [-height 720] [-kbps 4000] [-sub 3] [-start 10]
+//	marquee dev-transcode -path /media/... [-encoder nvenc|qsv|vaapi|software] [-height 720] [-kbps 4000] [-sub 3] [-start 10]
 func devTranscode(args []string) int {
 	fs := flag.NewFlagSet("dev-transcode", flag.ExitOnError)
 	path := fs.String("path", "", "media file")
-	encoder := fs.String("encoder", "nvenc", "nvenc, qsv or software")
+	encoder := fs.String("encoder", "nvenc", "nvenc, qsv, vaapi or software")
 	kbps := fs.Int("kbps", 0, "bitrate limit (0 = none)")
 	sub := fs.Int("sub", -1, "subtitle stream index to burn in")
 	start := fs.Int("start", 0, "start segment")
@@ -168,7 +168,7 @@ func devTranscode(args []string) int {
 	tr := &playback.Transcoder{FFmpeg: cfg.FFmpegPath, TotalSegments: len(plan), ThrottleAhead: 30,
 		Encoders: []string{*encoder, "software"},
 		Job: playback.Job{Input: *path, Decision: d, VideoIndex: vi, VideoCodec: m.Video.Codec, AudioIndex: ai, SubIndex: *sub, SubImage: image, SubRelIndex: 0,
-			Dir: dir, Preset: "balanced", QSVDevice: "/dev/dri/renderD128", Plan: plan}}
+			Dir: dir, Preset: "balanced", QSVDevice: "/dev/dri/renderD128", VAAPIDevice: "/dev/dri/renderD128", Plan: plan}}
 	defer tr.Stop()
 	fmt.Println("ffmpeg", strings.Join(func() []string { j := tr.Job; j.Encoder = *encoder; j.StartSegment = *start; return j.Args() }(), " "))
 	t0 := time.Now()

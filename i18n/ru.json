@@ -77,6 +77,7 @@
  "AI": "ИИ",
  "AI is off": "ИИ выключен",
  "AI is turned off": "ИИ отключён",
+ "AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.": "Графика AMD Radeon или графика Intel через VA-API. Используется, когда NVENC и Quick Sync заняты или недоступны.",
  "API key": "API-ключ",
  "API key (set)": "API-ключ (задан)",
  "AV1 (smallest, slow without a recent GPU)": "AV1 (самый компактный, медленный без современной видеокарты)",
@@ -176,9 +177,9 @@
  "Added": "Добавлено",
  "Added in the last (days)": "Добавлено за последние (дней)",
  "Added in the last {count} days": {
-  "one": "Добавлено за последний {count} день",
   "few": "Добавлено за последние {count} дня",
   "many": "Добавлено за последние {count} дней",
+  "one": "Добавлено за последний {count} день",
   "other": "Добавлено за последние {count} дня"
  },
  "Added to the server-wide ignore patterns. Example: *_staging.*": "Добавляется к общим шаблонам исключений сервера. Пример: *_staging.*",
@@ -520,9 +521,9 @@
  "Changes discarded.": "Изменения отменены.",
  "Changes waiting to sync": "Изменения ожидают синхронизации",
  "Changes waiting to sync: {count}": {
-  "one": "Изменений ожидает синхронизации: {count}",
   "few": "Изменений ожидает синхронизации: {count}",
   "many": "Изменений ожидает синхронизации: {count}",
+  "one": "Изменений ожидает синхронизации: {count}",
   "other": "Изменений ожидает синхронизации: {count}"
  },
  "Channel down": "Канал вниз",
@@ -644,9 +645,9 @@
  "Commercials removed ({duration})": "Реклама удалена ({duration})",
  "Commercials: failed. {error}": "Реклама: ошибка. {error}",
  "Commercials: found {count} breaks ({duration})": {
-  "one": "Реклама: найден {count} блок ({duration})",
   "few": "Реклама: найдено {count} блока ({duration})",
   "many": "Реклама: найдено {count} блоков ({duration})",
+  "one": "Реклама: найден {count} блок ({duration})",
   "other": "Реклама: найдено {count} блока ({duration})"
  },
  "Commercials: none found": "Реклама: не найдена",
@@ -657,36 +658,36 @@
  "Commercials: working on it…": "Реклама: обработка…",
  "Community": "Сообщество",
  "Community rating {rating} from {count} ratings": {
-  "one": "Оценка сообщества {rating} на основе {count} оценки",
   "few": "Оценка сообщества {rating} на основе {count} оценок",
   "many": "Оценка сообщества {rating} на основе {count} оценок",
+  "one": "Оценка сообщества {rating} на основе {count} оценки",
   "other": "Оценка сообщества {rating} на основе {count} оценки"
  },
  "Community rating {rating} stars from {count} ratings": {
-  "one": "Оценка сообщества {rating} зв. на основе {count} оценки",
   "few": "Оценка сообщества {rating} зв. на основе {count} оценок",
   "many": "Оценка сообщества {rating} зв. на основе {count} оценок",
+  "one": "Оценка сообщества {rating} зв. на основе {count} оценки",
   "other": "Оценка сообщества {rating} зв. на основе {count} оценки"
  },
  "Community rating {rating} stars, {count} ratings": {
-  "one": "Оценка сообщества {rating} зв., {count} оценка",
   "few": "Оценка сообщества {rating} зв., {count} оценки",
   "many": "Оценка сообщества {rating} зв., {count} оценок",
+  "one": "Оценка сообщества {rating} зв., {count} оценка",
   "other": "Оценка сообщества {rating} зв., {count} оценки"
  },
  "Community rating {rating}, {count} ratings. Ratings & comments": {
-  "one": "Оценка сообщества {rating}, {count} оценка. Оценки и комментарии",
   "few": "Оценка сообщества {rating}, {count} оценки. Оценки и комментарии",
   "many": "Оценка сообщества {rating}, {count} оценок. Оценки и комментарии",
+  "one": "Оценка сообщества {rating}, {count} оценка. Оценки и комментарии",
   "other": "Оценка сообщества {rating}, {count} оценки. Оценки и комментарии"
  },
  "Community rating {stars} stars": "Оценка сообщества: {stars} зв.",
  "Compare Files": "Сравнить файлы",
  "Compare files": "Сравнить файлы",
  "Compare {count} Files": {
-  "one": "Сравнить {count} файл",
   "few": "Сравнить {count} файла",
   "many": "Сравнить {count} файлов",
+  "one": "Сравнить {count} файл",
   "other": "Сравнить {count} файла"
  },
  "Compares the audio of episodes in each season to find intros and end credits for Skip Intro and Skip Credits.": "Сравнивает звук серий в каждом сезоне, чтобы найти вступления и финальные титры для «Пропустить вступление» и «Пропустить титры».",
@@ -737,9 +738,9 @@
  "Converting {percent}%": "Преобразование: {percent}%",
  "Converting {title}": "Преобразование «{title}»",
  "Converting · {count} more queued": {
-  "one": "Преобразование · ещё {count} в очереди",
   "few": "Преобразование · ещё {count} в очереди",
   "many": "Преобразование · ещё {count} в очереди",
+  "one": "Преобразование · ещё {count} в очереди",
   "other": "Преобразование · ещё {count} в очереди"
  },
  "Converts HDR to SDR when a device can’t display HDR, so colours aren’t washed out.": "Преобразует HDR в SDR, если устройство не может отображать HDR, чтобы цвета не выглядели блёклыми.",
@@ -950,9 +951,9 @@
  "Created by": "Создатели",
  "Created {date}": "Создано {date}",
  "Creators": {
-  "one": "Автор",
   "few": "Авторы",
   "many": "Авторы",
+  "one": "Автор",
   "other": "Авторы"
  },
  "Crime Stories": "Криминальные истории",
@@ -964,9 +965,9 @@
  "Crossfade": "Плавный переход",
  "Crossfade off": "Плавный переход выкл.",
  "Crossfade {count} seconds": {
-  "one": "Плавный переход {count} секунда",
   "few": "Плавный переход {count} секунды",
   "many": "Плавный переход {count} секунд",
+  "one": "Плавный переход {count} секунда",
   "other": "Плавный переход {count} секунды"
  },
  "Crossfade {seconds} s": "Плавный переход {seconds} с",
@@ -1050,9 +1051,9 @@
  "Delete folder?": "Удалить папку?",
  "Delete invite {name}": "Удалить приглашение {name}",
  "Delete kept originals ({count} files, {size})": {
-  "one": "Удалить сохранённые оригиналы ({count} файл, {size})",
   "few": "Удалить сохранённые оригиналы ({count} файла, {size})",
   "many": "Удалить сохранённые оригиналы ({count} файлов, {size})",
+  "one": "Удалить сохранённые оригиналы ({count} файл, {size})",
   "other": "Удалить сохранённые оригиналы ({count} файла, {size})"
  },
  "Delete library": "Удалить медиатеку",
@@ -1066,9 +1067,9 @@
  "Delete the originals afterwards (yours only)": "Удалить оригиналы после этого (только ваши)",
  "Delete the recording of {title}?": "Удалить запись «{title}»?",
  "Delete the {count} originals kept in the media trash? They can't be restored afterwards.": {
-  "one": "Удалить {count} оригинал из корзины медиафайлов? Восстановить его будет невозможно.",
   "few": "Удалить {count} оригинала из корзины медиафайлов? Восстановить их будет невозможно.",
   "many": "Удалить {count} оригиналов из корзины медиафайлов? Восстановить их будет невозможно.",
+  "one": "Удалить {count} оригинал из корзины медиафайлов? Восстановить его будет невозможно.",
   "other": "Удалить {count} оригинала из корзины медиафайлов? Восстановить их будет невозможно."
  },
  "Delete this backup?": "Удалить эту резервную копию?",
@@ -1084,9 +1085,9 @@
  "Delete “{title}”?": "Удалить «{title}»?",
  "Deleted scene": "Удалённая сцена",
  "Deleted {count} originals, freeing {size}.": {
-  "one": "Удалён {count} оригинал, освобождено {size}.",
   "few": "Удалено {count} оригинала, освобождено {size}.",
   "many": "Удалено {count} оригиналов, освобождено {size}.",
+  "one": "Удалён {count} оригинал, освобождено {size}.",
   "other": "Удалено {count} оригинала, освобождено {size}."
  },
  "Deletes shows whose date has passed, and compacts the file from time to time. They're also removed at startup.": "Удаляет концерты, дата которых прошла, и время от времени сжимает файл. Они также удаляются при запуске.",
@@ -1123,9 +1124,9 @@
  "Directed by {name}": "Режиссёр: {name}",
  "Directing": "Режиссура",
  "Directors": {
-  "one": "Режиссёр",
   "few": "Режиссёры",
   "many": "Режиссёры",
+  "one": "Режиссёр",
   "other": "Режиссёры"
  },
  "Disable {name}": "Отключить {name}",
@@ -1176,9 +1177,9 @@
  "Download with Bazarr": "Скачать через Bazarr",
  "Download with Bazarr…": "Скачать через Bazarr…",
  "Download {count} episodes": {
-  "one": "Скачать {count} серию",
   "few": "Скачать {count} серии",
   "many": "Скачать {count} серий",
+  "one": "Скачать {count} серию",
   "other": "Скачать {count} серии"
  },
  "Download {download} Mbps · Upload {upload} Mbps · Latency {latency} ms": "Загрузка {download} Мбит/с · Отдача {upload} Мбит/с · Задержка {latency} мс",
@@ -1190,24 +1191,24 @@
  "Downloaded · Remove": "Скачано · Удалить",
  "Downloading": "Скачивание",
  "Downloading ({count} connections)": {
-  "one": "Скачивание ({count} подключение)",
   "few": "Скачивание ({count} подключения)",
   "many": "Скачивание ({count} подключений)",
+  "one": "Скачивание ({count} подключение)",
   "other": "Скачивание ({count} подключения)"
  },
  "Downloading away from home isn't allowed for this account.": "Скачивание вне дома для этого аккаунта запрещено.",
  "Downloading metadata": "Загрузка метаданных",
  "Downloading {count} items": {
-  "one": "Скачивается {count} элемент",
   "few": "Скачивается {count} элемента",
   "many": "Скачивается {count} элементов",
+  "one": "Скачивается {count} элемент",
   "other": "Скачивается {count} элемента"
  },
  "Downloading {title}": "Скачивание «{title}»",
  "Downloading {title} ({count} connections)": {
-  "one": "Скачивание «{title}» ({count} подключение)",
   "few": "Скачивание «{title}» ({count} подключения)",
   "many": "Скачивание «{title}» ({count} подключений)",
+  "one": "Скачивание «{title}» ({count} подключение)",
   "other": "Скачивание «{title}» ({count} подключения)"
  },
  "Downloading… {percent}%": "Скачивание… {percent}%",
@@ -1321,21 +1322,21 @@
  "Every matched movie and show has its details": "У всех сопоставленных фильмов и сериалов есть сведения",
  "Every track plays at an even volume.": "Все треки звучат с одинаковой громкостью.",
  "Every {count} days": {
-  "one": "Каждый {count} день",
   "few": "Каждые {count} дня",
   "many": "Каждые {count} дней",
+  "one": "Каждый {count} день",
   "other": "Каждые {count} дня"
  },
  "Every {count} hours": {
-  "one": "Каждый {count} час",
   "few": "Каждые {count} часа",
   "many": "Каждые {count} часов",
+  "one": "Каждый {count} час",
   "other": "Каждые {count} часа"
  },
  "Every {count} minutes": {
-  "one": "Каждую {count} минуту",
   "few": "Каждые {count} минуты",
   "many": "Каждые {count} минут",
+  "one": "Каждую {count} минуту",
   "other": "Каждые {count} минуты"
  },
  "Everyone": "Все",
@@ -1395,12 +1396,12 @@
  "File unavailable": "Файл недоступен",
  "File {name}": "Файл {name}",
  "Files": {
-  "one": "Файл",
   "few": "Файлы",
   "many": "Файлы",
+  "one": "Файл",
   "other": "Файлы"
  },
- "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.": "Файлы кодируются на видеокарте NVIDIA, если она есть, затем через Quick Sync, затем на процессоре.",
+ "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.": "Файлы кодируются на GPU NVIDIA, если он есть, иначе через Quick Sync или VA-API (AMD), иначе на CPU.",
  "Files at once": "Файлов одновременно",
  "Files paired": "Сопоставлено файлов",
  "Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong.": "Файлы, которые не удалось прочитать (нет звука или видео, нет длительности или ошибка ffprobe), и повреждённые новые видеофайлы: их начало или конец не декодируются либо длительность неверна.",
@@ -1529,7 +1530,6 @@
  "General": "Общие",
  "General (all kinds of sound)": "Общая (любые звуки)",
  "Generate missing thumbnails": "Создание недостающих миниатюр",
- "Generic Linux hardware encoding (AMD / Intel).": "Универсальное аппаратное кодирование в Linux (AMD / Intel).",
  "Genre": "Жанр",
  "Genre radios": "Радио жанров",
  "Genres": "Жанры",
@@ -1682,9 +1682,9 @@
  "In your library": "В вашей медиатеке",
  "In your library · <a>Open its page</a>": "В вашей медиатеке · <a>Открыть страницу</a>",
  "In {count} minutes": {
-  "one": "Через {count} минуту",
   "few": "Через {count} минуты",
   "many": "Через {count} минут",
+  "one": "Через {count} минуту",
   "other": "Через {count} минуты"
  },
  "In {year} you listened for": "В {year} году вы слушали музыку",
@@ -1871,9 +1871,9 @@
  "Link address": "Адрес ссылок",
  "Link expires in": "Ссылка истекает через",
  "Link expires in {count} days": {
-  "one": "Ссылка истекает через {count} день",
   "few": "Ссылка истекает через {count} дня",
   "many": "Ссылка истекает через {count} дней",
+  "one": "Ссылка истекает через {count} день",
   "other": "Ссылка истекает через {count} дня"
  },
  "Link lasts": "Срок действия ссылки",
@@ -2123,9 +2123,9 @@
  "Moved “{name}” to the trash.": "Файл «{name}» перемещён в корзину.",
  "Moved “{title}”": "Перемещено: «{title}»",
  "Moved “{title}” to the trash ({count} files).": {
-  "one": "Перемещено в корзину: «{title}» ({count} файл).",
   "few": "Перемещено в корзину: «{title}» ({count} файла).",
   "many": "Перемещено в корзину: «{title}» ({count} файлов).",
+  "one": "Перемещено в корзину: «{title}» ({count} файл).",
   "other": "Перемещено в корзину: «{title}» ({count} файла)."
  },
  "Movie": "Фильм",
@@ -2525,9 +2525,9 @@
  "On your Apple TV, choose Quick Connect and enter its code here.": "На Apple TV выберите «Быстрое подключение» и введите здесь его код.",
  "On your phone or computer, open Marquee → Account → Link a device (or go to {address}) and enter this code.": "На телефоне или компьютере откройте Marquee → «Аккаунт» → «Привязать устройство» (или перейдите на {address}) и введите этот код.",
  "On · {count} recovery codes left.": {
-  "one": "Вкл. · остался {count} код восстановления.",
   "few": "Вкл. · осталось {count} кода восстановления.",
   "many": "Вкл. · осталось {count} кодов восстановления.",
+  "one": "Вкл. · остался {count} код восстановления.",
   "other": "Вкл. · осталось {count} кода восстановления."
  },
  "On: each original goes to the media trash once its new file is in place, and can be restored until the media trash is emptied (every night, in Scheduled Tasks). Off frees the space at once, and saving it off also deletes originals kept earlier; originals can't be restored. Either way the original is only touched after the new file has been checked.": "Вкл.: каждый оригинал отправляется в корзину медиафайлов, как только новый файл встанет на место, и его можно восстановить, пока корзина не очищена (каждую ночь, в «Запланированных задачах»). Выкл. освобождает место сразу, а сохранение с выключенным параметром также удаляет ранее сохранённые оригиналы; оригиналы восстановить нельзя. В любом случае оригинал затрагивается только после проверки нового файла.",
@@ -2778,16 +2778,16 @@
  "Plays here when you start something": "Воспроизведение начнётся здесь, когда вы что-нибудь включите",
  "Plays in Plex appear in Marquee's history. Plays in Marquee reach Plex when the sync runs, so Plex shows the sync time, not when you played them.": "Воспроизведения в Plex появляются в истории Marquee. Воспроизведения в Marquee попадают в Plex при синхронизации, поэтому Plex показывает время синхронизации, а не время воспроизведения.",
  "Plays in {count} seconds": {
-  "one": "Воспроизведение через {count} секунду",
   "few": "Воспроизведение через {count} секунды",
   "many": "Воспроизведение через {count} секунд",
+  "one": "Воспроизведение через {count} секунду",
   "other": "Воспроизведение через {count} секунды"
  },
  "Plays per day": "Воспроизведений в день",
  "Plays per day over {count} days, at most {max} in a day": {
-  "one": "Воспроизведения в день за {count} день, не более {max} в день",
   "few": "Воспроизведения в день за {count} дня, не более {max} в день",
   "many": "Воспроизведения в день за {count} дней, не более {max} в день",
+  "one": "Воспроизведения в день за {count} день, не более {max} в день",
   "other": "Воспроизведения в день за {count} дня, не более {max} в день"
  },
  "Plex": "Plex",
@@ -2878,24 +2878,24 @@
  "Queue the episodes the library doesn't have in the VOD download tool": "Поставить серии, которых нет в медиатеке, в очередь скачивания из VOD",
  "Queue this film in the VOD download tool": "Поставить этот фильм в очередь скачивания из VOD",
  "Queue {count} files": {
-  "one": "В очередь {count} файл",
   "few": "В очередь {count} файла",
   "many": "В очередь {count} файлов",
+  "one": "В очередь {count} файл",
   "other": "В очередь {count} файла"
  },
  "Queue – {date}": "Очередь – {date}",
  "Queued": "В очереди",
  "Queued files only convert inside the maintenance window, set in <link>Scheduled Tasks</link>.": "Файлы в очереди преобразуются только в окне обслуживания, заданном в <link>Запланированных задачах</link>.",
  "Queued {count} files ({skipped} already queued or not available).": {
-  "one": "В очередь добавлен {count} файл ({skipped} уже в очереди или недоступны).",
   "few": "В очередь добавлено {count} файла ({skipped} уже в очереди или недоступны).",
   "many": "В очередь добавлено {count} файлов ({skipped} уже в очереди или недоступны).",
+  "one": "В очередь добавлен {count} файл ({skipped} уже в очереди или недоступны).",
   "other": "В очередь добавлено {count} файла ({skipped} уже в очереди или недоступны)."
  },
  "Queued {count} files.": {
-  "one": "В очередь добавлен {count} файл.",
   "few": "В очередь добавлено {count} файла.",
   "many": "В очередь добавлено {count} файлов.",
+  "one": "В очередь добавлен {count} файл.",
   "other": "В очередь добавлено {count} файла."
  },
  "Quick Connect": "Быстрое подключение",
@@ -2918,23 +2918,23 @@
  "Rate this movie": "Оцените этот фильм",
  "Rate this track": "Оценить этот трек",
  "Rate {count} stars": {
-  "one": "Оценить на {count} звезду",
   "few": "Оценить на {count} звезды",
   "many": "Оценить на {count} звёзд",
+  "one": "Оценить на {count} звезду",
   "other": "Оценить на {count} звезды"
  },
  "Rate {title}": "Оценить «{title}»",
  "Rated 4★+": "Оценка 4★+",
  "Rated {count} stars": {
-  "one": "Оценка: {count} звезда",
   "few": "Оценка: {count} звезды",
   "many": "Оценка: {count} звёзд",
+  "one": "Оценка: {count} звезда",
   "other": "Оценка: {count} звезды"
  },
  "Rated {count} stars: {title}": {
-  "one": "Оценка «{title}»: {count} звезда",
   "few": "Оценка «{title}»: {count} звезды",
   "many": "Оценка «{title}»: {count} звёзд",
+  "one": "Оценка «{title}»: {count} звезда",
   "other": "Оценка «{title}»: {count} звезды"
  },
  "Rated {rating}": "Оценка {rating}",
@@ -3074,15 +3074,15 @@
  "Remove webhook": "Удалить вебхук",
  "Remove {channel} from favourites": "Удалить {channel} из избранного",
  "Remove {count} Duplicates": {
-  "one": "Удалить {count} дубликат",
   "few": "Удалить {count} дубликата",
   "many": "Удалить {count} дубликатов",
+  "one": "Удалить {count} дубликат",
   "other": "Удалить {count} дубликата"
  },
  "Remove {count} duplicates": {
-  "one": "Удалить {count} дубликат",
   "few": "Удалить {count} дубликата",
   "many": "Удалить {count} дубликатов",
+  "one": "Удалить {count} дубликат",
   "other": "Удалить {count} дубликата"
  },
  "Remove {name}": "Удалить {name}",
@@ -3096,22 +3096,22 @@
  "Remove “{title}”?": "Удалить «{title}»?",
  "Removed when you save": "Будет удалено при сохранении",
  "Removed {count} duplicates.": {
-  "one": "Удалён {count} дубликат.",
   "few": "Удалено {count} дубликата.",
   "many": "Удалено {count} дубликатов.",
+  "one": "Удалён {count} дубликат.",
   "other": "Удалено {count} дубликата."
  },
  "Removed {count} entries.": {
-  "one": "Удалена {count} запись.",
   "few": "Удалено {count} записи.",
   "many": "Удалено {count} записей.",
+  "one": "Удалена {count} запись.",
   "other": "Удалено {count} записи."
  },
  "Removed {count} past shows": "Удалено прошедших концертов: {count}",
  "Removed {count} titles.": {
-  "one": "Удалён {count} элемент.",
   "few": "Удалено {count} элемента.",
   "many": "Удалено {count} элементов.",
+  "one": "Удалён {count} элемент.",
   "other": "Удалено {count} элемента."
  },
  "Removes what smart downloads fetched. While a switch is on, it downloads them again.": "Удаляет то, что скачали умные загрузки. Пока переключатель включён, они скачаются снова.",
@@ -3144,21 +3144,21 @@
  "Replace": "Заменить",
  "Replace image": "Заменить изображение",
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the library's shows folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку сериалов медиатеки. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "few": "Заменить копии {count} серий в медиатеке на лучшие и сохранить {missing} недостающих в папку сериалов медиатеки. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "many": "Заменить копии {count} серий в медиатеке на лучшие и сохранить {missing} недостающих в папку сериалов медиатеки. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
+  "one": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку сериалов медиатеки. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "other": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку сериалов медиатеки. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов."
  },
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the {folder} folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку «{folder}». При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "few": "Заменить копии {count} серий в медиатеке на лучшие и сохранить {missing} недостающих в папку «{folder}». При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "many": "Заменить копии {count} серий в медиатеке на лучшие и сохранить {missing} недостающих в папку «{folder}». При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
+  "one": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку «{folder}». При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "other": "Заменить копии {count} серии в медиатеке на лучшие и сохранить {missing} недостающих в папку «{folder}». При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов."
  },
  "Replace the library's copies of {count} episodes with better ones. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Заменить копии {count} серии в медиатеке на лучшие. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "few": "Заменить копии {count} серий в медиатеке на лучшие. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "many": "Заменить копии {count} серий в медиатеке на лучшие. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
+  "one": "Заменить копии {count} серии в медиатеке на лучшие. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов.",
   "other": "Заменить копии {count} серии в медиатеке на лучшие. При улучшении копия заменяется в её текущей папке; старые файлы отправляются в корзину медиафайлов."
  },
  "Replaced {path} (moved to the media trash)": "Заменён {path} (перемещён в корзину медиафайлов)",
@@ -3265,27 +3265,27 @@
  "Save season": "Сохранить сезон",
  "Save show": "Сохранить сериал",
  "Save the {count} episodes of this season the library doesn't have into the library's shows folder.": {
-  "one": "Сохранить {count} серию этого сезона, которой нет в медиатеке, в папку сериалов медиатеки.",
   "few": "Сохранить {count} серии этого сезона, которых нет в медиатеке, в папку сериалов медиатеки.",
   "many": "Сохранить {count} серий этого сезона, которых нет в медиатеке, в папку сериалов медиатеки.",
+  "one": "Сохранить {count} серию этого сезона, которой нет в медиатеке, в папку сериалов медиатеки.",
   "other": "Сохранить {count} серии этого сезона, которых нет в медиатеке, в папку сериалов медиатеки."
  },
  "Save the {count} episodes of this season the library doesn't have into the {folder} folder.": {
-  "one": "Сохранить {count} серию этого сезона, которой нет в медиатеке, в папку «{folder}».",
   "few": "Сохранить {count} серии этого сезона, которых нет в медиатеке, в папку «{folder}».",
   "many": "Сохранить {count} серий этого сезона, которых нет в медиатеке, в папку «{folder}».",
+  "one": "Сохранить {count} серию этого сезона, которой нет в медиатеке, в папку «{folder}».",
   "other": "Сохранить {count} серии этого сезона, которых нет в медиатеке, в папку «{folder}»."
  },
  "Save the {count} episodes of this show the library doesn't have into the library's shows folder.": {
-  "one": "Сохранить {count} серию этого сериала, которой нет в медиатеке, в папку сериалов медиатеки.",
   "few": "Сохранить {count} серии этого сериала, которых нет в медиатеке, в папку сериалов медиатеки.",
   "many": "Сохранить {count} серий этого сериала, которых нет в медиатеке, в папку сериалов медиатеки.",
+  "one": "Сохранить {count} серию этого сериала, которой нет в медиатеке, в папку сериалов медиатеки.",
   "other": "Сохранить {count} серии этого сериала, которых нет в медиатеке, в папку сериалов медиатеки."
  },
  "Save the {count} episodes of this show the library doesn't have into the {folder} folder.": {
-  "one": "Сохранить {count} серию этого сериала, которой нет в медиатеке, в папку «{folder}».",
   "few": "Сохранить {count} серии этого сериала, которых нет в медиатеке, в папку «{folder}».",
   "many": "Сохранить {count} серий этого сериала, которых нет в медиатеке, в папку «{folder}».",
+  "one": "Сохранить {count} серию этого сериала, которой нет в медиатеке, в папку «{folder}».",
   "other": "Сохранить {count} серии этого сериала, которых нет в медиатеке, в папку «{folder}»."
  },
  "Save to": "Сохранять в",
@@ -3368,9 +3368,9 @@
  "Seasons": "Сезоны",
  "Seasons only show when you choose them.": "Сезонные темы показываются, только если вы их выберете.",
  "Seasons {seasons}": {
-  "one": "Сезон {seasons}",
   "few": "Сезоны {seasons}",
   "many": "Сезоны {seasons}",
+  "one": "Сезон {seasons}",
   "other": "Сезоны {seasons}"
  },
  "Secret": "Секрет",
@@ -3396,9 +3396,9 @@
  "Select None": "Снять выбор",
  "Select all": "Выбрать все",
  "Select all {count} matching": {
-  "one": "Выбрать {count} подходящий",
   "few": "Выбрать все {count} подходящих",
   "many": "Выбрать все {count} подходящих",
+  "one": "Выбрать {count} подходящий",
   "other": "Выбрать все {count} подходящих"
  },
  "Select none": "Снять выбор",
@@ -3452,9 +3452,9 @@
  "Shared with you": "Доступно вам",
  "Shared with {count}": "Доступно: {count}",
  "Shared with {count} people": {
-  "one": "Доступно {count} человеку",
   "few": "Доступно {count} людям",
   "many": "Доступно {count} людям",
+  "one": "Доступно {count} человеку",
   "other": "Доступно {count} людям"
  },
  "Share…": "Поделиться…",
@@ -3487,9 +3487,9 @@
  "Shows on demand": "Сериалы по запросу",
  "Shows on demand aren't available on this profile": "Сериалы по запросу недоступны в этом профиле",
  "Shows: the next {count} episodes": {
-  "one": "Сериалы: следующая {count} серия",
   "few": "Сериалы: следующие {count} серии",
   "many": "Сериалы: следующие {count} серий",
+  "one": "Сериалы: следующая {count} серия",
   "other": "Сериалы: следующие {count} серии"
  },
  "Shows: {error}": "Сериалы: {error}",
@@ -3566,15 +3566,15 @@
  "Some library folders aren't on this server. Map your media to the same paths in this container (in its Docker or Unraid settings), restart it and look again. Restored as it is, those libraries' titles show as missing, and the next scan removes them with their watch history.": "Некоторых папок медиатек нет на этом сервере. Подключите медиа по тем же путям в этом контейнере (в настройках Docker или Unraid), перезапустите его и проверьте снова. Если восстановить как есть, записи этих медиатек будут отмечены как отсутствующие, а следующее сканирование удалит их вместе с историей просмотра.",
  "Someone": "Кто-то",
  "Someone (hopefully you) asked to reset the PIN for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Кто-то (надеемся, вы) запросил сброс PIN-кода для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты.",
   "few": "Кто-то (надеемся, вы) запросил сброс PIN-кода для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минут.",
   "many": "Кто-то (надеемся, вы) запросил сброс PIN-кода для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минут.",
+  "one": "Кто-то (надеемся, вы) запросил сброс PIN-кода для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты.",
   "other": "Кто-то (надеемся, вы) запросил сброс PIN-кода для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты."
  },
  "Someone (hopefully you) asked to reset the password for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Кто-то (надеемся, вы) запросил сброс пароля для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты.",
   "few": "Кто-то (надеемся, вы) запросил сброс пароля для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минут.",
   "many": "Кто-то (надеемся, вы) запросил сброс пароля для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минут.",
+  "one": "Кто-то (надеемся, вы) запросил сброс пароля для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты.",
   "other": "Кто-то (надеемся, вы) запросил сброс пароля для вашего аккаунта на {server}. Ссылка ниже сработает один раз в течение {count} минуты."
  },
  "Someone is over their recording quota": "Кто-то превысил квоту записей",
@@ -4506,9 +4506,9 @@
  "Your password was changed, and every device was signed out. Sign in with the new one.": "Ваш пароль изменён, и на всех устройствах выполнен выход. Войдите с новым.",
  "Your rating": "Ваша оценка",
  "Your rating: {count} stars": {
-  "one": "Ваша оценка: {count} звезда",
   "few": "Ваша оценка: {count} звезды",
   "many": "Ваша оценка: {count} звёзд",
+  "one": "Ваша оценка: {count} звезда",
   "other": "Ваша оценка: {count} звезды"
  },
  "Your recordings": "Ваши записи",
@@ -4589,9 +4589,9 @@
  "bitrate {bitrate} kbps over the {limit} kbps limit": "битрейт {bitrate} кбит/с выше ограничения {limit} кбит/с",
  "browse root \"{folder}\" must be an absolute path": "Корневая папка обзора «{folder}» должна быть абсолютным путём",
  "busiest day: {count} plays": {
-  "one": "самый насыщенный день: {count} воспроизведение",
   "few": "самый насыщенный день: {count} воспроизведения",
   "many": "самый насыщенный день: {count} воспроизведений",
+  "one": "самый насыщенный день: {count} воспроизведение",
   "other": "самый насыщенный день: {count} воспроизведения"
  },
  "can't sync (shared user): the owner's token can't act for this account": "Синхронизация невозможна (общий пользователь): токен владельца не может действовать от имени этого аккаунта",
@@ -4636,9 +4636,9 @@
  "current password is incorrect": "Текущий пароль неверен",
  "days": "дней",
  "days in a row": {
-  "one": "день подряд",
   "few": "дня подряд",
   "many": "дней подряд",
+  "one": "день подряд",
   "other": "дня подряд"
  },
  "decade must be a year like 1990": "Десятилетие нужно указать годом, например 1990",
@@ -4780,9 +4780,9 @@
  "midnight": "полночь",
  "miles": "мили",
  "minutes": {
-  "one": "минута",
   "few": "минуты",
   "many": "минут",
+  "one": "минута",
   "other": "минуты"
  },
  "missed: the server wasn't running": "Пропущено: сервер не работал",
@@ -4791,15 +4791,15 @@
  "music": "музыкальная",
  "never": "никогда",
  "new artists": {
-  "one": "новый исполнитель",
   "few": "новых исполнителя",
   "many": "новых исполнителей",
+  "one": "новый исполнитель",
   "other": "нового исполнителя"
  },
  "new artists found their way to you": {
-  "one": "новый исполнитель нашёл путь к вам",
   "few": "новых исполнителя нашли путь к вам",
   "many": "новых исполнителей нашли путь к вам",
+  "one": "новый исполнитель нашёл путь к вам",
   "other": "нового исполнителя нашли путь к вам"
  },
  "new users need a username": "Новым пользователям нужно имя пользователя",
@@ -5143,16 +5143,16 @@
  "{action} to {folder}": "{action} в «{folder}»",
  "{agreed} agreed, {applied} taken from Plex, {kept} kept Marquee's": "совпало: {agreed}, взято из Plex: {applied}, оставлено от Marquee: {kept}",
  "{analyzed} of {count} tracks analysed": {
-  "one": "Проанализирован {analyzed} из {count} трека",
   "few": "Проанализировано {analyzed} из {count} треков",
   "many": "Проанализировано {analyzed} из {count} треков",
+  "one": "Проанализирован {analyzed} из {count} трека",
   "other": "Проанализировано {analyzed} из {count} трека"
  },
  "{artists} and more": "{artists} и другие",
  "{artist} has {count} upcoming shows": {
-  "one": "У {artist} {count} предстоящий концерт",
   "few": "У {artist} {count} предстоящих концерта",
   "many": "У {artist} {count} предстоящих концертов",
+  "one": "У {artist} {count} предстоящий концерт",
   "other": "У {artist} {count} предстоящего концерта"
  },
  "{artist} – Top Songs": "{artist} — лучшие песни",
@@ -5166,72 +5166,72 @@
  "{channel}, unavailable: {reason}": "{channel}, недоступен: {reason}",
  "{checked} checked, {damaged} damaged": "Проверено: {checked}, повреждено: {damaged}",
  "{checked} of {count} artists checked, {matched} matched": {
-  "one": "Проверено {checked} из {count} исполнителя, найдено {matched}",
   "few": "Проверено {checked} из {count} исполнителей, найдено {matched}",
   "many": "Проверено {checked} из {count} исполнителей, найдено {matched}",
+  "one": "Проверено {checked} из {count} исполнителя, найдено {matched}",
   "other": "Проверено {checked} из {count} исполнителя, найдено {matched}"
  },
  "{command} needs streamId": "Для {command} нужен streamId",
  "{copied} copied": "скопировано: {copied}",
  "{copied} copied, {missing} not found": "скопировано: {copied}, не найдено: {missing}",
  "{count} CPU threads": {
-  "one": "{count} поток процессора",
   "few": "{count} потока процессора",
   "many": "{count} потоков процессора",
+  "one": "{count} поток процессора",
   "other": "{count} потока процессора"
  },
  "{count} Plex items not in Marquee": {
-  "one": "{count} элемент Plex отсутствует в Marquee",
   "few": "{count} элемента Plex отсутствуют в Marquee",
   "many": "{count} элементов Plex отсутствуют в Marquee",
+  "one": "{count} элемент Plex отсутствует в Marquee",
   "other": "{count} элемента Plex отсутствуют в Marquee"
  },
  "{count} VOD downloads waiting": {
-  "one": "{count} загрузка VOD ожидает",
   "few": "{count} загрузки VOD ожидают",
   "many": "{count} загрузок VOD ожидают",
+  "one": "{count} загрузка VOD ожидает",
   "other": "{count} загрузки VOD ожидают"
  },
  "{count} accounts; everyone signs in with their old password.": {
-  "one": "{count} учётная запись; все входят со старыми паролями.",
   "few": "{count} учётные записи; все входят со старыми паролями.",
   "many": "{count} учётных записей; все входят со старыми паролями.",
+  "one": "{count} учётная запись; все входят со старыми паролями.",
   "other": "{count} учётной записи; все входят со старыми паролями."
  },
  "{count} albums": {
-  "one": "{count} альбом",
   "few": "{count} альбома",
   "many": "{count} альбомов",
+  "one": "{count} альбом",
   "other": "{count} альбома"
  },
  "{count} already in step": {
-  "one": "Уже совпадает: {count}",
   "few": "Уже совпадает: {count}",
   "many": "Уже совпадает: {count}",
+  "one": "Уже совпадает: {count}",
   "other": "Уже совпадает: {count}"
  },
  "{count} already in the library": {
-  "one": "Уже в медиатеке: {count}",
   "few": "Уже в медиатеке: {count}",
   "many": "Уже в медиатеке: {count}",
+  "one": "Уже в медиатеке: {count}",
   "other": "Уже в медиатеке: {count}"
  },
  "{count} already in the library as well or better.": {
-  "one": "Уже в медиатеке в том же или лучшем качестве: {count}.",
   "few": "Уже в медиатеке в том же или лучшем качестве: {count}.",
   "many": "Уже в медиатеке в том же или лучшем качестве: {count}.",
+  "one": "Уже в медиатеке в том же или лучшем качестве: {count}.",
   "other": "Уже в медиатеке в том же или лучшем качестве: {count}."
  },
  "{count} already queued or saved": {
-  "one": "Уже в очереди или сохранено: {count}",
   "few": "Уже в очереди или сохранено: {count}",
   "many": "Уже в очереди или сохранено: {count}",
+  "one": "Уже в очереди или сохранено: {count}",
   "other": "Уже в очереди или сохранено: {count}"
  },
  "{count} artists": {
-  "one": "{count} исполнитель",
   "few": "{count} исполнителя",
   "many": "{count} исполнителей",
+  "one": "{count} исполнитель",
   "other": "{count} исполнителя"
  },
  "{count} artists on Last.fm": "исполнители на Last.fm: {count}",
@@ -5239,217 +5239,217 @@
  "{count} artists' tags (ListenBrainz)": "теги исполнителей (ListenBrainz): {count}",
  "{count} being watched, left for next time": "сейчас смотрят: {count}, отложено до следующего раза",
  "{count} calls today": {
-  "one": "{count} запрос сегодня",
   "few": "{count} запроса сегодня",
   "many": "{count} запросов сегодня",
+  "one": "{count} запрос сегодня",
   "other": "{count} запроса сегодня"
  },
  "{count} categories": {
-  "one": "{count} категория",
   "few": "{count} категории",
   "many": "{count} категорий",
+  "one": "{count} категория",
   "other": "{count} категории"
  },
  "{count} ch": "{count} кан.",
  "{count} channels, guide until {date}.": {
-  "one": "{count} канал, телепрограмма до {date}.",
   "few": "{count} канала, телепрограмма до {date}.",
   "many": "{count} каналов, телепрограмма до {date}.",
+  "one": "{count} канал, телепрограмма до {date}.",
   "other": "{count} канала, телепрограмма до {date}."
  },
  "{count} channels, {programmes} guide entries": {
-  "one": "{count} канал, записей в телепрограмме: {programmes}",
   "few": "{count} канала, записей в телепрограмме: {programmes}",
   "many": "{count} каналов, записей в телепрограмме: {programmes}",
+  "one": "{count} канал, записей в телепрограмме: {programmes}",
   "other": "{count} канала, записей в телепрограмме: {programmes}"
  },
  "{count} channels.": {
-  "one": "{count} канал.",
   "few": "{count} канала.",
   "many": "{count} каналов.",
+  "one": "{count} канал.",
   "other": "{count} канала."
  },
  "{count} collections": {
-  "one": "{count} коллекция",
   "few": "{count} коллекции",
   "many": "{count} коллекций",
+  "one": "{count} коллекция",
   "other": "{count} коллекции"
  },
  "{count} connections in use": {
-  "one": "Используется {count} подключение",
   "few": "Используется {count} подключения",
   "many": "Используется {count} подключений",
+  "one": "Используется {count} подключение",
   "other": "Используется {count} подключения"
  },
  "{count} copies in this library": {
-  "one": "{count} копия в этой медиатеке",
   "few": "{count} копии в этой медиатеке",
   "many": "{count} копий в этой медиатеке",
+  "one": "{count} копия в этой медиатеке",
   "other": "{count} копии в этой медиатеке"
  },
  "{count} couldn't be read (tried again next time)": "не удалось прочитать: {count} (повтор в следующий раз)",
  "{count} d": "{count} дн.",
  "{count} days": {
-  "one": "{count} день",
   "few": "{count} дня",
   "many": "{count} дней",
+  "one": "{count} день",
   "other": "{count} дня"
  },
  "{count} days in a row": {
-  "one": "{count} день подряд",
   "few": "{count} дня подряд",
   "many": "{count} дней подряд",
+  "one": "{count} день подряд",
   "other": "{count} дня подряд"
  },
  "{count} downloading": {
-  "one": "Скачивается: {count}",
   "few": "Скачивается: {count}",
   "many": "Скачивается: {count}",
+  "one": "Скачивается: {count}",
   "other": "Скачивается: {count}"
  },
  "{count} downloads": {
-  "one": "{count} скачивание",
   "few": "{count} скачивания",
   "many": "{count} скачиваний",
+  "one": "{count} скачивание",
   "other": "{count} скачивания"
  },
  "{count} episodes": {
-  "one": "{count} серия",
   "few": "{count} серии",
   "many": "{count} серий",
+  "one": "{count} серия",
   "other": "{count} серии"
  },
  "{count} episodes of {shows}": {
-  "one": "{count} серия из {shows}",
   "few": "{count} серии из {shows}",
   "many": "{count} серий из {shows}",
+  "one": "{count} серия из {shows}",
   "other": "{count} серии из {shows}"
  },
  "{count} episodes of {title} as one zip of the original files, with a folder per season.": {
-  "one": "{count} серия «{title}» одним архивом zip с исходными файлами, по папке на сезон.",
   "few": "{count} серии «{title}» одним архивом zip с исходными файлами, по папке на сезон.",
   "many": "{count} серий «{title}» одним архивом zip с исходными файлами, по папке на сезон.",
+  "one": "{count} серия «{title}» одним архивом zip с исходными файлами, по папке на сезон.",
   "other": "{count} серии «{title}» одним архивом zip с исходными файлами, по папке на сезон."
  },
  "{count} episodes of {title} as one zip of the original files.": {
-  "one": "{count} серия «{title}» одним архивом zip с исходными файлами.",
   "few": "{count} серии «{title}» одним архивом zip с исходными файлами.",
   "many": "{count} серий «{title}» одним архивом zip с исходными файлами.",
+  "one": "{count} серия «{title}» одним архивом zip с исходными файлами.",
   "other": "{count} серии «{title}» одним архивом zip с исходными файлами."
  },
  "{count} episodes saved": {
-  "one": "Сохранена {count} серия",
   "few": "Сохранено {count} серии",
   "many": "Сохранено {count} серий",
+  "one": "Сохранена {count} серия",
   "other": "Сохранено {count} серии"
  },
  "{count} episodes · {size}": {
-  "one": "{count} серия · {size}",
   "few": "{count} серии · {size}",
   "many": "{count} серий · {size}",
+  "one": "{count} серия · {size}",
   "other": "{count} серии · {size}"
  },
  "{count} errors · {message}": {
-  "one": "{count} ошибка · {message}",
   "few": "{count} ошибки · {message}",
   "many": "{count} ошибок · {message}",
+  "one": "{count} ошибка · {message}",
   "other": "{count} ошибки · {message}"
  },
  "{count} failed": "с ошибкой: {count}",
  "{count} favourites": {
-  "one": "{count} в избранном",
   "few": "{count} в избранном",
   "many": "{count} в избранном",
+  "one": "{count} в избранном",
   "other": "{count} в избранном"
  },
  "{count} files": {
-  "one": "{count} файл",
   "few": "{count} файла",
   "many": "{count} файлов",
+  "one": "{count} файл",
   "other": "{count} файла"
  },
  "{count} files queued for repair": {
-  "one": "{count} файл поставлен в очередь на исправление",
   "few": "{count} файла поставлены в очередь на исправление",
   "many": "{count} файлов поставлены в очередь на исправление",
+  "one": "{count} файл поставлен в очередь на исправление",
   "other": "{count} файла поставлены в очередь на исправление"
  },
  "{count} files queued for repair.": {
-  "one": "{count} файл поставлен в очередь на исправление.",
   "few": "{count} файла поставлены в очередь на исправление.",
   "many": "{count} файлов поставлены в очередь на исправление.",
+  "one": "{count} файл поставлен в очередь на исправление.",
   "other": "{count} файла поставлены в очередь на исправление."
  },
  "{count} films": {
-  "one": "{count} фильм",
   "few": "{count} фильма",
   "many": "{count} фильмов",
+  "one": "{count} фильм",
   "other": "{count} фильма"
  },
  "{count} films, {matched} matched to TMDB": {
-  "one": "{count} фильм, сопоставлено с TMDB: {matched}",
   "few": "{count} фильма, сопоставлено с TMDB: {matched}",
   "many": "{count} фильмов, сопоставлено с TMDB: {matched}",
+  "one": "{count} фильм, сопоставлено с TMDB: {matched}",
   "other": "{count} фильма, сопоставлено с TMDB: {matched}"
  },
  "{count} films, {matched} matched to TMDB, {unmatched} without a match": {
-  "one": "{count} фильм, сопоставлено с TMDB: {matched}, без сопоставления: {unmatched}",
   "few": "{count} фильма, сопоставлено с TMDB: {matched}, без сопоставления: {unmatched}",
   "many": "{count} фильмов, сопоставлено с TMDB: {matched}, без сопоставления: {unmatched}",
+  "one": "{count} фильм, сопоставлено с TMDB: {matched}, без сопоставления: {unmatched}",
   "other": "{count} фильма, сопоставлено с TMDB: {matched}, без сопоставления: {unmatched}"
  },
  "{count} found": {
-  "one": "Найдено: {count}",
   "few": "Найдено: {count}",
   "many": "Найдено: {count}",
+  "one": "Найдено: {count}",
   "other": "Найдено: {count}"
  },
  "{count} hours": {
-  "one": "{count} час",
   "few": "{count} часа",
   "many": "{count} часов",
+  "one": "{count} час",
   "other": "{count} часа"
  },
  "{count} hr ago": {
-  "one": "{count} ч назад",
   "few": "{count} ч назад",
   "many": "{count} ч назад",
+  "one": "{count} ч назад",
   "other": "{count} ч назад"
  },
  "{count} in all": {
-  "one": "Всего {count}",
   "few": "Всего {count}",
   "many": "Всего {count}",
+  "one": "Всего {count}",
   "other": "Всего {count}"
  },
  "{count} in progress": {
-  "one": "Начато: {count}",
   "few": "Начато: {count}",
   "many": "Начато: {count}",
+  "one": "Начато: {count}",
   "other": "Начато: {count}"
  },
  "{count} issues": {
-  "one": "{count} проблема",
   "few": "{count} проблемы",
   "many": "{count} проблем",
+  "one": "{count} проблема",
   "other": "{count} проблемы"
  },
  "{count} items": {
-  "one": "{count} элемент",
   "few": "{count} элемента",
   "many": "{count} элементов",
+  "one": "{count} элемент",
   "other": "{count} элемента"
  },
  "{count} items · {duration}": {
-  "one": "{count} элемент · {duration}",
   "few": "{count} элемента · {duration}",
   "many": "{count} элементов · {duration}",
+  "one": "{count} элемент · {duration}",
   "other": "{count} элемента · {duration}"
  },
  "{count} items · {size}": {
-  "one": "{count} элемент · {size}",
   "few": "{count} элемента · {size}",
   "many": "{count} элементов · {size}",
+  "one": "{count} элемент · {size}",
   "other": "{count} элемента · {size}"
  },
  "{count} left for later": "отложено на потом: {count}",
@@ -5457,366 +5457,366 @@
  "{count} left for the next maintenance window": "отложено до следующего окна обслуживания: {count}",
  "{count} left for the next run": "отложено до следующего запуска: {count}",
  "{count} left on the key": {
-  "one": "На ключе остался {count} запрос",
   "few": "На ключе осталось {count} запроса",
   "many": "На ключе осталось {count} запросов",
+  "one": "На ключе остался {count} запрос",
   "other": "На ключе осталось {count} запроса"
  },
  "{count} matches": {
-  "one": "{count} совпадение",
   "few": "{count} совпадения",
   "many": "{count} совпадений",
+  "one": "{count} совпадение",
   "other": "{count} совпадения"
  },
  "{count} matching": {
-  "one": "Подходит: {count}",
   "few": "Подходит: {count}",
   "many": "Подходит: {count}",
+  "one": "Подходит: {count}",
   "other": "Подходит: {count}"
  },
  "{count} min": {
-  "one": "{count} мин",
   "few": "{count} мин",
   "many": "{count} мин",
+  "one": "{count} мин",
   "other": "{count} мин"
  },
  "{count} min ago": {
-  "one": "{count} мин назад",
   "few": "{count} мин назад",
   "many": "{count} мин назад",
+  "one": "{count} мин назад",
   "other": "{count} мин назад"
  },
  "{count} min left": {
-  "one": "Осталась {count} мин",
   "few": "Осталось {count} мин",
   "many": "Осталось {count} мин",
+  "one": "Осталась {count} мин",
   "other": "Осталось {count} мин"
  },
  "{count} minutes": {
-  "one": "{count} минута",
   "few": "{count} минуты",
   "many": "{count} минут",
+  "one": "{count} минута",
   "other": "{count} минуты"
  },
  "{count} minutes left": {
-  "one": "Осталась {count} минута",
   "few": "Осталось {count} минуты",
   "many": "Осталось {count} минут",
+  "one": "Осталась {count} минута",
   "other": "Осталось {count} минуты"
  },
  "{count} minutes of music": {
-  "one": "{count} минута музыки",
   "few": "{count} минуты музыки",
   "many": "{count} минут музыки",
+  "one": "{count} минута музыки",
   "other": "{count} минуты музыки"
  },
  "{count} minutes of music in one day.": {
-  "one": "{count} минута музыки за один день.",
   "few": "{count} минуты музыки за один день.",
   "many": "{count} минут музыки за один день.",
+  "one": "{count} минута музыки за один день.",
   "other": "{count} минуты музыки за один день."
  },
  "{count} minutes of watching left today": {
-  "one": "На сегодня осталась {count} минута просмотра",
   "few": "На сегодня осталось {count} минуты просмотра",
   "many": "На сегодня осталось {count} минут просмотра",
+  "one": "На сегодня осталась {count} минута просмотра",
   "other": "На сегодня осталось {count} минуты просмотра"
  },
  "{count} minutes together": {
-  "one": "{count} минута вместе",
   "few": "{count} минуты вместе",
   "many": "{count} минут вместе",
+  "one": "{count} минута вместе",
   "other": "{count} минуты вместе"
  },
  "{count} more": "Ещё {count}",
  "{count} movies": {
-  "one": "{count} фильм",
   "few": "{count} фильма",
   "many": "{count} фильмов",
+  "one": "{count} фильм",
   "other": "{count} фильма"
  },
  "{count} movies from {sources}": {
-  "one": "{count} фильм из {sources}",
   "few": "{count} фильма из {sources}",
   "many": "{count} фильмов из {sources}",
+  "one": "{count} фильм из {sources}",
   "other": "{count} фильма из {sources}"
  },
  "{count} movies · {matched} matched to TMDB": {
-  "one": "{count} фильм · сопоставлено с TMDB: {matched}",
   "few": "{count} фильма · сопоставлено с TMDB: {matched}",
   "many": "{count} фильмов · сопоставлено с TMDB: {matched}",
+  "one": "{count} фильм · сопоставлено с TMDB: {matched}",
   "other": "{count} фильма · сопоставлено с TMDB: {matched}"
  },
  "{count} near you": {
-  "one": "{count} рядом с вами",
   "few": "{count} рядом с вами",
   "many": "{count} рядом с вами",
+  "one": "{count} рядом с вами",
   "other": "{count} рядом с вами"
  },
  "{count} of 4 digits entered": "Введено цифр: {count} из 4",
  "{count} of {total} match": "Подходит {count} из {total}",
  "{count} optimized": {
-  "one": "Оптимизировано: {count}",
   "few": "Оптимизировано: {count}",
   "many": "Оптимизировано: {count}",
+  "one": "Оптимизировано: {count}",
   "other": "Оптимизировано: {count}"
  },
  "{count} optimized files": {
-  "one": "{count} оптимизированный файл",
   "few": "{count} оптимизированных файла",
   "many": "{count} оптимизированных файлов",
+  "one": "{count} оптимизированный файл",
   "other": "{count} оптимизированного файла"
  },
  "{count} people": {
-  "one": "{count} человек",
   "few": "{count} человека",
   "many": "{count} человек",
+  "one": "{count} человек",
   "other": "{count} человека"
  },
  "{count} photos": {
-  "one": "{count} фото",
   "few": "{count} фото",
   "many": "{count} фото",
+  "one": "{count} фото",
   "other": "{count} фото"
  },
  "{count} playlists": {
-  "one": "{count} плейлист",
   "few": "{count} плейлиста",
   "many": "{count} плейлистов",
+  "one": "{count} плейлист",
   "other": "{count} плейлиста"
  },
  "{count} plays": {
-  "one": "{count} воспроизведение",
   "few": "{count} воспроизведения",
   "many": "{count} воспроизведений",
+  "one": "{count} воспроизведение",
   "other": "{count} воспроизведения"
  },
  "{count} plays from Plex's history": {
-  "one": "{count} воспроизведение из истории Plex",
   "few": "{count} воспроизведения из истории Plex",
   "many": "{count} воспроизведений из истории Plex",
+  "one": "{count} воспроизведение из истории Plex",
   "other": "{count} воспроизведения из истории Plex"
  },
  "{count} queued": {
-  "one": "В очереди: {count}",
   "few": "В очереди: {count}",
   "many": "В очереди: {count}",
+  "one": "В очереди: {count}",
   "other": "В очереди: {count}"
  },
  "{count} rated 4★ or more": "С оценкой от 4★: {count}",
  "{count} ratings": {
-  "one": "{count} оценка",
   "few": "{count} оценки",
   "many": "{count} оценок",
+  "one": "{count} оценка",
   "other": "{count} оценки"
  },
  "{count} recordings": {
-  "one": "{count} запись",
   "few": "{count} записи",
   "many": "{count} записей",
+  "one": "{count} запись",
   "other": "{count} записи"
  },
  "{count} repairs waiting or running, two at a time.": {
-  "one": "{count} исправление ожидает или выполняется, по два одновременно.",
   "few": "{count} исправления ожидают или выполняются, по два одновременно.",
   "many": "{count} исправлений ожидают или выполняются, по два одновременно.",
+  "one": "{count} исправление ожидает или выполняется, по два одновременно.",
   "other": "{count} исправления ожидают или выполняются, по два одновременно."
  },
  "{count} repairs waiting or running, two at a time. Each takes a few minutes for a film.": {
-  "one": "{count} исправление ожидает или выполняется, по два одновременно. Каждое занимает несколько минут для фильма.",
   "few": "{count} исправления ожидают или выполняются, по два одновременно. Каждое занимает несколько минут для фильма.",
   "many": "{count} исправлений ожидают или выполняются, по два одновременно. Каждое занимает несколько минут для фильма.",
+  "one": "{count} исправление ожидает или выполняется, по два одновременно. Каждое занимает несколько минут для фильма.",
   "other": "{count} исправления ожидают или выполняются, по два одновременно. Каждое занимает несколько минут для фильма."
  },
  "{count} s left": {
-  "one": "Осталась {count} с",
   "few": "Осталось {count} с",
   "many": "Осталось {count} с",
+  "one": "Осталась {count} с",
   "other": "Осталось {count} с"
  },
  "{count} saved": {
-  "one": "Сохранено: {count}",
   "few": "Сохранено: {count}",
   "many": "Сохранено: {count}",
+  "one": "Сохранено: {count}",
   "other": "Сохранено: {count}"
  },
  "{count} saving": {
-  "one": "Сохраняется: {count}",
   "few": "Сохраняется: {count}",
   "many": "Сохраняется: {count}",
+  "one": "Сохраняется: {count}",
   "other": "Сохраняется: {count}"
  },
  "{count} seasons": {
-  "one": "{count} сезон",
   "few": "{count} сезона",
   "many": "{count} сезонов",
+  "one": "{count} сезон",
   "other": "{count} сезона"
  },
  "{count} seconds": {
-  "one": "{count} секунда",
   "few": "{count} секунды",
   "many": "{count} секунд",
+  "one": "{count} секунда",
   "other": "{count} секунды"
  },
  "{count} selected": "Выбрано: {count}",
  "{count} shows": {
-  "one": "{count} сериал",
   "few": "{count} сериала",
   "many": "{count} сериалов",
+  "one": "{count} сериал",
   "other": "{count} сериала"
  },
  "{count} shows from {sources}": {
-  "one": "{count} сериал из {sources}",
   "few": "{count} сериала из {sources}",
   "many": "{count} сериалов из {sources}",
+  "one": "{count} сериал из {sources}",
   "other": "{count} сериала из {sources}"
  },
  "{count} shows stored": {
-  "one": "Сохранён {count} концерт",
   "few": "Сохранено {count} концерта",
   "many": "Сохранено {count} концертов",
+  "one": "Сохранён {count} концерт",
   "other": "Сохранено {count} концерта"
  },
  "{count} songs": {
-  "one": "{count} песня",
   "few": "{count} песни",
   "many": "{count} песен",
+  "one": "{count} песня",
   "other": "{count} песни"
  },
  "{count} sources": {
-  "one": "{count} источник",
   "few": "{count} источника",
   "many": "{count} источников",
+  "one": "{count} источник",
   "other": "{count} источника"
  },
  "{count} stars": {
-  "one": "{count} звезда",
   "few": "{count} звезды",
   "many": "{count} звёзд",
+  "one": "{count} звезда",
   "other": "{count} звезды"
  },
  "{count} steps left. Everything can be changed later in Settings.": {
-  "one": "Остался {count} шаг. Всё можно изменить позже в настройках.",
   "few": "Осталось {count} шага. Всё можно изменить позже в настройках.",
   "many": "Осталось {count} шагов. Всё можно изменить позже в настройках.",
+  "one": "Остался {count} шаг. Всё можно изменить позже в настройках.",
   "other": "Осталось {count} шага. Всё можно изменить позже в настройках."
  },
  "{count} still being checked.": {
-  "one": "Ещё проверяется: {count}.",
   "few": "Ещё проверяется: {count}.",
   "many": "Ещё проверяется: {count}.",
+  "one": "Ещё проверяется: {count}.",
   "other": "Ещё проверяется: {count}."
  },
  "{count} titles": {
-  "one": "{count} элемент",
   "few": "{count} элемента",
   "many": "{count} элементов",
+  "one": "{count} элемент",
   "other": "{count} элемента"
  },
  "{count} titles in your libraries": {
-  "one": "{count} элемент в ваших медиатеках",
   "few": "{count} элемента в ваших медиатеках",
   "many": "{count} элементов в ваших медиатеках",
+  "one": "{count} элемент в ваших медиатеках",
   "other": "{count} элемента в ваших медиатеках"
  },
  "{count} titles in {name} whose files are gone will be removed, with their watch history. Files on a drive that's offline are left alone.": {
-  "one": "{count} элемент в {name}, файлы которого пропали, будет удалён вместе с историей просмотра. Файлы на отключённом диске не затрагиваются.",
   "few": "{count} элемента в {name}, файлы которых пропали, будут удалены вместе с историей просмотра. Файлы на отключённом диске не затрагиваются.",
   "many": "{count} элементов в {name}, файлы которых пропали, будут удалены вместе с историей просмотра. Файлы на отключённом диске не затрагиваются.",
+  "one": "{count} элемент в {name}, файлы которого пропали, будет удалён вместе с историей просмотра. Файлы на отключённом диске не затрагиваются.",
   "other": "{count} элемента в {name}, файлы которых пропали, будут удалены вместе с историей просмотра. Файлы на отключённом диске не затрагиваются."
  },
  "{count} titles with files gone": {
-  "one": "{count} элемент без файлов",
   "few": "{count} элемента без файлов",
   "many": "{count} элементов без файлов",
+  "one": "{count} элемент без файлов",
   "other": "{count} элемента без файлов"
  },
  "{count} to go": {
-  "one": "остался {count}",
   "few": "осталось {count}",
   "many": "осталось {count}",
+  "one": "остался {count}",
   "other": "осталось {count}"
  },
  "{count} tracks": {
-  "one": "{count} трек",
   "few": "{count} трека",
   "many": "{count} треков",
+  "one": "{count} трек",
   "other": "{count} трека"
  },
  "{count} tracks are in formats the app can't play (they're listed, flagged, and never converted).": {
-  "one": "{count} трек в формате, который приложение не воспроизводит (он указан в списке, помечен и никогда не преобразуется).",
   "few": "{count} трека в форматах, которые приложение не воспроизводит (они указаны в списке, помечены и никогда не преобразуются).",
   "many": "{count} треков в форматах, которые приложение не воспроизводит (они указаны в списке, помечены и никогда не преобразуются).",
+  "one": "{count} трек в формате, который приложение не воспроизводит (он указан в списке, помечен и никогда не преобразуется).",
   "other": "{count} трека в форматах, которые приложение не воспроизводит (они указаны в списке, помечены и никогда не преобразуются)."
  },
  "{count} tracks couldn't be read": {
-  "one": "Не удалось прочитать {count} трек",
   "few": "Не удалось прочитать {count} трека",
   "many": "Не удалось прочитать {count} треков",
+  "one": "Не удалось прочитать {count} трек",
   "other": "Не удалось прочитать {count} трека"
  },
  "{count} tracks in all": {
-  "one": "Всего {count} трек",
   "few": "Всего {count} трека",
   "many": "Всего {count} треков",
+  "one": "Всего {count} трек",
   "other": "Всего {count} трека"
  },
  "{count} tracks in this order.": {
-  "one": "{count} трек в этом порядке.",
   "few": "{count} трека в этом порядке.",
   "many": "{count} треков в этом порядке.",
+  "one": "{count} трек в этом порядке.",
   "other": "{count} трека в этом порядке."
  },
  "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": "Связано треков с теми, что слушали или сохраняли вместе с ними: {count} (сеансов прослушивания: {sessions})",
  "{count} tracks · {size}": {
-  "one": "{count} трек · {size}",
   "few": "{count} трека · {size}",
   "many": "{count} треков · {size}",
+  "one": "{count} трек · {size}",
   "other": "{count} трека · {size}"
  },
  "{count} tracks' tags (Last.fm)": "теги треков (Last.fm): {count}",
  "{count} tracks' tags (ListenBrainz)": "теги треков (ListenBrainz): {count}",
  "{count} trailers": {
-  "one": "{count} трейлер",
   "few": "{count} трейлера",
   "many": "{count} трейлеров",
+  "one": "{count} трейлер",
   "other": "{count} трейлера"
  },
  "{count} unreadable": {
-  "one": "Не читается: {count}",
   "few": "Не читается: {count}",
   "many": "Не читается: {count}",
+  "one": "Не читается: {count}",
   "other": "Не читается: {count}"
  },
  "{count} unwatched": "Не просмотрено: {count}",
  "{count} upcoming": {
-  "one": "Предстоит: {count}",
   "few": "Предстоит: {count}",
   "many": "Предстоит: {count}",
+  "one": "Предстоит: {count}",
   "other": "Предстоит: {count}"
  },
  "{count} upcoming shows": {
-  "one": "{count} предстоящий концерт",
   "few": "{count} предстоящих концерта",
   "many": "{count} предстоящих концертов",
+  "one": "{count} предстоящий концерт",
   "other": "{count} предстоящего концерта"
  },
  "{count} videos": {
-  "one": "{count} видео",
   "few": "{count} видео",
   "many": "{count} видео",
+  "one": "{count} видео",
   "other": "{count} видео"
  },
  "{count} votes": {
-  "one": "{count} голос",
   "few": "{count} голоса",
   "many": "{count} голосов",
+  "one": "{count} голос",
   "other": "{count} голоса"
  },
  "{count} watched": {
-  "one": "Просмотрено: {count}",
   "few": "Просмотрено: {count}",
   "many": "Просмотрено: {count}",
+  "one": "Просмотрено: {count}",
   "other": "Просмотрено: {count}"
  },
  "{date}: {video} video, {music} music": "{date}: видео {video}, музыка {music}",
@@ -5827,9 +5827,9 @@
  "{decoded} of {total} frames decoded, so their order can't be worked out": "декодировано кадров: {decoded} из {total}, поэтому их порядок нельзя определить",
  "{distance} km away": "{distance} км от вас",
  "{distance} miles away": {
-  "one": "{distance} миля от вас",
   "few": "{distance} мили от вас",
   "many": "{distance} миль от вас",
+  "one": "{distance} миля от вас",
   "other": "{distance} мили от вас"
  },
  "{done} of {count}": "{done} из {count}",
@@ -5841,9 +5841,9 @@
  "{elapsed} in · {left} left": "прошло {elapsed} · осталось {left}",
  "{elapsed} of {total}": "{elapsed} из {total}",
  "{entered} of {count} digits entered": {
-  "one": "Введено {entered} из {count} цифры",
   "few": "Введено {entered} из {count} цифр",
   "many": "Введено {entered} из {count} цифр",
+  "one": "Введено {entered} из {count} цифры",
   "other": "Введено {entered} из {count} цифры"
  },
  "{episode} · resume": "{episode} · продолжить",
@@ -5873,21 +5873,21 @@
  "{imported} imported": "импортировано: {imported}",
  "{imported} imported, {skipped} already present": "импортировано: {imported}, уже было: {skipped}",
  "{inUse} of {count} connections in use": {
-  "one": "Используется {inUse} из {count} подключения",
   "few": "Используется {inUse} из {count} подключений",
   "many": "Используется {inUse} из {count} подключений",
+  "one": "Используется {inUse} из {count} подключения",
   "other": "Используется {inUse} из {count} подключения"
  },
  "{indexed} of {count} movies and shows indexed": {
-  "one": "Проиндексировано {indexed} из {count} фильма и сериала",
   "few": "Проиндексировано {indexed} из {count} фильмов и сериалов",
   "many": "Проиндексировано {indexed} из {count} фильмов и сериалов",
+  "one": "Проиндексировано {indexed} из {count} фильма и сериала",
   "other": "Проиндексировано {indexed} из {count} фильма и сериала"
  },
  "{indexed} of {count} tracks with lyrics indexed": {
-  "one": "Проиндексировано {indexed} из {count} трека с текстами",
   "few": "Проиндексировано {indexed} из {count} треков с текстами",
   "many": "Проиндексировано {indexed} из {count} треков с текстами",
+  "one": "Проиндексировано {indexed} из {count} трека с текстами",
   "other": "Проиндексировано {indexed} из {count} трека с текстами"
  },
  "{items} · shared by {name}": "{items} · от пользователя {name}",
@@ -5926,9 +5926,9 @@
  "{model} on the GPU": "{model} на видеокарте",
  "{m} min": "{m} мин",
  "{names} are watching together": {
-  "one": "{names} смотрит вместе",
   "few": "{names} смотрят вместе",
   "many": "{names} смотрят вместе",
+  "one": "{names} смотрит вместе",
   "other": "{names} смотрят вместе"
  },
  "{name} (loading)": "{name} (загрузка)",
@@ -5948,9 +5948,9 @@
  "{name} sees this with the request.": "{name} увидит это вместе с запросом.",
  "{name} shared this collection with you · {titles}": "{name} делится с вами этой коллекцией · {titles}",
  "{name} shared this playlist with you · {count} tracks": {
-  "one": "{name} делится с вами этим плейлистом · {count} трек",
   "few": "{name} делится с вами этим плейлистом · {count} трека",
   "many": "{name} делится с вами этим плейлистом · {count} треков",
+  "one": "{name} делится с вами этим плейлистом · {count} трек",
   "other": "{name} делится с вами этим плейлистом · {count} трека"
  },
  "{name} style": "Стиль «{name}»",
@@ -5968,9 +5968,9 @@
  "{name}: start": "{name}: запуск",
  "{name}: {action}": "{name}: {action}",
  "{name}: {matched} of {count} files": {
-  "one": "{name}: {matched} из {count} файла",
   "few": "{name}: {matched} из {count} файлов",
   "many": "{name}: {matched} из {count} файлов",
+  "one": "{name}: {matched} из {count} файла",
   "other": "{name}: {matched} из {count} файла"
  },
  "{name}: {percent}% used": "{name}: занято {percent}%",
@@ -5986,37 +5986,37 @@
  "{percent}% watched": "Просмотрено {percent}%",
  "{phase}: {done} of {total}": "{phase}: {done} из {total}",
  "{playlists} ({count} items)": {
-  "one": "{playlists} ({count} элемент)",
   "few": "{playlists} ({count} элемента)",
   "many": "{playlists} ({count} элементов)",
+  "one": "{playlists} ({count} элемент)",
   "other": "{playlists} ({count} элемента)"
  },
  "{playlists} ({count} items, {missing} not in your library)": {
-  "one": "{playlists} ({count} элемент, нет в вашей медиатеке: {missing})",
   "few": "{playlists} ({count} элемента, нет в вашей медиатеке: {missing})",
   "many": "{playlists} ({count} элементов, нет в вашей медиатеке: {missing})",
+  "one": "{playlists} ({count} элемент, нет в вашей медиатеке: {missing})",
   "other": "{playlists} ({count} элемента, нет в вашей медиатеке: {missing})"
  },
  "{position} of {duration}": "{position} из {duration}",
  "{quality} · Recommended": "{quality} · Рекомендуется",
  "{queued} queued ({count} upgrades)": {
-  "one": "В очереди: {queued} (улучшений: {count})",
   "few": "В очереди: {queued} (улучшений: {count})",
   "many": "В очереди: {queued} (улучшений: {count})",
+  "one": "В очереди: {queued} (улучшений: {count})",
   "other": "В очереди: {queued} (улучшений: {count})"
  },
  "{rate} Mb/s": "{rate} Мбит/с",
  "{rating} or under": "{rating} и ниже",
  "{rating} · {count} ratings": {
-  "one": "{rating} · {count} оценка",
   "few": "{rating} · {count} оценки",
   "many": "{rating} · {count} оценок",
+  "one": "{rating} · {count} оценка",
   "other": "{rating} · {count} оценки"
  },
  "{reason} · {count} queued": {
-  "one": "{reason} · в очереди: {count}",
   "few": "{reason} · в очереди: {count}",
   "many": "{reason} · в очереди: {count}",
+  "one": "{reason} · в очереди: {count}",
   "other": "{reason} · в очереди: {count}"
  },
  "{resolution} · {rate} Mbps": "{resolution} · {rate} Мбит/с",
@@ -6032,15 +6032,15 @@
  "{size} saved": "Сэкономлено {size}",
  "{size} · removed again once watched or no longer wanted": "{size} · удаляется после просмотра или когда больше не нужно",
  "{size} · {count} episodes": {
-  "one": "{size} · {count} серия",
   "few": "{size} · {count} серии",
   "many": "{size} · {count} серий",
+  "one": "{size} · {count} серия",
   "other": "{size} · {count} серии"
  },
  "{size} · {count} songs": {
-  "one": "{size} · {count} песня",
   "few": "{size} · {count} песни",
   "many": "{size} · {count} песен",
+  "one": "{size} · {count} песня",
   "other": "{size} · {count} песни"
  },
  "{speed} MB/s": "{speed} МБ/с",
@@ -6083,9 +6083,9 @@
  "“{title}” is ignored for {check}.": "«{title}» игнорируется для проверки «{check}».",
  "“{title}” is queued to be optimized again.": "Элемент «{title}» поставлен в очередь на повторную оптимизацию.",
  "“{title}” now has {count} songs": {
-  "one": "В «{title}» теперь {count} песня",
   "few": "В «{title}» теперь {count} песни",
   "many": "В «{title}» теперь {count} песен",
+  "one": "В «{title}» теперь {count} песня",
   "other": "В «{title}» теперь {count} песни"
  },
  "“{title}” will be deleted. The media in it isn’t affected.": "Плейлист «{title}» будет удалён. Медиафайлы в нём не затрагиваются.",

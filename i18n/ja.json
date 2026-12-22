@@ -77,6 +77,7 @@
  "AI": "AI",
  "AI is off": "AIはオフです",
  "AI is turned off": "AIがオフになっています",
+ "AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.": "AMD Radeonグラフィックス、またはVA-API経由のIntelグラフィックス。NVENCとQuick Syncが使用中または利用できないときに使われます。",
  "API key": "APIキー",
  "API key (set)": "APIキー（設定済み）",
  "AV1 (smallest, slow without a recent GPU)": "AV1（最小サイズ。新しいGPUがないと低速）",
@@ -1331,7 +1332,7 @@
  "Files": {
   "other": "ファイル"
  },
- "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.": "ファイルはNVIDIA GPUがあればそれで、なければQuick Sync、次にCPUでエンコードされます。",
+ "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.": "ファイルはNVIDIA GPUがあればそれで、なければQuick SyncかVA-API（AMD）で、それもなければCPUでエンコードされます。",
  "Files at once": "同時に処理するファイル数",
  "Files paired": "対応付けたファイル",
  "Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong.": "読み込めなかったファイル（音声も映像もない、再生時間がない、またはffprobeが失敗したもの）と、破損している新しい動画ファイル（冒頭か末尾をデコードできない、または長さが正しくないもの）。",
@@ -1460,7 +1461,6 @@
  "General": "一般",
  "General (all kinds of sound)": "汎用（あらゆる種類のサウンド）",
  "Generate missing thumbnails": "不足しているサムネイルを生成",
- "Generic Linux hardware encoding (AMD / Intel).": "Linux汎用のハードウェアエンコード（AMD / Intel）。",
  "Genre": "ジャンル",
  "Genre radios": "ジャンルラジオ",
  "Genres": "ジャンル",
