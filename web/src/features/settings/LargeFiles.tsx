@@ -748,7 +748,7 @@ function JobRow({
               ? j.paused || t("Checking the new file…")
               : [
                   `${Math.round(j.progress * 100)}%`,
-                  j.encoder && { nvenc: "NVIDIA GPU", qsv: "Quick Sync", software: "CPU" }[j.encoder],
+                  j.encoder && { nvenc: "NVIDIA GPU", qsv: "Quick Sync", vaapi: "VA-API", software: "CPU" }[j.encoder],
                   j.fps ? `${Math.round(j.fps)} fps` : "",
                   j.speed ? t("{speed}× real time", { speed: j.speed.toFixed(1) }) : "",
                   j.etaSeconds ? eta(j.etaSeconds) : "",
@@ -893,7 +893,7 @@ function SettingsTab({ config }: { config: OptimizeConfig }) {
           </Button>
         </div>
         <p className="text-sm text-muted">
-          {t("Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.")}
+          {t("Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.")}
         </p>
         <ul className="divide-y divide-border rounded-md border border-border" aria-label={t("Presets")}>
           {all.map((p) => (

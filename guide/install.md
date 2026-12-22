@@ -20,7 +20,7 @@ Run Marquee in Docker from the published images, build it yourself, or install i
 |---|---|
 | **Server** | Linux with Docker and Docker Compose (Unraid, TrueNAS SCALE, Synology or QNAP with Container Manager, or a plain Linux box). The published images are for 64-bit Intel and AMD processors (`linux/amd64`). |
 | **CPU and memory** | 4 cores and 4 GB of RAM are comfortable for direct play and a CPU transcode. Add RAM for the transcode scratch space, which is held in memory (8 GB by default). |
-| **Hardware transcoding** (optional) | An NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), or an Intel CPU with Quick Sync (`/dev/dri`). Without either, Marquee transcodes on the CPU and still direct-plays whatever your devices support. |
+| **Hardware transcoding** (optional) | An NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), an Intel CPU with Quick Sync, or AMD Radeon graphics through VA-API (both `/dev/dri`). Without one, Marquee transcodes on the CPU and still direct-plays whatever your devices support. |
 | **Music analysis** (optional) | Soundprint runs on the CPU, or much faster on an NVIDIA GPU. Its models take about 1.5 GB of disk, downloaded on first start. |
 | **Disk for Marquee itself** | A few GB for the `config` folder (database, artwork, seek previews), growing with your library. Seek previews take roughly 3–7 MB per film. Put `config` on an SSD if you can. |
 | **TMDB API key** | Free from [themoviedb.org → Settings → API](https://www.themoviedb.org/settings/api). Needed for film and TV metadata. You enter it after installing. |
@@ -64,7 +64,7 @@ MARQUEE_LOG_LEVEL=info
 
 # Optional: a Plex Media Server data folder to import from.
 # PLEX_DIR=/path/to/Plex Media Server
-# Intel Quick Sync only: the group that owns /dev/dri/renderD128 (stat -c %g /dev/dri/renderD128).
+# Intel Quick Sync or AMD VA-API only: the group that owns /dev/dri/renderD128 (stat -c %g /dev/dri/renderD128).
 # RENDER_GID=109
 ```
 
@@ -122,7 +122,7 @@ services:
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
 ```
 
-For Intel Quick Sync (or other VA-API hardware), create `compose.intel.yaml` and set `RENDER_GID` in `.env`:
+For Intel Quick Sync or AMD graphics (VA-API), create `compose.intel.yaml` and set `RENDER_GID` in `.env`:
 
 ```yaml
 services:
@@ -142,7 +142,7 @@ docker compose up -d
 # NVIDIA GPU
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d
 
-# Intel Quick Sync
+# Intel Quick Sync or AMD VA-API
 docker compose -f compose.yaml -f compose.intel.yaml up -d
 ```
 
@@ -167,7 +167,7 @@ docker compose up -d --build
 # NVIDIA GPU
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
-# Intel Quick Sync (set RENDER_GID in .env)
+# Intel Quick Sync or AMD VA-API (set RENDER_GID in .env)
 docker compose -f compose.yaml -f compose.intel.yaml up -d --build
 ```
 
@@ -210,7 +210,7 @@ The template's *Extra Parameters* (switch on **Advanced View**) are:
 - `--runtime=nvidia` gives the container the NVIDIA GPU. It needs the **Nvidia Driver** plugin. **Remove it if you have no NVIDIA GPU**, or the container won't start. The image already sets `NVIDIA_DRIVER_CAPABILITIES=compute,video,utility`.
 - `--user 99:100` runs Marquee as Unraid's usual `nobody:users`, which owns shares by default.
 - `--tmpfs /transcode:size=8g,…` is the transcode scratch space in RAM. Make `size` smaller if your server is short of memory.
-- For **Intel Quick Sync**, add `--device=/dev/dri` and `--group-add=<render group id>` (find the id with `stat -c %g /dev/dri/renderD128`). The template has no device field: an empty one makes Unraid pass `--device=''` to Docker, which refuses to create the container.
+- For **Intel Quick Sync** or **AMD graphics (VA-API)**, add `--device=/dev/dri` and `--group-add=<render group id>` (find the id with `stat -c %g /dev/dri/renderD128`). The template has no device field: an empty one makes Unraid pass `--device=''` to Docker, which refuses to create the container.
 
 **Marquee-Soundprint template**
 
@@ -313,7 +313,7 @@ You rarely need to change these: the image and compose file set them. Everything
 | `PLEX_DIR` | (empty) | Host folder for `/plex`. |
 | `MODELS_DIR` | `./models` | Host folder for Soundprint's `/models`. |
 | `TRANSCODE_SIZE` | `8g` | RAM for the transcode scratch space. |
-| `RENDER_GID` | `109` | Intel only: the group that owns `/dev/dri/renderD128`. |
+| `RENDER_GID` | `109` | Intel or AMD only: the group that owns `/dev/dri/renderD128`. |
 | `MARQUEE_VERSION` | `latest` | Option B: the tag given to the images you build. |
 
 **Ports**

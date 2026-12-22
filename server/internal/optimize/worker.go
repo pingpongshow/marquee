@@ -363,7 +363,7 @@ func (s *Service) encode(ctx context.Context, j *job, src Source, plan Plan, out
 		j.encoder, j.prog = enc, encode.Progress{}
 		s.mu.Unlock()
 		s.DB.Exec(`UPDATE optimize_jobs SET encoder = ?, progress = 0 WHERE id = ?`, enc, j.id)
-		args := plan.Args(src, enc, playback.EncoderPreset(enc, "quality"), s.QSVDevice, out)
+		args := plan.Args(src, enc, playback.EncoderPreset(enc, "quality"), encode.Device(enc, s.QSVDevice, s.VAAPIDevice), out)
 		name, args := encode.LowPriority(s.LookPath, or(s.FFmpeg, "ffmpeg"), args...)
 		err = encode.Run(ctx, name, args, src.DurationMS, func(p encode.Progress) { s.progress(j, p) }, func(cmd *exec.Cmd) {
 			s.mu.Lock()

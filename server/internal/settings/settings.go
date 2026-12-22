@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -498,7 +499,13 @@ type Transcoder struct {
 	// NVENCSessions is how many NVENC encodes may run at once before new jobs go to
 	// Quick Sync or the CPU (consumer NVIDIA drivers cap concurrent sessions). 0 = no cap.
 	NVENCSessions int `json:"nvencSessions"`
+	// EncodersVersion records the one-time encoder order upgrades applied (see
+	// upgradeEncoders), so an encoder an admin took out stays out.
+	EncodersVersion int `json:"encodersVersion"`
 }
+
+// EncodersVersion is the current Transcoder.EncodersVersion.
+const EncodersVersion = 1
 
 type Library struct {
 	WatchFilesystem         bool     `json:"watchFilesystem"`
@@ -550,7 +557,8 @@ func Defaults() Settings {
 			MinStreamKbps: 1500,
 		},
 		Transcoder: Transcoder{
-			EncoderOrder:            []string{"nvenc", "qsv", "software"},
+			EncoderOrder:            []string{"nvenc", "qsv", "vaapi", "software"},
+			EncodersVersion:         EncodersVersion,
 			MaxConcurrentTranscodes: 12,
 			Preset:                  "balanced",
 			PreferHEVCRemote:        true,
@@ -612,12 +620,14 @@ func Open(ctx context.Context, db *sql.DB) (*Store, error) {
 	case err != nil:
 		return nil, err
 	default:
-		// Stored settings without an alerts version predate the alert upgrades.
+		// Stored settings without an alerts or encoders version predate those upgrades.
 		s.cur.Notifications.AlertsVersion = 0
+		s.cur.Transcoder.EncodersVersion = 0
 		if err := json.Unmarshal([]byte(raw), &s.cur); err != nil {
 			return nil, fmt.Errorf("decode settings: %w", err)
 		}
-		if upgradeAlerts(&s.cur.Notifications) {
+		alerts := upgradeAlerts(&s.cur.Notifications)
+		if upgradeEncoders(&s.cur.Transcoder) || alerts {
 			if out, err := json.Marshal(s.cur); err == nil {
 				if _, err := db.ExecContext(ctx, `UPDATE settings SET value = ? WHERE key = ?`, string(out), keyServer); err != nil {
 					return nil, fmt.Errorf("upgrade settings: %w", err)
@@ -652,6 +662,24 @@ func upgradeAlerts(n *Notifications) bool {
 		n.Alerts = append(n.Alerts, AlertUpdateAvailable)
 	}
 	n.AlertsVersion = AlertsVersion
+	return true
+}
+
+// upgradeEncoders applies the one-time encoder order upgrades not applied yet, reporting
+// whether anything changed. Version 1 adds VA-API (AMD, and Intel through VA-API) after
+// Quick Sync, before the CPU.
+func upgradeEncoders(t *Transcoder) bool {
+	if t.EncodersVersion >= EncodersVersion {
+		return false
+	}
+	if t.EncodersVersion < 1 && !slices.Contains(t.EncoderOrder, "vaapi") {
+		at := slices.Index(t.EncoderOrder, "software")
+		if at < 0 {
+			at = len(t.EncoderOrder)
+		}
+		t.EncoderOrder = slices.Insert(slices.Clone(t.EncoderOrder), at, "vaapi")
+	}
+	t.EncodersVersion = EncodersVersion
 	return true
 }
 

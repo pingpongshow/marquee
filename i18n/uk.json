@@ -77,6 +77,7 @@
  "AI": "ШІ",
  "AI is off": "ШІ вимкнено",
  "AI is turned off": "ШІ вимкнено",
+ "AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.": "Графіка AMD Radeon або графіка Intel через VA-API. Використовується, коли NVENC і Quick Sync зайняті або недоступні.",
  "API key": "Ключ API",
  "API key (set)": "Ключ API (задано)",
  "AV1 (smallest, slow without a recent GPU)": "AV1 (найменший, повільний без сучасного GPU)",
@@ -176,9 +177,9 @@
  "Added": "Додано",
  "Added in the last (days)": "Додано за останні (днів)",
  "Added in the last {count} days": {
-  "one": "Додано за останній {count} день",
   "few": "Додано за останні {count} дні",
   "many": "Додано за останні {count} днів",
+  "one": "Додано за останній {count} день",
   "other": "Додано за останні {count} дня"
  },
  "Added to the server-wide ignore patterns. Example: *_staging.*": "Додаються до загальних шаблонів ігнорування сервера. Приклад: *_staging.*",
@@ -520,9 +521,9 @@
  "Changes discarded.": "Зміни скасовано.",
  "Changes waiting to sync": "Зміни, що чекають на синхронізацію",
  "Changes waiting to sync: {count}": {
-  "one": "Зміни, що чекають на синхронізацію: {count}",
   "few": "Зміни, що чекають на синхронізацію: {count}",
   "many": "Зміни, що чекають на синхронізацію: {count}",
+  "one": "Зміни, що чекають на синхронізацію: {count}",
   "other": "Зміни, що чекають на синхронізацію: {count}"
  },
  "Channel down": "Попередній канал",
@@ -644,9 +645,9 @@
  "Commercials removed ({duration})": "Рекламу вирізано ({duration})",
  "Commercials: failed. {error}": "Реклама: помилка. {error}",
  "Commercials: found {count} breaks ({duration})": {
-  "one": "Реклама: знайдено {count} рекламну паузу ({duration})",
   "few": "Реклама: знайдено {count} рекламні паузи ({duration})",
   "many": "Реклама: знайдено {count} рекламних пауз ({duration})",
+  "one": "Реклама: знайдено {count} рекламну паузу ({duration})",
   "other": "Реклама: знайдено {count} рекламної паузи ({duration})"
  },
  "Commercials: none found": "Реклама: не знайдено",
@@ -657,36 +658,36 @@
  "Commercials: working on it…": "Реклама: обробка…",
  "Community": "Спільнота",
  "Community rating {rating} from {count} ratings": {
-  "one": "Оцінка спільноти {rating} ({count} оцінка)",
   "few": "Оцінка спільноти {rating} ({count} оцінки)",
   "many": "Оцінка спільноти {rating} ({count} оцінок)",
+  "one": "Оцінка спільноти {rating} ({count} оцінка)",
   "other": "Оцінка спільноти {rating} ({count} оцінки)"
  },
  "Community rating {rating} stars from {count} ratings": {
-  "one": "Оцінка спільноти {rating} зір. ({count} оцінка)",
   "few": "Оцінка спільноти {rating} зір. ({count} оцінки)",
   "many": "Оцінка спільноти {rating} зір. ({count} оцінок)",
+  "one": "Оцінка спільноти {rating} зір. ({count} оцінка)",
   "other": "Оцінка спільноти {rating} зір. ({count} оцінки)"
  },
  "Community rating {rating} stars, {count} ratings": {
-  "one": "Оцінка спільноти {rating} зір., {count} оцінка",
   "few": "Оцінка спільноти {rating} зір., {count} оцінки",
   "many": "Оцінка спільноти {rating} зір., {count} оцінок",
+  "one": "Оцінка спільноти {rating} зір., {count} оцінка",
   "other": "Оцінка спільноти {rating} зір., {count} оцінки"
  },
  "Community rating {rating}, {count} ratings. Ratings & comments": {
-  "one": "Оцінка спільноти {rating}, {count} оцінка. Оцінки й коментарі",
   "few": "Оцінка спільноти {rating}, {count} оцінки. Оцінки й коментарі",
   "many": "Оцінка спільноти {rating}, {count} оцінок. Оцінки й коментарі",
+  "one": "Оцінка спільноти {rating}, {count} оцінка. Оцінки й коментарі",
   "other": "Оцінка спільноти {rating}, {count} оцінки. Оцінки й коментарі"
  },
  "Community rating {stars} stars": "Оцінка спільноти: {stars} зір.",
  "Compare Files": "Порівняти файли",
  "Compare files": "Порівняти файли",
  "Compare {count} Files": {
-  "one": "Порівняти {count} файл",
   "few": "Порівняти {count} файли",
   "many": "Порівняти {count} файлів",
+  "one": "Порівняти {count} файл",
   "other": "Порівняти {count} файлу"
  },
  "Compares the audio of episodes in each season to find intros and end credits for Skip Intro and Skip Credits.": "Порівнює звук епізодів кожного сезону, щоб знайти вступ і фінальні титри для «Пропустити вступ» і «Пропустити титри».",
@@ -737,9 +738,9 @@
  "Converting {percent}%": "Перетворення {percent}%",
  "Converting {title}": "Перетворення: {title}",
  "Converting · {count} more queued": {
-  "one": "Перетворення · ще {count} у черзі",
   "few": "Перетворення · ще {count} у черзі",
   "many": "Перетворення · ще {count} у черзі",
+  "one": "Перетворення · ще {count} у черзі",
   "other": "Перетворення · ще {count} у черзі"
  },
  "Converts HDR to SDR when a device can’t display HDR, so colours aren’t washed out.": "Перетворює HDR в SDR, коли пристрій не може показати HDR, щоб кольори не вицвітали.",
@@ -950,9 +951,9 @@
  "Created by": "Творці:",
  "Created {date}": "Створено {date}",
  "Creators": {
-  "one": "Творець",
   "few": "Творці",
   "many": "Творці",
+  "one": "Творець",
   "other": "Творці"
  },
  "Crime Stories": "Кримінальні історії",
@@ -964,9 +965,9 @@
  "Crossfade": "Плавний перехід",
  "Crossfade off": "Плавний перехід вимкнено",
  "Crossfade {count} seconds": {
-  "one": "Плавний перехід {count} секунда",
   "few": "Плавний перехід {count} секунди",
   "many": "Плавний перехід {count} секунд",
+  "one": "Плавний перехід {count} секунда",
   "other": "Плавний перехід {count} секунди"
  },
  "Crossfade {seconds} s": "Плавний перехід {seconds} с",
@@ -1050,9 +1051,9 @@
  "Delete folder?": "Видалити папку?",
  "Delete invite {name}": "Видалити запрошення {name}",
  "Delete kept originals ({count} files, {size})": {
-  "one": "Видалити збережені оригінали ({count} файл, {size})",
   "few": "Видалити збережені оригінали ({count} файли, {size})",
   "many": "Видалити збережені оригінали ({count} файлів, {size})",
+  "one": "Видалити збережені оригінали ({count} файл, {size})",
   "other": "Видалити збережені оригінали ({count} файлу, {size})"
  },
  "Delete library": "Видалити бібліотеку",
@@ -1066,9 +1067,9 @@
  "Delete the originals afterwards (yours only)": "Потім видалити оригінали (лише ваші)",
  "Delete the recording of {title}?": "Видалити запис {title}?",
  "Delete the {count} originals kept in the media trash? They can't be restored afterwards.": {
-  "one": "Видалити {count} оригінал із кошика медіа? Відновити його потім не вдасться.",
   "few": "Видалити {count} оригінали з кошика медіа? Відновити їх потім не вдасться.",
   "many": "Видалити {count} оригіналів із кошика медіа? Відновити їх потім не вдасться.",
+  "one": "Видалити {count} оригінал із кошика медіа? Відновити його потім не вдасться.",
   "other": "Видалити {count} оригіналу з кошика медіа? Відновити їх потім не вдасться."
  },
  "Delete this backup?": "Видалити цю резервну копію?",
@@ -1084,9 +1085,9 @@
  "Delete “{title}”?": "Видалити «{title}»?",
  "Deleted scene": "Видалена сцена",
  "Deleted {count} originals, freeing {size}.": {
-  "one": "Видалено {count} оригінал, звільнено {size}.",
   "few": "Видалено {count} оригінали, звільнено {size}.",
   "many": "Видалено {count} оригіналів, звільнено {size}.",
+  "one": "Видалено {count} оригінал, звільнено {size}.",
   "other": "Видалено {count} оригіналу, звільнено {size}."
  },
  "Deletes shows whose date has passed, and compacts the file from time to time. They're also removed at startup.": "Видаляє концерти, дата яких минула, і час від часу ущільнює файл. Вони також вилучаються під час запуску сервера.",
@@ -1123,9 +1124,9 @@
  "Directed by {name}": "Режисер: {name}",
  "Directing": "Режисура",
  "Directors": {
-  "one": "Режисер",
   "few": "Режисери",
   "many": "Режисери",
+  "one": "Режисер",
   "other": "Режисери"
  },
  "Disable {name}": "Вимкнути {name}",
@@ -1176,9 +1177,9 @@
  "Download with Bazarr": "Завантажити через Bazarr",
  "Download with Bazarr…": "Завантажити через Bazarr…",
  "Download {count} episodes": {
-  "one": "Завантажити {count} епізод",
   "few": "Завантажити {count} епізоди",
   "many": "Завантажити {count} епізодів",
+  "one": "Завантажити {count} епізод",
   "other": "Завантажити {count} епізоду"
  },
  "Download {download} Mbps · Upload {upload} Mbps · Latency {latency} ms": "Завантаження {download} Mbps · Вивантаження {upload} Mbps · Затримка {latency} мс",
@@ -1190,24 +1191,24 @@
  "Downloaded · Remove": "Завантажено · Вилучити",
  "Downloading": "Завантаження",
  "Downloading ({count} connections)": {
-  "one": "Завантаження ({count} з’єднання)",
   "few": "Завантаження ({count} з’єднання)",
   "many": "Завантаження ({count} з’єднань)",
+  "one": "Завантаження ({count} з’єднання)",
   "other": "Завантаження ({count} з’єднання)"
  },
  "Downloading away from home isn't allowed for this account.": "Цьому обліковому запису не дозволено завантажувати поза домом.",
  "Downloading metadata": "Завантаження метаданих",
  "Downloading {count} items": {
-  "one": "Завантажується {count} елемент",
   "few": "Завантажуються {count} елементи",
   "many": "Завантажується {count} елементів",
+  "one": "Завантажується {count} елемент",
   "other": "Завантажується {count} елемента"
  },
  "Downloading {title}": "Завантаження: {title}",
  "Downloading {title} ({count} connections)": {
-  "one": "Завантаження: {title} ({count} з’єднання)",
   "few": "Завантаження: {title} ({count} з’єднання)",
   "many": "Завантаження: {title} ({count} з’єднань)",
+  "one": "Завантаження: {title} ({count} з’єднання)",
   "other": "Завантаження: {title} ({count} з’єднання)"
  },
  "Downloading… {percent}%": "Завантаження… {percent}%",
@@ -1321,21 +1322,21 @@
  "Every matched movie and show has its details": "Усі зіставлені фільми й серіали мають відомості",
  "Every track plays at an even volume.": "Усі треки звучать з однаковою гучністю.",
  "Every {count} days": {
-  "one": "Кожен {count} день",
   "few": "Кожні {count} дні",
   "many": "Кожні {count} днів",
+  "one": "Кожен {count} день",
   "other": "Кожні {count} дня"
  },
  "Every {count} hours": {
-  "one": "Кожну {count} годину",
   "few": "Кожні {count} години",
   "many": "Кожні {count} годин",
+  "one": "Кожну {count} годину",
   "other": "Кожні {count} години"
  },
  "Every {count} minutes": {
-  "one": "Кожну {count} хвилину",
   "few": "Кожні {count} хвилини",
   "many": "Кожні {count} хвилин",
+  "one": "Кожну {count} хвилину",
   "other": "Кожні {count} хвилини"
  },
  "Everyone": "Усі",
@@ -1395,12 +1396,12 @@
  "File unavailable": "Файл недоступний",
  "File {name}": "Файл {name}",
  "Files": {
-  "one": "Файл",
   "few": "Файли",
   "many": "Файли",
+  "one": "Файл",
   "other": "Файли"
  },
- "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.": "Файли кодуються на GPU NVIDIA, якщо він є, інакше через Quick Sync, а потім на процесорі.",
+ "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.": "Файли кодуються на GPU NVIDIA, якщо він є, інакше через Quick Sync або VA-API (AMD), інакше на CPU.",
  "Files at once": "Файлів одночасно",
  "Files paired": "Зіставлено файлів",
  "Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: their start or end doesn't decode, or their length is wrong.": "Файли, які не вдалося прочитати (немає аудіо чи відео, немає тривалості або помилка ffprobe), і нові пошкоджені відеофайли: їхній початок або кінець не декодується чи тривалість неправильна.",
@@ -1529,7 +1530,6 @@
  "General": "Загальні",
  "General (all kinds of sound)": "Загальна (будь-які звуки)",
  "Generate missing thumbnails": "Створити відсутні мініатюри",
- "Generic Linux hardware encoding (AMD / Intel).": "Загальне апаратне кодування в Linux (AMD / Intel).",
  "Genre": "Жанр",
  "Genre radios": "Радіо жанрів",
  "Genres": "Жанри",
@@ -1682,9 +1682,9 @@
  "In your library": "У вашій бібліотеці",
  "In your library · <a>Open its page</a>": "У вашій бібліотеці · <a>Відкрити сторінку</a>",
  "In {count} minutes": {
-  "one": "Через {count} хвилину",
   "few": "Через {count} хвилини",
   "many": "Через {count} хвилин",
+  "one": "Через {count} хвилину",
   "other": "Через {count} хвилини"
  },
  "In {year} you listened for": "У {year} ви слухали",
@@ -1871,9 +1871,9 @@
  "Link address": "Адреса посилань",
  "Link expires in": "Посилання діє",
  "Link expires in {count} days": {
-  "one": "Посилання діє {count} день",
   "few": "Посилання діє {count} дні",
   "many": "Посилання діє {count} днів",
+  "one": "Посилання діє {count} день",
   "other": "Посилання діє {count} дня"
  },
  "Link lasts": "Посилання діє",
@@ -2123,9 +2123,9 @@
  "Moved “{name}” to the trash.": "«{name}» переміщено в кошик.",
  "Moved “{title}”": "«{title}» переміщено",
  "Moved “{title}” to the trash ({count} files).": {
-  "one": "«{title}» переміщено в кошик ({count} файл).",
   "few": "«{title}» переміщено в кошик ({count} файли).",
   "many": "«{title}» переміщено в кошик ({count} файлів).",
+  "one": "«{title}» переміщено в кошик ({count} файл).",
   "other": "«{title}» переміщено в кошик ({count} файлу)."
  },
  "Movie": "Фільм",
@@ -2525,9 +2525,9 @@
  "On your Apple TV, choose Quick Connect and enter its code here.": "На Apple TV виберіть Quick Connect і введіть тут показаний код.",
  "On your phone or computer, open Marquee → Account → Link a device (or go to {address}) and enter this code.": "На телефоні чи комп’ютері відкрийте Marquee → Обліковий запис → Під’єднати пристрій (або перейдіть на {address}) і введіть цей код.",
  "On · {count} recovery codes left.": {
-  "one": "Увімкнено · лишився {count} код відновлення.",
   "few": "Увімкнено · лишилося {count} коди відновлення.",
   "many": "Увімкнено · лишилося {count} кодів відновлення.",
+  "one": "Увімкнено · лишився {count} код відновлення.",
   "other": "Увімкнено · лишилося {count} коду відновлення."
  },
  "On: each original goes to the media trash once its new file is in place, and can be restored until the media trash is emptied (every night, in Scheduled Tasks). Off frees the space at once, and saving it off also deletes originals kept earlier; originals can't be restored. Either way the original is only touched after the new file has been checked.": "Увімкнено: кожен оригінал потрапляє в кошик медіа, щойно новий файл стає на його місце, і його можна відновити, доки кошик не буде очищено (щоночі, у «Заплановані завдання»). Якщо вимкнути, місце звільняється одразу, а збереження з вимкненим параметром також видаляє раніше збережені оригінали; відновити їх не можна. У будь-якому разі оригінал змінюється лише після перевірки нового файлу.",
@@ -2778,16 +2778,16 @@
  "Plays here when you start something": "Грає тут, коли ви щось запускаєте",
  "Plays in Plex appear in Marquee's history. Plays in Marquee reach Plex when the sync runs, so Plex shows the sync time, not when you played them.": "Відтворення в Plex з’являються в історії Marquee. Відтворення в Marquee потрапляють у Plex під час синхронізації, тож Plex показує час синхронізації, а не час відтворення.",
  "Plays in {count} seconds": {
-  "one": "Почнеться через {count} секунду",
   "few": "Почнеться через {count} секунди",
   "many": "Почнеться через {count} секунд",
+  "one": "Почнеться через {count} секунду",
   "other": "Почнеться через {count} секунди"
  },
  "Plays per day": "Відтворень на день",
  "Plays per day over {count} days, at most {max} in a day": {
-  "one": "Відтворень на день за {count} день, щонайбільше {max} за день",
   "few": "Відтворень на день за {count} дні, щонайбільше {max} за день",
   "many": "Відтворень на день за {count} днів, щонайбільше {max} за день",
+  "one": "Відтворень на день за {count} день, щонайбільше {max} за день",
   "other": "Відтворень на день за {count} дня, щонайбільше {max} за день"
  },
  "Plex": "Plex",
@@ -2878,24 +2878,24 @@
  "Queue the episodes the library doesn't have in the VOD download tool": "Додати епізоди, яких немає в бібліотеці, у чергу завантажень VOD",
  "Queue this film in the VOD download tool": "Додати цей фільм у чергу завантажень VOD",
  "Queue {count} files": {
-  "one": "Додати в чергу {count} файл",
   "few": "Додати в чергу {count} файли",
   "many": "Додати в чергу {count} файлів",
+  "one": "Додати в чергу {count} файл",
   "other": "Додати в чергу {count} файлу"
  },
  "Queue – {date}": "Черга – {date}",
  "Queued": "У черзі",
  "Queued files only convert inside the maintenance window, set in <link>Scheduled Tasks</link>.": "Файли в черзі перетворюються лише у вікні обслуговування, заданому в <link>Запланованих завданнях</link>.",
  "Queued {count} files ({skipped} already queued or not available).": {
-  "one": "Додано в чергу {count} файл (ще {skipped} уже в черзі або недоступні).",
   "few": "Додано в чергу {count} файли (ще {skipped} уже в черзі або недоступні).",
   "many": "Додано в чергу {count} файлів (ще {skipped} уже в черзі або недоступні).",
+  "one": "Додано в чергу {count} файл (ще {skipped} уже в черзі або недоступні).",
   "other": "Додано в чергу {count} файлу (ще {skipped} уже в черзі або недоступні)."
  },
  "Queued {count} files.": {
-  "one": "Додано в чергу {count} файл.",
   "few": "Додано в чергу {count} файли.",
   "many": "Додано в чергу {count} файлів.",
+  "one": "Додано в чергу {count} файл.",
   "other": "Додано в чергу {count} файлу."
  },
  "Quick Connect": "Quick Connect",
@@ -2918,23 +2918,23 @@
  "Rate this movie": "Оцініть цей фільм",
  "Rate this track": "Оцінити цей трек",
  "Rate {count} stars": {
-  "one": "Оцінити на {count} зірку",
   "few": "Оцінити на {count} зірки",
   "many": "Оцінити на {count} зірок",
+  "one": "Оцінити на {count} зірку",
   "other": "Оцінити на {count} зірки"
  },
  "Rate {title}": "Оцінити {title}",
  "Rated 4★+": "Оцінки 4★+",
  "Rated {count} stars": {
-  "one": "Оцінка: {count} зірка",
   "few": "Оцінка: {count} зірки",
   "many": "Оцінка: {count} зірок",
+  "one": "Оцінка: {count} зірка",
   "other": "Оцінка: {count} зірки"
  },
  "Rated {count} stars: {title}": {
-  "one": "Оцінка {count} зірка: {title}",
   "few": "Оцінка {count} зірки: {title}",
   "many": "Оцінка {count} зірок: {title}",
+  "one": "Оцінка {count} зірка: {title}",
   "other": "Оцінка {count} зірки: {title}"
  },
  "Rated {rating}": "Оцінка {rating}",
@@ -3074,15 +3074,15 @@
  "Remove webhook": "Вилучити вебхук",
  "Remove {channel} from favourites": "Прибрати {channel} з вибраного",
  "Remove {count} Duplicates": {
-  "one": "Вилучити {count} дублікат",
   "few": "Вилучити {count} дублікати",
   "many": "Вилучити {count} дублікатів",
+  "one": "Вилучити {count} дублікат",
   "other": "Вилучити {count} дубліката"
  },
  "Remove {count} duplicates": {
-  "one": "Вилучити {count} дублікат",
   "few": "Вилучити {count} дублікати",
   "many": "Вилучити {count} дублікатів",
+  "one": "Вилучити {count} дублікат",
   "other": "Вилучити {count} дубліката"
  },
  "Remove {name}": "Вилучити {name}",
@@ -3096,22 +3096,22 @@
  "Remove “{title}”?": "Вилучити «{title}»?",
  "Removed when you save": "Буде вилучено під час збереження",
  "Removed {count} duplicates.": {
-  "one": "Вилучено {count} дублікат.",
   "few": "Вилучено {count} дублікати.",
   "many": "Вилучено {count} дублікатів.",
+  "one": "Вилучено {count} дублікат.",
   "other": "Вилучено {count} дубліката."
  },
  "Removed {count} entries.": {
-  "one": "Вилучено {count} позицію.",
   "few": "Вилучено {count} позиції.",
   "many": "Вилучено {count} позицій.",
+  "one": "Вилучено {count} позицію.",
   "other": "Вилучено {count} позиції."
  },
  "Removed {count} past shows": "Вилучено минулих концертів: {count}",
  "Removed {count} titles.": {
-  "one": "Вилучено {count} запис.",
   "few": "Вилучено {count} записи.",
   "many": "Вилучено {count} записів.",
+  "one": "Вилучено {count} запис.",
   "other": "Вилучено {count} запису."
  },
  "Removes what smart downloads fetched. While a switch is on, it downloads them again.": "Вилучає те, що завантажили розумні завантаження. Поки перемикач увімкнено, вони завантажуються знову.",
@@ -3144,21 +3144,21 @@
  "Replace": "Замінити",
  "Replace image": "Замінити зображення",
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the library's shows folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Замінити копію {count} епізоду в бібліотеці на кращу й зберегти відсутні ({missing}) у папку серіалів бібліотеки. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "few": "Замінити копії {count} епізодів у бібліотеці на кращі й зберегти відсутні ({missing}) у папку серіалів бібліотеки. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "many": "Замінити копії {count} епізодів у бібліотеці на кращі й зберегти відсутні ({missing}) у папку серіалів бібліотеки. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
+  "one": "Замінити копію {count} епізоду в бібліотеці на кращу й зберегти відсутні ({missing}) у папку серіалів бібліотеки. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "other": "Замінити копії {count} епізоду в бібліотеці на кращі й зберегти відсутні ({missing}) у папку серіалів бібліотеки. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа."
  },
  "Replace the library's copies of {count} episodes with better ones, and save the {missing} missing into the {folder} folder. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Замінити копію {count} епізоду в бібліотеці на кращу й зберегти відсутні ({missing}) у папку {folder}. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "few": "Замінити копії {count} епізодів у бібліотеці на кращі й зберегти відсутні ({missing}) у папку {folder}. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "many": "Замінити копії {count} епізодів у бібліотеці на кращі й зберегти відсутні ({missing}) у папку {folder}. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
+  "one": "Замінити копію {count} епізоду в бібліотеці на кращу й зберегти відсутні ({missing}) у папку {folder}. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "other": "Замінити копії {count} епізоду в бібліотеці на кращі й зберегти відсутні ({missing}) у папку {folder}. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа."
  },
  "Replace the library's copies of {count} episodes with better ones. Upgrade replaces the copy in its current folder; the old files go to the media trash.": {
-  "one": "Замінити копію {count} епізоду в бібліотеці на кращу. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "few": "Замінити копії {count} епізодів у бібліотеці на кращі. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "many": "Замінити копії {count} епізодів у бібліотеці на кращі. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
+  "one": "Замінити копію {count} епізоду в бібліотеці на кращу. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа.",
   "other": "Замінити копії {count} епізоду в бібліотеці на кращі. Покращення замінює копію в її поточній папці; старі файли потрапляють у кошик медіа."
  },
  "Replaced {path} (moved to the media trash)": "Замінено {path} (переміщено в кошик медіа)",
@@ -3265,27 +3265,27 @@
  "Save season": "Зберегти сезон",
  "Save show": "Зберегти серіал",
  "Save the {count} episodes of this season the library doesn't have into the library's shows folder.": {
-  "one": "Зберегти {count} епізод цього сезону, якого немає в бібліотеці, у папку серіалів бібліотеки.",
   "few": "Зберегти {count} епізоди цього сезону, яких немає в бібліотеці, у папку серіалів бібліотеки.",
   "many": "Зберегти {count} епізодів цього сезону, яких немає в бібліотеці, у папку серіалів бібліотеки.",
+  "one": "Зберегти {count} епізод цього сезону, якого немає в бібліотеці, у папку серіалів бібліотеки.",
   "other": "Зберегти {count} епізоду цього сезону, яких немає в бібліотеці, у папку серіалів бібліотеки."
  },
  "Save the {count} episodes of this season the library doesn't have into the {folder} folder.": {
-  "one": "Зберегти {count} епізод цього сезону, якого немає в бібліотеці, у папку {folder}.",
   "few": "Зберегти {count} епізоди цього сезону, яких немає в бібліотеці, у папку {folder}.",
   "many": "Зберегти {count} епізодів цього сезону, яких немає в бібліотеці, у папку {folder}.",
+  "one": "Зберегти {count} епізод цього сезону, якого немає в бібліотеці, у папку {folder}.",
   "other": "Зберегти {count} епізоду цього сезону, яких немає в бібліотеці, у папку {folder}."
  },
  "Save the {count} episodes of this show the library doesn't have into the library's shows folder.": {
-  "one": "Зберегти {count} епізод цього серіалу, якого немає в бібліотеці, у папку серіалів бібліотеки.",
   "few": "Зберегти {count} епізоди цього серіалу, яких немає в бібліотеці, у папку серіалів бібліотеки.",
   "many": "Зберегти {count} епізодів цього серіалу, яких немає в бібліотеці, у папку серіалів бібліотеки.",
+  "one": "Зберегти {count} епізод цього серіалу, якого немає в бібліотеці, у папку серіалів бібліотеки.",
   "other": "Зберегти {count} епізоду цього серіалу, яких немає в бібліотеці, у папку серіалів бібліотеки."
  },
  "Save the {count} episodes of this show the library doesn't have into the {folder} folder.": {
-  "one": "Зберегти {count} епізод цього серіалу, якого немає в бібліотеці, у папку {folder}.",
   "few": "Зберегти {count} епізоди цього серіалу, яких немає в бібліотеці, у папку {folder}.",
   "many": "Зберегти {count} епізодів цього серіалу, яких немає в бібліотеці, у папку {folder}.",
+  "one": "Зберегти {count} епізод цього серіалу, якого немає в бібліотеці, у папку {folder}.",
   "other": "Зберегти {count} епізоду цього серіалу, яких немає в бібліотеці, у папку {folder}."
  },
  "Save to": "Зберегти в",
@@ -3368,9 +3368,9 @@
  "Seasons": "Сезони",
  "Seasons only show when you choose them.": "Пори року показуються, лише якщо ви їх виберете.",
  "Seasons {seasons}": {
-  "one": "Сезон {seasons}",
   "few": "Сезони {seasons}",
   "many": "Сезони {seasons}",
+  "one": "Сезон {seasons}",
   "other": "Сезони {seasons}"
  },
  "Secret": "Секрет",
@@ -3396,9 +3396,9 @@
  "Select None": "Зняти вибір",
  "Select all": "Вибрати все",
  "Select all {count} matching": {
-  "one": "Вибрати {count} відповідний",
   "few": "Вибрати всі {count} відповідні",
   "many": "Вибрати всі {count} відповідних",
+  "one": "Вибрати {count} відповідний",
   "other": "Вибрати всі {count} відповідних"
  },
  "Select none": "Зняти вибір",
@@ -3452,9 +3452,9 @@
  "Shared with you": "Поділилися з вами",
  "Shared with {count}": "Доступ надано: {count}",
  "Shared with {count} people": {
-  "one": "Доступ надано {count} людині",
   "few": "Доступ надано {count} людям",
   "many": "Доступ надано {count} людям",
+  "one": "Доступ надано {count} людині",
   "other": "Доступ надано {count} людини"
  },
  "Share…": "Поділитися…",
@@ -3487,9 +3487,9 @@
  "Shows on demand": "Серіали на замовлення",
  "Shows on demand aren't available on this profile": "Серіали VOD недоступні в цьому профілі",
  "Shows: the next {count} episodes": {
-  "one": "Серіали: наступний {count} епізод",
   "few": "Серіали: наступні {count} епізоди",
   "many": "Серіали: наступні {count} епізодів",
+  "one": "Серіали: наступний {count} епізод",
   "other": "Серіали: наступні {count} епізоду"
  },
  "Shows: {error}": "Серіали: {error}",
@@ -3566,15 +3566,15 @@
  "Some library folders aren't on this server. Map your media to the same paths in this container (in its Docker or Unraid settings), restart it and look again. Restored as it is, those libraries' titles show as missing, and the next scan removes them with their watch history.": "Деяких папок медіатек немає на цьому сервері. Підключіть медіа за тими самими шляхами в цьому контейнері (у налаштуваннях Docker або Unraid), перезапустіть його й перевірте знову. Якщо відновити як є, записи цих медіатек позначаться як відсутні, а наступне сканування вилучить їх разом з історією перегляду.",
  "Someone": "Хтось",
  "Someone (hopefully you) asked to reset the PIN for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Хтось (сподіваємося, ви) попросив скинути PIN-код вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини.",
   "few": "Хтось (сподіваємося, ви) попросив скинути PIN-код вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилин.",
   "many": "Хтось (сподіваємося, ви) попросив скинути PIN-код вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилин.",
+  "one": "Хтось (сподіваємося, ви) попросив скинути PIN-код вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини.",
   "other": "Хтось (сподіваємося, ви) попросив скинути PIN-код вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини."
  },
  "Someone (hopefully you) asked to reset the password for your {server} account. The link below works once, for {count} minutes.": {
-  "one": "Хтось (сподіваємося, ви) попросив скинути пароль вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини.",
   "few": "Хтось (сподіваємося, ви) попросив скинути пароль вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилин.",
   "many": "Хтось (сподіваємося, ви) попросив скинути пароль вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилин.",
+  "one": "Хтось (сподіваємося, ви) попросив скинути пароль вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини.",
   "other": "Хтось (сподіваємося, ви) попросив скинути пароль вашого облікового запису на {server}. Посилання нижче спрацює один раз протягом {count} хвилини."
  },
  "Someone is over their recording quota": "Хтось перевищив свою квоту записів",
@@ -4506,9 +4506,9 @@
  "Your password was changed, and every device was signed out. Sign in with the new one.": "Ваш пароль змінено, а на всіх пристроях виконано вихід. Увійдіть із новим.",
  "Your rating": "Ваша оцінка",
  "Your rating: {count} stars": {
-  "one": "Ваша оцінка: {count} зірка",
   "few": "Ваша оцінка: {count} зірки",
   "many": "Ваша оцінка: {count} зірок",
+  "one": "Ваша оцінка: {count} зірка",
   "other": "Ваша оцінка: {count} зірки"
  },
  "Your recordings": "Ваші записи",
@@ -4589,9 +4589,9 @@
  "bitrate {bitrate} kbps over the {limit} kbps limit": "бітрейт {bitrate} kbps перевищує ліміт {limit} kbps",
  "browse root \"{folder}\" must be an absolute path": "Коренева папка перегляду «{folder}» має бути абсолютним шляхом",
  "busiest day: {count} plays": {
-  "one": "найактивніший день: {count} відтворення",
   "few": "найактивніший день: {count} відтворення",
   "many": "найактивніший день: {count} відтворень",
+  "one": "найактивніший день: {count} відтворення",
   "other": "найактивніший день: {count} відтворення"
  },
  "can't sync (shared user): the owner's token can't act for this account": "Не вдається синхронізувати (спільний користувач): токен власника не може діяти від імені цього облікового запису",
@@ -4636,9 +4636,9 @@
  "current password is incorrect": "Поточний пароль неправильний",
  "days": "днів",
  "days in a row": {
-  "one": "день поспіль",
   "few": "дні поспіль",
   "many": "днів поспіль",
+  "one": "день поспіль",
   "other": "дня поспіль"
  },
  "decade must be a year like 1990": "Десятиліття має бути роком, наприклад 1990",
@@ -4780,9 +4780,9 @@
  "midnight": "опівніч",
  "miles": "милі",
  "minutes": {
-  "one": "хвилина",
   "few": "хвилини",
   "many": "хвилин",
+  "one": "хвилина",
   "other": "хвилини"
  },
  "missed: the server wasn't running": "Пропущено: сервер не працював",
@@ -4791,15 +4791,15 @@
  "music": "музична",
  "never": "ніколи",
  "new artists": {
-  "one": "новий виконавець",
   "few": "нові виконавці",
   "many": "нових виконавців",
+  "one": "новий виконавець",
   "other": "нового виконавця"
  },
  "new artists found their way to you": {
-  "one": "новий виконавець знайшов шлях до вас",
   "few": "нові виконавці знайшли шлях до вас",
   "many": "нових виконавців знайшли шлях до вас",
+  "one": "новий виконавець знайшов шлях до вас",
   "other": "нового виконавця знайшли шлях до вас"
  },
  "new users need a username": "Новим користувачам потрібне ім’я користувача",
@@ -5143,16 +5143,16 @@
  "{action} to {folder}": "{action} в {folder}",
  "{agreed} agreed, {applied} taken from Plex, {kept} kept Marquee's": "Збігаються: {agreed}, взято з Plex: {applied}, залишено з Marquee: {kept}",
  "{analyzed} of {count} tracks analysed": {
-  "one": "Проаналізовано {analyzed} з {count} треку",
   "few": "Проаналізовано {analyzed} з {count} треків",
   "many": "Проаналізовано {analyzed} з {count} треків",
+  "one": "Проаналізовано {analyzed} з {count} треку",
   "other": "Проаналізовано {analyzed} з {count} треку"
  },
  "{artists} and more": "{artists} та інші",
  "{artist} has {count} upcoming shows": {
-  "one": "У {artist} {count} найближчий концерт",
   "few": "У {artist} {count} найближчі концерти",
   "many": "У {artist} {count} найближчих концертів",
+  "one": "У {artist} {count} найближчий концерт",
   "other": "У {artist} {count} найближчого концерту"
  },
  "{artist} – Top Songs": "{artist} – Топ пісень",
@@ -5166,72 +5166,72 @@
  "{channel}, unavailable: {reason}": "{channel}, недоступний: {reason}",
  "{checked} checked, {damaged} damaged": "Перевірено: {checked}, пошкоджено: {damaged}",
  "{checked} of {count} artists checked, {matched} matched": {
-  "one": "Перевірено {checked} з {count} виконавця, знайдено: {matched}",
   "few": "Перевірено {checked} з {count} виконавців, знайдено: {matched}",
   "many": "Перевірено {checked} з {count} виконавців, знайдено: {matched}",
+  "one": "Перевірено {checked} з {count} виконавця, знайдено: {matched}",
   "other": "Перевірено {checked} з {count} виконавця, знайдено: {matched}"
  },
  "{command} needs streamId": "Для {command} потрібен streamId",
  "{copied} copied": "Скопійовано: {copied}",
  "{copied} copied, {missing} not found": "Скопійовано: {copied}, не знайдено: {missing}",
  "{count} CPU threads": {
-  "one": "{count} потік процесора",
   "few": "{count} потоки процесора",
   "many": "{count} потоків процесора",
+  "one": "{count} потік процесора",
   "other": "{count} потоку процесора"
  },
  "{count} Plex items not in Marquee": {
-  "one": "{count} елемент Plex, якого немає в Marquee",
   "few": "{count} елементи Plex, яких немає в Marquee",
   "many": "{count} елементів Plex, яких немає в Marquee",
+  "one": "{count} елемент Plex, якого немає в Marquee",
   "other": "{count} елемента Plex, яких немає в Marquee"
  },
  "{count} VOD downloads waiting": {
-  "one": "{count} завантаження VOD очікує",
   "few": "{count} завантаження VOD очікують",
   "many": "{count} завантажень VOD очікують",
+  "one": "{count} завантаження VOD очікує",
   "other": "{count} завантаження VOD очікує"
  },
  "{count} accounts; everyone signs in with their old password.": {
-  "one": "{count} обліковий запис; усі входять зі старими паролями.",
   "few": "{count} облікові записи; усі входять зі старими паролями.",
   "many": "{count} облікових записів; усі входять зі старими паролями.",
+  "one": "{count} обліковий запис; усі входять зі старими паролями.",
   "other": "{count} облікового запису; усі входять зі старими паролями."
  },
  "{count} albums": {
-  "one": "{count} альбом",
   "few": "{count} альбоми",
   "many": "{count} альбомів",
+  "one": "{count} альбом",
   "other": "{count} альбому"
  },
  "{count} already in step": {
-  "one": "Уже збігаються: {count}",
   "few": "Уже збігаються: {count}",
   "many": "Уже збігаються: {count}",
+  "one": "Уже збігаються: {count}",
   "other": "Уже збігаються: {count}"
  },
  "{count} already in the library": {
-  "one": "Уже в бібліотеці: {count}",
   "few": "Уже в бібліотеці: {count}",
   "many": "Уже в бібліотеці: {count}",
+  "one": "Уже в бібліотеці: {count}",
   "other": "Уже в бібліотеці: {count}"
  },
  "{count} already in the library as well or better.": {
-  "one": "Уже в бібліотеці в такій самій або кращій якості: {count}.",
   "few": "Уже в бібліотеці в такій самій або кращій якості: {count}.",
   "many": "Уже в бібліотеці в такій самій або кращій якості: {count}.",
+  "one": "Уже в бібліотеці в такій самій або кращій якості: {count}.",
   "other": "Уже в бібліотеці в такій самій або кращій якості: {count}."
  },
  "{count} already queued or saved": {
-  "one": "Уже в черзі або збережено: {count}",
   "few": "Уже в черзі або збережено: {count}",
   "many": "Уже в черзі або збережено: {count}",
+  "one": "Уже в черзі або збережено: {count}",
   "other": "Уже в черзі або збережено: {count}"
  },
  "{count} artists": {
-  "one": "{count} виконавець",
   "few": "{count} виконавці",
   "many": "{count} виконавців",
+  "one": "{count} виконавець",
   "other": "{count} виконавця"
  },
  "{count} artists on Last.fm": "виконавці на Last.fm — {count}",
@@ -5239,217 +5239,217 @@
  "{count} artists' tags (ListenBrainz)": "теги виконавців (ListenBrainz) — {count}",
  "{count} being watched, left for next time": "переглядаються зараз: {count}, залишено на наступний раз",
  "{count} calls today": {
-  "one": "{count} запит сьогодні",
   "few": "{count} запити сьогодні",
   "many": "{count} запитів сьогодні",
+  "one": "{count} запит сьогодні",
   "other": "{count} запиту сьогодні"
  },
  "{count} categories": {
-  "one": "{count} категорія",
   "few": "{count} категорії",
   "many": "{count} категорій",
+  "one": "{count} категорія",
   "other": "{count} категорії"
  },
  "{count} ch": "{count} кан.",
  "{count} channels, guide until {date}.": {
-  "one": "{count} канал, телепрограма до {date}.",
   "few": "{count} канали, телепрограма до {date}.",
   "many": "{count} каналів, телепрограма до {date}.",
+  "one": "{count} канал, телепрограма до {date}.",
   "other": "{count} каналу, телепрограма до {date}."
  },
  "{count} channels, {programmes} guide entries": {
-  "one": "{count} канал, записів у телепрограмі: {programmes}",
   "few": "{count} канали, записів у телепрограмі: {programmes}",
   "many": "{count} каналів, записів у телепрограмі: {programmes}",
+  "one": "{count} канал, записів у телепрограмі: {programmes}",
   "other": "{count} каналу, записів у телепрограмі: {programmes}"
  },
  "{count} channels.": {
-  "one": "{count} канал.",
   "few": "{count} канали.",
   "many": "{count} каналів.",
+  "one": "{count} канал.",
   "other": "{count} каналу."
  },
  "{count} collections": {
-  "one": "{count} колекція",
   "few": "{count} колекції",
   "many": "{count} колекцій",
+  "one": "{count} колекція",
   "other": "{count} колекції"
  },
  "{count} connections in use": {
-  "one": "Використовується з’єднань: {count}",
   "few": "Використовується з’єднань: {count}",
   "many": "Використовується з’єднань: {count}",
+  "one": "Використовується з’єднань: {count}",
   "other": "Використовується з’єднань: {count}"
  },
  "{count} copies in this library": {
-  "one": "{count} копія в цій бібліотеці",
   "few": "{count} копії в цій бібліотеці",
   "many": "{count} копій у цій бібліотеці",
+  "one": "{count} копія в цій бібліотеці",
   "other": "{count} копії в цій бібліотеці"
  },
  "{count} couldn't be read (tried again next time)": "не вдалося прочитати: {count} (нова спроба наступного разу)",
  "{count} d": "{count} дн.",
  "{count} days": {
-  "one": "{count} день",
   "few": "{count} дні",
   "many": "{count} днів",
+  "one": "{count} день",
   "other": "{count} дня"
  },
  "{count} days in a row": {
-  "one": "{count} день поспіль",
   "few": "{count} дні поспіль",
   "many": "{count} днів поспіль",
+  "one": "{count} день поспіль",
   "other": "{count} дня поспіль"
  },
  "{count} downloading": {
-  "one": "Завантажується: {count}",
   "few": "Завантажується: {count}",
   "many": "Завантажується: {count}",
+  "one": "Завантажується: {count}",
   "other": "Завантажується: {count}"
  },
  "{count} downloads": {
-  "one": "{count} завантаження",
   "few": "{count} завантаження",
   "many": "{count} завантажень",
+  "one": "{count} завантаження",
   "other": "{count} завантаження"
  },
  "{count} episodes": {
-  "one": "{count} епізод",
   "few": "{count} епізоди",
   "many": "{count} епізодів",
+  "one": "{count} епізод",
   "other": "{count} епізоду"
  },
  "{count} episodes of {shows}": {
-  "one": "{count} епізод з {shows}",
   "few": "{count} епізоди з {shows}",
   "many": "{count} епізодів з {shows}",
+  "one": "{count} епізод з {shows}",
   "other": "{count} епізоду з {shows}"
  },
  "{count} episodes of {title} as one zip of the original files, with a folder per season.": {
-  "one": "{count} епізод {title} одним архівом zip з оригінальними файлами, з папкою для кожного сезону.",
   "few": "{count} епізоди {title} одним архівом zip з оригінальними файлами, з папкою для кожного сезону.",
   "many": "{count} епізодів {title} одним архівом zip з оригінальними файлами, з папкою для кожного сезону.",
+  "one": "{count} епізод {title} одним архівом zip з оригінальними файлами, з папкою для кожного сезону.",
   "other": "{count} епізоду {title} одним архівом zip з оригінальними файлами, з папкою для кожного сезону."
  },
  "{count} episodes of {title} as one zip of the original files.": {
-  "one": "{count} епізод {title} одним архівом zip з оригінальними файлами.",
   "few": "{count} епізоди {title} одним архівом zip з оригінальними файлами.",
   "many": "{count} епізодів {title} одним архівом zip з оригінальними файлами.",
+  "one": "{count} епізод {title} одним архівом zip з оригінальними файлами.",
   "other": "{count} епізоду {title} одним архівом zip з оригінальними файлами."
  },
  "{count} episodes saved": {
-  "one": "Збережено {count} епізод",
   "few": "Збережено {count} епізоди",
   "many": "Збережено {count} епізодів",
+  "one": "Збережено {count} епізод",
   "other": "Збережено {count} епізоду"
  },
  "{count} episodes · {size}": {
-  "one": "{count} епізод · {size}",
   "few": "{count} епізоди · {size}",
   "many": "{count} епізодів · {size}",
+  "one": "{count} епізод · {size}",
   "other": "{count} епізоду · {size}"
  },
  "{count} errors · {message}": {
-  "one": "{count} помилка · {message}",
   "few": "{count} помилки · {message}",
   "many": "{count} помилок · {message}",
+  "one": "{count} помилка · {message}",
   "other": "{count} помилки · {message}"
  },
  "{count} failed": "не вдалося: {count}",
  "{count} favourites": {
-  "one": "У вибраному: {count}",
   "few": "У вибраному: {count}",
   "many": "У вибраному: {count}",
+  "one": "У вибраному: {count}",
   "other": "У вибраному: {count}"
  },
  "{count} files": {
-  "one": "{count} файл",
   "few": "{count} файли",
   "many": "{count} файлів",
+  "one": "{count} файл",
   "other": "{count} файлу"
  },
  "{count} files queued for repair": {
-  "one": "{count} файл у черзі на виправлення",
   "few": "{count} файли в черзі на виправлення",
   "many": "{count} файлів у черзі на виправлення",
+  "one": "{count} файл у черзі на виправлення",
   "other": "{count} файлу в черзі на виправлення"
  },
  "{count} files queued for repair.": {
-  "one": "{count} файл додано в чергу на виправлення.",
   "few": "{count} файли додано в чергу на виправлення.",
   "many": "{count} файлів додано в чергу на виправлення.",
+  "one": "{count} файл додано в чергу на виправлення.",
   "other": "{count} файлу додано в чергу на виправлення."
  },
  "{count} films": {
-  "one": "{count} фільм",
   "few": "{count} фільми",
   "many": "{count} фільмів",
+  "one": "{count} фільм",
   "other": "{count} фільму"
  },
  "{count} films, {matched} matched to TMDB": {
-  "one": "{count} фільм, зіставлено з TMDB: {matched}",
   "few": "{count} фільми, зіставлено з TMDB: {matched}",
   "many": "{count} фільмів, зіставлено з TMDB: {matched}",
+  "one": "{count} фільм, зіставлено з TMDB: {matched}",
   "other": "{count} фільму, зіставлено з TMDB: {matched}"
  },
  "{count} films, {matched} matched to TMDB, {unmatched} without a match": {
-  "one": "{count} фільм, зіставлено з TMDB: {matched}, без збігу: {unmatched}",
   "few": "{count} фільми, зіставлено з TMDB: {matched}, без збігу: {unmatched}",
   "many": "{count} фільмів, зіставлено з TMDB: {matched}, без збігу: {unmatched}",
+  "one": "{count} фільм, зіставлено з TMDB: {matched}, без збігу: {unmatched}",
   "other": "{count} фільму, зіставлено з TMDB: {matched}, без збігу: {unmatched}"
  },
  "{count} found": {
-  "one": "Знайдено: {count}",
   "few": "Знайдено: {count}",
   "many": "Знайдено: {count}",
+  "one": "Знайдено: {count}",
   "other": "Знайдено: {count}"
  },
  "{count} hours": {
-  "one": "{count} година",
   "few": "{count} години",
   "many": "{count} годин",
+  "one": "{count} година",
   "other": "{count} години"
  },
  "{count} hr ago": {
-  "one": "{count} год тому",
   "few": "{count} год тому",
   "many": "{count} год тому",
+  "one": "{count} год тому",
   "other": "{count} год тому"
  },
  "{count} in all": {
-  "one": "Усього {count}",
   "few": "Усього {count}",
   "many": "Усього {count}",
+  "one": "Усього {count}",
   "other": "Усього {count}"
  },
  "{count} in progress": {
-  "one": "Розпочато: {count}",
   "few": "Розпочато: {count}",
   "many": "Розпочато: {count}",
+  "one": "Розпочато: {count}",
   "other": "Розпочато: {count}"
  },
  "{count} issues": {
-  "one": "{count} проблема",
   "few": "{count} проблеми",
   "many": "{count} проблем",
+  "one": "{count} проблема",
   "other": "{count} проблеми"
  },
  "{count} items": {
-  "one": "{count} запис",
   "few": "{count} записи",
   "many": "{count} записів",
+  "one": "{count} запис",
   "other": "{count} запису"
  },
  "{count} items · {duration}": {
-  "one": "{count} елемент · {duration}",
   "few": "{count} елементи · {duration}",
   "many": "{count} елементів · {duration}",
+  "one": "{count} елемент · {duration}",
   "other": "{count} елемента · {duration}"
  },
  "{count} items · {size}": {
-  "one": "{count} елемент · {size}",
   "few": "{count} елементи · {size}",
   "many": "{count} елементів · {size}",
+  "one": "{count} елемент · {size}",
   "other": "{count} елемента · {size}"
  },
  "{count} left for later": "залишено на потім: {count}",
@@ -5457,366 +5457,366 @@
  "{count} left for the next maintenance window": "залишено до наступного вікна обслуговування: {count}",
  "{count} left for the next run": "залишено до наступного запуску: {count}",
  "{count} left on the key": {
-  "one": "Лишилося для ключа: {count}",
   "few": "Лишилося для ключа: {count}",
   "many": "Лишилося для ключа: {count}",
+  "one": "Лишилося для ключа: {count}",
   "other": "Лишилося для ключа: {count}"
  },
  "{count} matches": {
-  "one": "{count} збіг",
   "few": "{count} збіги",
   "many": "{count} збігів",
+  "one": "{count} збіг",
   "other": "{count} збігу"
  },
  "{count} matching": {
-  "one": "{count} відповідний",
   "few": "{count} відповідні",
   "many": "{count} відповідних",
+  "one": "{count} відповідний",
   "other": "{count} відповідного"
  },
  "{count} min": {
-  "one": "{count} хв",
   "few": "{count} хв",
   "many": "{count} хв",
+  "one": "{count} хв",
   "other": "{count} хв"
  },
  "{count} min ago": {
-  "one": "{count} хв тому",
   "few": "{count} хв тому",
   "many": "{count} хв тому",
+  "one": "{count} хв тому",
   "other": "{count} хв тому"
  },
  "{count} min left": {
-  "one": "Лишилося {count} хв",
   "few": "Лишилося {count} хв",
   "many": "Лишилося {count} хв",
+  "one": "Лишилося {count} хв",
   "other": "Лишилося {count} хв"
  },
  "{count} minutes": {
-  "one": "{count} хвилина",
   "few": "{count} хвилини",
   "many": "{count} хвилин",
+  "one": "{count} хвилина",
   "other": "{count} хвилини"
  },
  "{count} minutes left": {
-  "one": "Лишилася {count} хвилина",
   "few": "Лишилося {count} хвилини",
   "many": "Лишилося {count} хвилин",
+  "one": "Лишилася {count} хвилина",
   "other": "Лишилося {count} хвилини"
  },
  "{count} minutes of music": {
-  "one": "{count} хвилина музики",
   "few": "{count} хвилини музики",
   "many": "{count} хвилин музики",
+  "one": "{count} хвилина музики",
   "other": "{count} хвилини музики"
  },
  "{count} minutes of music in one day.": {
-  "one": "{count} хвилина музики за один день.",
   "few": "{count} хвилини музики за один день.",
   "many": "{count} хвилин музики за один день.",
+  "one": "{count} хвилина музики за один день.",
   "other": "{count} хвилини музики за один день."
  },
  "{count} minutes of watching left today": {
-  "one": "Сьогодні лишилася {count} хвилина перегляду",
   "few": "Сьогодні лишилися {count} хвилини перегляду",
   "many": "Сьогодні лишилося {count} хвилин перегляду",
+  "one": "Сьогодні лишилася {count} хвилина перегляду",
   "other": "Сьогодні лишилося {count} хвилини перегляду"
  },
  "{count} minutes together": {
-  "one": "{count} хвилина разом",
   "few": "{count} хвилини разом",
   "many": "{count} хвилин разом",
+  "one": "{count} хвилина разом",
   "other": "{count} хвилини разом"
  },
  "{count} more": "Ще {count}",
  "{count} movies": {
-  "one": "{count} фільм",
   "few": "{count} фільми",
   "many": "{count} фільмів",
+  "one": "{count} фільм",
   "other": "{count} фільму"
  },
  "{count} movies from {sources}": {
-  "one": "{count} фільм з {sources}",
   "few": "{count} фільми з {sources}",
   "many": "{count} фільмів з {sources}",
+  "one": "{count} фільм з {sources}",
   "other": "{count} фільму з {sources}"
  },
  "{count} movies · {matched} matched to TMDB": {
-  "one": "{count} фільм · зіставлено з TMDB: {matched}",
   "few": "{count} фільми · зіставлено з TMDB: {matched}",
   "many": "{count} фільмів · зіставлено з TMDB: {matched}",
+  "one": "{count} фільм · зіставлено з TMDB: {matched}",
   "other": "{count} фільму · зіставлено з TMDB: {matched}"
  },
  "{count} near you": {
-  "one": "{count} концерт поблизу",
   "few": "{count} концерти поблизу",
   "many": "{count} концертів поблизу",
+  "one": "{count} концерт поблизу",
   "other": "{count} концерту поблизу"
  },
  "{count} of 4 digits entered": "Введено {count} з 4 цифр",
  "{count} of {total} match": "Відповідають: {count} з {total}",
  "{count} optimized": {
-  "one": "Оптимізовано: {count}",
   "few": "Оптимізовано: {count}",
   "many": "Оптимізовано: {count}",
+  "one": "Оптимізовано: {count}",
   "other": "Оптимізовано: {count}"
  },
  "{count} optimized files": {
-  "one": "{count} оптимізований файл",
   "few": "{count} оптимізовані файли",
   "many": "{count} оптимізованих файлів",
+  "one": "{count} оптимізований файл",
   "other": "{count} оптимізованого файлу"
  },
  "{count} people": {
-  "one": "{count} людина",
   "few": "{count} людини",
   "many": "{count} людей",
+  "one": "{count} людина",
   "other": "{count} людини"
  },
  "{count} photos": {
-  "one": "{count} фото",
   "few": "{count} фото",
   "many": "{count} фото",
+  "one": "{count} фото",
   "other": "{count} фото"
  },
  "{count} playlists": {
-  "one": "{count} плейлист",
   "few": "{count} плейлисти",
   "many": "{count} плейлистів",
+  "one": "{count} плейлист",
   "other": "{count} плейлиста"
  },
  "{count} plays": {
-  "one": "{count} відтворення",
   "few": "{count} відтворення",
   "many": "{count} відтворень",
+  "one": "{count} відтворення",
   "other": "{count} відтворення"
  },
  "{count} plays from Plex's history": {
-  "one": "{count} відтворення з історії Plex",
   "few": "{count} відтворення з історії Plex",
   "many": "{count} відтворень з історії Plex",
+  "one": "{count} відтворення з історії Plex",
   "other": "{count} відтворення з історії Plex"
  },
  "{count} queued": {
-  "one": "У черзі: {count}",
   "few": "У черзі: {count}",
   "many": "У черзі: {count}",
+  "one": "У черзі: {count}",
   "other": "У черзі: {count}"
  },
  "{count} rated 4★ or more": "З оцінкою 4★ і вище: {count}",
  "{count} ratings": {
-  "one": "{count} оцінка",
   "few": "{count} оцінки",
   "many": "{count} оцінок",
+  "one": "{count} оцінка",
   "other": "{count} оцінки"
  },
  "{count} recordings": {
-  "one": "{count} запис",
   "few": "{count} записи",
   "many": "{count} записів",
+  "one": "{count} запис",
   "other": "{count} запису"
  },
  "{count} repairs waiting or running, two at a time.": {
-  "one": "{count} виправлення очікує або виконується, по два одночасно.",
   "few": "{count} виправлення очікують або виконуються, по два одночасно.",
   "many": "{count} виправлень очікують або виконуються, по два одночасно.",
+  "one": "{count} виправлення очікує або виконується, по два одночасно.",
   "other": "{count} виправлення очікують або виконуються, по два одночасно."
  },
  "{count} repairs waiting or running, two at a time. Each takes a few minutes for a film.": {
-  "one": "{count} виправлення очікує або виконується, по два одночасно. Для фільму кожне триває кілька хвилин.",
   "few": "{count} виправлення очікують або виконуються, по два одночасно. Для фільму кожне триває кілька хвилин.",
   "many": "{count} виправлень очікують або виконуються, по два одночасно. Для фільму кожне триває кілька хвилин.",
+  "one": "{count} виправлення очікує або виконується, по два одночасно. Для фільму кожне триває кілька хвилин.",
   "other": "{count} виправлення очікують або виконуються, по два одночасно. Для фільму кожне триває кілька хвилин."
  },
  "{count} s left": {
-  "one": "Лишилося {count} с",
   "few": "Лишилося {count} с",
   "many": "Лишилося {count} с",
+  "one": "Лишилося {count} с",
   "other": "Лишилося {count} с"
  },
  "{count} saved": {
-  "one": "Збережено: {count}",
   "few": "Збережено: {count}",
   "many": "Збережено: {count}",
+  "one": "Збережено: {count}",
   "other": "Збережено: {count}"
  },
  "{count} saving": {
-  "one": "Зберігається: {count}",
   "few": "Зберігається: {count}",
   "many": "Зберігається: {count}",
+  "one": "Зберігається: {count}",
   "other": "Зберігається: {count}"
  },
  "{count} seasons": {
-  "one": "{count} сезон",
   "few": "{count} сезони",
   "many": "{count} сезонів",
+  "one": "{count} сезон",
   "other": "{count} сезону"
  },
  "{count} seconds": {
-  "one": "{count} секунда",
   "few": "{count} секунди",
   "many": "{count} секунд",
+  "one": "{count} секунда",
   "other": "{count} секунди"
  },
  "{count} selected": "Вибрано: {count}",
  "{count} shows": {
-  "one": "{count} серіал",
   "few": "{count} серіали",
   "many": "{count} серіалів",
+  "one": "{count} серіал",
   "other": "{count} серіалу"
  },
  "{count} shows from {sources}": {
-  "one": "{count} серіал з {sources}",
   "few": "{count} серіали з {sources}",
   "many": "{count} серіалів з {sources}",
+  "one": "{count} серіал з {sources}",
   "other": "{count} серіалу з {sources}"
  },
  "{count} shows stored": {
-  "one": "Збережено {count} концерт",
   "few": "Збережено {count} концерти",
   "many": "Збережено {count} концертів",
+  "one": "Збережено {count} концерт",
   "other": "Збережено {count} концерту"
  },
  "{count} songs": {
-  "one": "{count} пісня",
   "few": "{count} пісні",
   "many": "{count} пісень",
+  "one": "{count} пісня",
   "other": "{count} пісні"
  },
  "{count} sources": {
-  "one": "{count} джерело",
   "few": "{count} джерела",
   "many": "{count} джерел",
+  "one": "{count} джерело",
   "other": "{count} джерела"
  },
  "{count} stars": {
-  "one": "{count} зірка",
   "few": "{count} зірки",
   "many": "{count} зірок",
+  "one": "{count} зірка",
   "other": "{count} зірки"
  },
  "{count} steps left. Everything can be changed later in Settings.": {
-  "one": "Лишився {count} крок. Усе можна змінити пізніше в налаштуваннях.",
   "few": "Лишилося {count} кроки. Усе можна змінити пізніше в налаштуваннях.",
   "many": "Лишилося {count} кроків. Усе можна змінити пізніше в налаштуваннях.",
+  "one": "Лишився {count} крок. Усе можна змінити пізніше в налаштуваннях.",
   "other": "Лишилося {count} кроку. Усе можна змінити пізніше в налаштуваннях."
  },
  "{count} still being checked.": {
-  "one": "Ще перевіряється: {count}.",
   "few": "Ще перевіряється: {count}.",
   "many": "Ще перевіряється: {count}.",
+  "one": "Ще перевіряється: {count}.",
   "other": "Ще перевіряється: {count}."
  },
  "{count} titles": {
-  "one": "{count} запис",
   "few": "{count} записи",
   "many": "{count} записів",
+  "one": "{count} запис",
   "other": "{count} запису"
  },
  "{count} titles in your libraries": {
-  "one": "{count} запис у ваших бібліотеках",
   "few": "{count} записи у ваших бібліотеках",
   "many": "{count} записів у ваших бібліотеках",
+  "one": "{count} запис у ваших бібліотеках",
   "other": "{count} запису у ваших бібліотеках"
  },
  "{count} titles in {name} whose files are gone will be removed, with their watch history. Files on a drive that's offline are left alone.": {
-  "one": "{count} запис у {name}, файли якого зникли, буде вилучено разом з історією переглядів. Файли на дисках, що офлайн, не зачіпаються.",
   "few": "{count} записи в {name}, файли яких зникли, буде вилучено разом з історією переглядів. Файли на дисках, що офлайн, не зачіпаються.",
   "many": "{count} записів у {name}, файли яких зникли, буде вилучено разом з історією переглядів. Файли на дисках, що офлайн, не зачіпаються.",
+  "one": "{count} запис у {name}, файли якого зникли, буде вилучено разом з історією переглядів. Файли на дисках, що офлайн, не зачіпаються.",
   "other": "{count} запису в {name}, файли яких зникли, буде вилучено разом з історією переглядів. Файли на дисках, що офлайн, не зачіпаються."
  },
  "{count} titles with files gone": {
-  "one": "{count} запис без файлів",
   "few": "{count} записи без файлів",
   "many": "{count} записів без файлів",
+  "one": "{count} запис без файлів",
   "other": "{count} запису без файлів"
  },
  "{count} to go": {
-  "one": "лишився {count}",
   "few": "лишилося {count}",
   "many": "лишилося {count}",
+  "one": "лишився {count}",
   "other": "лишилося {count}"
  },
  "{count} tracks": {
-  "one": "{count} трек",
   "few": "{count} треки",
   "many": "{count} треків",
+  "one": "{count} трек",
   "other": "{count} треку"
  },
  "{count} tracks are in formats the app can't play (they're listed, flagged, and never converted).": {
-  "one": "{count} трек у форматі, який застосунок не відтворює (він є в списку, позначений і ніколи не перетворюється).",
   "few": "{count} треки у форматах, які застосунок не відтворює (вони є в списку, позначені й ніколи не перетворюються).",
   "many": "{count} треків у форматах, які застосунок не відтворює (вони є в списку, позначені й ніколи не перетворюються).",
+  "one": "{count} трек у форматі, який застосунок не відтворює (він є в списку, позначений і ніколи не перетворюється).",
   "other": "{count} треку у форматах, які застосунок не відтворює (вони є в списку, позначені й ніколи не перетворюються)."
  },
  "{count} tracks couldn't be read": {
-  "one": "Не вдалося прочитати {count} трек",
   "few": "Не вдалося прочитати {count} треки",
   "many": "Не вдалося прочитати {count} треків",
+  "one": "Не вдалося прочитати {count} трек",
   "other": "Не вдалося прочитати {count} треку"
  },
  "{count} tracks in all": {
-  "one": "Усього {count} трек",
   "few": "Усього {count} треки",
   "many": "Усього {count} треків",
+  "one": "Усього {count} трек",
   "other": "Усього {count} треку"
  },
  "{count} tracks in this order.": {
-  "one": "{count} трек у такому порядку.",
   "few": "{count} треки у такому порядку.",
   "many": "{count} треків у такому порядку.",
+  "one": "{count} трек у такому порядку.",
   "other": "{count} треку у такому порядку."
  },
  "{count} tracks paired with the tracks played or kept with them ({sessions} listening sessions)": "Треків, пов’язаних із тими, що звучали або зберігалися разом із ними: {count} (сеансів прослуховування: {sessions})",
  "{count} tracks · {size}": {
-  "one": "{count} трек · {size}",
   "few": "{count} треки · {size}",
   "many": "{count} треків · {size}",
+  "one": "{count} трек · {size}",
   "other": "{count} треку · {size}"
  },
  "{count} tracks' tags (Last.fm)": "теги треків (Last.fm) — {count}",
  "{count} tracks' tags (ListenBrainz)": "теги треків (ListenBrainz) — {count}",
  "{count} trailers": {
-  "one": "{count} трейлер",
   "few": "{count} трейлери",
   "many": "{count} трейлерів",
+  "one": "{count} трейлер",
   "other": "{count} трейлера"
  },
  "{count} unreadable": {
-  "one": "Не вдалося прочитати: {count}",
   "few": "Не вдалося прочитати: {count}",
   "many": "Не вдалося прочитати: {count}",
+  "one": "Не вдалося прочитати: {count}",
   "other": "Не вдалося прочитати: {count}"
  },
  "{count} unwatched": "Не переглянуто: {count}",
  "{count} upcoming": {
-  "one": "Заплановано: {count}",
   "few": "Заплановано: {count}",
   "many": "Заплановано: {count}",
+  "one": "Заплановано: {count}",
   "other": "Заплановано: {count}"
  },
  "{count} upcoming shows": {
-  "one": "{count} найближчий концерт",
   "few": "{count} найближчі концерти",
   "many": "{count} найближчих концертів",
+  "one": "{count} найближчий концерт",
   "other": "{count} найближчого концерту"
  },
  "{count} videos": {
-  "one": "{count} відео",
   "few": "{count} відео",
   "many": "{count} відео",
+  "one": "{count} відео",
   "other": "{count} відео"
  },
  "{count} votes": {
-  "one": "{count} голос",
   "few": "{count} голоси",
   "many": "{count} голосів",
+  "one": "{count} голос",
   "other": "{count} голосу"
  },
  "{count} watched": {
-  "one": "Переглянуто: {count}",
   "few": "Переглянуто: {count}",
   "many": "Переглянуто: {count}",
+  "one": "Переглянуто: {count}",
   "other": "Переглянуто: {count}"
  },
  "{date}: {video} video, {music} music": "{date}: відео — {video}, музика — {music}",
@@ -5827,9 +5827,9 @@
  "{decoded} of {total} frames decoded, so their order can't be worked out": "декодовано {decoded} з {total} кадрів, тож їхній порядок не вдається визначити",
  "{distance} km away": "за {distance} км",
  "{distance} miles away": {
-  "one": "за {distance} милю",
   "few": "за {distance} милі",
   "many": "за {distance} миль",
+  "one": "за {distance} милю",
   "other": "за {distance} милі"
  },
  "{done} of {count}": "{done} з {count}",
@@ -5841,9 +5841,9 @@
  "{elapsed} in · {left} left": "минуло {elapsed} · лишилося {left}",
  "{elapsed} of {total}": "{elapsed} з {total}",
  "{entered} of {count} digits entered": {
-  "one": "Введено {entered} з {count} цифри",
   "few": "Введено {entered} з {count} цифр",
   "many": "Введено {entered} з {count} цифр",
+  "one": "Введено {entered} з {count} цифри",
   "other": "Введено {entered} з {count} цифри"
  },
  "{episode} · resume": "{episode} · продовжити",
@@ -5873,21 +5873,21 @@
  "{imported} imported": "Імпортовано: {imported}",
  "{imported} imported, {skipped} already present": "Імпортовано: {imported}, уже було: {skipped}",
  "{inUse} of {count} connections in use": {
-  "one": "Використовується {inUse} з {count} з’єднання",
   "few": "Використовується {inUse} з {count} з’єднань",
   "many": "Використовується {inUse} з {count} з’єднань",
+  "one": "Використовується {inUse} з {count} з’єднання",
   "other": "Використовується {inUse} з {count} з’єднання"
  },
  "{indexed} of {count} movies and shows indexed": {
-  "one": "Проіндексовано {indexed} з {count} фільму чи серіалу",
   "few": "Проіндексовано {indexed} з {count} фільмів і серіалів",
   "many": "Проіндексовано {indexed} з {count} фільмів і серіалів",
+  "one": "Проіндексовано {indexed} з {count} фільму чи серіалу",
   "other": "Проіндексовано {indexed} з {count} фільму чи серіалу"
  },
  "{indexed} of {count} tracks with lyrics indexed": {
-  "one": "Проіндексовано {indexed} з {count} треку з текстом",
   "few": "Проіндексовано {indexed} з {count} треків з текстами",
   "many": "Проіндексовано {indexed} з {count} треків з текстами",
+  "one": "Проіндексовано {indexed} з {count} треку з текстом",
   "other": "Проіндексовано {indexed} з {count} треку з текстом"
  },
  "{items} · shared by {name}": "{items} · поділився(-лася) {name}",
@@ -5926,9 +5926,9 @@
  "{model} on the GPU": "{model} на GPU",
  "{m} min": "{m} хв",
  "{names} are watching together": {
-  "one": "{names} дивиться разом",
   "few": "{names} дивляться разом",
   "many": "{names} дивляться разом",
+  "one": "{names} дивиться разом",
   "other": "{names} дивляться разом"
  },
  "{name} (loading)": "{name} (завантаження)",
@@ -5948,9 +5948,9 @@
  "{name} sees this with the request.": "{name} побачить це разом із запитом.",
  "{name} shared this collection with you · {titles}": "{name} ділиться з вами цією колекцією · {titles}",
  "{name} shared this playlist with you · {count} tracks": {
-  "one": "{name} ділиться з вами цим плейлистом · {count} трек",
   "few": "{name} ділиться з вами цим плейлистом · {count} треки",
   "many": "{name} ділиться з вами цим плейлистом · {count} треків",
+  "one": "{name} ділиться з вами цим плейлистом · {count} трек",
   "other": "{name} ділиться з вами цим плейлистом · {count} треку"
  },
  "{name} style": "Стиль {name}",
@@ -5968,9 +5968,9 @@
  "{name}: start": "{name}: старт",
  "{name}: {action}": "{name}: {action}",
  "{name}: {matched} of {count} files": {
-  "one": "{name}: {matched} з {count} файлу",
   "few": "{name}: {matched} з {count} файлів",
   "many": "{name}: {matched} з {count} файлів",
+  "one": "{name}: {matched} з {count} файлу",
   "other": "{name}: {matched} з {count} файлу"
  },
  "{name}: {percent}% used": "{name}: використано {percent}%",
@@ -5986,37 +5986,37 @@
  "{percent}% watched": "Переглянуто {percent}%",
  "{phase}: {done} of {total}": "{phase}: {done} з {total}",
  "{playlists} ({count} items)": {
-  "one": "{playlists} ({count} елемент)",
   "few": "{playlists} ({count} елементи)",
   "many": "{playlists} ({count} елементів)",
+  "one": "{playlists} ({count} елемент)",
   "other": "{playlists} ({count} елемента)"
  },
  "{playlists} ({count} items, {missing} not in your library)": {
-  "one": "{playlists} ({count} елемент, немає у вашій бібліотеці: {missing})",
   "few": "{playlists} ({count} елементи, немає у вашій бібліотеці: {missing})",
   "many": "{playlists} ({count} елементів, немає у вашій бібліотеці: {missing})",
+  "one": "{playlists} ({count} елемент, немає у вашій бібліотеці: {missing})",
   "other": "{playlists} ({count} елемента, немає у вашій бібліотеці: {missing})"
  },
  "{position} of {duration}": "{position} з {duration}",
  "{quality} · Recommended": "{quality} · Рекомендовано",
  "{queued} queued ({count} upgrades)": {
-  "one": "У черзі: {queued} ({count} покращення)",
   "few": "У черзі: {queued} ({count} покращення)",
   "many": "У черзі: {queued} ({count} покращень)",
+  "one": "У черзі: {queued} ({count} покращення)",
   "other": "У черзі: {queued} ({count} покращення)"
  },
  "{rate} Mb/s": "{rate} Mb/s",
  "{rating} or under": "{rating} або нижче",
  "{rating} · {count} ratings": {
-  "one": "{rating} · {count} оцінка",
   "few": "{rating} · {count} оцінки",
   "many": "{rating} · {count} оцінок",
+  "one": "{rating} · {count} оцінка",
   "other": "{rating} · {count} оцінки"
  },
  "{reason} · {count} queued": {
-  "one": "{reason} · {count} у черзі",
   "few": "{reason} · {count} у черзі",
   "many": "{reason} · {count} у черзі",
+  "one": "{reason} · {count} у черзі",
   "other": "{reason} · {count} у черзі"
  },
  "{resolution} · {rate} Mbps": "{resolution} · {rate} Mbps",
@@ -6032,15 +6032,15 @@
  "{size} saved": "Заощаджено {size}",
  "{size} · removed again once watched or no longer wanted": "{size} · вилучається після перегляду або коли більше не потрібно",
  "{size} · {count} episodes": {
-  "one": "{size} · {count} епізод",
   "few": "{size} · {count} епізоди",
   "many": "{size} · {count} епізодів",
+  "one": "{size} · {count} епізод",
   "other": "{size} · {count} епізоду"
  },
  "{size} · {count} songs": {
-  "one": "{size} · {count} пісня",
   "few": "{size} · {count} пісні",
   "many": "{size} · {count} пісень",
+  "one": "{size} · {count} пісня",
   "other": "{size} · {count} пісні"
  },
  "{speed} MB/s": "{speed} MB/s",
@@ -6083,9 +6083,9 @@
  "“{title}” is ignored for {check}.": "«{title}» ігнорується для перевірки «{check}».",
  "“{title}” is queued to be optimized again.": "«{title}» додано в чергу на повторну оптимізацію.",
  "“{title}” now has {count} songs": {
-  "one": "У «{title}» тепер {count} пісня",
   "few": "У «{title}» тепер {count} пісні",
   "many": "У «{title}» тепер {count} пісень",
+  "one": "У «{title}» тепер {count} пісня",
   "other": "У «{title}» тепер {count} пісні"
  },
  "“{title}” will be deleted. The media in it isn’t affected.": "«{title}» буде видалено. Медіа в ньому це не зачепить.",

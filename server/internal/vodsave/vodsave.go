@@ -78,9 +78,11 @@ type Service struct {
 	HTTP     *http.Client
 	FFmpeg   string
 	FFprobe  string
-	// Encoders are the encoders to try, best first (nvenc, qsv, software); nil = software.
-	Encoders  func() []string
-	QSVDevice string
+	// Encoders are the encoders to try, best first (nvenc, qsv, vaapi, software); nil =
+	// software.
+	Encoders    func() []string
+	QSVDevice   string
+	VAAPIDevice string
 	// Libraries lists the libraries (to scan the one a file was saved into); Scan queues a
 	// library scan.
 	Libraries func(ctx context.Context) ([]library.Library, error)

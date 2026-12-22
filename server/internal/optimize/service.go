@@ -57,8 +57,9 @@ type Service struct {
 	FFmpeg, FFprobe string
 	// Encoders are the video encoders to try, best first (playback's EncoderChoices, which
 	// already skips NVENC when playback has used up its sessions); nil = software.
-	Encoders  func() []string
-	QSVDevice string
+	Encoders    func() []string
+	QSVDevice   string
+	VAAPIDevice string
 	// PlaybackNVENC is how many NVENC encodes playback is running (nil = none).
 	PlaybackNVENC func() int
 	// HasEncoder reports whether FFmpeg has an encoder (e.g. libsvtav1); nil = all.

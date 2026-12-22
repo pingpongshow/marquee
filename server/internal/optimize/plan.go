@@ -222,8 +222,6 @@ func subtitleKbps(codec string) float64 {
 	return 1
 }
 
-// Args is the FFmpeg command line that re-encodes src into out with an encoder (nvenc,
-// qsv, software) at its preset name.
 // nvdecCodecs are the source codecs NVIDIA's decoder handles (4:2:0, 8 or 10 bit).
 var nvdecCodecs = map[string]bool{"h264": true, "hevc": true, "av1": true, "vp9": true, "mpeg2video": true, "vc1": true}
 
@@ -241,7 +239,10 @@ func (pl Plan) FullGPU(src Source, encoder string) bool {
 	return false
 }
 
-func (pl Plan) Args(src Source, encoder, encPreset, qsvDevice, out string) []string {
+// Args is the FFmpeg command line that re-encodes src into out with an encoder (nvenc,
+// qsv, vaapi, software) at its preset name; device is Quick Sync's or VA-API's render
+// device (encode.Device).
+func (pl Plan) Args(src Source, encoder, encPreset, device, out string) []string {
 	a := []string{"-hide_banner", "-v", "error", "-nostdin", "-y"}
 	gpu := pl.FullGPU(src, encoder)
 	if encoder == "nvenc" {
@@ -251,7 +252,7 @@ func (pl Plan) Args(src Source, encoder, encPreset, qsvDevice, out string) []str
 			a = append(a, "-hwaccel_output_format", "cuda")
 		}
 	}
-	a = append(a, encode.HWInit(encoder, qsvDevice)...)
+	a = append(a, encode.HWInit(encoder, device)...)
 	a = append(a, "-i", src.Path, "-map", fmt.Sprintf("0:%d", src.VideoIndex))
 	for _, st := range pl.Audio {
 		a = append(a, "-map", fmt.Sprintf("0:%d", st.Index))

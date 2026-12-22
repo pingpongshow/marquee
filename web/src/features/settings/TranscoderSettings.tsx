@@ -8,7 +8,7 @@ import { useSectionDraft } from "./useSectionDraft";
 const encoderInfo: Record<EncoderKind, { label: string; help: string }> = {
   nvenc: { label: "NVIDIA NVENC", help: tk("GPU encoder. Fastest, handles many streams at once.") },
   qsv: { label: "Intel Quick Sync", help: tk("Intel integrated graphics. Used when the NVIDIA GPU is busy or unavailable.") },
-  vaapi: { label: "VA-API", help: tk("Generic Linux hardware encoding (AMD / Intel).") },
+  vaapi: { label: "VA-API", help: tk("AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.") },
   software: { label: tk("Software (CPU)"), help: tk("Always available. Slowest; used as the last resort.") },
 };
 const allEncoders: EncoderKind[] = ["nvenc", "qsv", "vaapi", "software"];

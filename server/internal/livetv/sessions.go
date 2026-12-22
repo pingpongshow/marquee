@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"marquee/internal/encode"
 	"marquee/internal/i18n"
 )
 
@@ -36,9 +37,10 @@ var ErrUnavailable = errors.New(i18n.K("the channel isn't available right now"))
 type Sessions struct {
 	FFmpeg, FFprobe string
 	Dir             string // <transcode dir>/live
-	// Encoders returns the encoders to try, best first (nvenc, qsv, software).
-	Encoders  func() []string
-	QSVDevice string
+	// Encoders returns the encoders to try, best first (nvenc, qsv, vaapi, software).
+	Encoders    func() []string
+	QSVDevice   string
+	VAAPIDevice string
 
 	once sync.Once
 	mu   sync.Mutex
@@ -358,8 +360,8 @@ func (m *Sessions) args(url, dir string, p probe, o Options, copyVideo, copyAudi
 	if url == "pipe:0" {
 		a = append(a, "-f", "mpegts") // a recording's parts (StartShared)
 	}
-	if enc == "qsv" && !copyVideo {
-		a = append(a, "-init_hw_device", "qsv=qs:"+m.QSVDevice, "-filter_hw_device", "qs")
+	if !copyVideo {
+		a = append(a, encode.HWInit(enc, encode.Device(enc, m.QSVDevice, m.VAAPIDevice))...)
 	}
 	a = append(a, "-analyzeduration", "2000000", "-probesize", "2000000", "-i", url)
 	if p.Video != "" {
@@ -388,12 +390,12 @@ func (m *Sessions) args(url, dir string, p probe, o Options, copyVideo, copyAudi
 			if p.Interlaced {
 				chain = append(chain, "yadif=mode=send_frame:deint=interlaced")
 			}
-			chain = append(chain, fmt.Sprintf("scale=-2:%d", h), "format=yuv420p")
+			chain = append(chain, fmt.Sprintf("scale=-2:%d", h))
 			switch enc {
 			case "nvenc":
-				chain = append(chain, "hwupload_cuda")
-			case "qsv":
-				chain = append(chain, "hwupload=extra_hw_frames=64", "format=qsv")
+				chain = append(chain, "format=yuv420p", "hwupload_cuda")
+			default:
+				chain = append(chain, encode.PixelFormat(enc, false)...)
 			}
 			a = append(a, "-vf", strings.Join(chain, ","))
 			switch enc {
@@ -401,6 +403,8 @@ func (m *Sessions) args(url, dir string, p probe, o Options, copyVideo, copyAudi
 				a = append(a, "-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "vbr", "-forced-idr", "1")
 			case "qsv":
 				a = append(a, "-c:v", "h264_qsv", "-preset", "veryfast", "-look_ahead", "0", "-forced_idr", "1")
+			case "vaapi":
+				a = append(a, "-c:v", "h264_vaapi", "-rc_mode", "VBR")
 			default:
 				a = append(a, "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "high")
 			}

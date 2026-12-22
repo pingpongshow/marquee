@@ -479,6 +479,12 @@
    "server/internal/ai/client.go"
   ]
  },
+ "AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable.": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/TranscoderSettings.tsx"
+  ]
+ },
  "API key": {
   "in": "apple,web",
   "files": [
@@ -8212,7 +8218,7 @@
    "web/src/features/browse/FileNames.tsx"
   ]
  },
- "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU.": {
+ "Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU.": {
   "in": "web",
   "files": [
    "web/src/features/settings/LargeFiles.tsx"
@@ -9029,12 +9035,6 @@
   "in": "server",
   "files": [
    "server/cmd/marquee/main.go"
-  ]
- },
- "Generic Linux hardware encoding (AMD / Intel).": {
-  "in": "web",
-  "files": [
-   "web/src/features/settings/TranscoderSettings.tsx"
   ]
  },
  "Genre": {

@@ -116,8 +116,8 @@ Encoders are tried in this order. If one fails or is at capacity, the next is us
 |---|---|---|
 | NVIDIA NVENC | 1st | GPU encoder. Fastest, handles many streams at once. |
 | Intel Quick Sync | 2nd | Intel integrated graphics. Used when the NVIDIA GPU is busy or unavailable. |
-| VA-API | Not added | Generic Linux hardware encoding (AMD or Intel). |
-| Software (CPU) | 3rd | Always available. Slowest; the last resort. |
+| VA-API | 3rd | AMD Radeon graphics, or Intel graphics through VA-API. Used when NVENC and Quick Sync are busy or unavailable. |
+| Software (CPU) | 4th | Always available. Slowest; the last resort. |
 
 An encoder your server doesn't have is simply skipped, so the default order works on any hardware.
 
@@ -127,7 +127,7 @@ An encoder your server doesn't have is simply skipped, so the default order work
 |---|---|---|
 | Encoder preset | Balanced | **Prefer speed**, **Balanced** or **Prefer quality**. Quality uses more GPU or CPU time per stream. |
 | Maximum simultaneous transcodes | `12` | Further streams wait or fall back to lower quality. |
-| NVIDIA encode sessions | `8` | NVENC jobs that may run at once. Beyond this, new streams use Quick Sync or the CPU instead of failing. 0 = no limit. |
+| NVIDIA encode sessions | `8` | NVENC jobs that may run at once. Beyond this, new streams use Quick Sync, VA-API or the CPU instead of failing. 0 = no limit. |
 | Use HEVC for remote streams | On | About 40 % less bandwidth at the same quality on devices that support it (all recent Apple devices). |
 | HDR tone mapping | On | Converts HDR to SDR when a device can't display HDR, so colours aren't washed out. |
 | Transcode ahead (segments) | `10` | How far ahead of the viewer the transcoder works before pausing. Each segment is 6 seconds. |
@@ -468,7 +468,7 @@ If it passes and is at least the **smallest saving** smaller, it takes the origi
 
 ### How NVIDIA full-GPU conversion works
 
-Files are encoded on the NVIDIA GPU when there is one, then Quick Sync, then the CPU, always at the lowest priority.
+Files are encoded on the NVIDIA GPU when there is one, then Quick Sync or VA-API (AMD), then the CPU, always at the lowest priority.
 
 On NVIDIA, a conversion can stay entirely on the GPU: decoding (NVDEC), resizing and colour conversion, and encoding (NVENC), with no frames copied back to the CPU. That's the fastest path and leaves the CPU free. It's used when:
 
@@ -505,7 +505,7 @@ The list shows each file's size (with its GB per hour under it), resolution and 
 
 ### Queue tab
 
-Shows waiting and running conversions, with progress, the encoder (NVIDIA GPU, Quick Sync or CPU), speed, frames per second and time left, and why a job is paused.
+Shows waiting and running conversions, with progress, the encoder (NVIDIA GPU, Quick Sync, VA-API or CPU), speed, frames per second and time left, and why a job is paused.
 
 - **Pause queue** / **Resume queue** holds or releases the whole queue.
 - **Clear finished** removes finished jobs from the list.
@@ -562,9 +562,9 @@ Press **New preset** to make your own, or the pencil to edit one. Press **Done**
 | Audio | Copy every track | **Copy every track**, **AAC stereo** or **AAC up to 5.1** (stereo stays stereo). Every track is kept either way. |
 | HDR | Keep HDR (10-bit) | Or **Convert to SDR**. HDR is kept only in HEVC or AV1. |
 
-About the quality levels: **Balanced** is a good default for films. **High quality** keeps more detail and saves less; **Small** saves more and softens fine detail. On NVIDIA and Quick Sync they use constant-quality levels 20, 24 and 28; on the CPU, HEVC uses 20, 23 and 26.
+About the quality levels: **Balanced** is a good default for films. **High quality** keeps more detail and saves less; **Small** saves more and softens fine detail. On NVIDIA, Quick Sync and VA-API they use constant-quality levels 20, 24 and 28; on the CPU, HEVC uses 20, 23 and 26.
 
-About **Maximum size per hour**: the size covers everything in the file, so pair it with AAC audio. Copied lossless tracks (TrueHD, DTS-HD MA) take 1.5–2 GB an hour on their own and leave little room for the picture. The video is never squeezed below 1 Mb/s, so a file whose audio nearly fills the limit can come out a little over it. On Quick Sync the cap becomes a fixed target bitrate, since its constant quality can't be capped.
+About **Maximum size per hour**: the size covers everything in the file, so pair it with AAC audio. Copied lossless tracks (TrueHD, DTS-HD MA) take 1.5–2 GB an hour on their own and leave little room for the picture. The video is never squeezed below 1 Mb/s, so a file whose audio nearly fills the limit can come out a little over it. On Quick Sync and VA-API the cap becomes a fixed target bitrate, since their constant quality can't be capped.
 
 ### Worked example: films of about 5 GB
 

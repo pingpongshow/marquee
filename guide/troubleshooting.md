@@ -97,18 +97,18 @@ Enter the 6-character code exactly as the TV shows it, while it's still on scree
 <details>
 <summary><b>Videos transcode on the CPU even though I have a GPU</b></summary>
 
-1. **Check what Marquee found.** At start the log has a line like `hardware encoders nvenc=true qsv=false`. If your GPU shows `false`, the container can't see it.
+1. **Check what Marquee found.** At start the log has a line like `hardware encoders nvenc=true qsv=false vaapi=false`. If your GPU shows `false`, the container can't see it.
 2. **NVIDIA:** start with `compose.nvidia.yaml`, or keep `--runtime=nvidia` in Unraid's *Extra Parameters*. The NVIDIA Container Toolkit (or Unraid's Nvidia Driver plugin) must be installed, and this must work on the host:
    ```bash
    docker run --rm --runtime=nvidia nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
    ```
    Check `NVIDIA_VISIBLE_DEVICES` is `all` or your GPU's UUID, and `NVIDIA_DRIVER_CAPABILITIES` includes `video`.
-3. **Intel:** pass `/dev/dri` into the container (`compose.intel.yaml`, or `--device=/dev/dri` in *Extra Parameters* on Unraid), and add the group that owns the render device: `RENDER_GID` in `.env`, or `--group-add=<id>` on Unraid.
+3. **Intel or AMD:** pass `/dev/dri` into the container (`compose.intel.yaml`, or `--device=/dev/dri` in *Extra Parameters* on Unraid), and add the group that owns the render device: `RENDER_GID` in `.env`, or `--group-add=<id>` on Unraid.
    ```bash
    stat -c %g /dev/dri/renderD128
    ```
-4. **Check the encoder order** in **Settings → Transcoder → Hardware encoders**. NVIDIA NVENC or Intel Quick Sync should come before Software (CPU), and must not have been removed from the list.
-5. **Busy GPU:** consumer NVIDIA drivers limit how many encodes run at once. Beyond **NVIDIA encode sessions** (default 8), new streams use Quick Sync or the CPU instead of failing.
+4. **Check the encoder order** in **Settings → Transcoder → Hardware encoders**. NVIDIA NVENC, Intel Quick Sync or VA-API (AMD) should come before Software (CPU), and must not have been removed from the list.
+5. **Busy GPU:** consumer NVIDIA drivers limit how many encodes run at once. Beyond **NVIDIA encode sessions** (default 8), new streams use Quick Sync, VA-API or the CPU instead of failing.
 
 The Dashboard shows the encoder each session uses.
 </details>

@@ -502,7 +502,7 @@ func run() error {
 	livetv.LogoDir = filepath.Join(cfg.ConfigDir, "cache", "livetv-logos")
 	live := &livetv.Service{DB: database, Settings: store, Sessions: &livetv.Sessions{
 		FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Dir: filepath.Join(cfg.TranscodeDir, "live"),
-		Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice,
+		Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice, VAAPIDevice: player.Encoders.VAAPIDevice,
 	}}
 	liveWake := make(chan struct{}, 1)
 	lastSources := ""
@@ -550,7 +550,7 @@ func run() error {
 	// Saving films and episodes on demand into the library (admins only): a queue per
 	// source that pauses while someone watches.
 	vodSaves := &vodsave.Service{DB: database, Settings: store, VOD: vodSvc, Titles: meta, Trash: mediaTrash,
-		FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice,
+		FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice, VAAPIDevice: player.Encoders.VAAPIDevice,
 		Libraries: libraries.List,
 		Scan: func(id int64) {
 			go func() {
@@ -680,7 +680,7 @@ func run() error {
 	// Commercials in recordings (Comskip, then FFmpeg; one at a time, lowest priority): when a
 	// recording finishes, on an admin's request, and nightly for older recordings.
 	ads := &commercials.Service{DB: database, Comskip: cfg.ComskipPath, INI: cfg.ComskipINI, Dir: cfg.RecordingsDir,
-		FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice,
+		FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice, VAAPIDevice: player.Encoders.VAAPIDevice,
 		Preset: func() string { return store.Get().Transcoder.Preset },
 		Mode:   func() string { return store.Get().Integrations.Commercials },
 		Trash:  mediaTrash, Rescan: scans.Queue, Pace: 30 * time.Second,
@@ -710,7 +710,7 @@ func run() error {
 	// The library optimizer (Library Health → Large files): re-encodes oversized files queued
 	// by an admin, giving way to playback.
 	optimizer := &optimize.Service{DB: database, Settings: store.Get, FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath,
-		Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice, PlaybackNVENC: player.NVENCJobs,
+		Encoders: player.EncoderChoices, QSVDevice: player.Encoders.QSVDevice, VAAPIDevice: player.Encoders.VAAPIDevice, PlaybackNVENC: player.NVENCJobs,
 		HasEncoder: encode.Available(cfg.FFmpegPath), Trash: mediaTrash, Rescan: scans.Queue,
 		Playing:  ads.Playing,
 		Watching: func() bool { return len(vodSaves.Activity(ctx)) > 0 }}
