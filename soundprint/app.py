@@ -74,7 +74,9 @@ DOC_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 log = logging.getLogger("soundprint")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+# PyTorch's ROCm build (Dockerfile.rocm) drives AMD GPUs through torch.cuda too.
 device = "cuda" if torch.cuda.is_available() else "cpu"
+log.info("analysing on the %s", "CPU" if device == "cpu" else f"GPU (ROCm {torch.version.hip})" if torch.version.hip else "GPU (CUDA)")
 IDLE_SECONDS = float(os.environ.get("IDLE_UNLOAD_MINUTES", "5")) * 60
 # A processor (tokenizer and audio features) runs on the CPU and stays once loaded; the
 # config gives the embedding size without loading the model.

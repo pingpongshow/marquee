@@ -2,7 +2,8 @@
 #   docker compose up -d --build
 # Add hardware transcoding with an override file:
 #   NVIDIA:        docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
-#   Intel/AMD VA:  docker compose -f compose.yaml -f compose.intel.yaml up -d --build
+#   Intel/VA-API:  docker compose -f compose.yaml -f compose.intel.yaml up -d --build
+#   AMD Radeon:    docker compose -f compose.yaml -f compose.amd.yaml up -d --build
 name: marquee
 services:
   marquee:
@@ -31,8 +32,9 @@ services:
       - /transcode:size=${TRANSCODE_SIZE:-8g},uid=${PUID:-1000},gid=${PGID:-1000},mode=0750
 
   # Soundprint: music analysis and natural-language search (Muse, radios, "sounds like").
-  # Runs on the CPU; add compose.nvidia.yaml to use an NVIDIA GPU. Remove this service if
-  # you don't want those features. Only Marquee talks to it (127.0.0.1:32501).
+  # Runs on the CPU; add compose.nvidia.yaml to use an NVIDIA GPU, or compose.amd.yaml for AMD
+  # Radeon graphics. Remove this service if you don't want those features. Only Marquee talks
+  # to it (127.0.0.1:32501).
   soundprint:
     image: marquee-soundprint:${MARQUEE_VERSION:-latest}
     build:

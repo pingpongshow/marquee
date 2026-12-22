@@ -167,6 +167,17 @@ File watching (**Scan automatically when files change** in **Settings → Librar
 The Soundprint container must be running (`docker compose ps`), with the same music folder mounted at `/media/music`. On first start it downloads about 1.5 GB of models into `models`, which needs to be writable. Analysis of a large library takes a while the first time; progress is shown under **Settings → Music**.
 </details>
 
+<details>
+<summary><b>Soundprint analyses on the CPU even though I have a GPU</b></summary>
+
+**Settings → Music** says whether Soundprint runs on the GPU or the CPU, and its log (`docker logs marquee-soundprint`) starts with `analysing on the GPU (CUDA)`, `GPU (ROCm …)` or `CPU`.
+
+- **NVIDIA:** start with `compose.nvidia.yaml`, or keep `--runtime=nvidia` in the template's *Extra Parameters*.
+- **AMD:** use the `marquee-soundprint:rocm` image (`compose.amd.yaml`), pass `/dev/kfd` and `/dev/dri`, and add the group that owns them (`stat -c %g /dev/kfd /dev/dri/renderD128`). The regular image has no AMD support and always uses the CPU. `/dev/kfd` must exist on the host; it comes with the `amdgpu` driver.
+- **Older or unlisted AMD cards** (RX 6700 or 6600, say) aren't in the ROCm image. Setting `HSA_OVERRIDE_GFX_VERSION=10.3.0` on the Soundprint container often lets an RDNA 2 card use the RX 6800's code; if analysis then fails, remove it.
+- **Intel graphics** aren't used for analysis; Soundprint runs on the CPU there.
+</details>
+
 ## Live TV and DVR
 
 <details>

@@ -159,7 +159,7 @@ The screenshots show a demo library of made-up titles with generated artwork.
 - **Server:** Linux with Docker and Docker Compose. Any NAS or home server that runs Docker works (Unraid, TrueNAS SCALE, Synology/QNAP with Container Manager, or a plain Linux box).
 - **CPU and memory:** 4 cores and 4 GB of RAM are comfortable for direct play and a CPU transcode; add RAM for the transcode scratch space (8 GB by default, held in memory).
 - **Hardware transcoding (optional):** an NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), an Intel CPU with Quick Sync, or AMD Radeon graphics through VA-API (both `/dev/dri`). Without one, Marquee transcodes on the CPU, and still direct-plays whatever your devices support.
-- **Music analysis (optional):** Soundprint runs on the CPU, or much faster on an NVIDIA GPU. It needs about 1.5 GB of disk for its models.
+- **Music analysis (optional):** Soundprint runs on the CPU, or much faster on an NVIDIA GPU or AMD Radeon graphics (ROCm). It needs about 1.5 GB of disk for its models.
 - **A free [TMDB API key](https://www.themoviedb.org/settings/api)** for movie and TV metadata.
 - **Apps:** macOS 15 or later; iOS/iPadOS/tvOS 18 or later; Android 8.0 or later.
 
@@ -201,8 +201,11 @@ docker compose up -d --build
 # NVIDIA GPU
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
-# Intel Quick Sync or AMD VA-API (set RENDER_GID in .env: stat -c %g /dev/dri/renderD128)
+# Intel Quick Sync or VA-API (set RENDER_GID in .env: stat -c %g /dev/dri/renderD128)
 docker compose -f compose.yaml -f compose.intel.yaml up -d --build
+
+# AMD Radeon: VA-API transcoding and Soundprint on the GPU (set RENDER_GID in .env)
+docker compose -f compose.yaml -f compose.amd.yaml up -d --build
 ```
 
 The first build takes a few minutes (it compiles the server and the web app). Remove the `soundprint` service from `compose.yaml` if you don't want music analysis and natural-language search.
@@ -229,7 +232,7 @@ Marquee has Unraid templates with an icon, WebUI link and every setting explaine
 2. **Docker** tab → **Add Container**, pick **Marquee** under *Template*, set your Video and Music folders and apply. Add **Marquee-Soundprint** the same way for music analysis.
 3. Open `http://<server>:32500`.
 
-Images are published to `ghcr.io/pingpongshow/marquee` and `ghcr.io/pingpongshow/marquee-soundprint` with each release, and Unraid shows when an update is available.
+Images are published to `ghcr.io/pingpongshow/marquee` and `ghcr.io/pingpongshow/marquee-soundprint` (`:rocm` for AMD graphics) with each release, and Unraid shows when an update is available.
 
 ## Organising your media
 
@@ -383,7 +386,7 @@ Automatic discovery uses Bonjour/mDNS, which needs `network_mode: host` (as in t
 <details>
 <summary><b>Videos transcode on the CPU even though I have a GPU</b></summary>
 
-Check that you started with the right override file (`compose.nvidia.yaml` or `compose.intel.yaml`). For NVIDIA, `docker run --rm --runtime=nvidia nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi` must work on the host. For Intel or AMD, `RENDER_GID` must match the group of `/dev/dri/renderD128`. The Dashboard shows the encoder each session uses.
+Check that you started with the right override file (`compose.nvidia.yaml`, `compose.intel.yaml` or `compose.amd.yaml`). For NVIDIA, `docker run --rm --runtime=nvidia nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi` must work on the host. For Intel or AMD, `RENDER_GID` must match the group of `/dev/dri/renderD128`. The Dashboard shows the encoder each session uses.
 </details>
 
 <details>

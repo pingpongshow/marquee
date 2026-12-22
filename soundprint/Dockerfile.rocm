@@ -1,0 +1,34 @@
+# Marquee Soundprint analysis sidecar for AMD GPUs (ROCm), published as marquee-soundprint:rocm.
+# The same service as Dockerfile (CUDA): PyTorch's ROCm build drives the GPU through torch.cuda,
+# so app.py needs no changes, and /health reports the device as "cuda".
+#
+# PyTorch's ROCm wheels keep each GPU family's code in its own package (rocm-sdk-device-<gfx>);
+# by default they pull in every family, AMD's datacenter cards included, which adds several GB.
+# GPU_TARGETS installs only the Radeon families PyTorch itself is built for:
+#   gfx1030 RX 6800/6900, gfx1100-1102 RX 7900/7800/7700/7600, gfx1103 Radeon 780M/760M,
+#   gfx1150/1151 Ryzen AI 300 and Ryzen AI Max (Radeon 890M, 8060S), gfx1200/1201 RX 9060/9070.
+# To build a smaller image for one card: --build-arg GPU_TARGETS=gfx1151
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+ARG ROCM=10.2
+ARG TORCH=2.16.0
+ARG GPU_TARGETS="gfx1030 gfx1100 gfx1101 gfx1102 gfx1103 gfx1150 gfx1151 gfx1200 gfx1201"
+# torch without its own dependencies (they would bring every GPU family), then the ROCm runtime,
+# its math libraries (rocBLAS, hipBLASLt, MIOpen) and the chosen families, then torch's other
+# dependencies. Triton is left out: Soundprint doesn't compile models.
+RUN pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/rocm${ROCM} "torch==${TORCH}+rocm${ROCM}" \
+ && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/rocm${ROCM} --extra-index-url https://pypi.org/simple \
+      "rocm[libraries]==${ROCM}.*" $(for t in ${GPU_TARGETS}; do printf 'rocm-sdk-device-%s==%s.* ' "$t" "${ROCM}"; done) \
+      filelock "typing-extensions>=4.15.0" "setuptools>=77.0.3" "sympy>=1.13.3" "networkx>=2.5.1" jinja2 "fsspec>=0.8.5"
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+ && python -c "import torch; assert torch.version.hip, 'not a ROCm build of PyTorch'; print('torch', torch.__version__, 'ROCm', torch.version.hip)"
+COPY app.py dj.py djpool.py idle.py speech.py traits.py ./
+ENV HF_HOME=/models HF_HUB_DISABLE_TELEMETRY=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR=/tmp/numba MPLCONFIGDIR=/tmp/mpl
+# MIOpen keeps the GPU code it compiles; its default is the home folder, which the container's
+# user (PUID) can't write to.
+RUN mkdir -m 1777 /tmp/miopen /tmp/miopen/db /tmp/miopen/cache
+ENV MIOPEN_USER_DB_PATH=/tmp/miopen/db MIOPEN_CUSTOM_CACHE_DIR=/tmp/miopen/cache
+EXPOSE 32501
+CMD ["uvicorn", "app:app", "--host", "127.0.0.1", "--port", "32501", "--workers", "1"]

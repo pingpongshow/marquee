@@ -1,0 +1,22 @@
+# AMD Radeon graphics: VA-API transcoding through /dev/dri, and Soundprint on the GPU through
+# ROCm (/dev/kfd), built from soundprint/Dockerfile.rocm (published as marquee-soundprint:rocm).
+# RENDER_GID is the group that owns /dev/dri/renderD128 and /dev/kfd on the host:
+#   stat -c %g /dev/dri/renderD128 /dev/kfd
+# VIDEO_GID is the host's video group (44 on Debian and Ubuntu), which owns them on some systems.
+services:
+  marquee:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+  soundprint:
+    image: marquee-soundprint:${MARQUEE_VERSION:-latest}-rocm
+    build:
+      context: ../soundprint
+      dockerfile: Dockerfile.rocm
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+      - "${VIDEO_GID:-44}"
