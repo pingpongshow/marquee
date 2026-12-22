@@ -21,12 +21,15 @@ jobs:
       matrix:
         include:
           # paths: what the image is built from. A release builds only the images whose paths
-          # changed since the release before it; the others keep their :latest.
+          # changed since the release before it; the others keep their :latest. always: built for
+          # every release, because Marquee compares its own version with the latest release and
+          # would otherwise keep announcing an update that isn't there.
           # suffix: added to the version tag; latest: the moving tag.
           - image: marquee
             context: .
             file: deploy/Dockerfile
             paths: server web api deploy/Dockerfile deploy/comskip.ini
+            always: true
             suffix: ""
             latest: latest
           - image: marquee-soundprint
@@ -51,7 +54,7 @@ jobs:
         id: changed
         run: |
           build=true
-          if [ "${{ github.event_name }}" = "release" ]; then
+          if [ "${{ github.event_name }}" = "release" ] && [ "${{ matrix.always }}" != "true" ]; then
             tag="${{ github.event.release.tag_name }}"
             prev="$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)"
             if [ -n "$prev" ] && git diff --quiet "$prev" "$tag" -- ${{ matrix.paths }}; then
