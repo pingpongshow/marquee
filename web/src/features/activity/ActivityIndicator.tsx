@@ -18,13 +18,24 @@ function taskDetail(task: Task) {
   // A Live TV recording in progress: time left.
   if (isRecording(task)) return p?.current ?? "";
   if (task.state === "queued" || !p) return t("Waiting…");
+  if (task.id.startsWith("live:")) return t("Live");
   if (task.kind === "stream") {
+    if (!p.total) return "";
     const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     return `${fmt(p.done)} / ${fmt(p.total)}`;
   }
   if (p.phase === "walking") return t("Finding files…");
   if (p.phase === "cleanup") return t("Finishing up…");
   return t("{done} of {total}", { done: p.done, total: p.total });
+}
+
+/** Stops what a stream's line is about: a library playback, a Live TV channel or a film on demand. */
+export function stopStream(taskId: string) {
+  const [kind, sessionId = ""] = taskId.split(":");
+  const path = { sessionId };
+  if (kind === "live") return api.DELETE("/livetv/sessions/{sessionId}", { params: { path, query: { everyone: true } } });
+  if (kind === "vod") return api.DELETE("/livetv/vod/sessions/{sessionId}", { params: { path } });
+  return api.DELETE("/playback/sessions/{sessionId}", { params: { path } });
 }
 
 const isRecording = (t: Task) => t.id.startsWith("recording:");
@@ -111,8 +122,7 @@ export function ActivityIndicator() {
                         title={t("Stop")}
                         onClick={() => {
                           if (task.kind === "stream")
-                            void api
-                              .DELETE("/playback/sessions/{sessionId}", { params: { path: { sessionId: task.id.replace("stream:", "") } } })
+                            void stopStream(task.id)
                               .then(() => activity.refetch())
                               .catch(() => {});
                           else if (task.libraryId) cancel.mutate(task.libraryId);

@@ -3775,6 +3775,21 @@ paths:
         "502": { $ref: "#/components/responses/BadGateway" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
+  /livetv/sessions:
+    get:
+      tags: [livetv]
+      operationId: listLiveSessions
+      summary: "What's being watched outside the library's player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone's; others see their own."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LiveSessionInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /livetv/sessions/{sessionId}:
     parameters:
       - { name: sessionId, in: path, required: true, schema: { type: string } }
@@ -3782,6 +3797,11 @@ paths:
       tags: [livetv]
       operationId: stopLiveSession
       summary: Stop watching (the stream also stops by itself when nothing fetches it for a minute).
+      parameters:
+        - name: everyone
+          in: query
+          schema: { type: boolean, default: false }
+          description: "Administrators: end the stream for everyone watching it. Their players say it was stopped and don't tune the channel again. Ignored for others."
       responses:
         "204": { description: Stopped. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -8546,7 +8566,7 @@ components:
       required: [id, kind, title, state]
       properties:
         id: { type: string, description: "Stable id, e.g. scan:3" }
-        kind: { type: string, enum: [scan, import, stream, task, download, optimize], description: "download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins)." }
+        kind: { type: string, enum: [scan, import, stream, task, download, optimize], description: "stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins)." }
         title: { type: string, example: Scanning Movies }
         state: { type: string, enum: [queued, running] }
         libraryId: { type: integer, format: int64 }
@@ -8953,6 +8973,37 @@ components:
         error: { type: string, description: "With state error: what the player reported (logged on the server for diagnosis)." }
         audioStreamId: { type: integer, format: int64, description: "The audio track the player is playing, when the person picked it in the player itself without starting a new session (PLAY-8): remembered for the show or movie, so the next episode plays with the same one. Absent = unchanged." }
         subtitleStreamId: { type: integer, format: int64, description: "The subtitle track the player is showing, -1 for none, when the person picked it in the player itself (an HLS subtitle rendition or a sidecar track) (PLAY-8): remembered for the show or movie. Absent = unchanged." }
+
+    LiveSessionInfo:
+      type: object
+      required: [id, kind, title, viewers, method, state, startedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [live, vod], description: "live: a Live TV channel; stop it with DELETE /livetv/sessions/{id}?everyone=true. vod: a film on demand passed through from its source; stop it with DELETE /livetv/vod/sessions/{id}." }
+        title: { type: string, description: The channel's name or the film's title. }
+        viewers:
+          type: array
+          description: "Who is watching. A channel can have several viewers on one stream when its source has no connection free."
+          items: { type: string }
+        deviceName: { type: string, description: The device that tuned the channel or started the film. }
+        clientIp: { type: string }
+        networkClass: { $ref: "#/components/schemas/NetworkClass" }
+        channelId: { type: integer, format: int64 }
+        channelNumber: { type: string }
+        logoUrl: { type: string }
+        programme:
+          allOf:
+            - $ref: "#/components/schemas/LiveProgramme"
+          description: What the channel is showing, when the guide says.
+        movieId: { type: integer, format: int64 }
+        method: { type: string, enum: [copy, transcode], description: "copy: the source's video as it is." }
+        encoder: { type: string, description: The encoder of a transcode. }
+        bitrateKbps: { type: integer, description: "Measured over the last seconds; omitted when not known." }
+        fromRecording: { type: boolean, description: "The channel is read from a recording of it in progress, not on a connection of its own." }
+        positionMs: { type: integer, format: int64, description: "vod: where the viewer is, as last saved." }
+        durationMs: { type: integer, format: int64 }
+        state: { type: string, enum: [playing, paused], description: "paused: nothing has fetched it for 45 seconds." }
+        startedAt: { type: string, format: date-time }
 
     PlaybackSessionInfo:
       type: object

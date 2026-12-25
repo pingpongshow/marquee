@@ -2873,6 +2873,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/livetv/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What's being watched outside the library's player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone's; others see their own. */
+        get: operations["listLiveSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/livetv/sessions/{sessionId}": {
         parameters: {
             query?: never;
@@ -7399,7 +7416,7 @@ export interface components {
             /** @description Stable id, e.g. scan:3 */
             id: string;
             /**
-             * @description download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+             * @description stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
              * @enum {string}
              */
             kind: "scan" | "import" | "stream" | "task" | "download" | "optimize";
@@ -7875,6 +7892,55 @@ export interface components {
              * @description The subtitle track the player is showing, -1 for none, when the person picked it in the player itself (an HLS subtitle rendition or a sidecar track) (PLAY-8): remembered for the show or movie. Absent = unchanged.
              */
             subtitleStreamId?: number;
+        };
+        LiveSessionInfo: {
+            id: string;
+            /**
+             * @description live: a Live TV channel; stop it with DELETE /livetv/sessions/{id}?everyone=true. vod: a film on demand passed through from its source; stop it with DELETE /livetv/vod/sessions/{id}.
+             * @enum {string}
+             */
+            kind: "live" | "vod";
+            /** @description The channel's name or the film's title. */
+            title: string;
+            /** @description Who is watching. A channel can have several viewers on one stream when its source has no connection free. */
+            viewers: string[];
+            /** @description The device that tuned the channel or started the film. */
+            deviceName?: string;
+            clientIp?: string;
+            networkClass?: components["schemas"]["NetworkClass"];
+            /** Format: int64 */
+            channelId?: number;
+            channelNumber?: string;
+            logoUrl?: string;
+            /** @description What the channel is showing, when the guide says. */
+            programme?: components["schemas"]["LiveProgramme"];
+            /** Format: int64 */
+            movieId?: number;
+            /**
+             * @description copy: the source's video as it is.
+             * @enum {string}
+             */
+            method: "copy" | "transcode";
+            /** @description The encoder of a transcode. */
+            encoder?: string;
+            /** @description Measured over the last seconds; omitted when not known. */
+            bitrateKbps?: number;
+            /** @description The channel is read from a recording of it in progress, not on a connection of its own. */
+            fromRecording?: boolean;
+            /**
+             * Format: int64
+             * @description vod: where the viewer is, as last saved.
+             */
+            positionMs?: number;
+            /** Format: int64 */
+            durationMs?: number;
+            /**
+             * @description paused: nothing has fetched it for 45 seconds.
+             * @enum {string}
+             */
+            state: "playing" | "paused";
+            /** Format: date-time */
+            startedAt: string;
         };
         PlaybackSessionInfo: {
             id: string;
@@ -15128,9 +15194,33 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
-    stopLiveSession: {
+    listLiveSessions: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionInfo"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    stopLiveSession: {
+        parameters: {
+            query?: {
+                /** @description Administrators: end the stream for everyone watching it. Their players say it was stopped and don't tune the channel again. Ignored for others. */
+                everyone?: boolean;
+            };
             header?: never;
             path: {
                 sessionId: string;

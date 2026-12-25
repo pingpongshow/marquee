@@ -374,9 +374,11 @@ Each part shows its size; **Everything** ticks them all and **Only what's needed
 
 **Settings → Dashboard** shows what the server is doing right now.
 
-- **Streams, Transcodes, Local, Remote:** how many streams are playing, how many transcodes are running out of the maximum (with the encoder order), and the bandwidth going to local and remote devices (out of your upload speed, if you've set it under Remote Access).
+- **Streams, Transcodes, Local, Remote:** how many streams are playing (Live TV included), how many transcodes are running out of the maximum (with the encoder order; Live TV's don't count towards the maximum, so they aren't in this number), and the bandwidth going to local and remote devices (out of your upload speed, if you've set it under Remote Access).
 - **Bandwidth:** local and remote bandwidth over the last hour, one sample a minute. It starts empty after a restart.
 - **Now playing:** each session's title, person, device, local or remote, how it's delivered (Direct Play, Direct Stream or Transcode, with the reasons), the encoder, bitrate and progress. The square button stops a stream.
+  - **Live TV** channels are listed too, with what's on now from the guide and everyone watching. Stopping one ends it for all of them, and their screens say an administrator stopped it.
+  - **On demand:** movies and episodes on demand, Dispatcharr's included, are listed like library titles. Films the source already streams as HLS (Pluto TV's, for example) go straight to the player and are marked VOD.
 - **Recent plays:** the last 40 plays, with who played them and how. Plays imported from Plex are marked.
 - The footer shows the Marquee version, when the server started and how many items each library holds.
 - **Storage:** where the space goes.

@@ -63,6 +63,28 @@ type Stream struct {
 	last    time.Time
 	started time.Time
 	reached bool // a position at or past StartMS was reported
+	viewer  Viewer
+}
+
+// Viewer is where a session is watched (the dashboard).
+type Viewer struct {
+	DeviceID int64
+	Remote   bool
+	ClientIP string
+}
+
+// SetViewer records where the session is watched.
+func (s *Stream) SetViewer(v Viewer) {
+	s.mu.Lock()
+	s.viewer = v
+	s.mu.Unlock()
+}
+
+// Viewer returns where the session is watched and when it started.
+func (s *Stream) Viewer() (Viewer, time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.viewer, s.started
 }
 
 // earlyGrace is how long after a session starts a position well before its start point

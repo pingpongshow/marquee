@@ -33,7 +33,7 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param id Stable id, e.g. scan:3
- * @param kind download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+ * @param kind stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
  * @param title 
  * @param state 
  * @param libraryId 
@@ -48,7 +48,7 @@ data class ActivityTask (
     @SerialName(value = "id")
     val id: kotlin.String,
 
-    /* download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins). */
+    /* stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins). */
     @SerialName(value = "kind")
     val kind: ActivityTask.Kind,
 
@@ -71,7 +71,7 @@ data class ActivityTask (
 ) {
 
     /**
-     * download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+     * stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
      *
      * Values: SCAN,IMPORT,STREAM,TASK,DOWNLOAD,OPTIMIZE
      */
