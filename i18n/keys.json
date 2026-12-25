@@ -6667,8 +6667,8 @@
   "in": "server,web",
   "files": [
    "server/internal/api/handlers_items.go",
-   "server/internal/playback/session.go",
-   "web/src/features/settings/DashboardSettings.tsx"
+   "server/internal/api/handlers_live_sessions.go",
+   "server/internal/playback/session.go"
   ]
  },
  "Direct Stream {percent}": {
@@ -8924,6 +8924,12 @@
   "files": [
    "android/app/src/main/java/app/marquee/ui/ItemScreen.kt",
    "apple/App/Shared/ItemDetailView.swift"
+  ]
+ },
+ "From the recording in progress": {
+  "in": "web",
+  "files": [
+   "web/src/features/settings/DashboardSettings.tsx"
   ]
  },
  "From the start, not only new ones": {
@@ -11281,6 +11287,7 @@
   "in": "android,web",
   "files": [
    "android/app/src/main/java/app/marquee/ui/MusicFixes.kt",
+   "web/src/features/activity/ActivityIndicator.tsx",
    "web/src/features/browse/MusicFixes.tsx"
   ]
  },
@@ -11404,6 +11411,7 @@
   "in": "server,web",
   "files": [
    "server/internal/api/handlers_items.go",
+   "server/internal/api/handlers_live_sessions.go",
    "web/src/features/settings/DashboardSettings.tsx"
   ]
  },
@@ -18297,6 +18305,7 @@
   "in": "server,web",
   "files": [
    "server/internal/api/handlers_items.go",
+   "server/internal/api/handlers_live_sessions.go",
    "web/src/features/settings/DashboardSettings.tsx"
   ]
  },
@@ -24608,7 +24617,7 @@
   "files": [
    "android/app/src/main/java/app/marquee/ui/PlayerScreen.kt",
    "server/cmd/marquee/storage.go",
-   "web/src/features/settings/DashboardSettings.tsx"
+   "server/internal/api/handlers_live_sessions.go"
   ]
  },
  "Transcode ahead (segments)": {
@@ -25609,6 +25618,7 @@
  "VOD": {
   "in": "web",
   "files": [
+   "web/src/features/settings/DashboardSettings.tsx",
    "web/src/features/settings/sections.tsx"
   ]
  },
@@ -27497,6 +27507,12 @@
   "in": "server",
   "files": [
    "server/internal/api/handlers_users.go"
+  ]
+ },
+ "an administrator stopped it": {
+  "in": "server",
+  "files": [
+   "server/internal/livetv/sessions.go"
   ]
  },
  "an http(s) URL is required": {
@@ -32249,7 +32265,8 @@
  "{kbps} kbps": {
   "in": "server",
   "files": [
-   "server/internal/api/handlers_items.go"
+   "server/internal/api/handlers_items.go",
+   "server/internal/api/handlers_live_sessions.go"
   ]
  },
  "{key} major": {
@@ -32519,13 +32536,15 @@
  "{name} is paused {title}": {
   "in": "server",
   "files": [
-   "server/internal/api/handlers_items.go"
+   "server/internal/api/handlers_items.go",
+   "server/internal/api/handlers_live_sessions.go"
   ]
  },
  "{name} is playing {title}": {
   "in": "server",
   "files": [
-   "server/internal/api/handlers_items.go"
+   "server/internal/api/handlers_items.go",
+   "server/internal/api/handlers_live_sessions.go"
   ]
  },
  "{name} is signed in.": {

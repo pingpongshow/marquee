@@ -38258,6 +38258,139 @@ public enum Operations {
             }
         }
     }
+    /// What's being watched outside the library's player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone's; others see their own.
+    ///
+    /// - Remark: HTTP `GET /livetv/sessions`.
+    /// - Remark: Generated from `#/paths//livetv/sessions/get(listLiveSessions)`.
+    public enum ListLiveSessions {
+        public static let id: Swift.String = "listLiveSessions"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/livetv/sessions/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListLiveSessions.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListLiveSessions.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ListLiveSessions.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.ListLiveSessions.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/livetv/sessions/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/livetv/sessions/GET/responses/200/content/application\/json`.
+                    case json([Components.Schemas.LiveSessionInfo])
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: [Components.Schemas.LiveSessionInfo] {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListLiveSessions.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListLiveSessions.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// OK
+            ///
+            /// - Remark: Generated from `#/paths//livetv/sessions/get(listLiveSessions)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListLiveSessions.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ListLiveSessions.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Missing or invalid credentials.
+            ///
+            /// - Remark: Generated from `#/paths//livetv/sessions/get(listLiveSessions)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Stop watching (the stream also stops by itself when nothing fetches it for a minute).
     ///
     /// - Remark: HTTP `DELETE /livetv/sessions/{sessionId}`.
@@ -38278,6 +38411,21 @@ public enum Operations {
                 }
             }
             public var path: Operations.StopLiveSession.Input.Path
+            /// - Remark: Generated from `#/paths/livetv/sessions/{sessionId}/DELETE/query`.
+            public struct Query: Sendable, Hashable {
+                /// Administrators: end the stream for everyone watching it. Their players say it was stopped and don't tune the channel again. Ignored for others.
+                ///
+                /// - Remark: Generated from `#/paths/livetv/sessions/{sessionId}/DELETE/query/everyone`.
+                public var everyone: Swift.Bool?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - everyone: Administrators: end the stream for everyone watching it. Their players say it was stopped and don't tune the channel again. Ignored for others.
+                public init(everyone: Swift.Bool? = nil) {
+                    self.everyone = everyone
+                }
+            }
+            public var query: Operations.StopLiveSession.Input.Query
             /// - Remark: Generated from `#/paths/livetv/sessions/{sessionId}/DELETE/header`.
             public struct Headers: Sendable, Hashable {
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StopLiveSession.AcceptableContentType>]
@@ -38294,12 +38442,15 @@ public enum Operations {
             ///
             /// - Parameters:
             ///   - path:
+            ///   - query:
             ///   - headers:
             public init(
                 path: Operations.StopLiveSession.Input.Path,
+                query: Operations.StopLiveSession.Input.Query = .init(),
                 headers: Operations.StopLiveSession.Input.Headers = .init()
             ) {
                 self.path = path
+                self.query = query
                 self.headers = headers
             }
         }

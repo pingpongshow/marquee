@@ -449,6 +449,8 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 		h.yieldForVOD(ctx, m.SourceID)
 		st := h.VOD.Streams.Start(s.User.ID, m.ID, link, ua)
 		st.StartMS = start
+		ri := requestInfo(ctx)
+		st.SetViewer(vod.Viewer{DeviceID: s.DeviceID, Remote: ri.Class == netclass.Remote, ClientIP: ri.ClientIP})
 		return PlayVodMovie200JSONResponse(VodSession{Id: st.ID, Url: vod.StreamPrefix + st.ID + "/master.m3u8", MovieId: m.ID,
 			StartMs: nz(start)}), nil
 	}

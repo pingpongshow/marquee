@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,7 @@ const (
 	ReasonMoved         = "Moved to the recording's stream: tune the channel again"
 	ReasonRecordingDone = "The recording this stream shared has ended: tune the channel again"
 	ReasonEnded         = "This stream has ended"
+	ReasonAdmin         = "Stopped: an administrator stopped it"
 )
 
 // goneText is a 410's reason in the context's language. "Stopped:" stays in English: players
@@ -72,6 +74,8 @@ func goneText(ctx context.Context, reason string) string {
 	switch reason {
 	case ReasonPreempted:
 		return "Stopped: " + i18n.T(ctx, "a recording needed the connection")
+	case ReasonAdmin:
+		return "Stopped: " + i18n.T(ctx, "an administrator stopped it")
 	case ReasonMoved:
 		return i18n.T(ctx, "Moved to the recording's stream: tune the channel again")
 	case ReasonRecordingDone:
@@ -97,6 +101,10 @@ type Session struct {
 	SourceID    string
 	ChannelName string
 	Shared      bool
+	// Where and when it was tuned (the dashboard).
+	Remote    bool
+	ClientIP  string
+	StartedAt time.Time
 
 	users   map[int64]int // who holds it: the viewer, and others who joined it (Tune)
 	ended   bool          // FFmpeg exited: what's left is served a little longer
@@ -122,6 +130,7 @@ type Options struct {
 	// DeviceID is the viewer's device (0 = unknown): changing channel on it gives up the
 	// connection of the stream it was watching (Tune).
 	DeviceID int64
+	ClientIP string
 }
 
 type probe struct {
@@ -248,7 +257,8 @@ func (m *Sessions) start(ctx context.Context, channelID, userID int64, url strin
 	var last error
 	for _, enc := range encoders {
 		s := &Session{ID: newID(), ChannelID: channelID, UserID: userID, DeviceID: o.DeviceID, Encoder: enc, last: time.Now(), done: make(chan struct{}),
-			SourceID: o.SourceID, ChannelName: o.ChannelName, Shared: input != nil, users: map[int64]int{userID: 1}}
+			SourceID: o.SourceID, ChannelName: o.ChannelName, Shared: input != nil, users: map[int64]int{userID: 1},
+			Remote: o.Remote, ClientIP: o.ClientIP, StartedAt: time.Now()}
 		s.Method, s.VideoCodec, s.AudioCodec = "transcode", "h264", "aac"
 		if copyVideo {
 			s.Method = "copy"
@@ -501,13 +511,15 @@ func (s *Session) heldOnlyBy(userID, deviceID int64) bool {
 	return len(s.users) == 1 && s.users[userID] == 1
 }
 
-// Viewers returns who holds the stream and when it was last fetched (time limits).
+// Viewers returns who holds the stream and when it was last fetched (time limits, the
+// dashboard).
 func (s *Session) Viewers() (users []int64, lastFetch time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id := range s.users {
 		users = append(users, id)
 	}
+	slices.Sort(users)
 	return users, s.last
 }
 
@@ -551,7 +563,38 @@ func (m *Sessions) Get(id string) *Session {
 	return m.live[id]
 }
 
-// List returns the running streams.
+// BitrateKbps is the stream's bitrate over the segments its playlist lists (0 = not known):
+// live sources don't say theirs, and a transcode's varies with the picture.
+func (s *Session) BitrateKbps() int {
+	b, err := os.ReadFile(filepath.Join(s.dir, "index.m3u8"))
+	if err != nil {
+		return 0
+	}
+	var seconds, length float64
+	var size int64
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if v, ok := strings.CutPrefix(line, "#EXTINF:"); ok {
+			v, _, _ = strings.Cut(v, ",")
+			length, _ = strconv.ParseFloat(v, 64)
+			continue
+		}
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// A segment deleted since the playlist was read counts for neither.
+		if fi, err := os.Stat(filepath.Join(s.dir, filepath.Base(line))); err == nil {
+			size += fi.Size()
+			seconds += length
+		}
+	}
+	if seconds <= 0 {
+		return 0
+	}
+	return int(float64(size) * 8 / 1000 / seconds)
+}
+
+// List returns the running streams, newest first.
 func (m *Sessions) List() []*Session {
 	m.init()
 	m.mu.Lock()
@@ -560,6 +603,7 @@ func (m *Sessions) List() []*Session {
 	for _, s := range m.live {
 		out = append(out, s)
 	}
+	slices.SortFunc(out, func(a, b *Session) int { return b.StartedAt.Compare(a.StartedAt) })
 	return out
 }
 

@@ -546,6 +546,8 @@ func run() error {
 		}
 	})
 	go vodSvc.Streams.Run(ctx)
+	// Live TV and films passed through count in the dashboard's streams and bandwidth.
+	player.SetOthers(func() []playback.OtherStream { return api.OtherStreams(live, vodSvc) })
 
 	// Saving films and episodes on demand into the library (admins only): a queue per
 	// source that pauses while someone watches.

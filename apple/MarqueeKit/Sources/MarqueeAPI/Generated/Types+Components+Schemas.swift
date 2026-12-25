@@ -9237,7 +9237,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ActivityTask/id`.
             public var id: Swift.String
-            /// download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+            /// stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
             ///
             /// - Remark: Generated from `#/components/schemas/ActivityTask/kind`.
             @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -9248,7 +9248,7 @@ extension Components {
                 case download = "download"
                 case optimize = "optimize"
             }
-            /// download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+            /// stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
             ///
             /// - Remark: Generated from `#/components/schemas/ActivityTask/kind`.
             public var kind: Components.Schemas.ActivityTask.KindPayload
@@ -9273,7 +9273,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id: Stable id, e.g. scan:3
-            ///   - kind: download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
+            ///   - kind: stream: something playing (admins); id stream:<playback session>, live:<id> or vod:<id> (LiveSessionInfo). download: a VOD title being saved to the library (admins). optimize: a library file being re-encoded by the optimizer (admins).
             ///   - title:
             ///   - state:
             ///   - libraryId:
@@ -11323,6 +11323,200 @@ extension Components {
                 case error
                 case audioStreamId
                 case subtitleStreamId
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/LiveSessionInfo`.
+        public struct LiveSessionInfo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/id`.
+            public var id: Swift.String
+            /// live: a Live TV channel; stop it with DELETE /livetv/sessions/{id}?everyone=true. vod: a film on demand passed through from its source; stop it with DELETE /livetv/vod/sessions/{id}.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case live = "live"
+                case vod = "vod"
+            }
+            /// live: a Live TV channel; stop it with DELETE /livetv/sessions/{id}?everyone=true. vod: a film on demand passed through from its source; stop it with DELETE /livetv/vod/sessions/{id}.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/kind`.
+            public var kind: Components.Schemas.LiveSessionInfo.KindPayload
+            /// The channel's name or the film's title.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/title`.
+            public var title: Swift.String
+            /// Who is watching. A channel can have several viewers on one stream when its source has no connection free.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/viewers`.
+            public var viewers: [Swift.String]
+            /// The device that tuned the channel or started the film.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/deviceName`.
+            public var deviceName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/clientIp`.
+            public var clientIp: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/networkClass`.
+            public var networkClass: Components.Schemas.NetworkClass?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/channelId`.
+            public var channelId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/channelNumber`.
+            public var channelNumber: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/logoUrl`.
+            public var logoUrl: Swift.String?
+            /// What the channel is showing, when the guide says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/programme`.
+            public struct ProgrammePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/programme/value1`.
+                public var value1: Components.Schemas.LiveProgramme
+                /// Creates a new `ProgrammePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.LiveProgramme) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// What the channel is showing, when the guide says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/programme`.
+            public var programme: Components.Schemas.LiveSessionInfo.ProgrammePayload?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/movieId`.
+            public var movieId: Swift.Int64?
+            /// copy: the source's video as it is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/method`.
+            @frozen public enum MethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case copy = "copy"
+                case transcode = "transcode"
+            }
+            /// copy: the source's video as it is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/method`.
+            public var method: Components.Schemas.LiveSessionInfo.MethodPayload
+            /// The encoder of a transcode.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/encoder`.
+            public var encoder: Swift.String?
+            /// Measured over the last seconds; omitted when not known.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/bitrateKbps`.
+            public var bitrateKbps: Swift.Int?
+            /// The channel is read from a recording of it in progress, not on a connection of its own.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/fromRecording`.
+            public var fromRecording: Swift.Bool?
+            /// vod: where the viewer is, as last saved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/positionMs`.
+            public var positionMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/durationMs`.
+            public var durationMs: Swift.Int64?
+            /// paused: nothing has fetched it for 45 seconds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/state`.
+            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case playing = "playing"
+                case paused = "paused"
+            }
+            /// paused: nothing has fetched it for 45 seconds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/state`.
+            public var state: Components.Schemas.LiveSessionInfo.StatePayload
+            /// - Remark: Generated from `#/components/schemas/LiveSessionInfo/startedAt`.
+            public var startedAt: Foundation.Date
+            /// Creates a new `LiveSessionInfo`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind: live: a Live TV channel; stop it with DELETE /livetv/sessions/{id}?everyone=true. vod: a film on demand passed through from its source; stop it with DELETE /livetv/vod/sessions/{id}.
+            ///   - title: The channel's name or the film's title.
+            ///   - viewers: Who is watching. A channel can have several viewers on one stream when its source has no connection free.
+            ///   - deviceName: The device that tuned the channel or started the film.
+            ///   - clientIp:
+            ///   - networkClass:
+            ///   - channelId:
+            ///   - channelNumber:
+            ///   - logoUrl:
+            ///   - programme: What the channel is showing, when the guide says.
+            ///   - movieId:
+            ///   - method: copy: the source's video as it is.
+            ///   - encoder: The encoder of a transcode.
+            ///   - bitrateKbps: Measured over the last seconds; omitted when not known.
+            ///   - fromRecording: The channel is read from a recording of it in progress, not on a connection of its own.
+            ///   - positionMs: vod: where the viewer is, as last saved.
+            ///   - durationMs:
+            ///   - state: paused: nothing has fetched it for 45 seconds.
+            ///   - startedAt:
+            public init(
+                id: Swift.String,
+                kind: Components.Schemas.LiveSessionInfo.KindPayload,
+                title: Swift.String,
+                viewers: [Swift.String],
+                deviceName: Swift.String? = nil,
+                clientIp: Swift.String? = nil,
+                networkClass: Components.Schemas.NetworkClass? = nil,
+                channelId: Swift.Int64? = nil,
+                channelNumber: Swift.String? = nil,
+                logoUrl: Swift.String? = nil,
+                programme: Components.Schemas.LiveSessionInfo.ProgrammePayload? = nil,
+                movieId: Swift.Int64? = nil,
+                method: Components.Schemas.LiveSessionInfo.MethodPayload,
+                encoder: Swift.String? = nil,
+                bitrateKbps: Swift.Int? = nil,
+                fromRecording: Swift.Bool? = nil,
+                positionMs: Swift.Int64? = nil,
+                durationMs: Swift.Int64? = nil,
+                state: Components.Schemas.LiveSessionInfo.StatePayload,
+                startedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.kind = kind
+                self.title = title
+                self.viewers = viewers
+                self.deviceName = deviceName
+                self.clientIp = clientIp
+                self.networkClass = networkClass
+                self.channelId = channelId
+                self.channelNumber = channelNumber
+                self.logoUrl = logoUrl
+                self.programme = programme
+                self.movieId = movieId
+                self.method = method
+                self.encoder = encoder
+                self.bitrateKbps = bitrateKbps
+                self.fromRecording = fromRecording
+                self.positionMs = positionMs
+                self.durationMs = durationMs
+                self.state = state
+                self.startedAt = startedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case title
+                case viewers
+                case deviceName
+                case clientIp
+                case networkClass
+                case channelId
+                case channelNumber
+                case logoUrl
+                case programme
+                case movieId
+                case method
+                case encoder
+                case bitrateKbps
+                case fromRecording
+                case positionMs
+                case durationMs
+                case state
+                case startedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlaybackSessionInfo`.

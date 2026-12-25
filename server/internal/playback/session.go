@@ -209,6 +209,21 @@ type Manager struct {
 	mu       sync.Mutex
 	sessions map[string]*Session
 	history  []Sample // last hour, one a minute
+	others   func() []OtherStream
+}
+
+// OtherStream is a stream played outside this manager (Live TV, films passed through from
+// their source), for the dashboard's totals.
+type OtherStream struct {
+	Remote bool
+	Kbps   int // 0 = not known
+}
+
+// SetOthers sets where the streams played outside this manager are read from.
+func (m *Manager) SetOthers(f func() []OtherStream) {
+	m.mu.Lock()
+	m.others = f
+	m.mu.Unlock()
 }
 
 // Sample is one minute of the dashboard's bandwidth graph.
@@ -218,7 +233,8 @@ type Sample struct {
 	Streams, Transcodes   int
 }
 
-// Usage sums the current streams.
+// Usage sums the current streams, Live TV included. Transcodes are those the transcode limit
+// counts, which Live TV's aren't.
 func (m *Manager) Usage() Sample {
 	u := Sample{At: time.Now()}
 	for _, s := range m.List() {
@@ -233,6 +249,20 @@ func (m *Manager) Usage() Sample {
 			u.RemoteKbps += s.BitrateKbps()
 		} else {
 			u.LocalKbps += s.BitrateKbps()
+		}
+	}
+	m.mu.Lock()
+	others := m.others
+	m.mu.Unlock()
+	if others == nil {
+		return u
+	}
+	for _, o := range others() {
+		u.Streams++
+		if o.Remote {
+			u.RemoteKbps += o.Kbps
+		} else {
+			u.LocalKbps += o.Kbps
 		}
 	}
 	return u

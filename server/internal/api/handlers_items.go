@@ -563,6 +563,7 @@ func (h *Handlers) GetActivity(ctx context.Context, _ GetActivityRequestObject) 
 					Current: ptr(decisionText(ctx, s.Decision) + " · " + where + " · " + i18n.T(ctx, "{kbps} kbps", "kbps", strconv.Itoa(s.BitrateKbps())))}})
 		}
 	}
+	out.Tasks = append(out.Tasks, h.liveActivity(ctx, sess)...)
 	if h.Plex != nil {
 		if running, p, _ := h.Plex.Status(); running {
 			out.Tasks = append(out.Tasks, ActivityTask{Id: "import:plex", Kind: ActivityTaskKindImport, State: ActivityTaskStateRunning,

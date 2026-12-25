@@ -224,11 +224,44 @@ func TestLiveStream(t *testing.T) {
 			t.Errorf("%s served", p)
 		}
 	}
-	if !m.Stop(s.ID) {
+	// The bitrate is measured from the segments (the dashboard).
+	if kbps := s.BitrateKbps(); kbps < 50 || kbps > 50000 {
+		t.Errorf("bitrate: %d kbps", kbps)
+	}
+	// Stopped by an administrator: the player is told so, in the form that keeps it from
+	// tuning the channel again.
+	if !m.StopWithReason(s.ID, ReasonAdmin) {
 		t.Error("stop")
+	}
+	resp, _ = http.Get(web.URL + "/api/v1/live/" + s.ID + "/index.m3u8")
+	b, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusGone || !strings.HasPrefix(string(b), "Stopped: an administrator") {
+		t.Errorf("after an administrator's stop: %d %s", resp.StatusCode, b)
 	}
 	if _, err := os.Stat(filepath.Join(m.Dir, s.ID)); !os.IsNotExist(err) {
 		t.Error("files left behind")
+	}
+}
+
+// What a channel is showing now: nothing for one the guide doesn't cover, or covers only at
+// other times.
+func TestOnNow(t *testing.T) {
+	s, _, uid := setup(t)
+	ctx := context.Background()
+	s.Refresh(ctx)
+	list, err := s.Channels(ctx, uid, Filter{})
+	if err != nil || len(list) != 3 {
+		t.Fatalf("channels: %+v %v", list, err)
+	}
+	for _, c := range list {
+		p, err := s.OnNow(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (p == nil) != (c.Now == nil) || (p != nil && p.Title != c.Now.Title) {
+			t.Errorf("%s: %+v, the channel list says %+v", c.Name, p, c.Now)
+		}
 	}
 }
 

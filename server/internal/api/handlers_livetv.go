@@ -260,7 +260,8 @@ func (h *Handlers) PlayLiveChannel(ctx context.Context, req PlayLiveChannelReque
 	if e := h.timeLimitRefusal(ctx, u); e != nil {
 		return PlayLiveChannel403JSONResponse{ForbiddenJSONResponse(*e)}, nil
 	}
-	o := livetv.Options{VideoCodecs: req.Body.Profile.HlsVideoCodecs, AudioCodecs: req.Body.Profile.HlsAudioCodecs, Remote: remote, UserAgent: h.LiveTV.UserAgent(c.SourceID), DeviceID: s.DeviceID}
+	o := livetv.Options{VideoCodecs: req.Body.Profile.HlsVideoCodecs, AudioCodecs: req.Body.Profile.HlsAudioCodecs, Remote: remote, UserAgent: h.LiveTV.UserAgent(c.SourceID), DeviceID: s.DeviceID,
+		ClientIP: ri.ClientIP}
 	if req.Body.MaxBitrateKbps != nil {
 		o.MaxKbps = *req.Body.MaxBitrateKbps
 	}
@@ -289,6 +290,12 @@ func (h *Handlers) StopLiveSession(ctx context.Context, req StopLiveSessionReque
 	s, ok := session(ctx)
 	if !ok {
 		return StopLiveSession401JSONResponse{UnauthorizedJSONResponse(errUnauthorized)}, nil
+	}
+	if s.User.IsAdmin && req.Params.Everyone != nil && *req.Params.Everyone {
+		// From the dashboard: it ends for everyone, and their players say so instead of
+		// tuning the channel again.
+		h.LiveTV.Sessions.StopWithReason(req.SessionId, livetv.ReasonAdmin)
+		return StopLiveSession204Response{}, nil
 	}
 	// A stream others joined (no connection was free) keeps going for them.
 	h.LiveTV.Sessions.Release(req.SessionId, s.User.ID, s.User.IsAdmin)

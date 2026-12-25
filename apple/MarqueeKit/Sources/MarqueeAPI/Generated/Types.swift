@@ -1029,6 +1029,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /livetv/channels/{channelId}/play`.
     /// - Remark: Generated from `#/paths//livetv/channels/{channelId}/play/post(playLiveChannel)`.
     func playLiveChannel(_ input: Operations.PlayLiveChannel.Input) async throws -> Operations.PlayLiveChannel.Output
+    /// What's being watched outside the library's player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone's; others see their own.
+    ///
+    /// - Remark: HTTP `GET /livetv/sessions`.
+    /// - Remark: Generated from `#/paths//livetv/sessions/get(listLiveSessions)`.
+    func listLiveSessions(_ input: Operations.ListLiveSessions.Input) async throws -> Operations.ListLiveSessions.Output
     /// Stop watching (the stream also stops by itself when nothing fetches it for a minute).
     ///
     /// - Remark: HTTP `DELETE /livetv/sessions/{sessionId}`.
@@ -4279,16 +4284,25 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// What's being watched outside the library's player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone's; others see their own.
+    ///
+    /// - Remark: HTTP `GET /livetv/sessions`.
+    /// - Remark: Generated from `#/paths//livetv/sessions/get(listLiveSessions)`.
+    public func listLiveSessions(headers: Operations.ListLiveSessions.Input.Headers = .init()) async throws -> Operations.ListLiveSessions.Output {
+        try await listLiveSessions(Operations.ListLiveSessions.Input(headers: headers))
+    }
     /// Stop watching (the stream also stops by itself when nothing fetches it for a minute).
     ///
     /// - Remark: HTTP `DELETE /livetv/sessions/{sessionId}`.
     /// - Remark: Generated from `#/paths//livetv/sessions/{sessionId}/delete(stopLiveSession)`.
     public func stopLiveSession(
         path: Operations.StopLiveSession.Input.Path,
+        query: Operations.StopLiveSession.Input.Query = .init(),
         headers: Operations.StopLiveSession.Input.Headers = .init()
     ) async throws -> Operations.StopLiveSession.Output {
         try await stopLiveSession(Operations.StopLiveSession.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }

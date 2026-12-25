@@ -192,6 +192,8 @@ These settings save as soon as you change them.
 
 ## Activity and alerts
 
+Admins see every channel being watched on **[Settings → Dashboard](settings-server.md#dashboard)** and in the **Activity** menu: who's watching, on which device, what's on, and a button to stop it.
+
 Admins see every recording in progress in the **Activity** menu in the top bar, with its time left and a link to Live TV recordings.
 
 **Settings → Notifications** has three alerts for Live TV. All are off until you turn them on:

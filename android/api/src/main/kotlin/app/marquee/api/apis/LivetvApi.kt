@@ -33,6 +33,7 @@ import app.marquee.api.models.ListLiveGroups200ResponseInner
 import app.marquee.api.models.LiveChannel
 import app.marquee.api.models.LiveGuide200ResponseInner
 import app.marquee.api.models.LiveSession
+import app.marquee.api.models.LiveSessionInfo
 import app.marquee.api.models.LiveTvStatus
 import app.marquee.api.models.PlayLiveChannelRequest
 import app.marquee.api.models.PlayVodEpisodeRequest
@@ -1221,6 +1222,76 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/livetv/groups",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /livetv/sessions
+     * What&#39;s being watched outside the library&#39;s player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone&#39;s; others see their own.
+     * 
+     * @return kotlin.collections.List<LiveSessionInfo>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listLiveSessions() : kotlin.collections.List<LiveSessionInfo> {
+        val localVarResponse = listLiveSessionsWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<LiveSessionInfo>
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /livetv/sessions
+     * What&#39;s being watched outside the library&#39;s player: Live TV channels, and films on demand whose HLS is passed through from the source. Films and episodes the server makes into HLS itself are in /playback/sessions. Administrators see everyone&#39;s; others see their own.
+     * 
+     * @return ApiResponse<kotlin.collections.List<LiveSessionInfo>?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listLiveSessionsWithHttpInfo() : ApiResponse<kotlin.collections.List<LiveSessionInfo>?> {
+        val localVariableConfig = listLiveSessionsRequestConfig()
+
+        return request<Unit, kotlin.collections.List<LiveSessionInfo>>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listLiveSessions
+     *
+     * @return RequestConfig
+     */
+    fun listLiveSessionsRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/livetv/sessions",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -4477,6 +4548,7 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * Stop watching (the stream also stops by itself when nothing fetches it for a minute).
      * 
      * @param sessionId 
+     * @param everyone Administrators: end the stream for everyone watching it. Their players say it was stopped and don&#39;t tune the channel again. Ignored for others. (optional, default to false)
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -4485,8 +4557,8 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * @throws ServerException If the API returns a server error response
      */
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun stopLiveSession(sessionId: kotlin.String) : Unit {
-        val localVarResponse = stopLiveSessionWithHttpInfo(sessionId = sessionId)
+    fun stopLiveSession(sessionId: kotlin.String, everyone: kotlin.Boolean? = false) : Unit {
+        val localVarResponse = stopLiveSessionWithHttpInfo(sessionId = sessionId, everyone = everyone)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> Unit
@@ -4508,13 +4580,14 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * Stop watching (the stream also stops by itself when nothing fetches it for a minute).
      * 
      * @param sessionId 
+     * @param everyone Administrators: end the stream for everyone watching it. Their players say it was stopped and don&#39;t tune the channel again. Ignored for others. (optional, default to false)
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Throws(IllegalStateException::class, IOException::class)
-    fun stopLiveSessionWithHttpInfo(sessionId: kotlin.String) : ApiResponse<Unit?> {
-        val localVariableConfig = stopLiveSessionRequestConfig(sessionId = sessionId)
+    fun stopLiveSessionWithHttpInfo(sessionId: kotlin.String, everyone: kotlin.Boolean?) : ApiResponse<Unit?> {
+        val localVariableConfig = stopLiveSessionRequestConfig(sessionId = sessionId, everyone = everyone)
 
         return request<Unit, Unit>(
             localVariableConfig
@@ -4525,11 +4598,17 @@ open class LivetvApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
      * To obtain the request config of the operation stopLiveSession
      *
      * @param sessionId 
+     * @param everyone Administrators: end the stream for everyone watching it. Their players say it was stopped and don&#39;t tune the channel again. Ignored for others. (optional, default to false)
      * @return RequestConfig
      */
-    fun stopLiveSessionRequestConfig(sessionId: kotlin.String) : RequestConfig<Unit> {
+    fun stopLiveSessionRequestConfig(sessionId: kotlin.String, everyone: kotlin.Boolean?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (everyone != null) {
+                    put("everyone", listOf(everyone.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

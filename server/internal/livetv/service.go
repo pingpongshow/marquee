@@ -470,6 +470,25 @@ func (s *Service) Channel(ctx context.Context, id int64) (Channel, error) {
 	return c, err
 }
 
+// OnNow is what a channel is showing (nil when the guide doesn't say).
+func (s *Service) OnNow(ctx context.Context, channelID int64) (*Prog, error) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+progCols+` FROM live_programmes WHERE channel_id = ? AND start <= ? AND stop > ?
+		ORDER BY start LIMIT 1`, channelID, now, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	_, p, err := scanProg(rows)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // UserAgent is the source's user agent for a channel.
 func (s *Service) UserAgent(sourceID string) string {
 	for _, src := range s.Settings.Get().Integrations.LiveTVSources {
