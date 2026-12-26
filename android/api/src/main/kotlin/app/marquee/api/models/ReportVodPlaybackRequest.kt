@@ -33,6 +33,7 @@ import kotlinx.serialization.Contextual
  *
  * @param positionMs 
  * @param durationMs The film's length as the player sees it.
+ * @param subtitleIndex Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered.
  */
 @Serializable
 
@@ -43,7 +44,11 @@ data class ReportVodPlaybackRequest (
 
     /* The film's length as the player sees it. */
     @SerialName(value = "durationMs")
-    val durationMs: kotlin.Long? = null
+    val durationMs: kotlin.Long? = null,
+
+    /* Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered. */
+    @SerialName(value = "subtitleIndex")
+    val subtitleIndex: kotlin.Int? = null
 
 ) {
 

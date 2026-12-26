@@ -252,6 +252,7 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, VAAPIDevice: m.Encoders.VAAPIDevice, Plan: plan}
 	if s.Decision.BurnSubtitle {
 		job.SubIndex, job.SubImage = s.Media.Subtitle.Index, true
+		job.SubWidth, job.SubHeight = s.Media.Video.Width, s.Media.Video.Height
 	}
 	for _, t := range s.TextSubs {
 		job.TextSubs = append(job.TextSubs, int(t.ID))

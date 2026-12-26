@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, EyeOff, Filter, MoreHorizontal, Play, RotateCcw, Search, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Captions, Check, ChevronLeft, ChevronRight, EyeOff, Filter, MoreHorizontal, Play, RotateCcw, Search, X } from "lucide-react";
 import { clsx } from "clsx";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, unwrap, vodImageUrl } from "@/api/client";
+import { meQuery } from "@/api/queries";
 import type { ContinueEntry } from "@/api/types";
 import { Menu, MenuItem } from "@/components/Menu";
 import { toast } from "@/components/Toast";
@@ -12,7 +13,10 @@ import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
 import { formatDuration, formatTrackTime } from "@/features/browse/format";
 import { Poster } from "@/features/browse/Poster";
 import { Rating } from "@/features/music/Rating";
+import { cueCss, resolveSubtitleStyle } from "@/lib/subtitleStyle";
 import { deviceProfile } from "@/features/player/deviceProfile";
+import { MenuHeading, MenuItem as PlayerMenuItem } from "@/features/player/PlayerMenu";
+import { trackLabel } from "@/features/player/trackLabel";
 import { t, tk, tn, tr } from "@/i18n";
 import {
   type VodFilters,
@@ -36,6 +40,7 @@ import {
 } from "./vodApi";
 import { SaveMovieButton, SavesLink } from "./VodSaves";
 import { RecommendedRow } from "./VodSuggestions";
+import { type VodPick, type VodSession, renditionIndex, subtitleLabel, subtitleNeedsSession, textSubtitles } from "./vodTracks";
 
 // Movies and shows on demand (LIVE-6): two pages, VOD Movies (/vod) and VOD Shows
 // (/vod/shows), each browsed by category, search, sort and filters; a film's page; and the
@@ -662,6 +667,10 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
 /** What VodVideo shows over the picture: the current time and length, for Up Next. */
 export type VodOverlay = (time: number, duration: number) => ReactNode;
 
+/** A track in the player's menu. */
+type TrackOption = { id: number; label: string };
+type TrackMenu = { audio: TrackOption[]; audioOn: number; subtitles: TrackOption[]; subtitleOn: number };
+
 /**
  * Full-screen playback through the server (the source's own HLS, or a file made into HLS),
  * seekable, reporting progress against the session. Films and episodes both use it.
@@ -679,7 +688,8 @@ export function VodVideo({
 }: {
   /** The film or episode; render with it as the key, so another one starts afresh. */
   sessionKey: string;
-  start: () => Promise<{ id: string; url: string; startMs?: number }>;
+  /** Starts a session; a track chosen in the player starts another, from where it was. */
+  start: (pick: VodPick) => Promise<VodSession>;
   startMs?: number;
   title?: string;
   subtitle?: string;
@@ -695,6 +705,14 @@ export function VodVideo({
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const qc = useQueryClient();
+  const me = useQuery(meQuery);
+  const [pick, setPick] = useState<VodPick>({});
+  const [tracks, setTracks] = useState<TrackMenu | null>(null);
+  const [menu, setMenu] = useState(false);
+  // How the stream now playing changes tracks; set by the effect that starts it.
+  const control = useRef<{ audio: (id: number) => void; subtitle: (id: number) => void } | null>(null);
+  // The session before this one, until it has ended: a source may allow one connection only.
+  const closing = useRef<Promise<unknown>>(Promise.resolve());
   const ended = useRef(onEnded ?? onBack);
   useEffect(() => {
     ended.current = onEnded ?? onBack;
@@ -719,7 +737,7 @@ export function VodVideo({
         .catch(() => {});
     };
     const stop = (id: string) =>
-      void api.DELETE("/livetv/vod/sessions/{sessionId}", { params: { path: { sessionId: id } } }).catch(() => {});
+      api.DELETE("/livetv/vod/sessions/{sessionId}", { params: { path: { sessionId: id } } }).catch(() => {});
     const onPause = () => void report();
     let finished = false;
     const onEnd = () => {
@@ -752,24 +770,107 @@ export function VodVideo({
       // The player code loads while the session starts; if it fails to load, the session is ended.
       const hlsModule = import("hls.js");
       hlsModule.catch(() => {});
-      const s = await start();
+      await closing.current;
+      if (cancelled) return;
+      const s = await start(pick);
       let Hls: typeof import("hls.js").default;
       try {
         Hls = (await hlsModule).default;
       } catch (e) {
-        stop(s.id);
+        void stop(s.id);
         throw e;
       }
-      if (cancelled) return stop(s.id);
+      if (cancelled) return void stop(s.id);
       session = s.id;
       if (!v) return;
-      const at = (startMs ?? s.startMs ?? 0) / 1000;
+      const at = (pick.startMs ?? startMs ?? s.startMs ?? 0) / 1000;
+      const subs = s.subtitleTracks ?? [];
+      let subtitleOn = s.subtitleIndex ?? -1;
+      /** Subtitles the viewer switched to, here or in the browser's own menu: shown as on, and remembered. */
+      const switched = (index: number) => {
+        if (cancelled || index === subtitleOn) return;
+        subtitleOn = index;
+        setTracks((m) => m && { ...m, subtitleOn: index });
+        void api
+          .PATCH("/livetv/vod/sessions/{sessionId}", {
+            params: { path: { sessionId: s.id } },
+            body: { positionMs: Math.round(v.currentTime * 1000), subtitleIndex: index },
+          })
+          .catch(() => {});
+      };
+      const again = (p: VodPick) => {
+        v.defaultPlaybackRate = v.playbackRate; // loading another stream would reset the speed
+        setLoading(true);
+        setError(null);
+        // Before it has got to where it starts, the position isn't the viewer's yet.
+        setPick({ ...p, startMs: Math.round((v.currentTime || at) * 1000) });
+      };
+      /** Shows a text subtitle of the stream (−1 = none). */
+      let show: (index: number) => void = () => {};
+      if (s.audioTracks) {
+        setTracks({
+          audio: s.audioTracks.map((x) => ({ id: x.index, label: trackLabel(x) })),
+          audioOn: s.audioIndex ?? -1,
+          subtitles: subs.map((x) => ({ id: x.index, label: subtitleLabel(x) })),
+          subtitleOn,
+        });
+        control.current = {
+          audio: (audioIndex) => again({ audioIndex }),
+          subtitle: (index) => {
+            if (subtitleNeedsSession(subs, subtitleOn, index)) return again({ subtitleIndex: index });
+            show(index);
+            switched(index);
+          },
+        };
+      }
       if (Hls.isSupported()) {
         const h = new Hls({ startPosition: at, maxBufferLength: 30, backBufferLength: 60 });
         hls = h;
         h.loadSource(s.url);
         h.attachMedia(v);
         h.on(Hls.Events.MANIFEST_PARSED, () => void v.play().catch(() => {}));
+        if (s.audioTracks) {
+          const at = (index: number) => h.subtitleTracks.findIndex((r) => renditionIndex(r.url) === index);
+          show = (index) => {
+            h.subtitleTrack = at(index);
+          };
+          let listed = false;
+          h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+            if (listed || h.subtitleTracks.length === 0) return;
+            listed = true;
+            show(subtitleOn);
+          });
+          h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, (_, d) => {
+            // While an image subtitle is in the picture, no text subtitle is on.
+            if (!listed || (d.id < 0 && subs.some((x) => x.image && x.index === subtitleOn))) return;
+            const r = h.subtitleTracks[d.id];
+            switched(r ? renditionIndex(r.url) : -1);
+          });
+        } else {
+          // Passed through from the source: the tracks its stream lists.
+          const list = () =>
+            setTracks({
+              audio: h.audioTracks.map((a, id) => ({ id, label: a.name })),
+              audioOn: h.audioTrack,
+              subtitles: h.subtitleTracks.map((a, id) => ({ id, label: a.name })),
+              subtitleOn: h.subtitleTrack,
+            });
+          for (const e of [
+            Hls.Events.AUDIO_TRACKS_UPDATED,
+            Hls.Events.AUDIO_TRACK_SWITCHED,
+            Hls.Events.SUBTITLE_TRACKS_UPDATED,
+            Hls.Events.SUBTITLE_TRACK_SWITCH,
+          ] as const)
+            h.on(e, list);
+          control.current = {
+            audio: (id) => {
+              h.audioTrack = id;
+            },
+            subtitle: (id) => {
+              h.subtitleTrack = id;
+            },
+          };
+        }
         let recovered = false;
         h.on(Hls.Events.ERROR, (_, d) => {
           if (!d.fatal) return;
@@ -783,10 +884,18 @@ export function VodVideo({
         });
       } else {
         v.src = s.url; // Safari plays HLS itself
+        const text = textSubtitles(subs);
+        show = (index) =>
+          Array.from(v.textTracks)
+            .filter((x) => x.kind === "subtitles" || x.kind === "captions" || (x.kind as string) === "forced")
+            .forEach((x, i) => {
+              x.mode = text[i]?.index === index ? "showing" : "disabled";
+            });
         v.addEventListener(
           "loadedmetadata",
           () => {
             if (at) v.currentTime = at;
+            if (s.audioTracks) show(subtitleOn);
             void v.play().catch(() => {});
           },
           { once: true },
@@ -798,6 +907,7 @@ export function VodVideo({
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
+      control.current = null;
       clearInterval(timer);
       clearTimeout(stall);
       v?.removeEventListener("pause", onPause);
@@ -806,9 +916,10 @@ export function VodVideo({
       v?.removeEventListener("timeupdate", onTime);
       const id = session;
       // Record where they stopped before ending the session (the position is reported against it).
-      void report().finally(() => {
-        if (id) stop(id);
+      closing.current = report().finally(() => {
+        const stopped = id ? stop(id) : undefined;
         void qc.invalidateQueries({ queryKey: ["vod"] });
+        return stopped;
       });
       hls?.destroy();
       if (v?.getAttribute("src")) {
@@ -817,16 +928,22 @@ export function VodVideo({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionKey]);
+  }, [sessionKey, pick]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onBack();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (menu ? setMenu(false) : onBack());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const chooseTrack = (kind: "audio" | "subtitle", id: number) => {
+    setMenu(false);
+    if (id !== (kind === "audio" ? tracks?.audioOn : tracks?.subtitleOn)) control.current?.[kind](id);
+  };
+
   return (
-    <div className="on-black fixed inset-0 z-40 bg-black">
+    <div id="vod-player" className="on-black fixed inset-0 z-40 bg-black">
+      <style>{cueCss("#vod-player video", resolveSubtitleStyle(me.data?.preferences?.subtitleStyle))}</style>
       <video ref={video} className="size-full object-contain" controls playsInline autoPlay aria-label={title ?? t("Video")} />
       {loading && !error && <div className="absolute inset-0 grid place-items-center text-sm text-muted">{t("Loading…")}</div>}
       <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4">
@@ -837,7 +954,46 @@ export function VodVideo({
           <div className="truncate font-semibold">{title}</div>
           {subtitle && <div className="truncate text-xs text-muted">{subtitle}</div>}
         </div>
+        {tracks && (tracks.audio.length > 1 || tracks.subtitles.length > 0) && (
+          <button
+            onClick={() => setMenu(!menu)}
+            className="ml-auto rounded-full bg-black/50 p-2"
+            aria-label={t("Audio and subtitles")}
+            aria-expanded={menu}
+          >
+            <Captions className="size-5" />
+          </button>
+        )}
       </div>
+      {menu && tracks && (
+        <>
+          <div className="absolute inset-0" onClick={() => setMenu(false)} />
+          <div
+            data-testid="vod-tracks"
+            className="absolute top-16 right-4 max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-white/15 bg-black/85 p-2 text-sm text-white shadow-2xl backdrop-blur"
+          >
+            {tracks.audio.length > 0 && <MenuHeading>{t("Audio")}</MenuHeading>}
+            {tracks.audio.map((a) => (
+              <PlayerMenuItem key={a.id} active={a.id === tracks.audioOn} onClick={() => chooseTrack("audio", a.id)}>
+                {a.label || t("Track {number}", { number: tracks.audio.indexOf(a) + 1 })}
+              </PlayerMenuItem>
+            ))}
+            {tracks.subtitles.length > 0 && (
+              <>
+                <MenuHeading>{t("Subtitles")}</MenuHeading>
+                <PlayerMenuItem active={tracks.subtitleOn < 0} onClick={() => chooseTrack("subtitle", -1)}>
+                  {t("Off")}
+                </PlayerMenuItem>
+                {tracks.subtitles.map((x) => (
+                  <PlayerMenuItem key={x.id} active={x.id === tracks.subtitleOn} onClick={() => chooseTrack("subtitle", x.id)}>
+                    {x.label || t("Track {number}", { number: tracks.subtitles.indexOf(x) + 1 })}
+                  </PlayerMenuItem>
+                ))}
+              </>
+            )}
+          </div>
+        </>
+      )}
       {error && <div className="absolute inset-x-0 bottom-24 text-center text-danger">{error}</div>}
       {overlay?.(time, duration)}
     </div>
@@ -854,13 +1010,13 @@ export function VodPlayerPage({ movieId, startMs }: { movieId: number; startMs?:
     <VodVideo
       key={`movie-${movieId}`}
       sessionKey={`movie-${movieId}`}
-      start={() =>
+      start={(pick) =>
         unwrap(
           api.POST("/livetv/vod/movies/{movieId}/play", {
             params: { path: { movieId } },
             // Films that are files are made into HLS for this browser (copied when it plays the codec),
             // starting where it plays from (Play from start: 0; otherwise the resume point).
-            body: { profile: deviceProfile(), startMs },
+            body: { profile: deviceProfile(), startMs, burnSubtitles: true, ...pick },
           }),
         )
       }

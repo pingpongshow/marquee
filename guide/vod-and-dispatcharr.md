@@ -107,6 +107,18 @@ Each page has:
 
 Your category, sort and filters are remembered for each page.
 
+### Audio and subtitles
+
+In the web player, the **Audio and subtitles** button (top right) lists the tracks inside the film or episode. It appears when there's something to choose: a second audio track, or any subtitles.
+
+- **Audio:** picking another track restarts the stream at the same spot, so expect a pause of a few seconds.
+- **Subtitles made of text** switch straight away. They follow your subtitle style.
+- **Subtitles made of pictures** (from discs) are drawn into the video by the server. Picking one, or turning it off, restarts the stream, and the server converts the video while it's on. After picking one or skipping, the first line to show is the next one that starts.
+- **What plays by itself** follows **Preferred audio language**, **Preferred subtitle language** and **Subtitles** in your playback settings, as for your library.
+- **Your choice is remembered** for that film, or for every episode of that show.
+
+Many VOD files have one audio track and no subtitles, and Marquee can only tell once a title starts. Films passed straight through from an M3U source, such as Pluto TV's, offer only what their source's stream has. Subtitles are collected from the film while it plays, so they don't use another connection to your provider.
+
 A film's page shows TMDB's details, cast, director and TMDB score, with **Play** (or resume), **Mark watched**, and the save buttons for admins. A show's page lists its seasons and episodes (fetched from the source when you open it), with watched marks, resume and Up Next between episodes.
 
 Marquee plays VOD as a stream made on the server: the original video when the device can play it, otherwise a transcode. Your progress is kept like any library title, and a title past the watched threshold counts as watched.

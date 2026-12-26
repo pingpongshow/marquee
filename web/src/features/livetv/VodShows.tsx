@@ -318,11 +318,11 @@ export function VodEpisodePlayerPage({ seriesId, episodeId, startMs }: { seriesI
     <VodVideo
       key={`episode-${episodeId}`}
       sessionKey={`episode-${episodeId}`}
-      start={() =>
+      start={(pick) =>
         unwrap(
           api.POST("/livetv/vod/episodes/{episodeId}/play", {
             params: { path: { episodeId } },
-            body: { profile: deviceProfile(), startMs },
+            body: { profile: deviceProfile(), startMs, burnSubtitles: true, ...pick },
           }),
         )
       }

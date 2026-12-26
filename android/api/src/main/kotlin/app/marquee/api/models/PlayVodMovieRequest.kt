@@ -35,6 +35,9 @@ import kotlinx.serialization.Contextual
  * @param profile What the device plays (Xtream Codes films). Without it, H.264 video and AAC/MP3 audio are copied and anything else is converted to them.
  * @param maxBitrateKbps The app's quality setting; 0/omitted = original (home) or automatic (remote).
  * @param startMs Where to start (Xtream Codes films; the session's startMs says where it did); omitted = the caller's resume point (0 = from the beginning).
+ * @param audioIndex The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default.
+ * @param subtitleIndex The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences.
+ * @param burnSubtitles The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for.
  */
 @Serializable
 
@@ -50,7 +53,19 @@ data class PlayVodMovieRequest (
 
     /* Where to start (Xtream Codes films; the session's startMs says where it did); omitted = the caller's resume point (0 = from the beginning). */
     @SerialName(value = "startMs")
-    val startMs: kotlin.Long? = null
+    val startMs: kotlin.Long? = null,
+
+    /* The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default. */
+    @SerialName(value = "audioIndex")
+    val audioIndex: kotlin.Int? = null,
+
+    /* The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences. */
+    @SerialName(value = "subtitleIndex")
+    val subtitleIndex: kotlin.Int? = null,
+
+    /* The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for. */
+    @SerialName(value = "burnSubtitles")
+    val burnSubtitles: kotlin.Boolean? = null
 
 ) {
 

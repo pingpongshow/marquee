@@ -64,7 +64,8 @@ func writeSUP(t *testing.T, path string, start, end float64) {
 }
 
 // trackFilm builds a minute of H.264 with Spanish and English audio, English, Spanish (ASS)
-// and forced English subtitles, and image subtitles at 20-50 s. Streams 0-6.
+// and forced English subtitles, and image subtitles, made for a picture half the size, at
+// 20-50 s. Streams 0-6.
 func trackFilm(t *testing.T, ff string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -79,7 +80,7 @@ func trackFilm(t *testing.T, ff string) string {
 	}
 	writeSUP(t, filepath.Join(dir, "pic.sup"), 0, 30) // read from 0, moved to 20 s
 	in := filepath.Join(dir, "film.mkv")
-	args := []string{"-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:size=320x180:rate=24:duration=60",
+	args := []string{"-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:size=640x360:rate=24:duration=60",
 		"-f", "lavfi", "-i", "sine=frequency=440:duration=60", "-f", "lavfi", "-i", "sine=frequency=880:duration=60",
 		"-i", srt("english", 5), "-i", srt("spanish", 5), "-i", srt("forced", 50), "-itsoffset", "20", "-i", filepath.Join(dir, "pic.sup"),
 		"-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map", "4", "-map", "5", "-map", "6",

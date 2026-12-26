@@ -6127,6 +6127,22 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/VodSession/startMs`.
             public var startMs: Swift.Int64?
+            /// The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodSession/audioTracks`.
+            public var audioTracks: [Components.Schemas.VodTrack]?
+            /// The audio track playing.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodSession/audioIndex`.
+            public var audioIndex: Swift.Int?
+            /// The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex).
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodSession/subtitleTracks`.
+            public var subtitleTracks: [Components.Schemas.VodTrack]?
+            /// The subtitles the session started with; -1 = none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodSession/subtitleIndex`.
+            public var subtitleIndex: Swift.Int?
             /// Creates a new `VodSession`.
             ///
             /// - Parameters:
@@ -6135,18 +6151,30 @@ extension Components {
             ///   - movieId: The film (0 for an episode).
             ///   - episodeId: The episode, when watching a series.
             ///   - startMs: Where to start (the caller's resume point).
+            ///   - audioTracks: The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own.
+            ///   - audioIndex: The audio track playing.
+            ///   - subtitleTracks: The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex).
+            ///   - subtitleIndex: The subtitles the session started with; -1 = none.
             public init(
                 id: Swift.String,
                 url: Swift.String,
                 movieId: Swift.Int64,
                 episodeId: Swift.Int64? = nil,
-                startMs: Swift.Int64? = nil
+                startMs: Swift.Int64? = nil,
+                audioTracks: [Components.Schemas.VodTrack]? = nil,
+                audioIndex: Swift.Int? = nil,
+                subtitleTracks: [Components.Schemas.VodTrack]? = nil,
+                subtitleIndex: Swift.Int? = nil
             ) {
                 self.id = id
                 self.url = url
                 self.movieId = movieId
                 self.episodeId = episodeId
                 self.startMs = startMs
+                self.audioTracks = audioTracks
+                self.audioIndex = audioIndex
+                self.subtitleTracks = subtitleTracks
+                self.subtitleIndex = subtitleIndex
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -6154,6 +6182,85 @@ extension Components {
                 case movieId
                 case episodeId
                 case startMs
+                case audioTracks
+                case audioIndex
+                case subtitleTracks
+                case subtitleIndex
+            }
+        }
+        /// An audio or subtitle track of a film or episode on demand.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VodTrack`.
+        public struct VodTrack: Codable, Hashable, Sendable {
+            /// Its place in the file, which names it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodTrack/index`.
+            public var index: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/VodTrack/codec`.
+            public var codec: Swift.String
+            /// ISO 639-2 code, when the file says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodTrack/language`.
+            public var language: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/VodTrack/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/VodTrack/default`.
+            public var _default: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/VodTrack/forced`.
+            public var forced: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/VodTrack/hearingImpaired`.
+            public var hearingImpaired: Swift.Bool
+            /// Audio channels.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodTrack/channels`.
+            public var channels: Swift.Int?
+            /// Subtitles made of pictures (PGS, VobSub): drawn into the video by the server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VodTrack/image`.
+            public var image: Swift.Bool?
+            /// Creates a new `VodTrack`.
+            ///
+            /// - Parameters:
+            ///   - index: Its place in the file, which names it.
+            ///   - codec:
+            ///   - language: ISO 639-2 code, when the file says.
+            ///   - title:
+            ///   - _default:
+            ///   - forced:
+            ///   - hearingImpaired:
+            ///   - channels: Audio channels.
+            ///   - image: Subtitles made of pictures (PGS, VobSub): drawn into the video by the server.
+            public init(
+                index: Swift.Int,
+                codec: Swift.String,
+                language: Swift.String? = nil,
+                title: Swift.String? = nil,
+                _default: Swift.Bool,
+                forced: Swift.Bool,
+                hearingImpaired: Swift.Bool,
+                channels: Swift.Int? = nil,
+                image: Swift.Bool? = nil
+            ) {
+                self.index = index
+                self.codec = codec
+                self.language = language
+                self.title = title
+                self._default = _default
+                self.forced = forced
+                self.hearingImpaired = hearingImpaired
+                self.channels = channels
+                self.image = image
+            }
+            public enum CodingKeys: String, CodingKey {
+                case index
+                case codec
+                case language
+                case title
+                case _default = "default"
+                case forced
+                case hearingImpaired
+                case channels
+                case image
             }
         }
         /// - Remark: Generated from `#/components/schemas/VodSeries`.

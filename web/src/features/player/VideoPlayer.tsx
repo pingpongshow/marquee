@@ -33,16 +33,18 @@ import type {
 } from "@/api/types";
 import { Spinner } from "@/components/ui";
 import { locale, t, tk } from "@/i18n";
-import { trackLanguage, versionLabel } from "../browse/format";
+import { versionLabel } from "../browse/format";
 import { isFullscreen, onFullscreenChange, toggleFullscreen } from "@/lib/fullscreen";
 import { ignoreShortcut } from "@/lib/keys";
 import { Thumbs } from "../music/Rating";
 import { cueCss, placeCues, resolveSubtitleStyle } from "@/lib/subtitleStyle";
 import { deviceProfile, prefersNativeHLS } from "./deviceProfile";
 import { followTracks } from "./fileTracks";
+import { MenuHeading, MenuItem } from "./PlayerMenu";
 import { SubtitleSearchDialog } from "./SubtitleSearch";
 import { RatingPromptCard, showRatingPrompt } from "./RatingPrompt";
 import { watchStart } from "./startWatch";
+import { trackLabel } from "./trackLabel";
 import { UpNextScreen } from "./UpNextScreen";
 import { useStandInNotice } from "./standInNotice";
 import { finishedWatching, wantsRatingPrompt } from "./ratingRules";
@@ -107,19 +109,6 @@ function fmt(sec: number) {
   return h
     ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
     : `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function trackLabel(s: MediaStream) {
-  return [
-    trackLanguage(s),
-    s.title,
-    s.codec.toUpperCase(),
-    s.channels ? `${s.channels > 2 ? `${s.channels - 1}.1` : t("Stereo")}` : "",
-    s.forced ? t("Forced") : "",
-    s.hearingImpaired ? t("SDH") : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 type Selection = {
@@ -1342,14 +1331,6 @@ export function VideoPlayer({
   );
 }
 
-function MenuHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-white/50 uppercase">
-      {children}
-    </div>
-  );
-}
-
 /** −/+ 100 ms steps for subtitle or audio timing, with the current value and Reset. */
 function OffsetStepper({
   label,
@@ -1439,34 +1420,6 @@ function MenuSwitch({
           )}
         />
       </span>
-    </button>
-  );
-}
-
-function MenuItem({
-  active,
-  onClick,
-  children,
-}: {
-  active?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        "flex w-full items-center rounded px-3 py-2 text-left hover:bg-white/10",
-        active && "text-accent",
-      )}
-    >
-      <span
-        className={clsx(
-          "mr-2 size-1.5 shrink-0 rounded-full",
-          active ? "bg-accent" : "bg-transparent",
-        )}
-      />
-      <span className="min-w-0 flex-1 truncate">{children}</span>
     </button>
   );
 }

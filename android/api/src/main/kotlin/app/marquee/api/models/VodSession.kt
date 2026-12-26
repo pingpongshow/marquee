@@ -23,6 +23,7 @@
 
 package app.marquee.api.models
 
+import app.marquee.api.models.VodTrack
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -36,6 +37,10 @@ import kotlinx.serialization.Contextual
  * @param movieId The film (0 for an episode).
  * @param episodeId The episode, when watching a series.
  * @param startMs Where to start (the caller's resume point).
+ * @param audioTracks The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own.
+ * @param audioIndex The audio track playing.
+ * @param subtitleTracks The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex).
+ * @param subtitleIndex The subtitles the session started with; -1 = none.
  */
 @Serializable
 
@@ -58,7 +63,23 @@ data class VodSession (
 
     /* Where to start (the caller's resume point). */
     @SerialName(value = "startMs")
-    val startMs: kotlin.Long? = null
+    val startMs: kotlin.Long? = null,
+
+    /* The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own. */
+    @SerialName(value = "audioTracks")
+    val audioTracks: kotlin.collections.List<VodTrack>? = null,
+
+    /* The audio track playing. */
+    @SerialName(value = "audioIndex")
+    val audioIndex: kotlin.Int? = null,
+
+    /* The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex). */
+    @SerialName(value = "subtitleTracks")
+    val subtitleTracks: kotlin.collections.List<VodTrack>? = null,
+
+    /* The subtitles the session started with; -1 = none. */
+    @SerialName(value = "subtitleIndex")
+    val subtitleIndex: kotlin.Int? = null
 
 ) {
 

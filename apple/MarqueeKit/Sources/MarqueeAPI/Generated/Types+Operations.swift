@@ -41382,25 +41382,49 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/play/POST/requestBody/json/startMs`.
                     public var startMs: Swift.Int64?
+                    /// The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/play/POST/requestBody/json/audioIndex`.
+                    public var audioIndex: Swift.Int?
+                    /// The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/play/POST/requestBody/json/subtitleIndex`.
+                    public var subtitleIndex: Swift.Int?
+                    /// The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/play/POST/requestBody/json/burnSubtitles`.
+                    public var burnSubtitles: Swift.Bool?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - profile: What the device plays (Xtream Codes films). Without it, H.264 video and AAC/MP3 audio are copied and anything else is converted to them.
                     ///   - maxBitrateKbps: The app's quality setting; 0/omitted = original (home) or automatic (remote).
                     ///   - startMs: Where to start (Xtream Codes films; the session's startMs says where it did); omitted = the caller's resume point (0 = from the beginning).
+                    ///   - audioIndex: The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default.
+                    ///   - subtitleIndex: The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences.
+                    ///   - burnSubtitles: The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for.
                     public init(
                         profile: Operations.PlayVodMovie.Input.Body.JsonPayload.ProfilePayload? = nil,
                         maxBitrateKbps: Swift.Int? = nil,
-                        startMs: Swift.Int64? = nil
+                        startMs: Swift.Int64? = nil,
+                        audioIndex: Swift.Int? = nil,
+                        subtitleIndex: Swift.Int? = nil,
+                        burnSubtitles: Swift.Bool? = nil
                     ) {
                         self.profile = profile
                         self.maxBitrateKbps = maxBitrateKbps
                         self.startMs = startMs
+                        self.audioIndex = audioIndex
+                        self.subtitleIndex = subtitleIndex
+                        self.burnSubtitles = burnSubtitles
                     }
                     public enum CodingKeys: String, CodingKey {
                         case profile
                         case maxBitrateKbps
                         case startMs
+                        case audioIndex
+                        case subtitleIndex
+                        case burnSubtitles
                     }
                 }
                 /// - Remark: Generated from `#/paths/livetv/vod/movies/{movieId}/play/POST/requestBody/content/application\/json`.
@@ -41663,21 +41687,29 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/livetv/vod/sessions/{sessionId}/PATCH/requestBody/json/durationMs`.
                     public var durationMs: Swift.Int64?
+                    /// Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/sessions/{sessionId}/PATCH/requestBody/json/subtitleIndex`.
+                    public var subtitleIndex: Swift.Int?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - positionMs:
                     ///   - durationMs: The film's length as the player sees it.
+                    ///   - subtitleIndex: Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered.
                     public init(
                         positionMs: Swift.Int64,
-                        durationMs: Swift.Int64? = nil
+                        durationMs: Swift.Int64? = nil,
+                        subtitleIndex: Swift.Int? = nil
                     ) {
                         self.positionMs = positionMs
                         self.durationMs = durationMs
+                        self.subtitleIndex = subtitleIndex
                     }
                     public enum CodingKeys: String, CodingKey {
                         case positionMs
                         case durationMs
+                        case subtitleIndex
                     }
                 }
                 /// - Remark: Generated from `#/paths/livetv/vod/sessions/{sessionId}/PATCH/requestBody/content/application\/json`.
@@ -45610,25 +45642,49 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/livetv/vod/episodes/{episodeId}/play/POST/requestBody/json/startMs`.
                     public var startMs: Swift.Int64?
+                    /// The audio track to play (VodSession.audioTracks[].index). Remembered for the show. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/episodes/{episodeId}/play/POST/requestBody/json/audioIndex`.
+                    public var audioIndex: Swift.Int?
+                    /// The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the show. Omitted = those remembered, else by the caller's subtitle preferences.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/episodes/{episodeId}/play/POST/requestBody/json/subtitleIndex`.
+                    public var subtitleIndex: Swift.Int?
+                    /// The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for.
+                    ///
+                    /// - Remark: Generated from `#/paths/livetv/vod/episodes/{episodeId}/play/POST/requestBody/json/burnSubtitles`.
+                    public var burnSubtitles: Swift.Bool?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - profile: What the device plays. Without it, H.264 video and AAC/MP3 audio are copied and anything else is converted to them.
                     ///   - maxBitrateKbps: The app's quality setting; 0/omitted = original (home) or automatic (remote).
                     ///   - startMs: Where to start; omitted = the caller's resume point (0 = from the beginning).
+                    ///   - audioIndex: The audio track to play (VodSession.audioTracks[].index). Remembered for the show. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default.
+                    ///   - subtitleIndex: The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the show. Omitted = those remembered, else by the caller's subtitle preferences.
+                    ///   - burnSubtitles: The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for.
                     public init(
                         profile: Operations.PlayVodEpisode.Input.Body.JsonPayload.ProfilePayload? = nil,
                         maxBitrateKbps: Swift.Int? = nil,
-                        startMs: Swift.Int64? = nil
+                        startMs: Swift.Int64? = nil,
+                        audioIndex: Swift.Int? = nil,
+                        subtitleIndex: Swift.Int? = nil,
+                        burnSubtitles: Swift.Bool? = nil
                     ) {
                         self.profile = profile
                         self.maxBitrateKbps = maxBitrateKbps
                         self.startMs = startMs
+                        self.audioIndex = audioIndex
+                        self.subtitleIndex = subtitleIndex
+                        self.burnSubtitles = burnSubtitles
                     }
                     public enum CodingKeys: String, CodingKey {
                         case profile
                         case maxBitrateKbps
                         case startMs
+                        case audioIndex
+                        case subtitleIndex
+                        case burnSubtitles
                     }
                 }
                 /// - Remark: Generated from `#/paths/livetv/vod/episodes/{episodeId}/play/POST/requestBody/content/application\/json`.

@@ -2302,6 +2302,7 @@
  "Audio and subtitles": {
   "in": "web",
   "files": [
+   "web/src/features/livetv/Vod.tsx",
    "web/src/features/player/VideoPlayer.tsx"
   ]
  },
@@ -24516,10 +24517,11 @@
   ]
  },
  "Track {number}": {
-  "in": "android",
+  "in": "android,web",
   "files": [
    "android/app/src/main/java/app/marquee/ui/PlayerScreen.kt",
-   "android/app/src/main/java/app/marquee/ui/Vod.kt"
+   "android/app/src/main/java/app/marquee/ui/Vod.kt",
+   "web/src/features/livetv/Vod.tsx"
   ]
  },
  "Tracks": {

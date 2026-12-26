@@ -93,9 +93,12 @@ type Job struct {
 	SubIndex    int    // container stream index of a subtitle to burn (-1 = none)
 	SubRelIndex int    // index among the file's subtitle streams (for the subtitles filter)
 	SubExternal string // external subtitle file to burn
-	SubImage    bool   // the subtitle to burn is a bitmap format (overlay) rather than text (libass)
-	VideoCodec  string // source video codec (for stream-copy tagging)
-	AudioCodec  string // source audio codec (for stream-copy fixes)
+	// SubWidth and SubHeight, when set, fit a bitmap subtitle's pictures to the video's size: a
+	// smaller encode often keeps the disc's subtitles, which would land outside it.
+	SubWidth, SubHeight int
+	SubImage            bool   // the subtitle to burn is a bitmap format (overlay) rather than text (libass)
+	VideoCodec          string // source video codec (for stream-copy tagging)
+	AudioCodec          string // source audio codec (for stream-copy fixes)
 	// AudioChannels is the source audio's channel count (night mode's downmix needs it).
 	AudioChannels int
 	StartSegment  int
@@ -232,6 +235,7 @@ func (j Job) Args() []string {
 			h := d.Height
 			in := fmt.Sprintf("[0:%d]", j.VideoIndex)
 			overlay := "" // second input for a bitmap subtitle overlay
+			fit := ""     // scales it first
 			var chain []string
 			switch {
 			case gpuDecode && j.Encoder == "nvenc" && d.ToneMap:
@@ -259,6 +263,10 @@ func (j Job) Args() []string {
 						chain = append(chain, "subtitles=f="+escapeFilterPath(j.SubExternal)+j.forceStyle())
 					case j.SubImage:
 						overlay = fmt.Sprintf("[0:%d]", j.SubIndex)
+						if j.SubWidth > 0 && j.SubHeight > 0 {
+							fit = fmt.Sprintf("%sscale=%d:%d[sub];", overlay, j.SubWidth, j.SubHeight)
+							overlay = "[sub]"
+						}
 					default:
 						chain = append(chain, fmt.Sprintf("subtitles=f=%s:si=%d", escapeFilterPath(j.Input), j.SubRelIndex)+j.forceStyle())
 					}
@@ -282,7 +290,7 @@ func (j Job) Args() []string {
 			}
 			graph := in + strings.Join(chain, ",")
 			if overlay != "" {
-				graph = in + overlay + "overlay=eof_action=pass," + strings.Join(chain, ",")
+				graph = fit + in + overlay + "overlay=eof_action=pass," + strings.Join(chain, ",")
 			}
 			a = append(a, "-filter_complex", graph+"[v]", "-map", "[v]")
 			kbps := d.VideoKbps
