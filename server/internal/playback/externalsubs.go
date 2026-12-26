@@ -27,6 +27,10 @@ const (
 	// subtitleGrace is how long after its video segment a subtitle segment is taken as
 	// complete, when the next video segment isn't there yet to show FFmpeg has moved on.
 	subtitleGrace = 1500 * time.Millisecond
+	// subtitleBehind is how long a request for a part before where the conversion started waits
+	// for a seek back to it. hls.js asks for the part just before a resume point: made to wait
+	// for something that never comes, it loads no later subtitles either.
+	subtitleBehind = time.Second
 	// subtitleWait is how long a request waits for the video to get there.
 	subtitleWait = 45 * time.Second
 )
@@ -127,6 +131,16 @@ func (t *Transcoder) subtitlesReady(k int) bool {
 	return next || exited || time.Since(at) > subtitleGrace
 }
 
+// willReach reports whether the current run gets to segment k as it goes on.
+func (t *Transcoder) willReach(k int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.gen == 0 {
+		return k >= t.lastRequest // not started yet: it will start there
+	}
+	return k >= t.startSeg && !(t.cmd != nil && isClosed(t.exited))
+}
+
 // transcoders lists the session's conversions: the main one and any lower variants in use.
 func (s *Session) transcoders() []*Transcoder {
 	s.mu.Lock()
@@ -149,12 +163,18 @@ func (s *Session) subtitleSegment(ctx context.Context, index, k int) ([]subtitle
 		return nil, errNoSubtitle
 	}
 	deadline := time.Now().Add(subtitleWait)
+	reachable := time.Now()
 	for !slices.ContainsFunc(s.transcoders(), func(t *Transcoder) bool { return t.subtitlesReady(k) }) {
 		if s.transcoder.isStopped() {
 			return nil, errStopped
 		}
 		if time.Now().After(deadline) {
 			return nil, ErrSegmentTimeout
+		}
+		if slices.ContainsFunc(s.transcoders(), func(t *Transcoder) bool { return t.willReach(k) }) {
+			reachable = time.Now()
+		} else if time.Since(reachable) > subtitleBehind {
+			break // what there is of it: nothing, or the end of an earlier run
 		}
 		select {
 		case <-ctx.Done():
@@ -222,6 +242,8 @@ func serveExternalSubtitle(w http.ResponseWriter, r *http.Request, s *Session, n
 	case errors.Is(err, errNoSubtitle):
 		http.NotFound(w, r)
 		return
+	case r.Context().Err() != nil:
+		return // the player gave up on it, as hls.js does while it starts: nothing went wrong
 	case err != nil:
 		if errors.Is(err, ErrSegmentTimeout) {
 			slog.Info("subtitles not ready in time", "session", s.ID, "track", index, "segment", k)

@@ -152,6 +152,11 @@ func TestExternalTracks(t *testing.T) {
 	if n := requests.Load() - before; n != 0 {
 		t.Errorf("reading subtitles made %d requests to the source", n)
 	}
+	// The part just before the start, which no run makes, doesn't hold the player up.
+	began := time.Now()
+	if rec := get(t, h, fmt.Sprintf("%ssubtitles/3/%d.vtt", base, k-1)); rec.Code != 200 || time.Since(began) > 5*time.Second {
+		t.Errorf("before the start: %d after %v", rec.Code, time.Since(began))
+	}
 	// Back to the start: another run; the last segment, past what was asked for, too.
 	if rec := get(t, h, base+"0.m4s"); rec.Code != 200 {
 		t.Fatalf("segment 0: %d", rec.Code)

@@ -667,6 +667,9 @@ export function VodMoviePage({ movieId }: { movieId: number }) {
 /** What VodVideo shows over the picture: the current time and length, for Up Next. */
 export type VodOverlay = (time: number, duration: number) => ReactNode;
 
+/** Safari makes its own choice of subtitles within this long of a video starting. */
+const SETTLE_MS = 2000;
+
 /** A track in the player's menu. */
 type TrackOption = { id: number; label: string };
 type TrackMenu = { audio: TrackOption[]; audioOn: number; subtitles: TrackOption[]; subtitleOn: number };
@@ -786,6 +789,8 @@ export function VodVideo({
       const at = (pick.startMs ?? startMs ?? s.startMs ?? 0) / 1000;
       const subs = s.subtitleTracks ?? [];
       let subtitleOn = s.subtitleIndex ?? -1;
+      let settledAt = Infinity;
+      v.addEventListener("playing", () => (settledAt = performance.now() + SETTLE_MS), { once: true });
       /** Subtitles the viewer switched to, here or in the browser's own menu: shown as on, and remembered. */
       const switched = (index: number) => {
         if (cancelled || index === subtitleOn) return;
@@ -818,8 +823,8 @@ export function VodVideo({
           audio: (audioIndex) => again({ audioIndex }),
           subtitle: (index) => {
             if (subtitleNeedsSession(subs, subtitleOn, index)) return again({ subtitleIndex: index });
+            switched(index); // first: a change to anything else isn't the viewer's
             show(index);
-            switched(index);
           },
         };
       }
@@ -841,10 +846,15 @@ export function VodVideo({
             show(subtitleOn);
           });
           h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, (_, d) => {
-            // While an image subtitle is in the picture, no text subtitle is on.
-            if (!listed || (d.id < 0 && subs.some((x) => x.image && x.index === subtitleOn))) return;
+            if (!listed) return;
             const r = h.subtitleTracks[d.id];
-            switched(r ? renditionIndex(r.url) : -1);
+            const index = r ? renditionIndex(r.url) : -1;
+            // With an image subtitle in the picture, no text subtitle is on.
+            if (index === subtitleOn || (index < 0 && subs.some((x) => x.image && x.index === subtitleOn))) return;
+            // Safari turns one on by itself while a video starts; later, it's the viewer's
+            // choice in the browser's own menu.
+            if (performance.now() < settledAt) setTimeout(() => !cancelled && show(subtitleOn));
+            else switched(index);
           });
         } else {
           // Passed through from the source: the tracks its stream lists.
