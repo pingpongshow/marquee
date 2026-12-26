@@ -6705,6 +6705,30 @@ export interface components {
              * @description Where to start (the caller's resume point).
              */
             startMs?: number;
+            /** @description The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own. */
+            audioTracks?: components["schemas"]["VodTrack"][];
+            /** @description The audio track playing. */
+            audioIndex?: number;
+            /** @description The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex). */
+            subtitleTracks?: components["schemas"]["VodTrack"][];
+            /** @description The subtitles the session started with; -1 = none. */
+            subtitleIndex?: number;
+        };
+        /** @description An audio or subtitle track of a film or episode on demand. */
+        VodTrack: {
+            /** @description Its place in the file, which names it. */
+            index: number;
+            codec: string;
+            /** @description ISO 639-2 code, when the file says. */
+            language?: string;
+            title?: string;
+            default: boolean;
+            forced: boolean;
+            hearingImpaired: boolean;
+            /** @description Audio channels. */
+            channels?: number;
+            /** @description Subtitles made of pictures (PGS, VobSub): drawn into the video by the server. */
+            image?: boolean;
         };
         VodSeries: {
             /** @description The caller follows this series (new episodes are saved automatically). */
@@ -15642,6 +15666,12 @@ export interface operations {
                      * @description Where to start (Xtream Codes films; the session's startMs says where it did); omitted = the caller's resume point (0 = from the beginning).
                      */
                     startMs?: number;
+                    /** @description The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default. */
+                    audioIndex?: number;
+                    /** @description The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences. */
+                    subtitleIndex?: number;
+                    /** @description The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for. */
+                    burnSubtitles?: boolean;
                 };
             };
         };
@@ -15702,6 +15732,8 @@ export interface operations {
                      * @description The film's length as the player sees it.
                      */
                     durationMs?: number;
+                    /** @description Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered. */
+                    subtitleIndex?: number;
                 };
             };
         };
@@ -16230,6 +16262,12 @@ export interface operations {
                      * @description Where to start; omitted = the caller's resume point (0 = from the beginning).
                      */
                     startMs?: number;
+                    /** @description The audio track to play (VodSession.audioTracks[].index). Remembered for the show. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default. */
+                    audioIndex?: number;
+                    /** @description The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the show. Omitted = those remembered, else by the caller's subtitle preferences. */
+                    subtitleIndex?: number;
+                    /** @description The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for. */
+                    burnSubtitles?: boolean;
                 };
             };
         };

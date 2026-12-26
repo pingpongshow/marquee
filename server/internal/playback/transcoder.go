@@ -51,7 +51,8 @@ type Transcoder struct {
 	exitErr     error
 	stderr      *tailBuffer
 	startSeg    int
-	produced    int // highest complete segment of the current run, startSeg-1 if none
+	produced    int               // highest complete segment of the current run, startSeg-1 if none
+	covered     map[int]time.Time // segments made by any run (kept when pruned), and when seen
 	lastRequest int
 	paused      bool
 	stopped     bool
@@ -116,6 +117,7 @@ func (t *Transcoder) start(k int) error {
 	job := t.Job
 	job.StartSegment = k
 	job.Encoder = t.Encoders[t.encIdx]
+	job.SubRun = t.gen
 	cmd := exec.Command(t.FFmpeg, job.Args()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	t.stderr = &tailBuffer{max: 4096}
@@ -186,6 +188,14 @@ func (t *Transcoder) killLocked() {
 func (t *Transcoder) refreshProduced() {
 	for exists(t.segPath(t.produced + 1)) {
 		t.produced++
+		if len(t.Job.TextSubs) > 0 {
+			if t.covered == nil {
+				t.covered = map[int]time.Time{}
+			}
+			if _, ok := t.covered[t.produced]; !ok {
+				t.covered[t.produced] = time.Now()
+			}
+		}
 	}
 }
 
@@ -271,6 +281,17 @@ func (t *Transcoder) Segment(ctx context.Context, k int) (string, error) {
 	return p, t.waitFor(ctx, p, k)
 }
 
+// startAfreshLocked starts again at segment k (or, below 0, where the viewer is) with the old
+// runs' files deleted: a new encoder's init segment won't match them. Caller holds t.mu.
+func (t *Transcoder) startAfreshLocked(k int) error {
+	os.RemoveAll(t.Job.Dir)
+	t.covered = nil
+	if k < 0 {
+		k = t.lastRequest
+	}
+	return t.start(k)
+}
+
 func isClosed(c chan struct{}) bool {
 	if c == nil {
 		return true
@@ -303,12 +324,18 @@ func (t *Transcoder) waitFor(ctx context.Context, p string, k int) error {
 			slog.Warn("encoder failed; falling back", "encoder", t.Encoders[t.encIdx], "next", t.Encoders[t.encIdx+1],
 				"err", t.exitErr, "ffmpeg", t.stderrText())
 			t.encIdx++
-			os.RemoveAll(t.Job.Dir) // the new encoder's init segment won't match old segments
-			start := k
-			if start < 0 {
-				start = t.lastRequest
+			if err := t.startAfreshLocked(k); err != nil {
+				t.mu.Unlock()
+				return err
 			}
-			if err := t.start(start); err != nil {
+			t.mu.Unlock()
+			continue
+		}
+		if failed && noOutput && len(t.Job.TextSubs) > 0 {
+			// Subtitles FFmpeg can't convert end the whole run: play without them.
+			slog.Warn("conversion failed; trying without subtitles", "err", t.exitErr, "ffmpeg", t.stderrText())
+			t.Job.TextSubs, t.encIdx = nil, 0
+			if err := t.startAfreshLocked(k); err != nil {
 				t.mu.Unlock()
 				return err
 			}

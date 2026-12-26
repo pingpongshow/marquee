@@ -77,6 +77,8 @@ func (m *Manager) StreamHandler(subtitleCache string) http.Handler {
 				return
 			}
 			m.serveFromTranscoder(w, r, s, rung, k)
+		case s.External && strings.HasPrefix(file, "subtitles/"):
+			serveExternalSubtitle(w, r, s, strings.TrimPrefix(file, "subtitles/"))
 		case strings.HasPrefix(file, "subtitles/") && strings.HasSuffix(file, ".m3u8"):
 			sid, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(file, "subtitles/"), ".m3u8"), 10, 64)
 			if err != nil {
@@ -201,6 +203,10 @@ func (m *Manager) serveMaster(w http.ResponseWriter, s *Session) {
 	// Text subtitles as WebVTT renditions, so the player's own menu can switch them.
 	subs := s.HLSSubs && len(s.TextSubs) > 0
 	if subs {
+		playing := s.SubtitleStreamID
+		if s.Tracks != nil {
+			playing = int64(s.Tracks.SubtitleIndex)
+		}
 		for _, t := range s.TextSubs {
 			name := t.Title
 			if name == "" {
@@ -210,7 +216,7 @@ func (m *Manager) serveMaster(w http.ResponseWriter, s *Session) {
 				name += " (Forced)"
 			}
 			def := "NO"
-			if t.ID == s.SubtitleStreamID {
+			if t.ID == playing {
 				def = "YES"
 			}
 			fmt.Fprintf(&b, "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"%s\",DEFAULT=%s,AUTOSELECT=%s,FORCED=%s",

@@ -43,6 +43,16 @@ type ExternalRequest struct {
 	// AudioLang picks the first audio track in this language, when there is one; otherwise
 	// the file's default track plays.
 	AudioLang string
+	// SubtitleLang and SubtitleMode are the person's subtitle preferences (as for a library
+	// file), Remembered what they last chose for this film or show.
+	SubtitleLang, SubtitleMode string
+	Remembered                 TrackChoice
+	// AudioIndex and SubtitleIndex ask for tracks by their index in the file (SubtitlesOff:
+	// no subtitles); nil picks them.
+	AudioIndex, SubtitleIndex *int
+	// BurnSubtitles lets an image subtitle be picked when none was asked for: the player can
+	// turn it off again, by starting a new session.
+	BurnSubtitles bool
 	// Probe is the file's probe when the caller already has it (else it's probed here).
 	// Probed, when set, hears the probe (e.g. to keep the file's audio languages).
 	Probe  *probe.Result
@@ -150,10 +160,14 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	}
 	res := r.Probe
 	if res == nil {
+		res = m.keptProbe(r.URL)
+	}
+	if res == nil {
 		var err error
 		if res, err = ProbeRemote(ctx, ffprobe, r.URL, r.UserAgent, r.Redact); err != nil {
 			return nil, err
 		}
+		m.keepProbe(r.URL, res)
 	}
 	if r.Probed != nil {
 		r.Probed(res)
@@ -170,12 +184,17 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 			s.Media.Video.BitDepth = 8
 		}
 	}
-	a := audioIn(res, r.AudioLang)
-	if a == nil {
-		a = res.Audio()
-	}
-	if a != nil {
+	s.Tracks = pickExternalTracks(res, r)
+	if a := streamAt(s.Tracks.Audio, s.Tracks.AudioIndex); a != nil {
 		s.Media.Audio = &AudioStream{Index: a.Index, Codec: a.Codec, Profile: a.Profile, Channels: a.Channels, BitrateKbps: a.BitrateKbps, Language: a.Language}
+	}
+	if !s.StandIn {
+		s.TextSubs = s.Tracks.renditions()
+		s.HLSSubs = len(s.TextSubs) > 0
+	}
+	burn := s.Tracks.Subtitle()
+	if burn != nil && isImageSubtitle(burn) {
+		s.Media.Subtitle = &SubtitleStream{Index: burn.Index, Codec: burn.Codec}
 	}
 	switch {
 	case s.Media.Video == nil:
@@ -231,6 +250,12 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	job := Job{Input: r.URL, InputArgs: ExternalInputArgs(r.UserAgent), Decision: s.Decision, VideoIndex: s.Media.Video.Index,
 		VideoCodec: s.Media.Video.Codec, AudioIndex: -1, SubIndex: -1, SubRelIndex: -1, Dir: filepath.Join(m.TranscodeDir, s.ID),
 		Preset: cfg.Transcoder.Preset, QSVDevice: m.Encoders.QSVDevice, VAAPIDevice: m.Encoders.VAAPIDevice, Plan: plan}
+	if s.Decision.BurnSubtitle {
+		job.SubIndex, job.SubImage = s.Media.Subtitle.Index, true
+	}
+	for _, t := range s.TextSubs {
+		job.TextSubs = append(job.TextSubs, int(t.ID))
+	}
 	if a := s.Media.Audio; a != nil {
 		job.AudioIndex, job.AudioCodec, job.AudioChannels = a.Index, a.Codec, a.Channels
 	}
@@ -255,6 +280,7 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	m.sessions[s.ID] = s
 	m.mu.Unlock()
 	slog.Info("playback started", "user", s.UserName, "title", s.Title, "method", s.Decision.Method, "external", true, "standIn", s.StandIn,
-		"remote", s.Remote, "limitKbps", s.LimitKbps, "reasons", strings.Join(s.Decision.Reasons, "; "))
+		"remote", s.Remote, "limitKbps", s.LimitKbps, "reasons", strings.Join(s.Decision.Reasons, "; "),
+		"audio", s.Tracks.AudioIndex, "audioAsked", r.AudioIndex != nil, "subtitle", s.Tracks.SubtitleIndex, "subtitleAsked", r.SubtitleIndex != nil)
 	return s, nil
 }

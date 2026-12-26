@@ -116,6 +116,10 @@ type Job struct {
 	// InputArgs are input options for a remote Input (reconnecting, user agent), placed
 	// before it.
 	InputArgs []string
+	// TextSubs are text subtitle streams (container indexes) written to WebVTT files in Dir
+	// while the video is made (see externalsubs.go); SubRun numbers the run's files.
+	TextSubs []int
+	SubRun   int
 }
 
 func presetFor(encoder, p string) string {
@@ -363,6 +367,10 @@ func (j Job) Args() []string {
 	a = append(a, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
 		"-avoid_negative_ts", "disabled", "-max_muxing_queue_size", "4096",
 		"-f", "mp4", "-movflags", movflags, "pipe:1")
+	for _, index := range j.TextSubs {
+		a = append(a, "-map", fmt.Sprintf("0:%d", index), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt",
+			subtitleFile(j.Dir, index, j.SubRun))
+	}
 	return a
 }
 

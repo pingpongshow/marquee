@@ -506,6 +506,12 @@ func StartAt(playlist []byte, startMS int64) []byte {
 
 // PlanPlaylist renders a VOD media playlist for a plan.
 func PlanPlaylist(plan []float64, durationMS int64) []byte {
+	return planPlaylist(plan, durationMS, "init.mp4", "%d.m4s")
+}
+
+// planPlaylist lists the plan's segments, named by the format segment, with an
+// initialization segment unless init is "" (subtitles have none).
+func planPlaylist(plan []float64, durationMS int64, init, segment string) []byte {
 	total := float64(durationMS) / 1000
 	durs := make([]float64, len(plan))
 	maxDur := 1.0
@@ -520,10 +526,12 @@ func PlanPlaylist(plan []float64, durationMS int64) []byte {
 	var b bytes.Buffer
 	b.WriteString("#EXTM3U\n#EXT-X-VERSION:7\n")
 	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", int(math.Ceil(maxDur)))
-	b.WriteString("#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-INDEPENDENT-SEGMENTS\n")
-	b.WriteString("#EXT-X-MAP:URI=\"init.mp4\"\n")
+	b.WriteString("#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MEDIA-SEQUENCE:0\n")
+	if init != "" {
+		fmt.Fprintf(&b, "#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI=\"%s\"\n", init)
+	}
 	for i, d := range durs {
-		fmt.Fprintf(&b, "#EXTINF:%.3f,\n%d.m4s\n", d, i)
+		fmt.Fprintf(&b, "#EXTINF:%.3f,\n"+segment+"\n", d, i)
 	}
 	b.WriteString("#EXT-X-ENDLIST\n")
 	return b.Bytes()

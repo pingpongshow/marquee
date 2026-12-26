@@ -107,6 +107,8 @@ type Session struct {
 	StandIn bool
 	// VODMovieID is the film on demand a StandIn session plays.
 	VODMovieID int64
+	// Tracks are an External session's audio and subtitle tracks, and the ones playing.
+	Tracks *ExternalTracks
 
 	mu         sync.Mutex
 	suspended  bool                // External: idle, FFmpeg ended until the viewer comes back
@@ -190,6 +192,8 @@ func (s *Session) BitrateKbps() int {
 
 type Manager struct {
 	subMu        sync.Mutex
+	probeMu      sync.Mutex
+	probes       map[string]keptProbe    // remote files read lately (externaltracks.go)
 	subJobs      map[string]*subtitleJob // subtitle conversions in progress, by output file
 	DB           *sql.DB
 	Settings     *settings.Store

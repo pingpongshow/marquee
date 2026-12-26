@@ -459,7 +459,11 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 	if b := req.Body; b != nil {
 		opts = vodPlayOptions{Profile: b.Profile, MaxBitrateKbps: b.MaxBitrateKbps}
 	}
-	opts.AudioLang, opts.MovieID = s.User.Preferences.AudioLang(), m.ID
+	if b := req.Body; b != nil {
+		opts.AudioIndex, opts.SubtitleIndex, opts.BurnSubtitles = b.AudioIndex, b.SubtitleIndex, b.BurnSubtitles != nil && *b.BurnSubtitles
+	}
+	opts.MovieID = m.ID
+	h.vodTrackOptions(ctx, s, m.ID, 0, &opts)
 	ps, apiErr503, apiErr502, err := h.startVodFile(ctx, s, "film", m.Title, link, ua, start, m.SourceID, opts)
 	switch {
 	case apiErr503 != nil:
@@ -471,8 +475,52 @@ func (h *Handlers) PlayVodMovie(ctx context.Context, req PlayVodMovieRequestObje
 	}
 	st := h.VOD.Streams.StartPlayback(s.User.ID, m.ID, ps.ID)
 	st.StartMS = ps.StartMS
-	return PlayVodMovie200JSONResponse(VodSession{Id: st.ID, Url: playback.StreamPrefix + ps.ID + "/master.m3u8", MovieId: m.ID,
-		StartMs: nz(ps.StartMS)}), nil
+	h.rememberVodTracks(ctx, s.User.ID, m.ID, 0, ps, opts.AudioIndex, opts.SubtitleIndex)
+	out := VodSession{Id: st.ID, Url: playback.StreamPrefix + ps.ID + "/master.m3u8", MovieId: m.ID, StartMs: nz(ps.StartMS)}
+	addVodTracks(&out, ps.Tracks)
+	return PlayVodMovie200JSONResponse(out), nil
+}
+
+// vodTrackOptions fills in the person's language preferences, and what they last chose for
+// the film or the episode's show, for picking the tracks not asked for (PLAY-8).
+func (h *Handlers) vodTrackOptions(ctx context.Context, s auth.Session, movieID, episodeID int64, o *vodPlayOptions) {
+	p := s.User.Preferences
+	o.AudioLang, o.SubtitleLang, o.SubtitleMode = p.AudioLang(), p.SubtitleLang(), p.SubtitleMode
+	c, err := h.VOD.TrackChoice(ctx, s.User.ID, movieID, episodeID)
+	if err != nil {
+		slog.WarnContext(ctx, "reading the tracks chosen for a title on demand", "err", err)
+	}
+	o.Remembered = c
+}
+
+// rememberVodTracks keeps the tracks chosen (nil = not chosen) for next time.
+func (h *Handlers) rememberVodTracks(ctx context.Context, userID, movieID, episodeID int64, ps *playback.Session, audio, subtitle *int) {
+	if ps == nil || ps.Tracks == nil || (audio == nil && subtitle == nil) {
+		return
+	}
+	if err := h.VOD.StoreTrackChoice(ctx, userID, movieID, episodeID, ps.Tracks.Choice(audio, subtitle)); err != nil {
+		slog.WarnContext(ctx, "keeping the tracks chosen for a title on demand", "err", err)
+	}
+}
+
+func addVodTracks(out *VodSession, tr *playback.ExternalTracks) {
+	if tr == nil {
+		return
+	}
+	list := func(in []probe.Stream) *[]VodTrack {
+		l := make([]VodTrack, len(in))
+		for i, st := range in {
+			image := (&playback.SubtitleStream{Codec: st.Codec}).IsImage()
+			l[i] = VodTrack{Index: st.Index, Codec: st.Codec, Language: nz(st.Language), Title: nz(st.Title), Default: st.Default,
+				Forced: st.Forced, HearingImpaired: st.HearingImpaired, Channels: nz(st.Channels), Image: nz(image)}
+		}
+		return &l
+	}
+	out.AudioTracks, out.SubtitleTracks = list(tr.Audio), list(tr.Subtitles)
+	if tr.AudioIndex >= 0 {
+		out.AudioIndex = ptr(tr.AudioIndex)
+	}
+	out.SubtitleIndex = ptr(tr.SubtitleIndex)
 }
 
 type vodPlayOptions struct {
@@ -480,6 +528,11 @@ type vodPlayOptions struct {
 	MaxBitrateKbps *int
 	// AudioLang plays the first audio track in this language, when the file has one.
 	AudioLang string
+	// The rest of the track choice, as in playback.ExternalRequest.
+	SubtitleLang, SubtitleMode string
+	Remembered                 playback.TrackChoice
+	AudioIndex, SubtitleIndex  *int
+	BurnSubtitles              bool
 	// MovieID is the film on demand (its audio languages are kept from the probe); ItemID,
 	// when set, makes it stand in for that library film (playback.ExternalRequest).
 	MovieID, ItemID int64
@@ -516,6 +569,8 @@ func (h *Handlers) startVodFile(ctx context.Context, s auth.Session, noun, title
 		r.Profile = &p
 	}
 	r.AudioLang, r.Probe, r.ItemID, r.VODMovieID, r.Context = o.AudioLang, o.Probe, o.ItemID, o.MovieID, o.Context
+	r.SubtitleLang, r.SubtitleMode, r.Remembered = o.SubtitleLang, o.SubtitleMode, o.Remembered
+	r.AudioIndex, r.SubtitleIndex, r.BurnSubtitles = o.AudioIndex, o.SubtitleIndex, o.BurnSubtitles
 	if o.MovieID > 0 {
 		movieID := o.MovieID
 		r.Probed = func(res *probe.Result) {
@@ -576,6 +631,11 @@ func (h *Handlers) ReportVodPlayback(ctx context.Context, req ReportVodPlaybackR
 	st.Touch()
 	if st.PlaybackID != "" && h.Playback != nil {
 		h.Playback.Progress(ctx, st.PlaybackID, req.Body.PositionMs, "playing") // keeps it alive; shows where they are
+		if req.Body.SubtitleIndex != nil {
+			if ps, ok := h.Playback.Get(st.PlaybackID); ok {
+				h.rememberVodTracks(ctx, s.User.ID, st.MovieID, st.EpisodeID, ps, nil, req.Body.SubtitleIndex)
+			}
+		}
 	}
 	if !st.Settled(req.Body.PositionMs) {
 		return ReportVodPlayback204Response{}, nil // the player hasn't reached where it started yet

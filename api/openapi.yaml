@@ -4065,6 +4065,9 @@ paths:
                   description: "What the device plays (Xtream Codes films). Without it, H.264 video and AAC/MP3 audio are copied and anything else is converted to them."
                 maxBitrateKbps: { type: integer, minimum: 0, description: "The app's quality setting; 0/omitted = original (home) or automatic (remote)." }
                 startMs: { type: integer, format: int64, minimum: 0, description: "Where to start (Xtream Codes films; the session's startMs says where it did); omitted = the caller's resume point (0 = from the beginning)." }
+                audioIndex: { type: integer, minimum: 0, description: "The audio track to play (VodSession.audioTracks[].index) (Xtream Codes films). Remembered for the film. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default." }
+                subtitleIndex: { type: integer, minimum: -1, description: "The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the film. Omitted = those remembered, else by the caller's subtitle preferences." }
+                burnSubtitles: { type: boolean, description: "The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for." }
       responses:
         "200":
           description: The session.
@@ -4094,6 +4097,7 @@ paths:
               properties:
                 positionMs: { type: integer, format: int64, minimum: 0 }
                 durationMs: { type: integer, format: int64, minimum: 0, description: The film's length as the player sees it. }
+                subtitleIndex: { type: integer, minimum: -1, description: "Subtitles the viewer just switched to in the player (VodSession.subtitleTracks[].index; -1 = turned off), to be remembered." }
       responses:
         "204": { description: Recorded. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -4426,6 +4430,9 @@ paths:
                   description: "What the device plays. Without it, H.264 video and AAC/MP3 audio are copied and anything else is converted to them."
                 maxBitrateKbps: { type: integer, minimum: 0, description: "The app's quality setting; 0/omitted = original (home) or automatic (remote)." }
                 startMs: { type: integer, format: int64, minimum: 0, description: "Where to start; omitted = the caller's resume point (0 = from the beginning)." }
+                audioIndex: { type: integer, minimum: 0, description: "The audio track to play (VodSession.audioTracks[].index). Remembered for the show. Omitted, or not in the file = the one remembered, else the caller's preferred language, else the file's default." }
+                subtitleIndex: { type: integer, minimum: -1, description: "The subtitles to show (VodSession.subtitleTracks[].index), -1 = none. Remembered for the show. Omitted = those remembered, else by the caller's subtitle preferences." }
+                burnSubtitles: { type: boolean, description: "The app has a subtitle menu, so an image subtitle may be picked when subtitleIndex is omitted. It's drawn into the video, and turning it off takes a new session; without this, one is shown only when asked for." }
       responses:
         "200":
           description: The session.
@@ -7930,6 +7937,25 @@ components:
         movieId: { type: integer, format: int64, description: "The film (0 for an episode)." }
         episodeId: { type: integer, format: int64, description: "The episode, when watching a series." }
         startMs: { type: integer, format: int64, description: Where to start (the caller's resume point). }
+        audioTracks: { type: array, items: { $ref: "#/components/schemas/VodTrack" }, description: "The file's audio tracks. The stream has the one playing; choosing another takes a new session (audioIndex). Absent for a film passed through from its source, whose stream lists its own." }
+        audioIndex: { type: integer, description: The audio track playing. }
+        subtitleTracks: { type: array, items: { $ref: "#/components/schemas/VodTrack" }, description: "The file's subtitles. Text ones are all in the stream, as WebVTT renditions (playlist subtitles/{index}.m3u8) the player switches itself; one with image set is drawn into the video, so choosing or leaving it takes a new session (subtitleIndex)." }
+        subtitleIndex: { type: integer, description: "The subtitles the session started with; -1 = none." }
+
+    VodTrack:
+      type: object
+      description: An audio or subtitle track of a film or episode on demand.
+      required: [index, codec, default, forced, hearingImpaired]
+      properties:
+        index: { type: integer, description: "Its place in the file, which names it." }
+        codec: { type: string }
+        language: { type: string, description: "ISO 639-2 code, when the file says." }
+        title: { type: string }
+        default: { type: boolean }
+        forced: { type: boolean }
+        hearingImpaired: { type: boolean }
+        channels: { type: integer, description: Audio channels. }
+        image: { type: boolean, description: "Subtitles made of pictures (PGS, VobSub): drawn into the video by the server." }
 
     VodSeries:
       type: object

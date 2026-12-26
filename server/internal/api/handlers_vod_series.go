@@ -478,9 +478,11 @@ func (h *Handlers) PlayVodEpisode(ctx context.Context, req PlayVodEpisodeRequest
 	var opts vodPlayOptions
 	start := e.PositionMS
 	if b := req.Body; b != nil {
-		opts = vodPlayOptions{Profile: b.Profile, MaxBitrateKbps: b.MaxBitrateKbps}
+		opts = vodPlayOptions{Profile: b.Profile, MaxBitrateKbps: b.MaxBitrateKbps, AudioIndex: b.AudioIndex, SubtitleIndex: b.SubtitleIndex,
+			BurnSubtitles: b.BurnSubtitles != nil && *b.BurnSubtitles}
 		set(&start, b.StartMs)
 	}
+	h.vodTrackOptions(ctx, s, 0, e.ID, &opts)
 	title := fmt.Sprintf("%s · S%dE%d · %s", e.SeriesTitle, e.Season, e.Episode, e.Title)
 	ps, unavailable, badGateway, err := h.startVodFile(ctx, s, "episode", title, link, ua, start, e.SourceID, opts)
 	switch {
@@ -493,8 +495,10 @@ func (h *Handlers) PlayVodEpisode(ctx context.Context, req PlayVodEpisodeRequest
 	}
 	st := h.VOD.Streams.StartEpisodePlayback(s.User.ID, e.ID, ps.ID)
 	st.StartMS = ps.StartMS
-	return PlayVodEpisode200JSONResponse(VodSession{Id: st.ID, Url: playback.StreamPrefix + ps.ID + "/master.m3u8",
-		MovieId: 0, EpisodeId: ptr(e.ID), StartMs: nz(ps.StartMS)}), nil
+	h.rememberVodTracks(ctx, s.User.ID, 0, e.ID, ps, opts.AudioIndex, opts.SubtitleIndex)
+	out := VodSession{Id: st.ID, Url: playback.StreamPrefix + ps.ID + "/master.m3u8", MovieId: 0, EpisodeId: ptr(e.ID), StartMs: nz(ps.StartMS)}
+	addVodTracks(&out, ps.Tracks)
+	return PlayVodEpisode200JSONResponse(out), nil
 }
 
 func (h *Handlers) ListVodSeriesGenres(ctx context.Context, _ ListVodSeriesGenresRequestObject) (ListVodSeriesGenresResponseObject, error) {
