@@ -42,6 +42,7 @@ import { deviceProfile, prefersNativeHLS } from "./deviceProfile";
 import { followTracks } from "./fileTracks";
 import { SubtitleSearchDialog } from "./SubtitleSearch";
 import { RatingPromptCard, showRatingPrompt } from "./RatingPrompt";
+import { watchStart } from "./startWatch";
 import { UpNextScreen } from "./UpNextScreen";
 import { useStandInNotice } from "./standInNotice";
 import { finishedWatching, wantsRatingPrompt } from "./ratingRules";
@@ -489,17 +490,17 @@ export function VideoPlayer({
     failRef.current = fail;
   }, [fail]);
 
-  // A stream that hasn't started after 20 s counts as failed.
+  // A stream that hasn't started after 20 s counts as failed, unless the browser is only
+  // holding it back while the tab is hidden: then it starts afresh once it's in view.
   useEffect(() => {
-    if (!sess) return;
+    const v = videoRef.current;
+    if (!v || !sess) return;
     startedRef.current = false;
-    const t = window.setTimeout(
-      () =>
-        !startedRef.current &&
-        failRef.current("didn't start within 20 seconds"),
-      20_000,
-    );
-    return () => window.clearTimeout(t);
+    return watchStart(v, {
+      started: () => startedRef.current,
+      held: () => setSel((s) => ({ ...s })),
+      failed: () => failRef.current("didn't start within 20 seconds"),
+    });
   }, [sess]);
 
   // Subtitle timing being tried re-fetches the subtitles shifted, without a restart (PLAY-17).
@@ -616,7 +617,8 @@ export function VideoPlayer({
   useEffect(() => {
     const el = videoRef.current;
     const t = window.setInterval(
-      () => videoRef.current && !videoRef.current.paused && report("playing"),
+      // Not before it starts: a video held back in a hidden tab isn't being watched.
+      () => startedRef.current && videoRef.current && !videoRef.current.paused && report("playing"),
       10_000,
     );
     const onUnload = () => stopSession();
