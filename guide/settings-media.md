@@ -406,7 +406,7 @@ Running the import again updates everything without duplicating it. New users cr
 |---|---|---|
 | Unplayable files | Problem | Files that couldn't be read (no audio or video, no duration, or ffprobe failed), and new video files that are damaged: the **Check files** task found that their start or end doesn't decode, or that their length is wrong. The reason is shown with each file. |
 | Frame timing errors | Warning | Video files whose frames are timed in the order they're decoded instead of the order they're shown. Played as they are, the picture stutters while the sound is fine (it plays smoothly at a lower quality, because converting puts the frames back in order). Marquee converts these files while playing until they're repaired. Found by the **Check files** task, which checks every video file once, including those already in the library. |
-| Playback errors | Problem | Titles that failed to play in the last 30 days. |
+| Playback errors | Problem | Titles that failed to play in the last 30 days. Music that carried on by itself, for example at a lighter quality on a slow connection, isn't listed. |
 | Duplicates | Warning | The same film or show more than once in a library, or a title with two files of the same resolution and edition. |
 | Unmatched | Warning | Movies, shows, artists and albums without online metadata. |
 | Missing subtitles | Warning | Movies and episodes still missing subtitles their Bazarr language profile asks for. Needs Bazarr; otherwise shown as unavailable. |

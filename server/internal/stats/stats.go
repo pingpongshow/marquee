@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"marquee/internal/i18n"
+	"marquee/internal/plays"
 )
 
 type Count struct {
@@ -88,6 +89,10 @@ func PlaylistLabel(c string) string { return playlistLabels[c] }
 const hours = `MIN(MAX(julianday(COALESCE(h.stopped_at, h.started_at)) - julianday(h.started_at), 0) * 24,
 	CASE WHEN i.duration_ms > 0 THEN i.duration_ms / 3600000.0 ELSE 24 END)`
 
+// play is what a history row counts as: the sessions of a film or episode carried on until it's
+// finished are one play.
+const play = plays.Key
+
 const from = ` FROM play_history h LEFT JOIN items i ON i.id = h.item_id `
 
 // notRecording leaves out items in the Live TV recordings libraries.
@@ -107,16 +112,19 @@ func Build(ctx context.Context, db *sql.DB, days int, userID int64, limit int) (
 		where += ` AND h.user_id = ?`
 		args = append(args, userID)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+hours+`), 0), COUNT(DISTINCT h.user_id),
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT `+play+`), COALESCE(SUM(`+hours+`), 0), COUNT(DISTINCT h.user_id),
 		COALESCE(SUM(CASE WHEN i.type = 'track' THEN `+hours+` END), 0)`+from+where, args...).
 		Scan(&r.Plays, &r.Hours, &r.Users, &r.MusicHours); err != nil {
 		return r, err
 	}
 	r.VideoHrs = r.Hours - r.MusicHours
 
-	rows, err := db.QueryContext(ctx, `SELECT date(h.started_at, 'localtime') AS d,
-		SUM(CASE WHEN i.type = 'track' THEN 0 ELSE 1 END), SUM(CASE WHEN i.type = 'track' THEN 1 ELSE 0 END), SUM(`+hours+`)`+
-		from+where+` GROUP BY d ORDER BY d`, args...)
+	// A play counts on the day it started (or was first carried on in the period); the hours on
+	// the days they were watched.
+	rows, err := db.QueryContext(ctx, `SELECT d, SUM(starts AND NOT music), SUM(starts AND music), SUM(hrs) FROM (
+		SELECT date(h.started_at, 'localtime') AS d, COALESCE(i.type = 'track', 0) AS music, `+hours+` AS hrs,
+			ROW_NUMBER() OVER (PARTITION BY `+play+` ORDER BY h.started_at, h.id) = 1 AS starts`+
+		from+where+`) GROUP BY d ORDER BY d`, args...)
 	if err != nil {
 		return r, err
 	}
@@ -131,8 +139,8 @@ func Build(ctx context.Context, db *sql.DB, days int, userID int64, limit int) (
 	rows.Close()
 
 	top := func(dst *[]Count, idCol, titleCol, subCol, join, cond string) error {
-		q := fmt.Sprintf(`SELECT %s, %s, %s, COUNT(*), SUM(%s)`+from+join+where+` AND %s AND %s IS NOT NULL
-			GROUP BY %s ORDER BY COUNT(*) DESC, SUM(%s) DESC LIMIT ?`, idCol, titleCol, subCol, hours, cond, idCol, idCol, hours)
+		q := fmt.Sprintf(`SELECT %s, %s, %s, COUNT(DISTINCT `+play+`), SUM(%s)`+from+join+where+` AND %s AND %s IS NOT NULL
+			GROUP BY %s ORDER BY COUNT(DISTINCT `+play+`) DESC, SUM(%s) DESC LIMIT ?`, idCol, titleCol, subCol, hours, cond, idCol, idCol, hours)
 		rows, err := db.QueryContext(ctx, q, append(append([]any{}, args...), limit)...)
 		if err != nil {
 			return err
@@ -184,7 +192,7 @@ func Build(ctx context.Context, db *sql.DB, days int, userID int64, limit int) (
 		}
 	}
 
-	rows, err = db.QueryContext(ctx, `SELECT COALESCE(h.decision, ''), COALESCE(h.network_class, ''), COUNT(*)`+from+where+
+	rows, err = db.QueryContext(ctx, `SELECT COALESCE(h.decision, ''), COALESCE(h.network_class, ''), COUNT(DISTINCT `+play+`)`+from+where+
 		` GROUP BY 1, 2`, args...)
 	if err != nil {
 		return r, err
@@ -230,8 +238,9 @@ func homeRows(ctx context.Context, db *sql.DB, where string, args []any, since t
 		}
 		return byRow[row]
 	}
-	rows, err := db.QueryContext(ctx, `SELECT SUBSTR(h.context, 6), COUNT(*), COUNT(DISTINCT h.user_id),
-		SUM(CASE WHEN i.duration_ms > 0 AND COALESCE(h.position_ms, 0) >= i.duration_ms * 0.9 THEN 1 ELSE 0 END)`+
+	rows, err := db.QueryContext(ctx, `SELECT SUBSTR(h.context, 6), COUNT(DISTINCT `+play+`), COUNT(DISTINCT h.user_id),
+		COUNT(DISTINCT CASE WHEN i.duration_ms > 0 AND EXISTS (SELECT 1 FROM play_history f WHERE (f.id = `+play+` OR f.play_id = `+play+`)
+			AND f.position_ms >= i.duration_ms * 0.9) THEN `+play+` END)`+
 		from+where+` AND i.type IN ('movie', 'episode') AND h.context LIKE 'home:%' GROUP BY h.context`, args...)
 	if err != nil {
 		return nil, err

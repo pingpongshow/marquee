@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"marquee/internal/i18n"
+	"marquee/internal/plays"
 )
 
 // More Home rows (USER-12): a holiday row in the run-up to Halloween, Thanksgiving and
@@ -303,7 +304,7 @@ func (s *Store) Trending(ctx context.Context, acc Access, libIDs []int64, limit 
 	err := eachRow(ctx, s.db, `SELECT CASE WHEN e.type = 'episode' THEN e.grandparent_id ELSE e.id END AS vid
 		FROM play_history h JOIN items e ON e.id = h.item_id AND e.type IN ('movie', 'episode') AND e.extra_type IS NULL
 		WHERE h.started_at >= ? GROUP BY vid HAVING vid IS NOT NULL
-		ORDER BY COUNT(DISTINCT h.user_id) DESC, COUNT(*) DESC LIMIT ?`,
+		ORDER BY COUNT(DISTINCT h.user_id) DESC, COUNT(DISTINCT `+plays.Key+`) DESC LIMIT ?`,
 		[]any{isoUTC(time.Now().AddDate(0, 0, -30)), limit * 2}, func(r *sql.Rows) error {
 			var id int64
 			if err := r.Scan(&id); err != nil {

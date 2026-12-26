@@ -10,10 +10,12 @@ import (
 	"time"
 
 	"marquee/internal/auth"
+	"marquee/internal/health"
 	"marquee/internal/i18n"
 	"marquee/internal/items"
 	"marquee/internal/netclass"
 	"marquee/internal/playback"
+	"marquee/internal/plays"
 )
 
 func toProfile(p DeviceProfile) playback.DeviceProfile {
@@ -219,6 +221,11 @@ func (h *Handlers) ReportPlayback(ctx context.Context, req ReportPlaybackRequest
 	if req.Body.State == PlaybackProgressStateError {
 		msg := ""
 		set(&msg, req.Body.Error)
+		if health.PlaybackNotice(msg) { // it plays on: worth knowing, but nothing failed
+			slog.InfoContext(ctx, "client playback notice", "title", s.Title, "method", s.Decision.Method, "device", s.DeviceName,
+				"position", req.Body.PositionMs, "notice", msg)
+			return ReportPlayback204Response{}, nil
+		}
 		slog.WarnContext(ctx, "client playback error", "title", s.Title, "method", s.Decision.Method, "device", s.DeviceName,
 			"position", req.Body.PositionMs, "error", msg)
 		h.recordPlaybackError(ctx, s.ItemID, s.FileID, msg) // ADM-11
@@ -420,10 +427,13 @@ func (h *Handlers) PlayHistory(ctx context.Context, req PlayHistoryRequestObject
 	if req.Params.Limit != nil && *req.Params.Limit > 0 && *req.Params.Limit <= 500 {
 		limit = *req.Params.Limit
 	}
-	rows, err := h.DB.QueryContext(ctx, `SELECT h.id, COALESCE(u.display_name, ''), COALESCE(d.name, ''), COALESCE(h.item_id, 0), h.item_title,
-		h.started_at, COALESCE(h.stopped_at, ''), COALESCE(h.position_ms, 0), COALESCE(h.decision, ''), COALESCE(h.network_class, ''),
+	// One entry per play: a film or episode carried on over several sessions is listed once,
+	// from when it was first started, with its latest session's details.
+	rows, err := h.DB.QueryContext(ctx, `SELECT `+plays.Key+`, COALESCE(u.display_name, ''), COALESCE(d.name, ''), COALESCE(h.item_id, 0), h.item_title,
+		COALESCE((SELECT f.started_at FROM play_history f WHERE f.id = h.play_id), h.started_at), COALESCE(h.stopped_at, ''), COALESCE(h.position_ms, 0), COALESCE(h.decision, ''), COALESCE(h.network_class, ''),
 		COALESCE(h.video_encoder, ''), COALESCE(h.bitrate_kbps, 0), h.source
 		FROM play_history h LEFT JOIN users u ON u.id = h.user_id LEFT JOIN devices d ON d.id = h.device_id
+		WHERE NOT EXISTS (SELECT 1 FROM play_history n WHERE n.play_id = `+plays.Key+` AND (n.started_at, n.id) > (h.started_at, h.id))
 		ORDER BY h.started_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, internal(ctx, "history", err)

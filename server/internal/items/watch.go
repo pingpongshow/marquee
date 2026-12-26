@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+
+	"marquee/internal/plays"
 )
 
 // SetWatched marks an item (and, for shows/seasons/artists/albums, everything in it) watched
@@ -44,6 +46,9 @@ func (s *Store) SetWatched(ctx context.Context, uid, itemID int64, watched bool)
 		} else {
 			_, err = tx.ExecContext(ctx, `UPDATE user_item_state SET play_count = 0, view_offset_ms = 0,
 				updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ? AND item_id = ?`, uid, id)
+		}
+		if err == nil && watched {
+			err = plays.Finish(ctx, tx, uid, id.(int64))
 		}
 		if err != nil {
 			return err

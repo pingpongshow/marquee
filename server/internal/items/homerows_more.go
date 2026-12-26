@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"marquee/internal/i18n"
+	"marquee/internal/plays"
 )
 
 // More Home rows from what the person watches (USER-16): the next film of a series they've
@@ -297,7 +298,7 @@ func (s *Store) HomeRowUse(ctx context.Context, uid int64) (map[string]RowUse, e
 		}); err != nil {
 		return nil, err
 	}
-	err := eachRow(ctx, s.db, `SELECT SUBSTR(context, 6), COUNT(*) FROM play_history WHERE user_id = ? AND started_at >= ? AND context LIKE 'home:%'
+	err := eachRow(ctx, s.db, `SELECT SUBSTR(context, 6), COUNT(DISTINCT `+plays.Key+`) FROM play_history h WHERE user_id = ? AND started_at >= ? AND context LIKE 'home:%'
 		GROUP BY context`, []any{uid, since}, func(r *sql.Rows) error {
 		var row string
 		var n int

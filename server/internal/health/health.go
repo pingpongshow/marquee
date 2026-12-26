@@ -464,6 +464,33 @@ func (s *Service) Unignore(ctx context.Context, checkID string, itemID int64) er
 	return err
 }
 
+// playbackNotices are what the music player tells the server when it plays on by itself. The
+// last two are failures only when they come with the player's error.
+var playbackNotices = []struct {
+	text      string
+	withError bool
+}{
+	{"Music: slow connection; lighter quality from here", true},
+	{"Music: stream lost; playing on from memory", true},
+	{"Music: waiting for data", false},
+	{"Music: paused by itself", false},
+}
+
+// PlaybackNotice says a report from an app is a notice, not a failure: the connection is slow,
+// say, so the music carries on at a lighter quality. The details in brackets start with the
+// player's error, if it had one, then what was buffered and whether it was in the background.
+func PlaybackNotice(msg string) bool {
+	for _, n := range playbackNotices {
+		rest, ok := strings.CutPrefix(msg, n.text)
+		if !ok {
+			continue
+		}
+		detail := strings.TrimPrefix(strings.TrimSpace(rest), "[")
+		return n.withError || detail == "" || strings.HasPrefix(detail, "buffered ") || strings.HasPrefix(detail, "in the background")
+	}
+	return false
+}
+
 // RecordPlaybackError stores a failure an app reported (the same one repeated within a
 // minute counts once), and forgets ones over 30 days old.
 func RecordPlaybackError(ctx context.Context, db *sql.DB, itemID, fileID int64, message string) error {

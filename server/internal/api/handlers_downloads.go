@@ -19,6 +19,7 @@ import (
 	"marquee/internal/downloads"
 	"marquee/internal/i18n"
 	"marquee/internal/netclass"
+	"marquee/internal/plays"
 )
 
 // originalFile finds the file to download: the requested one, else the best available.
@@ -153,8 +154,13 @@ func (h *Handlers) SyncProgress(ctx context.Context, req SyncProgressRequestObje
 			VALUES (?, ?, 1, 0, ?) ON CONFLICT(user_id, item_id) DO UPDATE SET play_count = play_count + 1, view_offset_ms = 0,
 			last_viewed_at = MAX(COALESCE(last_viewed_at, ''), excluded.last_viewed_at), watchlisted_at = NULL`, sess.User.ID, req.ItemId, when)
 		if err == nil {
-			_, err = h.DB.ExecContext(ctx, `INSERT INTO play_history (user_id, item_id, device_id, item_title, started_at, stopped_at, position_ms, source)
-				SELECT ?, id, ?, title, ?, ?, ?, 'offline' FROM items WHERE id = ?`, sess.User.ID, nullDevice(sess.DeviceID), when, when, b.PositionMs, req.ItemId)
+			// It may finish what was begun online: the same play.
+			var play int64
+			if play, _, err = plays.Continues(ctx, h.DB, sess.User.ID, req.ItemId, at, false); err == nil {
+				_, err = h.DB.ExecContext(ctx, `INSERT INTO play_history (user_id, item_id, device_id, item_title, started_at, stopped_at, position_ms, source, finished, play_id)
+					SELECT ?, id, ?, title, ?, ?, ?, 'offline', 1, ? FROM items WHERE id = ?`, sess.User.ID, nullDevice(sess.DeviceID), when, when, b.PositionMs,
+					plays.ID(play), req.ItemId)
+			}
 		}
 	} else {
 		// Only move the resume point forward in time: a stale offline report mustn't undo

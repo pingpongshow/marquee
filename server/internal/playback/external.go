@@ -248,13 +248,7 @@ func (m *Manager) StartExternal(ctx context.Context, r ExternalRequest) (*Sessio
 	if s.StandIn {
 		// As a library session: it replaces what the device was playing, and goes in the history.
 		m.stopOthers(ctx, s)
-		res, err := m.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, device_id, item_title, started_at, position_ms,
-			network_class, decision, bitrate_kbps, context) VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?, ?, ?)`,
-			s.UserID, s.ItemID, s.DeviceID, s.Title, s.StartMS, map[bool]string{true: "remote", false: "local"}[s.Remote],
-			string(s.Decision.Method), s.BitrateKbps(), nullStr(r.Context))
-		if err == nil {
-			s.historyID, _ = res.LastInsertId()
-		}
+		m.recordPlay(ctx, s, r.Context)
 	}
 	m.mu.Lock()
 	m.init()

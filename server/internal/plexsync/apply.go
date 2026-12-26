@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	viewing "marquee/internal/plays"
 	"marquee/internal/settings"
 )
 
@@ -249,8 +250,14 @@ func (s *Service) pullHistory(ctx context.Context, srv *client, token string, us
 			if id, ok := keyToItem[h.RatingKey]; ok {
 				item = id
 			}
-			if _, err := s.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, item_title, started_at, stopped_at, source)
-				VALUES (?, ?, ?, ?, ?, 'plex')`, uid, item, title, started, started); err != nil {
+			// Plex records a play once it's watched: it finishes one begun here.
+			id, _ := item.(int64)
+			play, _, err := viewing.Continues(ctx, s.DB, uid, id, time.Unix(h.ViewedAt, 0), false)
+			if err != nil {
+				return err
+			}
+			if _, err := s.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, item_title, started_at, stopped_at, source, finished, play_id)
+				VALUES (?, ?, ?, ?, ?, 'plex', 1, ?)`, uid, item, title, started, started, viewing.ID(play)); err != nil {
 				return err
 			}
 		}

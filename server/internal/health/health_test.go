@@ -287,3 +287,24 @@ func TestFrameTimingRepairFirst(t *testing.T) {
 		t.Errorf("first row's repair: %+v", list[0].Repair)
 	}
 }
+
+func TestPlaybackNotice(t *testing.T) {
+	for msg, want := range map[string]bool{
+		"Music: slow connection; lighter quality from here [buffered 0–31 s; in the background]": true,
+		"Music: slow connection; lighter quality from here [log CoreMediaErrorDomain -12889]":    true,
+		"Music: stream lost; playing on from memory [NSURLErrorDomain -1005; buffered 0–9 s]":    true,
+		"Music: waiting for data":                                                  true,
+		"Music: waiting for data [buffered 0–4 s]":                                 true,
+		"Music: paused by itself [in the background]":                              true,
+		"Music: paused by itself [AVFoundationErrorDomain -11800; buffered 0–4 s]": false,
+		"Music: stopped before the end [buffered 0–4 s]":                           false,
+		"Music: stream error 500":                                                  false,
+		"transcode: didn't start within 20 seconds":                                false,
+		"AVPlayer: resource unavailable":                                           false,
+		"":                                                                         false,
+	} {
+		if got := PlaybackNotice(msg); got != want {
+			t.Errorf("%q: %v", msg, got)
+		}
+	}
+}

@@ -837,8 +837,8 @@ func (im *Importer) importHistory(ctx context.Context, src *Source, byGUID map[s
 			rep.HistorySkipped++
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, item_title, started_at, stopped_at, source)
-			VALUES (?, ?, ?, ?, ?, 'plex')`, user, item, title, started, started); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, item_title, started_at, stopped_at, source, finished)
+			VALUES (?, ?, ?, ?, ?, 'plex', 1)`, user, item, title, started, started); err != nil {
 			return err
 		}
 		rep.HistoryImported++

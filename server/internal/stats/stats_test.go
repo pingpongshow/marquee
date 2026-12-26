@@ -133,3 +133,48 @@ func TestPlaylists(t *testing.T) {
 		t.Errorf("Ann's: %+v", r.Playlists[0])
 	}
 }
+
+// A film watched over two evenings is one play, on the day it started, with the hours on both
+// days; one carried on in the period counts even if it was started before (ADM-4).
+func TestResumedFilmCountsOnce(t *testing.T) {
+	d := seeded(t)
+	ctx := context.Background()
+	noon := time.Now().UTC().Truncate(24 * time.Hour).Add(-60 * time.Hour)
+	at := func(h time.Duration) string { return noon.Add(h * time.Hour).Format("2006-01-02T15:04:05.000Z") }
+	if _, err := d.Exec(`DELETE FROM play_history`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO play_history (id, user_id, item_id, item_title, started_at, stopped_at, position_ms, decision, network_class, context, play_id) VALUES
+		(1, 1, 10, 'Heat', ?, ?, 3600000, 'direct_play', 'local', 'home:recommended', NULL),
+		(2, 1, 10, 'Heat', ?, ?, 9900000, 'direct_play', 'local', 'home:continue-watching', 1),
+		(3, 2, 10, 'Heat', ?, ?, 100, 'transcode', 'remote', NULL, NULL),
+		(4, 2, 10, 'Heat', ?, ?, 3600000, 'transcode', 'remote', NULL, 3)`,
+		at(0), at(1), at(24), at(25), at(-24*60), at(-24*60+1), at(24), at(25)); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Build(ctx, d, 30, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Plays != 2 || len(r.Movies) != 1 || r.Movies[0].Plays != 2 || len(r.People) != 2 || r.People[0].Plays != 1 {
+		t.Fatalf("plays %d movies %+v people %+v", r.Plays, r.Movies, r.People)
+	}
+	if r.Hours < 2.99 || r.Hours > 3.01 || r.Methods["direct_play"] != 1 || r.Methods["transcode"] != 1 || r.Local != 1 {
+		t.Fatalf("hours %.2f methods %+v local %d", r.Hours, r.Methods, r.Local)
+	}
+	if len(r.Days) != 2 || r.Days[0].Video != 1 || r.Days[1].Video != 1 || r.Days[1].Hours < 1.99 {
+		t.Fatalf("days %+v", r.Days)
+	}
+	for _, h := range r.HomeRows { // begun from one row, finished from another
+		if h.Plays != 1 || h.Finished != 1 {
+			t.Errorf("home row %+v", h)
+		}
+	}
+	if len(r.HomeRows) != 2 {
+		t.Errorf("home rows %+v", r.HomeRows)
+	}
+	all, err := Build(ctx, d, 0, 0, 10)
+	if err != nil || all.Plays != 2 || len(all.Days) != 3 || all.Days[2].Video != 0 {
+		t.Fatalf("all time: %+v %v", all, err)
+	}
+}

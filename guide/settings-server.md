@@ -396,6 +396,8 @@ Each part shows its size; **Everything** ticks them all and **Only what's needed
 
 You get totals (plays, hours watched and listened, number of people or hours per day), plays per day, the top movies, shows, artists, albums, tracks, people and apps, and **How it played**: the share of direct play, direct stream and transcode, and how much was at home versus away.
 
+A film or episode counts as one play until it's watched to the end, however many times you stop and carry on, on whichever device. Starting it again after that is another play. **Plays per day** counts it on the day it was started, or first carried on in the period. For music, every song started is a play.
+
 **Music playlists** lists each kind of radio and mix played from, such as Daily Mixes, Discovery Mix, Mood radios or Muse playlists. For each it shows:
 
 - **Plays**

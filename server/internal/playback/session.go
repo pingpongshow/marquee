@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"marquee/internal/i18n"
+	"marquee/internal/plays"
 	"marquee/internal/settings"
 )
 
@@ -459,13 +460,7 @@ func (m *Manager) Start(ctx context.Context, r Request) (*Session, error) {
 		m.stopOthers(ctx, s)
 	}
 
-	res, err := m.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, device_id, item_title, started_at, position_ms,
-		network_class, decision, bitrate_kbps, context) VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?, ?, ?)`,
-		s.UserID, s.ItemID, s.DeviceID, s.Title, s.StartMS, map[bool]string{true: "remote", false: "local"}[s.Remote],
-		string(s.Decision.Method), s.BitrateKbps(), nullStr(r.Context))
-	if err == nil {
-		s.historyID, _ = res.LastInsertId()
-	}
+	m.recordPlay(ctx, s, r.Context)
 
 	m.mu.Lock()
 	m.init()
@@ -1042,12 +1037,7 @@ func (m *Manager) Progress(ctx context.Context, id string, positionMS int64, sta
 	}
 	s.mu.Lock()
 	alreadyWatched := s.watched
-	dur := s.Media.DurationMS
-	threshold := int64(m.Settings.Get().Library.WatchedThresholdPercent)
-	if s.ItemType == "track" {
-		threshold = 50 // music counts as played at half way
-	}
-	nowWatched := dur > 0 && positionMS*100 >= dur*threshold
+	nowWatched := m.pastEnd(s, positionMS)
 	if nowWatched {
 		s.watched = true
 	}
@@ -1056,6 +1046,9 @@ func (m *Manager) Progress(ctx context.Context, id string, positionMS int64, sta
 	switch {
 	case nowWatched && !alreadyWatched:
 		m.emit("playback.watched", s, positionMS)
+		if s.ItemType != "track" {
+			m.DB.ExecContext(ctx, `UPDATE play_history SET finished = 1 WHERE id = ?`, s.historyID)
+		}
 		_, err := m.DB.ExecContext(ctx, `INSERT INTO user_item_state(user_id, item_id, play_count, view_offset_ms, last_viewed_at)
 			VALUES (?, ?, 1, 0, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 			ON CONFLICT(user_id, item_id) DO UPDATE SET play_count = play_count + 1, view_offset_ms = 0,
@@ -1070,6 +1063,38 @@ func (m *Manager) Progress(ctx context.Context, id string, positionMS int64, sta
 		return err
 	}
 	return nil
+}
+
+// recordPlay opens the session's history entry. A film or episode carried on from an earlier
+// session belongs to the same play, and is a new one only once it was watched to the end.
+func (m *Manager) recordPlay(ctx context.Context, s *Session, from string) {
+	now := time.Now().UTC()
+	key, finished, err := plays.Continues(ctx, m.DB, s.UserID, s.ItemID, now, m.pastEnd(s, s.StartMS))
+	if err != nil {
+		slog.WarnContext(ctx, "find the play this carries on", "item", s.ItemID, "err", err)
+	}
+	if finished {
+		s.watched = true // only its credits are left: already counted as watched
+	}
+	res, err := m.DB.ExecContext(ctx, `INSERT INTO play_history(user_id, item_id, device_id, item_title, started_at, position_ms,
+		network_class, decision, bitrate_kbps, context, play_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.UserID, s.ItemID, s.DeviceID, s.Title, now.Format("2006-01-02T15:04:05.000Z"), s.StartMS,
+		map[bool]string{true: "remote", false: "local"}[s.Remote], string(s.Decision.Method), s.BitrateKbps(), nullStr(from), plays.ID(key))
+	if err != nil {
+		slog.WarnContext(ctx, "record the play", "item", s.ItemID, "err", err)
+		return
+	}
+	s.historyID, _ = res.LastInsertId()
+}
+
+// pastEnd says a position is past the point where the item counts as watched.
+func (m *Manager) pastEnd(s *Session, positionMS int64) bool {
+	threshold := int64(m.Settings.Get().Library.WatchedThresholdPercent)
+	if s.ItemType == "track" {
+		threshold = 50 // music counts as played at half way
+	}
+	dur := s.Media.DurationMS
+	return dur > 0 && positionMS*100 >= dur*threshold
 }
 
 // Stop ends a session: kills any transcode and closes the history entry.
