@@ -216,6 +216,13 @@ func Upload(encoder string) []string {
 // ToneMap is the filter that tone-maps HDR to SDR (BT.709), as playback does.
 const ToneMap = "tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709:format=yuv420p"
 
+// DolbyVisionHDR10 applies a video's Dolby Vision data, which turns a profile 5 picture into
+// HDR10 (BT.2020, PQ) with its brightness as it was, and drops the data. It refuses video
+// without Dolby Vision. It runs on the CPU: tonemap_cuda can do the same, but comes out about
+// two 10-bit steps low in every channel, a green tint that shows in dark scenes, where this
+// one is within rounding of the colours worked out from the data.
+const DolbyVisionHDR10 = "tonemapx=tonemap=none:desat=0:t=smpte2084:m=bt2020:p=bt2020:format=yuv420p10le"
+
 // Progress is how far an FFmpeg run has got.
 type Progress struct {
 	Fraction float64 // 0–1

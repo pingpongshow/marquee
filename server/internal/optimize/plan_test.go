@@ -1,9 +1,11 @@
 package optimize
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
+	"marquee/internal/encode"
 	"marquee/internal/settings"
 )
 
@@ -135,8 +137,7 @@ func TestArgsToneMapAudioSubs(t *testing.T) {
 }
 
 // MP4s stay MP4 (text subtitles as mov_text, DTS made AAC, HEVC tagged hvc1) unless
-// they carry picture subtitles, which only MKV holds; other containers become MKV;
-// Dolby Vision profile 5 is refused.
+// they carry picture subtitles, which only MKV holds; other containers become MKV.
 func TestContainers(t *testing.T) {
 	src := Source{Path: "/m/a.mp4", DurationMS: 1000, Width: 1920, Height: 1080, VideoCodec: "h264", PixFmt: "yuv420p",
 		Audio:     []Stream{{Index: 1, Codec: "dts", Channels: 6}},
@@ -157,9 +158,44 @@ func TestContainers(t *testing.T) {
 	if pl, _ := NewPlan(src, preset("same-hevc")); pl.Final != "/m/b.mkv" || pl.Format != "matroska" {
 		t.Errorf("avi: %+v", pl)
 	}
-	src.DVProfile = 5
-	if _, err := NewPlan(src, preset("same-hevc")); err == nil {
-		t.Error("Dolby Vision profile 5 accepted")
+}
+
+// Dolby Vision profile 5, whose file says nothing about its colours: its data is applied
+// before anything else touches the picture, making it HDR10 or SDR.
+func TestDolbyVisionOnly(t *testing.T) {
+	src := hdr4K
+	src.DVProfile, src.Transfer = 5, ""
+	pl, err := NewPlan(src, preset("1080p-hevc-balanced"))
+	if err != nil || !pl.DolbyVision || pl.ToneMap || !pl.TenBit || pl.HDRTransfer != "smpte2084" {
+		t.Fatalf("plan: %+v %v", pl, err)
+	}
+	for _, enc := range []string{"nvenc", "software", "qsv", "vaapi"} {
+		a := pl.Args(src, enc, "fast", "/dev/dri/renderD128", "out")
+		if f := vf(a); !strings.HasPrefix(f, "format=yuv420p10le,"+encode.DolbyVisionHDR10+",scale=") || !has(a, "-color_trc", "smpte2084") || has(a, "-hwaccel_output_format") {
+			t.Errorf("%s: %s %v", enc, f, a)
+		}
+	}
+	p := preset("1080p-hevc-balanced")
+	p.HDR = "tonemap"
+	pl, _ = NewPlan(src, p)
+	a := pl.Args(src, "nvenc", "p6", "", "out")
+	if f := vf(a); !strings.HasPrefix(f, "format=yuv420p10le,"+encode.ToneMap+",scale=") || strings.Contains(f, "smpte2084") || has(a, "-color_trc", "smpte2084") {
+		t.Errorf("SDR: %s %v", f, a)
+	}
+	// Other Dolby Vision has an HDR10 picture, which stays as it is.
+	src.DVProfile, src.Transfer = 8, "smpte2084"
+	pl, _ = NewPlan(src, preset("1080p-hevc-balanced"))
+	if f := vf(pl.Args(src, "nvenc", "p6", "", "out")); pl.DolbyVision || !strings.HasPrefix(f, "scale_cuda=") {
+		t.Errorf("profile 8: %s", f)
+	}
+	// AV1 with Dolby Vision's own colours is left alone; with an HDR10 picture it isn't.
+	src.DVProfile, src.DVCompat = 10, 0
+	if _, err := NewPlan(src, preset("1080p-hevc-balanced")); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("profile 10.0: %v", err)
+	}
+	src.DVCompat = 1
+	if pl, err := NewPlan(src, preset("1080p-hevc-balanced")); err != nil || pl.DolbyVision {
+		t.Errorf("profile 10.1: %+v %v", pl, err)
 	}
 }
 

@@ -452,7 +452,7 @@ Each file is converted next to the original, checked, and swapped in only if it'
 - **HDR**, when the preset keeps it and the codec is HEVC or AV1, as 10-bit HDR10. H.264, or a preset set to convert, tone-maps to SDR.
 - **Resolution:** reduced to the preset's maximum, never upscaled.
 
-Dolby Vision profile 5 files can't be converted faithfully and are refused.
+Dolby Vision profile 5 files (most streaming-service downloads) become HDR10, or SDR if the preset converts HDR: the colours stay right, but the Dolby Vision version is gone unless you keep originals.
 
 ### How a file is checked and swapped
 

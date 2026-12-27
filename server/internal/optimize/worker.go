@@ -46,6 +46,7 @@ type probeOut struct {
 		SideData []struct {
 			Type      string `json:"side_data_type"`
 			DVProfile int    `json:"dv_profile"`
+			DVCompat  int    `json:"dv_bl_signal_compatibility_id"`
 		} `json:"side_data_list"`
 	} `json:"streams"`
 	Format struct {
@@ -81,7 +82,7 @@ func (s *Service) Probe(ctx context.Context, path string) (Source, error) {
 			src.VideoIndex, src.Width, src.Height, src.PixFmt, src.Transfer, src.VideoCodec = st.Index, st.Width, st.Height, st.PixFmt, st.Transfer, st.CodecName
 			for _, sd := range st.SideData {
 				if sd.DVProfile > 0 {
-					src.DVProfile = sd.DVProfile
+					src.DVProfile, src.DVCompat = sd.DVProfile, sd.DVCompat
 				}
 			}
 		case "audio":
@@ -423,6 +424,11 @@ func (s *Service) verify(ctx context.Context, path string, src Source, plan Plan
 	if b, ok := boxes[plan.Preset.MaxHeight]; ok && (got.Width > b[0] || got.Height > b[1]) {
 		return fmt.Errorf("it is %d×%d; expected at most %d×%d", got.Width, got.Height, b[0], b[1])
 	}
+	// A Dolby Vision picture must have become plain HDR10 or SDR: still marked as Dolby Vision,
+	// it would play in the wrong colours.
+	if plan.DolbyVision && (got.DVProfile != 0 || (got.Transfer == "smpte2084") != (plan.HDRTransfer != "")) {
+		return errors.New("its Dolby Vision colours weren't converted")
+	}
 	// The picture can end before the file does (audio or subtitles running on after the last
 	// frame), with nothing to decode after it in the original either. The samples stop where
 	// the original's picture stops, so a result whose picture is cut short still fails.
@@ -630,7 +636,9 @@ var jobTexts = []string{
 	i18n.K("Only {percent}% smaller ({before} → {after}), under the {minimum}% that's worth it; the original was kept"),
 	i18n.K("It came out bigger ({before} → {after}); the original was kept"),
 	i18n.K("Couldn't put the new file in place (the original is unchanged): {error}"),
+	// Until 1.23.0; kept for the jobs skipped then.
 	i18n.K("Dolby Vision profile 5 has no HDR10 picture to keep, so it can't be re-encoded faithfully"),
+	i18n.K("Dolby Vision profile 10 has no HDR10 picture to keep, so it can't be re-encoded faithfully"),
 	i18n.K("the job's preset can't be read: {error}"),
 	i18n.K("ffprobe couldn't read it: {error}"),
 	i18n.K("ffprobe's answer wasn't understood: {error}"),
@@ -641,6 +649,7 @@ var jobTexts = []string{
 	i18n.K("it has {audio} audio and {subtitles} subtitle streams; expected {expectedAudio} and {expectedSubtitles}"),
 	i18n.K("it is {width}×{height}; expected at most {maxWidth}×{maxHeight}"),
 	i18n.K("{time} in doesn't decode: {error}"),
+	i18n.K("its Dolby Vision colours weren't converted"),
 	i18n.K("the media trash isn't available"),
 	i18n.K("couldn't move the original to the media trash: {error}"),
 	i18n.K("Marquee couldn't move the file to the trash: {error}"),

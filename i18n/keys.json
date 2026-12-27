@@ -6841,6 +6841,12 @@
    "apple/App/iOS/MediaFilesViews.swift"
   ]
  },
+ "Dolby Vision profile 10 has no HDR10 picture to keep, so it can't be re-encoded faithfully": {
+  "in": "server",
+  "files": [
+   "server/internal/optimize/worker.go"
+  ]
+ },
  "Dolby Vision profile 5 has no HDR10 picture to keep, so it can't be re-encoded faithfully": {
   "in": "server",
   "files": [
@@ -28604,6 +28610,12 @@
   "in": "server",
   "files": [
    "server/internal/api/handlers_music.go"
+  ]
+ },
+ "its Dolby Vision colours weren't converted": {
+  "in": "server",
+  "files": [
+   "server/internal/optimize/worker.go"
   ]
  },
  "its length is unknown": {

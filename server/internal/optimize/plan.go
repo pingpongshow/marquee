@@ -21,13 +21,20 @@ type Source struct {
 	PixFmt        string
 	Transfer      string // color_transfer: smpte2084 (PQ), arib-std-b67 (HLG), …
 	DVProfile     int    // Dolby Vision profile, 0 = none
+	DVCompat      int    // what its picture is without Dolby Vision: 0 = nothing usable, 1 = HDR10, …
 	Audio         []Stream
 	Subtitles     []Stream
 	Attachments   int
 }
 
-// HDR reports whether the video is HDR (PQ or HLG).
-func (s Source) HDR() bool { return s.Transfer == "smpte2084" || s.Transfer == "arib-std-b67" }
+// HDR reports whether the video is HDR (PQ, HLG or Dolby Vision alone).
+func (s Source) HDR() bool {
+	return s.Transfer == "smpte2084" || s.Transfer == "arib-std-b67" || s.DolbyVisionOnly()
+}
+
+// DolbyVisionOnly reports whether the picture is only right with its Dolby Vision data
+// applied (profile 5): its colours are Dolby's own, and it carries no HDR10 tags.
+func (s Source) DolbyVisionOnly() bool { return s.DVProfile == 5 }
 
 // TenBit reports whether the video has more than 8 bits per sample.
 func (s Source) TenBit() bool {
@@ -83,6 +90,9 @@ type Plan struct {
 	ToneMap     bool
 	TenBit      bool
 	HDRTransfer string // kept HDR's transfer, "" = SDR
+	// DolbyVision applies the original's Dolby Vision data, which makes its picture HDR10
+	// (or SDR, with ToneMap).
+	DolbyVision bool
 	Codec       string
 	Quality     string
 	VideoKbps   int
@@ -105,9 +115,11 @@ var boxes = map[int][2]int{2160: {3840, 2160}, 1080: {1920, 1080}, 720: {1280, 7
 // NewPlan works out how src is re-encoded with p.
 func NewPlan(src Source, p settings.OptimizePreset) (Plan, error) {
 	pl := Plan{Codec: p.Codec, Quality: p.Quality, VideoKbps: p.VideoKbps, Preset: p, SourceVideoW: src.Width}
-	if src.DVProfile == 5 {
-		return pl, fmt.Errorf("%w: Dolby Vision profile 5 has no HDR10 picture to keep, so it can't be re-encoded faithfully", ErrUnsupported)
+	if src.DVProfile == 10 && src.DVCompat == 0 {
+		// AV1's counterpart of profile 5: probably convertible the same way, but untried.
+		return pl, fmt.Errorf("%w: Dolby Vision profile 10 has no HDR10 picture to keep, so it can't be re-encoded faithfully", ErrUnsupported)
 	}
+	pl.DolbyVision = src.DolbyVisionOnly()
 	ext := strings.ToLower(filepath.Ext(src.Path))
 	switch ext {
 	case ".mp4", ".m4v", ".mov":
@@ -133,6 +145,9 @@ func NewPlan(src Source, p settings.OptimizePreset) (Plan, error) {
 		// HDR is kept only in HEVC or AV1; H.264 (or asking for SDR) tone-maps.
 		if p.HDR == "keep" && (p.Codec == "hevc" || p.Codec == "av1") {
 			pl.HDRTransfer = src.Transfer
+			if pl.DolbyVision {
+				pl.HDRTransfer = "smpte2084"
+			}
 		} else {
 			pl.ToneMap = true
 		}
@@ -227,9 +242,10 @@ var nvdecCodecs = map[string]bool{"h264": true, "hevc": true, "av1": true, "vp9"
 
 // FullGPU reports whether the whole conversion can stay on an NVIDIA GPU: decode, resize and
 // colour conversion (scale_cuda) and encode, with no frames copied back to the CPU. Tone
-// mapping runs on the CPU, so it needs the other path; so do sources NVDEC can't decode.
+// mapping and Dolby Vision's colours run on the CPU, so they need the other path; so do
+// sources NVDEC can't decode.
 func (pl Plan) FullGPU(src Source, encoder string) bool {
-	if encoder != "nvenc" || pl.ToneMap || pl.CPUFilters || !nvdecCodecs[src.VideoCodec] {
+	if encoder != "nvenc" || pl.ToneMap || pl.DolbyVision || pl.CPUFilters || !nvdecCodecs[src.VideoCodec] {
 		return false
 	}
 	switch src.PixFmt {
@@ -278,8 +294,16 @@ func (pl Plan) Args(src Source, encoder, encPreset, device, out string) []string
 			chain = append(chain, "scale_cuda=format="+f)
 		}
 	} else {
-		if pl.ToneMap {
-			chain = append(chain, encode.ToneMap)
+		if pl.DolbyVision {
+			// The filter only takes planar frames with Dolby Vision; the GPU's decoder hands
+			// back semi-planar ones.
+			chain = append(chain, "format=yuv420p10le")
+		}
+		switch {
+		case pl.ToneMap:
+			chain = append(chain, encode.ToneMap) // applies the Dolby Vision data too
+		case pl.DolbyVision:
+			chain = append(chain, encode.DolbyVisionHDR10)
 		}
 		if pl.ScaleW > 0 {
 			chain = append(chain, fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease:force_divisible_by=2", pl.ScaleW, pl.ScaleH))
