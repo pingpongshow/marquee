@@ -420,11 +420,13 @@ Browsers only allow Chromecast from HTTPS pages, so casting works from the iPhon
 | Server | Go 1.26 or newer, FFmpeg with libass | `cd server && go generate ./... && go test ./... && go run ./cmd/marquee` |
 | Web | Node 26 | `cd web && npm ci && npm run gen:api && npm run build` (the output is embedded in the server) |
 | iPhone, iPad, Apple TV | Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) | `cd apple && scripts/fetch-cast-sdk.sh && scripts/gen-api.sh && xcodegen generate`, then open `Marquee.xcodeproj`, set your team and run |
-| Android | JDK 17, Android SDK 35 | `cd android && scripts/gen-api.sh && ./gradlew :app:assembleRelease` |
+| Android | JDK 17, Android SDK 37.2 | `cd android && scripts/gen-api.sh && ./gradlew :app:assembleRelease` |
 
 The API is defined in [`api/openapi.yaml`](api/openapi.yaml); the server stubs and every client are generated from it, so API changes start there.
 
 **End-to-end tests:** `scripts/e2e/setup.sh` builds a local test server with generated media, users and fake Live TV and Bazarr services, and `scripts/e2e/with-server.sh '<command>'` runs a command against it. See [`scripts/e2e/README.md`](scripts/e2e/README.md).
+
+**Packages:** `scripts/packages.py` lists every package Marquee is built from that isn't at its newest version, and any with known security problems; `--update` updates them. It's run before each release.
 
 ## Repository layout
 
@@ -438,7 +440,7 @@ The API is defined in [`api/openapi.yaml`](api/openapi.yaml); the server stubs a
 | `soundprint/` | Music analysis and text-embedding service (Python) |
 | `deploy/` | Dockerfile, compose files and example settings |
 | `guide/` | The user guide: install, setup and every setting |
-| `scripts/` | Development helpers: end-to-end test setup, fake IPTV and Bazarr servers |
+| `scripts/` | Development helpers: package updates, end-to-end test setup, fake IPTV and Bazarr servers |
 | `screenshots/` | The screenshots in this README (a demo library of made-up titles) |
 
 ## Contributing

@@ -1,0 +1,29 @@
+# Looks for known security problems in the packages Marquee is built from, every week and for each
+# release. It fails, and GitHub emails, when there is one; scripts/packages.py --update updates them.
+name: Package security
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: |
+          mkdir -p server/internal/web/dist && touch server/internal/web/dist/index.html
+          python3 scripts/packages.py --security

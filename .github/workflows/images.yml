@@ -1,12 +1,15 @@
 # Builds the server and Soundprint images and publishes them to GitHub Container Registry
 # (ghcr.io/<owner>/marquee and ghcr.io/<owner>/marquee-soundprint, whose :rocm tag is the AMD GPU
-# build) for each release, and on demand. The Unraid templates
+# build) for each release, and on demand. On the 1st of each month the server image of the latest
+# release is built again, so it gets the fixes in Debian, FFmpeg and Go since. The Unraid templates
 # (github.com/pingpongshow/unraid-templates) install these.
 name: Container images
 
 on:
   release:
     types: [published]
+  schedule:
+    - cron: "17 5 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -50,10 +53,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The monthly build is of the released code, not of what's on main since.
+      - name: Use the latest release
+        id: latest
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --json tagName --jq .tagName)"
+          git checkout -q "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Changed since the last release?
         id: changed
         run: |
           build=true
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ matrix.always }}" != "true" ]; then
+            build=false
+          fi
           if [ "${{ github.event_name }}" = "release" ] && [ "${{ matrix.always }}" != "true" ]; then
             tag="${{ github.event.release.tag_name }}"
             prev="$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)"
@@ -78,6 +95,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             v="${{ github.event.release.tag_name }}"; v="${v#v}"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            v="${{ steps.latest.outputs.tag }}"; v="${v#v}"
           else
             v="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"; v="${v#v}-${GITHUB_SHA::7}"
           fi
@@ -94,6 +113,29 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The server must start and answer before its image is published.
+      - name: Build the server to try it
+        if: steps.changed.outputs.build == 'true' && matrix.image == 'marquee'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          load: true
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          tags: marquee:try
+
+      - name: Try it
+        if: steps.changed.outputs.build == 'true' && matrix.image == 'marquee'
+        run: |
+          docker run -d --name try marquee:try
+          for i in $(seq 60); do
+            if docker exec try marquee healthcheck; then docker rm -f try; exit 0; fi
+            sleep 2
+          done
+          docker logs try
+          exit 1
+
       - uses: docker/build-push-action@v7
         if: steps.changed.outputs.build == 'true'
         with:
@@ -106,7 +148,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.v.outputs.version }}
             org.opencontainers.image.licenses=AGPL-3.0-or-later
-          # A release, or a manual run (an intentional publish), also moves :latest (or :rocm),
+          # A release, the monthly build or a manual run (an intentional publish) also moves :latest (or :rocm),
           # which the Unraid templates install.
           tags: |
             ghcr.io/${{ steps.v.outputs.owner }}/${{ matrix.image }}:${{ steps.v.outputs.version }}${{ matrix.suffix }}

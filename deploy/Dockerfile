@@ -29,8 +29,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X marquee/internal/config.
 # Built statically against a minimal FFmpeg (decoders and demuxers for broadcast recordings
 # only), so the runtime image gains one binary and no libraries.
 FROM debian:trixie-slim AS comskip
-ARG FFMPEG_VERSION=8.1.4
-ARG FFMPEG_SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+ARG FFMPEG_VERSION=9.1
+ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 # Comskip V0.83 plus the fixes since (it has no newer release), as of 2026-12-10.
 ARG COMSKIP_COMMIT=9d10ec8e126b207e1eed3ddea550c6add48c4241
 RUN apt-get update \
