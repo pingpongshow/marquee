@@ -13,8 +13,8 @@ packages:
     path: MarqueeKit
 settings:
   base:
-    MARKETING_VERSION: "1.14.0"
-    CURRENT_PROJECT_VERSION: "81"
+    MARKETING_VERSION: "1.14.1"
+    CURRENT_PROJECT_VERSION: "82"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
