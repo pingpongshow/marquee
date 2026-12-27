@@ -417,8 +417,8 @@ Browsers only allow Chromecast from HTTPS pages, so casting works from the iPhon
 
 | Part | Requirements | Commands |
 |---|---|---|
-| Server | Go 1.26, FFmpeg with libass | `cd server && go generate ./... && go test ./... && go run ./cmd/marquee` |
-| Web | Node 24 | `cd web && npm ci && npm run gen:api && npm run build` (the output is embedded in the server) |
+| Server | Go 1.26 or newer, FFmpeg with libass | `cd server && go generate ./... && go test ./... && go run ./cmd/marquee` |
+| Web | Node 26 | `cd web && npm ci && npm run gen:api && npm run build` (the output is embedded in the server) |
 | iPhone, iPad, Apple TV | Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) | `cd apple && scripts/fetch-cast-sdk.sh && scripts/gen-api.sh && xcodegen generate`, then open `Marquee.xcodeproj`, set your team and run |
 | Android | JDK 17, Android SDK 35 | `cd android && scripts/gen-api.sh && ./gradlew :app:assembleRelease` |
 

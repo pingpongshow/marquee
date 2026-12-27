@@ -3,7 +3,7 @@
 # Build from the repository root:  docker build -f deploy/Dockerfile -t marquee .
 
 # ---- web client ----
-FROM node:24-trixie-slim AS web
+FROM node:26-trixie-slim AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -13,7 +13,7 @@ COPY web ./
 RUN npm run build   # writes to /src/server/internal/web/dist
 
 # ---- server ----
-FROM golang:1.26-trixie AS server
+FROM golang:1.27-trixie AS server
 WORKDIR /src/server
 COPY server/go.mod server/go.sum ./
 RUN go mod download
@@ -29,10 +29,10 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X marquee/internal/config.
 # Built statically against a minimal FFmpeg (decoders and demuxers for broadcast recordings
 # only), so the runtime image gains one binary and no libraries.
 FROM debian:trixie-slim AS comskip
-ARG FFMPEG_VERSION=7.1.2
-ARG FFMPEG_SHA256=089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304
-# Comskip 0.83.001 (V0.83 plus a build fix).
-ARG COMSKIP_COMMIT=a140b6ac8bc8f596729e9052819affc779c3b377
+ARG FFMPEG_VERSION=8.1.4
+ARG FFMPEG_SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+# Comskip V0.83 plus the fixes since (it has no newer release), as of 2026-12-10.
+ARG COMSKIP_COMMIT=9d10ec8e126b207e1eed3ddea550c6add48c4241
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils git build-essential \
       autoconf automake libtool pkg-config nasm libargtable2-dev \

@@ -590,7 +590,9 @@ func TestFailureReported(t *testing.T) {
 	if _, _, err := s.Enqueue(ctx, []int64{file}, "1080p-hevc-small"); err != nil {
 		t.Fatal(err)
 	}
-	go s.Run(ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); s.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done }) // before its folder is removed
 	select {
 	case f := <-got:
 		if f.FileID != file || f.JobID == 0 || f.Title == "" || !strings.Contains(f.Error, "re-encode") {

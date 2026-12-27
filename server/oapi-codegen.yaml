@@ -8,3 +8,9 @@ generate:
   embedded-spec: true
 output-options:
   skip-prune: true
+  # Optional fields without a value are left out, nullable ones too: since 2.9.0 the default is to
+  # send those as null, which the apps already installed haven't seen from this server.
+  struct-tags:
+    tags:
+      - name: json
+        template: '{{.FieldName}}{{if or .OmitEmpty .IsOptional}},omitempty{{end}}{{if .OmitZero}},omitzero{{end}}'

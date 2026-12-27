@@ -164,7 +164,7 @@ func TestDVRRecord(t *testing.T) {
 	ch, _ := res.LastInsertId()
 	now := time.Now().UTC()
 	res, _ = s.DB.Exec(`INSERT INTO dvr_recordings (user_id, channel_id, channel_name, start, stop, title, episode, created_at) VALUES (?, ?, 'Test', ?, ?, 'Short Show', 'S1 E2', ?)`,
-		uid, ch, now.Format(time.RFC3339), now.Add(5*time.Second).Format(time.RFC3339), now.Format(time.RFC3339))
+		uid, ch, now.Format(time.RFC3339), now.Add(8*time.Second).Format(time.RFC3339), now.Format(time.RFC3339))
 	id, _ := res.LastInsertId()
 
 	var libDir string
