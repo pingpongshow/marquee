@@ -181,11 +181,11 @@ def embed_audio(clips, name="general"):
     processor = processor_for(name)
     with gpu_lock, torch.inference_mode():
         model = claps[name].get()
-        inputs = processor(audios=clips, sampling_rate=SR, return_tensors="pt")
+        inputs = processor(audio=clips, sampling_rate=SR, return_tensors="pt")
         inputs = {k: v.to(device) for k, v in inputs.items()}
         if device == "cuda":
             inputs = {k: v.half() if v.dtype == torch.float32 else v for k, v in inputs.items()}
-        e = model.get_audio_features(**inputs).float()
+        e = model.get_audio_features(**inputs).pooler_output.float()
         e = torch.nn.functional.normalize(e, dim=-1)
     return e.cpu().numpy()
 
@@ -266,7 +266,7 @@ def embed_text(req: TextRequest):
         model = claps[name].get()
         inputs = processor(text=req.texts, return_tensors="pt", padding=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
-        e = torch.nn.functional.normalize(model.get_text_features(**inputs).float(), dim=-1)
+        e = torch.nn.functional.normalize(model.get_text_features(**inputs).pooler_output.float(), dim=-1)
     return {"model": ANALYSIS_IDS[name], "embeddings": [[round(float(x), 6) for x in v] for v in e.cpu().numpy()]}
 
 

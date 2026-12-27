@@ -8,7 +8,7 @@
 #   gfx1030 RX 6800/6900, gfx1100-1102 RX 7900/7800/7700/7600, gfx1103 Radeon 780M/760M,
 #   gfx1150/1151 Ryzen AI 300 and Ryzen AI Max (Radeon 890M, 8060S), gfx1200/1201 RX 9060/9070.
 # To build a smaller image for one card: --build-arg GPU_TARGETS=gfx1151
-FROM python:3.12-slim-bookworm
+FROM python:3.13-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ARG ROCM=10.2
 ARG TORCH=2.16.0
