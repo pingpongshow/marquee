@@ -7,6 +7,6 @@ plugins {
 kotlin { jvmToolchain(17) }
 
 dependencies {
-    api("com.squareup.okhttp3:okhttp:4.12.0")
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    api("com.squareup.okhttp3:okhttp:5.5.1")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 }

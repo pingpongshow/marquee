@@ -105,6 +105,10 @@ class MarqueeUiTest {
     private fun tap(text: String, substring: Boolean = false) =
         rule.onAllNodesWithText(text, substring = substring).onFirst().performClick()
 
+    /** Opens Now Playing by the song's title: the middle of the bar is its Add to playlist button on a phone. */
+    private fun tapMiniPlayer() =
+        rule.onNode(hasContentDescription("Open Now Playing")).performTouchInput { click(percentOffset(0.2f, 0.5f)) }
+
     private fun back() = scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     /** A Settings page's button: scrolled into view first (on a phone they sit below Link a TV, off the screen). */
@@ -219,7 +223,7 @@ class MarqueeUiTest {
             shot("08-mini-player")
             rule.onAllNodes(hasContentDescription("Pause")).onFirst().performClick()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Play"), 5_000)
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             rule.waitText("PLAYING FROM")
         }
         shot("09-now-playing")
@@ -289,7 +293,7 @@ class MarqueeUiTest {
             tap("Playing")
         } else {
             rule.waitUntilAtLeastOneExists(hasContentDescription("Open Now Playing"), 20_000)
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
         }
         rule.waitText("PLAYING FROM")
     }
@@ -782,7 +786,7 @@ class MarqueeUiTest {
         rule.waitUntil(20_000) { scrollTo(hasText("Library Radio")) }
         tap("Library Radio")
         rule.waitUntilAtLeastOneExists(hasContentDescription("Open Now Playing"), 20_000)
-        rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+        tapMiniPlayer()
         rule.waitText("PLAYING FROM")
         Thread.sleep(3000)
         val first = app.music.now.value?.id
@@ -2141,7 +2145,7 @@ class MarqueeUiTest {
             tap("Song 1-3")
             rule.waitUntilAtLeastOneExists(hasContentDescription("Open Now Playing"), 20_000)
             rule.waitUntil(10_000) { app.music.now.value?.id == song }
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             val heart = hasTestTag("now-playing-favorite")
             rule.waitUntilAtLeastOneExists(heart and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not a favourite"), 10_000)
             rule.onNode(heart).performClick()
@@ -2340,7 +2344,7 @@ class MarqueeUiTest {
             rule.onNode(hasContentDescription("4 stars") and !hasAnyAncestor(hasContentDescription("Rate", substring = true))).performClick()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Community rating 4.5, 2 ratings. Ratings & comments"), 10_000)
             assertEquals(8.0, app.music.rating.value)
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick() // a single track has no "Playing from"
+            tapMiniPlayer() // a single track has no "Playing from"
             rule.waitUntilAtLeastOneExists(hasContentDescription("Close Now Playing"), 10_000)
             rule.waitUntilAtLeastOneExists(hasContentDescription("Rating") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4 of 5 stars"), 10_000)
             shot("cr4-now-playing")
@@ -2417,7 +2421,7 @@ class MarqueeUiTest {
             rule.waitText("Watched")
             tap("Watchlist")
             rule.waitText("On Watchlist")
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Close Now Playing"), 10_000)
             rule.onNode(hasContentDescription("4 stars")).performClick()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Rating") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4 of 5 stars"), 5_000)
@@ -3578,7 +3582,7 @@ class MarqueeUiTest {
             rule.waitUntil(10_000) { item(other).let { it.optBoolean("favorite") && !it.optBoolean("disliked") } }
 
             // Now Playing's own button, beside the heart: clears the heart, and takes itself back.
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             rule.waitUntilAtLeastOneExists(hasTestTag("now-playing-dislike"), 5_000)
             rule.onNode(hasTestTag("now-playing-dislike")).performClick()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Take back the thumbs down on $title", substring = true), 5_000)
@@ -3770,7 +3774,7 @@ class MarqueeUiTest {
             rule.waitUntilAtLeastOneExists(hasText("New playlist"), 10_000)
             tap("Cancel")
             // Now Playing shows the same, with its own "+".
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Close Now Playing"), 10_000)
             rule.waitUntilAtLeastOneExists(hasContentDescription("Rating") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4 of 5 stars"), 5_000)
             rule.onNode(hasContentDescription("Remove ${now.title} from favourites")).assertExists()
@@ -3917,7 +3921,7 @@ class MarqueeUiTest {
             shot("ol2-album")
             // Server-only controls are gone, on the bar and in Now Playing.
             assertTrue(rule.onAllNodes(hasContentDescription("Add to playlist")).fetchSemanticsNodes().isEmpty())
-            rule.onNode(hasContentDescription("Open Now Playing")).performClick()
+            tapMiniPlayer()
             rule.waitUntilAtLeastOneExists(hasContentDescription("Close Now Playing"), 10_000)
             listOf("Start Radio", "Add to playlist", "Save as playlist", "Lyrics").forEach { d ->
                 assertTrue("$d hidden offline", rule.onAllNodes(hasContentDescription(d)).fetchSemanticsNodes().isEmpty())
