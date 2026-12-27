@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"marquee/internal/api"
 	"marquee/internal/appearance"
@@ -100,10 +101,11 @@ func TestAppearance(t *testing.T) {
 
 	// A new upload gets a new URL.
 	h.token = adminToken
+	time.Sleep(2 * time.Millisecond) // the version is in milliseconds
 	_, body = h.raw("PUT", "/api/v1/appearance/background", pic.Bytes())
 	json.Unmarshal(body, &a)
 	if *a.Background.ImageUrl == first {
-		t.Error("the URL didn't change") // version is in milliseconds; a real upload takes longer
+		t.Error("the URL didn't change")
 	}
 
 	if resp, body := h.raw("DELETE", "/api/v1/appearance/background", nil); resp.StatusCode != 200 || strings.Contains(string(body), "imageUrl") {
