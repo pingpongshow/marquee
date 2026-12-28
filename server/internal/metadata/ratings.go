@@ -40,13 +40,17 @@ func (b *ratingsBudget) exhausted() {
 
 // RefreshRatings fetches OMDb ratings for matched movies and shows that have an IMDb id and
 // no ratings yet (or ratings older than 30 days), within today's request budget. It is a
-// no-op without an OMDb key.
+// no-op without an OMDb key. A title OMDb answers with an error for ("Error getting data.") is
+// asked for again after a day, not with every scan.
 func (s *Service) RefreshRatings(ctx context.Context, libID int64) error {
 	cfg := s.Settings.Get().Metadata
 	if cfg.OMDbAPIKey == "" {
 		return nil
 	}
 	c := omdb.New(cfg.OMDbAPIKey)
+	if s.omdbURL != "" {
+		c.BaseURL = s.omdbURL
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT i.id, e.value FROM items i JOIN external_ids e ON e.item_id = i.id AND e.provider = 'imdb'
 		WHERE i.library_id = ? AND i.type IN ('movie', 'show')
 		  AND (i.ratings_refreshed_at IS NULL OR i.ratings_refreshed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days'))
@@ -87,6 +91,10 @@ func (s *Service) RefreshRatings(ctx context.Context, libID int64) error {
 			continue
 		case err != nil:
 			slog.Warn("OMDb lookup failed", "imdb", t.imdb, "err", err)
+			if errors.Is(err, omdb.ErrTitle) {
+				// Dated so that the 30 days are up tomorrow.
+				s.DB.ExecContext(ctx, `UPDATE items SET ratings_refreshed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-29 days') WHERE id = ?`, t.id)
+			}
 			continue
 		}
 		if _, err := s.DB.ExecContext(ctx, `UPDATE items SET imdb_rating = ?, imdb_votes = ?, rt_critic = ?, metacritic = ?,

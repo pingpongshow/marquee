@@ -20,6 +20,7 @@ var (
 	ErrLimit      = errors.New("OMDb daily request limit reached")
 	ErrInvalidKey = errors.New(i18n.K("OMDb rejected the API key"))
 	ErrNotFound   = errors.New("not found on OMDb")
+	ErrTitle      = errors.New("omdb") // OMDb answered, but not with this title's data
 )
 
 type Client struct {
@@ -85,7 +86,7 @@ func (c *Client) ByIMDbID(ctx context.Context, imdbID string) (Ratings, error) {
 		case strings.Contains(e, "not found"), strings.Contains(e, "incorrect imdb id"):
 			return r, ErrNotFound
 		}
-		return r, fmt.Errorf("omdb: %s", out.Error)
+		return r, fmt.Errorf("%w: %s", ErrTitle, out.Error)
 	}
 	r.IMDb, _ = strconv.ParseFloat(out.IMDbRating, 64)
 	r.IMDbVotes, _ = strconv.Atoi(strings.ReplaceAll(out.IMDbVotes, ",", ""))

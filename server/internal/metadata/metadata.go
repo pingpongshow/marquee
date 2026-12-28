@@ -38,6 +38,7 @@ type Service struct {
 
 	mu         sync.Mutex
 	omdbBudget ratingsBudget
+	omdbURL    string // instead of OMDb's own address, in tests
 	deezer     *deezer.Client
 	mb         *musicbrainz.Client
 	web        *musicbrainz.Web

@@ -99,7 +99,7 @@ Keys are write-only: once saved they show as **Configured**, and you can **Repla
 | OpenSubtitles username | (empty) | Shown once an OpenSubtitles key is set. Optional; signing in allows more downloads a day. |
 | OpenSubtitles password | (empty) | Stored on the server and only sent to OpenSubtitles. |
 | OMDb API key | (empty) | Optional. Adds IMDb, Rotten Tomatoes and Metacritic scores for movies and shows. Free keys (omdbapi.com) allow 1,000 lookups a day; a large library fills in over a few days. |
-| Daily lookup limit | `950` | Keep it below your OMDb key's daily allowance. Ratings refresh every 30 days. |
+| Daily lookup limit | `950` | Keep it below your OMDb key's daily allowance. Ratings refresh every 30 days. A title OMDb has no data for yet is tried once a day. |
 | Default episode numbering | Seasonal | Anime only. **Seasonal** matches TVDB-style seasons; **Absolute** numbers episodes 1…n. Each show can override it. |
 
 Matching and artwork start as soon as you save a TMDB key.
