@@ -194,7 +194,17 @@ func isAdmin(ctx context.Context) (authed, admin bool) {
 // admin reports whether the caller is a signed-in admin.
 func admin(ctx context.Context) bool { _, a := isAdmin(ctx); return a }
 
+// Canceled reports whether a request ended because its client went away (left the page, typed
+// the next letter of a search), which isn't a fault of the server's.
+func Canceled(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
+}
+
 func internal(ctx context.Context, op string, err error) error {
+	if Canceled(ctx, err) {
+		slog.DebugContext(ctx, "request canceled", "op", op)
+		return err
+	}
 	slog.ErrorContext(ctx, "request failed", "op", op, "err", err)
 	return err // strict handler turns this into a 500
 }

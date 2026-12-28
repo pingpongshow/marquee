@@ -19,6 +19,10 @@ import (
 	"marquee/internal/web"
 )
 
+// statusClientClosed is logged for a request whose client left before it was answered (nginx's
+// 499). Nobody receives it, and it keeps such requests out of the log's errors.
+const statusClientClosed = 499
+
 type Deps struct {
 	Handlers   *api.Handlers
 	Stream     http.Handler // media URLs under /api/v1/stream/
@@ -38,6 +42,10 @@ func New(d Deps) http.Handler {
 			writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if api.Canceled(r.Context(), err) {
+				w.WriteHeader(statusClientClosed)
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "internal", i18n.K("internal server error"))
 		},
 	})
