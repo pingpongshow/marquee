@@ -28,6 +28,7 @@ SECURITY = "--security" in sys.argv[1:]
 # Packages kept below their newest version, and why. Check now and then whether the reason still holds.
 HOLD = {
     "typescript": ("5", "openapi-typescript, which writes the API client, needs TypeScript 5"),
+    "numpy": ("2.5", "numba, which librosa uses, doesn't support NumPy 2.6 yet"),
 }
 NODE = "https://nodejs.org/dist/index.json"
 MAVEN = ("https://dl.google.com/dl/android/maven2/", "https://repo1.maven.org/maven2/")
@@ -160,7 +161,13 @@ def npm_audit():
 
 def soundprint():
     req = read("soundprint/requirements.txt")
-    pypi = lambda name: json.loads(get(f"https://pypi.org/pypi/{name}/json"))["info"]["version"]
+
+    def pypi(name):
+        d = json.loads(get(f"https://pypi.org/pypi/{name}/json"))
+        if name in HOLD:
+            return newest([v for v in d["releases"] if v.startswith(HOLD[name][0] + ".")])
+        return d["info"]["version"]
+
     out = []
     for line in req.splitlines():
         m = re.fullmatch(r"([\w-]+)(\[[\w,]+\])?==([\d.]+)\.\*", line.strip())
