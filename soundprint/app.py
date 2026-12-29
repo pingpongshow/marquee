@@ -40,6 +40,7 @@ import dj as dj_analysis
 from djpool import Retry, Workers
 import speech
 import traits as trait_classes
+from device import pick as pick_device
 from idle import IdleModel, start_reaper
 
 
@@ -74,9 +75,9 @@ DOC_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 log = logging.getLogger("soundprint")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-# PyTorch's ROCm build (Dockerfile.rocm) drives AMD GPUs through torch.cuda too.
-device = "cuda" if torch.cuda.is_available() else "cpu"
-log.info("analysing on the %s", "CPU" if device == "cpu" else f"GPU (ROCm {torch.version.hip})" if torch.version.hip else "GPU (CUDA)")
+device, device_name = pick_device(torch)
+on_gpu = device != "cpu"  # models run in half precision there
+log.info("analysing on the %s", device_name)
 IDLE_SECONDS = float(os.environ.get("IDLE_UNLOAD_MINUTES", "5")) * 60
 # A processor (tokenizer and audio features) runs on the CPU and stays once loaded; the
 # config gives the embedding size without loading the model.
@@ -96,7 +97,7 @@ def processor_for(name: str) -> ClapProcessor:
 def clap_loader(model_id: str):
     def load():
         m = ClapModel.from_pretrained(model_id).to(device).eval()
-        return m.half() if device == "cuda" else m
+        return m.half() if on_gpu else m
     return load
 
 
@@ -183,7 +184,7 @@ def embed_audio(clips, name="general"):
         model = claps[name].get()
         inputs = processor(audio=clips, sampling_rate=SR, return_tensors="pt")
         inputs = {k: v.to(device) for k, v in inputs.items()}
-        if device == "cuda":
+        if on_gpu:
             inputs = {k: v.half() if v.dtype == torch.float32 else v for k, v in inputs.items()}
         e = model.get_audio_features(**inputs).pooler_output.float()
         e = torch.nn.functional.normalize(e, dim=-1)
@@ -215,7 +216,7 @@ def analyze_one(path: str, with_features: bool = True):
 
 @app.get("/health")
 def health():
-    return {"model": ANALYSIS_ID, "models": ANALYSIS_IDS, "traits": TRAITS_ID, "speech": SPEECH_ID, "dj": DJ_ID, "device": device,
+    return {"model": ANALYSIS_ID, "models": ANALYSIS_IDS, "traits": TRAITS_ID, "speech": SPEECH_ID, "dj": DJ_ID, "device": device.split(":")[0],
             "djWorkers": DJ_WORKERS, "dims": CLAP_DIMS, "loaded": {"clap": clap.loaded, "music": claps["music"].loaded, "traits": ast.loaded,
                                           "docs": docs.loaded, "speech": whisper.loaded}}
 
@@ -273,7 +274,7 @@ def embed_text(req: TextRequest):
 def load_ast():
     extractor = ASTFeatureExtractor.from_pretrained(TRAITS_MODEL_ID)
     m = ASTForAudioClassification.from_pretrained(TRAITS_MODEL_ID).to(device).eval()
-    return (m.half() if device == "cuda" else m), extractor, trait_classes.label_index(m.config.id2label)
+    return (m.half() if on_gpu else m), extractor, trait_classes.label_index(m.config.id2label)
 
 
 ast = IdleModel(f"{TRAITS_MODEL_ID} on {device}", load_ast, IDLE_SECONDS)
@@ -305,7 +306,7 @@ def traits(req: TraitsRequest):
                 m, extractor, index = ast.get()
                 inputs = extractor(clips, sampling_rate=TRAITS_SR, return_tensors="pt")
                 inputs = {k: v.to(device) for k, v in inputs.items()}
-                if device == "cuda":
+                if on_gpu:
                     inputs = {k: v.half() if v.dtype == torch.float32 else v for k, v in inputs.items()}
                 probs = torch.sigmoid(m(**inputs).logits.float()).mean(dim=0).cpu().numpy()
             results[p] = {"path": p, "traits": trait_classes.group(probs, index)}
@@ -324,7 +325,7 @@ def load_doc_model():
     movies) never pays for it."""
     tok = AutoTokenizer.from_pretrained(DOC_MODEL_ID)
     m = AutoModel.from_pretrained(DOC_MODEL_ID).to(device).eval()
-    return (m.half() if device == "cuda" else m), tok
+    return (m.half() if on_gpu else m), tok
 
 
 docs = IdleModel(f"{DOC_MODEL_ID} on {device}", load_doc_model, IDLE_SECONDS)
@@ -355,7 +356,7 @@ def embed_docs(req: DocsRequest):
 def load_whisper():
     proc = WhisperProcessor.from_pretrained(SPEECH_MODEL_ID)
     m = WhisperForConditionalGeneration.from_pretrained(SPEECH_MODEL_ID).to(device).eval()
-    if device == "cuda":
+    if on_gpu:
         m = m.half()
     # Whisper's language tokens, "<|en|>" → its id, as "en" → id; and its no-speech token.
     langs = {tok.strip("<|>"): i for tok, i in m.generation_config.lang_to_id.items()}
@@ -404,7 +405,7 @@ def hear(clips):
         with gpu_lock, torch.inference_mode():
             m, proc, langs, no_speech = whisper.get()
             feats = proc.feature_extractor(clips, sampling_rate=speech.SR, return_tensors="pt").input_features.to(device)
-            if device == "cuda":
+            if on_gpu:
                 feats = feats.half()
             start = torch.full((feats.shape[0], 1), m.generation_config.decoder_start_token_id, device=device)
             logits = m(input_features=feats, decoder_input_ids=start).logits[:, -1, :].float()
@@ -484,7 +485,7 @@ def vocal_probabilities(path: str, d: float) -> tuple[list[float], float]:
             m, extractor, index = ast.get()
             inputs = extractor([clips[i] for i in idx], sampling_rate=TRAITS_SR, return_tensors="pt")
             inputs = {kk: v.to(device) for kk, v in inputs.items()}
-            if device == "cuda":
+            if on_gpu:
                 inputs = {kk: v.half() if v.dtype == torch.float32 else v for kk, v in inputs.items()}
             out = torch.sigmoid(m(**inputs).logits.float()).cpu().numpy()
         vocal = index.get("vocal", [])

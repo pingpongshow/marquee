@@ -30,8 +30,8 @@ type Analysis struct {
 }
 
 type Health struct {
-	Model  string `json:"model"` // the general sound model's analysis id
-	Device string `json:"device"`
+	Model  string `json:"model"`  // the general sound model's analysis id
+	Device string `json:"device"` // "cuda" (NVIDIA and AMD), "xpu" (Intel) or "cpu"
 	Dims   int    `json:"dims"`
 	// Models are the sound models the sidecar offers (by name: general, music) and their
 	// analysis ids; Traits is the traits analysis id. Empty from an older sidecar.

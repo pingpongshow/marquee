@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
  && python -c "import torch; assert torch.version.cuda, 'not a CUDA build of PyTorch'; print('torch', torch.__version__)"
-COPY app.py dj.py djpool.py idle.py speech.py traits.py ./
+COPY app.py device.py dj.py djpool.py idle.py speech.py traits.py ./
 ENV HF_HOME=/models HF_HUB_DISABLE_TELEMETRY=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR=/tmp/numba MPLCONFIGDIR=/tmp/mpl
 EXPOSE 32501
 CMD ["uvicorn", "app:app", "--host", "127.0.0.1", "--port", "32501", "--workers", "1"]

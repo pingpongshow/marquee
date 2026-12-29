@@ -170,12 +170,13 @@ The Soundprint container must be running (`docker compose ps`), with the same mu
 <details>
 <summary><b>Soundprint analyses on the CPU even though I have a GPU</b></summary>
 
-**Settings → Music** says whether Soundprint runs on the GPU or the CPU, and its log (`docker logs marquee-soundprint`) starts with `analysing on the GPU (CUDA)`, `GPU (ROCm …)` or `CPU`.
+**Settings → Music** says whether Soundprint runs on the GPU or the CPU, and its log (`docker logs marquee-soundprint`) starts with `analysing on the GPU (CUDA)`, `GPU (ROCm …)`, `GPU (Intel …)` or `CPU`.
 
 - **NVIDIA:** start with `compose.nvidia.yaml`, or keep `--runtime=nvidia` in the template's *Extra Parameters*. The host needs NVIDIA driver 580 or newer (`nvidia-smi` shows it); with an older one Soundprint uses the CPU.
 - **AMD:** use the `marquee-soundprint:rocm` image (`compose.amd.yaml`), pass `/dev/kfd` and `/dev/dri`, and add the group that owns them (`stat -c %g /dev/kfd /dev/dri/renderD128`). The regular image has no AMD support and always uses the CPU. `/dev/kfd` must exist on the host; it comes with the `amdgpu` driver.
 - **Older or unlisted AMD cards** (RX 6700 or 6600, say) aren't in the ROCm image. Setting `HSA_OVERRIDE_GFX_VERSION=10.3.0` on the Soundprint container often lets an RDNA 2 card use the RX 6800's code; if analysis then fails, remove it.
-- **Intel graphics** aren't used for analysis; Soundprint runs on the CPU there.
+- **Intel Arc:** use the `marquee-soundprint:intel` image (`compose.arc.yaml`), pass `/dev/dri`, and add the group that owns it (`stat -c %g /dev/dri/renderD128`). The regular image has no Intel support.
+- **Older Intel graphics** (UHD, Iris Xe) aren't supported for analysis. The Intel image tests the GPU when it starts, and uses the CPU if the GPU fails or calculates wrongly; its log then says `not using …` and why.
 </details>
 
 ## Live TV and DVR

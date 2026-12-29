@@ -64,7 +64,7 @@ export function MusicSettings() {
                 <span className="flex items-center gap-2">
                   <Cpu className="size-4 text-muted" aria-hidden />
                   {st.available
-                    ? st.device === "cuda"
+                    ? st.device && st.device !== "cpu"
                       ? t("{model} on the GPU", { model: st.model?.split("#")[0] })
                       : t("{model} on the CPU", { model: st.model?.split("#")[0] })
                     : t("The analysis service isn't running")}

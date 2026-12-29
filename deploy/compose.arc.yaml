@@ -1,0 +1,20 @@
+# Intel Arc graphics (Arc cards, and Core Ultra processors with Arc graphics): Quick Sync
+# transcoding, and Soundprint on the GPU, both through /dev/dri. Soundprint is built from
+# soundprint/Dockerfile.intel (published as marquee-soundprint:intel). For older Intel graphics
+# use compose.intel.yaml, which leaves Soundprint on the CPU.
+# RENDER_GID is the group that owns /dev/dri/renderD128 on the host: stat -c %g /dev/dri/renderD128
+services:
+  marquee:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+  soundprint:
+    image: marquee-soundprint:${MARQUEE_VERSION:-latest}-intel
+    build:
+      context: ../soundprint
+      dockerfile: Dockerfile.intel
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"

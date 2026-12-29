@@ -180,9 +180,15 @@ def soundprint():
     if UPDATE:
         write("soundprint/requirements.txt", "\n".join(out) + "\n")
     torch = pypi("torch")
-    for f in ("soundprint/Dockerfile", "soundprint/Dockerfile.rocm"):
+    for f in ("soundprint/Dockerfile", "soundprint/Dockerfile.rocm", "soundprint/Dockerfile.intel"):
         note("Soundprint", f"PyTorch ({f.split('/')[1]})", re.search(r"ARG TORCH=([\d.]+)", read(f))[1], torch,
              f"{f}: also pick a CUDA or ROCm it's built for (download.pytorch.org/whl/torch)")
+    intel = read("soundprint/Dockerfile.intel")
+    for repo in ("intel/compute-runtime", "oneapi-src/level-zero"):
+        now = re.search(rf"{repo}/releases/download/v?([\d.]+)/", intel)[1]
+        latest = json.loads(get(f"https://api.github.com/repos/{repo}/releases/latest"))["tag_name"].lstrip("v")
+        note("Soundprint", f"Intel GPU driver ({repo.split('/')[1]})", now, latest,
+             "soundprint/Dockerfile.intel: with its checksum, and the compiler (IGC) the runtime's release notes name")
 
 
 def maven(group, name):

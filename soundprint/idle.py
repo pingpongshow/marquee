@@ -14,13 +14,15 @@ log = logging.getLogger("soundprint")
 
 
 def free_gpu_memory():
-    """Returns cached CUDA memory to the driver (no-op without CUDA or torch)."""
+    """Returns cached GPU memory to the driver (no-op without a GPU or torch)."""
     gc.collect()
     try:
         import torch
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        elif hasattr(torch, "xpu") and torch.xpu.is_available():  # Intel
+            torch.xpu.empty_cache()
     except ImportError:
         pass
 
