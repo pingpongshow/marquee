@@ -193,6 +193,7 @@ export function LiveTvPage() {
               muted={muted}
               className="size-full"
               onError={(error) => setPreviewFailure({ id: current.id, error })}
+              onTaken={() => setMuted(true)}
             />
           )}
           <button

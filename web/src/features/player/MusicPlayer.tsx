@@ -6,8 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { api, imageUrl, session as authSession, unwrap } from "@/api/client";
 import type { ItemSummary, RadioRequest } from "@/api/types";
 import { deviceProfile } from "./deviceProfile";
@@ -20,7 +22,9 @@ import {
   type EqSettings,
 } from "./eqDsp";
 import { MiniPlayer, NowPlaying } from "./NowPlaying";
+import { isPlayerPath } from "./playerPaths";
 import * as Q from "./queue";
+import { turns, type Player } from "./turns";
 import type { StreamInfo } from "./audioQuality";
 import { albumRun, levelGain, type Levelling } from "./levelling";
 import {
@@ -188,6 +192,14 @@ function storedVolume() {
   }
 }
 
+/** Resolves once the element knows its length, so it can be moved to a position. */
+function hasMetadata(a: HTMLMediaElement) {
+  if (a.readyState >= HTMLMediaElement.HAVE_METADATA) return Promise.resolve();
+  return new Promise<void>((done) => {
+    a.addEventListener("loadedmetadata", () => done(), { once: true });
+  });
+}
+
 /** True when the element can seek to `t` (a converted stream that's still arriving may not). */
 function canSeek(a: HTMLMediaElement, t: number) {
   for (let r = 0; r < a.seekable.length; r++)
@@ -283,6 +295,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   // The listener paused (not a stall or error), so a reopened stream stays paused.
   const userPaused = useRef(false);
   const fading = useRef(false);
+  // Something else was started (a film, another tab): the music has stopped and given up its
+  // session, and stays quiet until the listener plays it. Where it was, by queue entry.
+  const held = useRef(false);
+  const heldAt = useRef<{ key: number; position: number } | null>(null);
+  // Bumped when the listener plays the held music again, to load its track afresh.
+  const [resumed, setResumed] = useState(0);
   const cur = Q.current(queue);
   // Smart crossfade points (MUSIC-9) by item id and crossfade length; null when the server
   // has none (no analysis, smart mixes off, an older server or a failed request). Each is
@@ -506,6 +524,38 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // The last thing started wins (see turns.ts). When that's something else, the music stops
+  // here, before the other asks for its session: the server keeps one per browser, and music
+  // that carried on opened its own again, which ended the film's before it could start.
+  const player = useMemo<Player>(
+    () => ({
+      kind: "music",
+      onTaken: () => {
+        const entry = Q.current(queueRef.current);
+        const a = audios.current[active.current];
+        const l = loaded.current[active.current];
+        held.current = true;
+        userPaused.current = true;
+        heldAt.current = entry
+          ? { key: entry.key, position: a && l?.ready && l.key === entry.key ? a.currentTime : 0 }
+          : null;
+        unload(0);
+        unload(1);
+        setPlaying(false);
+        setExpanded(false);
+      },
+    }),
+    [unload],
+  );
+  useEffect(() => () => turns.release(player), [player]);
+  /** The listener plays music: whatever else is playing stops. Held music picks up again. */
+  const begin = useCallback(() => {
+    turns.take(player);
+    if (!held.current) return;
+    held.current = false;
+    setResumed((n) => n + 1);
+  }, [player]);
+
   // A station out of tracks with its last one over: top-ups keep being asked for (they can
   // fail, or come back empty), and the first that brings something carries straight on.
   const stalled = useRef(false);
@@ -539,10 +589,19 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     if (curKey === undefined) return;
     const entry = Q.current(queueRef.current)!;
     if (loaded.current[active.current]?.key === curKey) return;
+    const at = heldAt.current?.key === curKey ? heldAt.current.position : 0;
+    if (held.current) {
+      // The queue moved on while something else plays: this one waits to be played.
+      heldAt.current = { key: curKey, position: at };
+      setTime(at);
+      setDuration((entry.item.durationMs ?? 0) / 1000);
+      return;
+    }
+    heldAt.current = null;
     let cancelled = false;
     const idle = (1 - active.current) as 0 | 1;
     // The previous track's time must not stay on screen while this one loads.
-    setTime(0);
+    setTime(at);
     userPaused.current = false; // a new track starts playing
     (async () => {
       unload(active.current);
@@ -568,13 +627,18 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       ensureGraph();
       applyGain(active.current, true);
       if (isFinite(a.duration)) setDuration(a.duration);
+      if (at > 0) {
+        await hasMetadata(a);
+        if (cancelled || held.current) return;
+        a.currentTime = at;
+      }
       a.play().catch(() => setPlaying(false));
     })();
     return () => {
       cancelled = true;
     };
     // Volume is applied separately; only a track change restarts playback.
-  }, [curKey, loadInto, unload, activeEl, ensureGraph, applyGain, skipFailed]);
+  }, [curKey, resumed, loadInto, unload, activeEl, ensureGraph, applyGain, skipFailed]);
 
   // Smart crossfade (MUSIC-9): where to mix out of this track and where the next one's sound
   // starts, asked for once per track when the two would be crossfaded. Playback never waits
@@ -734,9 +798,15 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [sleep, activeEl]);
 
-  // Lock-screen / OS media metadata.
+  // Lock-screen / OS media metadata: the music's, unless a video was started since.
+  const videoOn = useSyncExternalStore(turns.subscribe, turns.kind) === "video";
   useEffect(() => {
-    if (!cur || !("mediaSession" in navigator)) return;
+    if (!("mediaSession" in navigator)) return;
+    if (videoOn) {
+      navigator.mediaSession.metadata = null;
+      return;
+    }
+    if (!cur) return;
     const t = cur.item;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: t.title,
@@ -746,7 +816,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         ? [{ src: imageUrl(t.images.poster, 256), sizes: "512x512" }]
         : [],
     });
-  }, [cur]);
+  }, [cur, videoOn]);
 
   useEffect(() => {
     const t = window.setInterval(
@@ -770,24 +840,50 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     (index: number) => setQueue((q) => (index < 0 ? q : { ...q, index })),
     [],
   );
-  const next = useCallback(() => goTo(Q.skipIndex(queueRef.current)), [goTo]);
+  const next = useCallback(() => {
+    const to = Q.skipIndex(queueRef.current);
+    if (to < 0) return;
+    begin();
+    goTo(to);
+  }, [goTo, begin]);
+  const seek = useCallback(
+    (s: number) => {
+      if (held.current) {
+        if (heldAt.current) heldAt.current.position = s;
+        setTime(s);
+        return;
+      }
+      const a = activeEl();
+      if (a) a.currentTime = s;
+    },
+    [activeEl],
+  );
   const prev = useCallback(() => {
+    if (held.current && (heldAt.current?.position ?? 0) > 3) return seek(0);
     const a = activeEl();
     if (a && a.currentTime > 3) a.currentTime = 0;
-    else goTo(Math.max(0, queueRef.current.index - 1));
-  }, [goTo, activeEl]);
+    else {
+      begin();
+      goTo(Math.max(0, queueRef.current.index - 1));
+    }
+  }, [goTo, activeEl, begin, seek]);
+  /** Plays from where it is. Held music has nothing loaded: the current-track effect starts it. */
+  const resume = useCallback(() => {
+    const load = held.current;
+    userPaused.current = false;
+    resumeCtx();
+    begin();
+    if (!load) activeEl()?.play().catch(() => {});
+  }, [activeEl, resumeCtx, begin]);
   const toggle = useCallback(() => {
     const a = activeEl();
     if (!a) return;
-    if (a.paused) {
-      userPaused.current = false;
-      resumeCtx();
-      a.play().catch(() => {});
-    } else {
+    if (a.paused) resume();
+    else {
       userPaused.current = true;
       a.pause();
     }
-  }, [activeEl, resumeCtx]);
+  }, [activeEl, resume]);
   const close = useCallback(() => {
     report("paused");
     unload(0);
@@ -800,25 +896,28 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     setSleep(null);
     setExpanded(false);
     setPlaying(false);
-  }, [report, unload]);
+    held.current = false;
+    heldAt.current = null;
+    turns.release(player);
+  }, [report, unload, player]);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.setActionHandler("nexttrack", next);
-    navigator.mediaSession.setActionHandler("previoustrack", prev);
-    navigator.mediaSession.setActionHandler("play", () => {
-      userPaused.current = false;
-      resumeCtx();
-      activeEl()?.play().catch(() => {});
-    });
-    navigator.mediaSession.setActionHandler("pause", () => {
+    // While a video is on, the media keys are the browser's own for it: Play mustn't bring
+    // the music back.
+    const on = (action: MediaSessionAction, fn: () => void) =>
+      navigator.mediaSession.setActionHandler(action, videoOn ? null : fn);
+    on("nexttrack", next);
+    on("previoustrack", prev);
+    on("play", resume);
+    on("pause", () => {
       userPaused.current = true;
       activeEl()?.pause();
     });
-  }, [next, prev, activeEl, resumeCtx]);
+  }, [next, prev, resume, activeEl, videoOn]);
 
   const onTimeUpdate = (i: number) => {
-    if (i !== active.current) return;
+    if (i !== active.current || held.current) return; // held: nothing is loaded, its place is kept
     const a = el(i);
     setTime(a.currentTime);
     // Preload what follows into the idle element.
@@ -988,6 +1087,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<Actions>(
     () => ({
       playStation: (station, radio) => {
+        if (station.items.length) begin();
         unload(1 - active.current);
         resetSteer();
         setSource({ title: station.title, radio, context: station.context, station: true });
@@ -1016,6 +1116,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         }
       },
       play: (tracks, start = 0, opts) => {
+        if (tracks.length) begin();
         unload(1 - active.current);
         setSource(opts?.source ? { title: opts.source, station: opts.station } : undefined);
         resetSteer();
@@ -1045,10 +1146,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         }
       },
       playNext: (tracks) => {
+        if (tracks.length && queueRef.current.index < 0) begin(); // an empty queue starts playing
         unload(1 - active.current); // the preloaded "next" track may have changed
         setQueue((q) => Q.playNext(q, tracks));
       },
-      addToQueue: (tracks) => setQueue((q) => Q.append(q, tracks)),
+      addToQueue: (tracks) => {
+        if (tracks.length && queueRef.current.index < 0) begin();
+        setQueue((q) => Q.append(q, tracks));
+      },
       remove: (key) => {
         unload(1 - active.current);
         setQueue((q) => Q.remove(q, key));
@@ -1057,14 +1162,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         unload(1 - active.current);
         setQueue((q) => Q.moveBefore(q, key, to));
       },
-      jump: (key) => setQueue((q) => Q.jump(q, key)),
+      jump: (key) => {
+        begin();
+        setQueue((q) => Q.jump(q, key));
+      },
       next,
       prev,
       toggle,
-      seek: (s) => {
-        const a = activeEl();
-        if (a) a.currentTime = s;
-      },
+      seek,
       setVolume: (v) => {
         setVolumeState(v);
         volumeRef.current = v;
@@ -1086,7 +1191,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       setExpanded,
       close,
     }),
-    [unload, applyGain, next, prev, toggle, activeEl, close, stall],
+    [unload, applyGain, next, prev, toggle, seek, activeEl, close, stall, begin],
   );
 
   const state = useMemo(
@@ -1122,6 +1227,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       streams,
     ],
   );
+  const onVideoPage = useRouterState({ select: (r) => isPlayerPath(r.location.pathname) });
   const timeValue = useMemo(() => ({ time, duration }), [time, duration]);
 
   return (
@@ -1150,7 +1256,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
               }}
               onTimeUpdate={() => onTimeUpdate(i)}
               onDurationChange={(e) =>
-                i === active.current && setDuration(e.currentTarget.duration)
+                i === active.current && !held.current && setDuration(e.currentTarget.duration)
               }
               onLoadedMetadata={(e) =>
                 i === active.current && setDuration(e.currentTarget.duration)
@@ -1159,7 +1265,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
               onError={() => onError(i)}
             />
           ))}
-          {cur && (expanded ? <NowPlaying /> : <MiniPlayer />)}
+          {/* A video fills the page: the bar would lie over its controls. */}
+          {cur && !onVideoPage && (expanded ? <NowPlaying /> : <MiniPlayer />)}
         </TimeContext.Provider>
       </StateContext.Provider>
     </ActionsContext.Provider>

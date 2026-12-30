@@ -17,6 +17,7 @@ import { cueCss, resolveSubtitleStyle } from "@/lib/subtitleStyle";
 import { deviceProfile } from "@/features/player/deviceProfile";
 import { MenuHeading, MenuItem as PlayerMenuItem } from "@/features/player/PlayerMenu";
 import { trackLabel } from "@/features/player/trackLabel";
+import { useVideoTurn } from "@/features/player/useVideoTurn";
 import { t, tk, tn, tr } from "@/i18n";
 import {
   type VodFilters,
@@ -721,6 +722,8 @@ export function VodVideo({
     ended.current = onEnded ?? onBack;
   });
 
+  const turn = useVideoTurn(video); // music stops as this opens
+
   useEffect(() => {
     let hls: { destroy: () => void } | null = null;
     let session: string | null = null;
@@ -833,7 +836,7 @@ export function VodVideo({
         hls = h;
         h.loadSource(s.url);
         h.attachMedia(v);
-        h.on(Hls.Events.MANIFEST_PARSED, () => void v.play().catch(() => {}));
+        h.on(Hls.Events.MANIFEST_PARSED, () => void turn.start(v).catch(() => {}));
         if (s.audioTracks) {
           const at = (index: number) => h.subtitleTracks.findIndex((r) => renditionIndex(r.url) === index);
           show = (index) => {
@@ -906,7 +909,7 @@ export function VodVideo({
           () => {
             if (at) v.currentTime = at;
             if (s.audioTracks) show(subtitleOn);
-            void v.play().catch(() => {});
+            void turn.start(v).catch(() => {});
           },
           { once: true },
         );

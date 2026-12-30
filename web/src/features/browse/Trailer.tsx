@@ -7,6 +7,7 @@ import type { components } from "@/api/schema.gen";
 import type { ItemDetail } from "@/api/types";
 import { Button } from "@/components/ui";
 import { t } from "@/i18n";
+import { turns, type Player } from "../player/turns";
 
 type ItemTrailer = components["schemas"]["ItemTrailer"];
 
@@ -59,6 +60,16 @@ function YouTubeTrailer({ trailer, title, onClose }: { trailer: ItemTrailer; tit
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+  }, []);
+  // The trailer plays in YouTube's own frame: music stops for it, and it closes for music.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const player: Player = { kind: "video", onTaken: () => close.current() };
+    turns.take(player);
+    return () => turns.release(player);
   }, []);
   const key = trailer.youtubeKey!;
   const watchUrl = trailer.url || `https://www.youtube.com/watch?v=${encodeURIComponent(key)}`;

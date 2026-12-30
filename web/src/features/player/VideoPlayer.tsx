@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import Hls from "hls.js";
+import { useVideoTurn } from "./useVideoTurn";
 import { useWatchTogether } from "./useWatchTogether";
 import {
   ArrowLeft,
@@ -223,6 +224,10 @@ export function VideoPlayer({
   const together = useWatchTogether(videoRef, itemId, me.data?.id, groupId);
   const [sess, setSess] = useState<PlaybackSession | null>(null);
   useStandInNotice(sess);
+  // Music stops as this opens, before its session is asked for. If something else is started
+  // while this is up, its session is gone: played again, it starts another where it was.
+  const returnRef = useRef(() => {});
+  const turn = useVideoTurn(videoRef, { onReturn: () => returnRef.current() });
   const [error, setError] = useState<string | null>(null);
   // No quality here: which stored one applies (home or away) is known once the server says
   // where this browser is. Starting from the home one made it win away from home too.
@@ -394,7 +399,7 @@ export function VideoPlayer({
   // reconnects) hand back new objects and must not restart the stream mid-playback.
   const ready = !!item.data && !!info.data;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || turn.isStopped()) return;
     let cancelled = false;
     (async () => {
       setError(null);
@@ -444,11 +449,12 @@ export function VideoPlayer({
     return () => {
       cancelled = true;
     };
-  }, [ready, itemId, restartAt, sel, remote, stopSession, fallback]);
+  }, [ready, itemId, restartAt, sel, remote, stopSession, fallback, turn]);
 
   // When playback fails, report it and retry one step safer (see profileFor).
   const fail = useCallback(
     (message: string) => {
+      if (turn.isStopped()) return; // something else is playing, which ended this session
       const s = sessionRef.current;
       const v = videoRef.current;
       if (s)
@@ -473,11 +479,18 @@ export function VideoPlayer({
         setError(t("This video can't be played in this browser ({message}).", { message }));
       }
     },
-    [fallback, restartAt],
+    [fallback, restartAt, turn],
   );
   useEffect(() => {
     failRef.current = fail;
   }, [fail]);
+  useEffect(() => {
+    returnRef.current = () => {
+      const v = videoRef.current;
+      if (v && startedRef.current) setRestartAt(Math.round(v.currentTime * 1000));
+      setSel((s) => ({ ...s }));
+    };
+  }, []);
 
   // A stream that hasn't started after 20 s counts as failed, unless the browser is only
   // holding it back while the tab is hidden: then it starts afresh once it's in view.
@@ -585,7 +598,7 @@ export function VideoPlayer({
       v.addEventListener("loadedmetadata", seek);
       removeSeek = () => v.removeEventListener("loadedmetadata", seek);
     }
-    v.play().catch((e: unknown) => {
+    turn.start(v).catch((e: unknown) => {
       setPlaying(false);
       // Autoplay blocked by the browser: the stream is fine and waits for Play, so the
       // start timeout mustn't count it as a failure (and step down to a transcode).
@@ -599,7 +612,7 @@ export function VideoPlayer({
       hlsRef.current?.destroy();
       hlsRef.current = null;
     };
-  }, [sess]);
+  }, [sess, turn]);
 
   // Periodic progress; stop the session when leaving. The ref is detached by the time the
   // cleanup runs on unmount, so keep the element for the final report.
@@ -665,9 +678,10 @@ export function VideoPlayer({
   const toggle = useCallback(() => {
     const el = videoRef.current;
     if (!el) return;
-    if (el.paused) el.play().catch(() => {});
+    if (turn.isStopped()) turn.take();
+    else if (el.paused) el.play().catch(() => {});
     else el.pause();
-  }, []);
+  }, [turn]);
   const seekBy = (d: number) => {
     const el = videoRef.current;
     if (el)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "@/api/client";
 import { deviceProfile } from "@/features/player/deviceProfile";
 import { checkTimeUp } from "@/features/player/TimeUp";
+import { useVideoTurn } from "@/features/player/useVideoTurn";
 import { t } from "@/i18n";
 
 /** Why a live stream ended: its playlist answers 410 with a reason (null when it didn't end). */
@@ -23,12 +24,15 @@ export function LivePlayer({
   controls,
   className,
   onError,
+  onTaken,
 }: {
   channelId: number;
   muted?: boolean;
   controls?: boolean;
   className?: string;
   onError?: (msg: string | null) => void;
+  /** Called instead of pausing when something else is started while this has its sound on. */
+  onTaken?: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [loading, setLoading] = useState(true);
@@ -38,6 +42,8 @@ export function LivePlayer({
   // When it last tuned again: three times within two minutes is a stream that won't hold, but
   // one the server ends now and then over a long evening (a recording starting) just carries on.
   const retunes = useRef<number[]>([]);
+  // With its sound on it stops music, and music stops it.
+  const turn = useVideoTurn(video, { silent: !!muted, onTaken });
   // React doesn't keep the muted property in step with the attribute; autoplay needs it.
   useEffect(() => {
     if (video.current) video.current.muted = !!muted;
@@ -94,7 +100,7 @@ export function LivePlayer({
         h.loadSource(s.url);
         h.attachMedia(v);
         // Start once the playlist is in (browsers allow muted autoplay).
-        h.on(Hls.Events.MANIFEST_PARSED, () => void v.play().catch(() => {}));
+        h.on(Hls.Events.MANIFEST_PARSED, () => void turn.start(v).catch(() => {}));
         // Try to recover once, as the video player does, before giving up.
         let recovered = false;
         h.on(Hls.Events.ERROR, (_, d) => {
@@ -130,7 +136,7 @@ export function LivePlayer({
         });
       } else {
         v.src = s.url; // Safari plays HLS itself
-        v.play().catch(() => {});
+        turn.start(v).catch(() => {});
       }
     })()
       .catch((e: Error) => {
