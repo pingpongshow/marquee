@@ -80,8 +80,11 @@ func TestHomeSuggestionsAPI(t *testing.T) {
 	if shown != 2 {
 		t.Fatalf("shown: %d", shown)
 	}
-	if got := h.handlers.Items.HomeContext(context.Background(), uid, good); got != "home:top-rated" && got != "home:hidden-gems" {
-		t.Errorf("a play now counts for: %q", got) // it's in both rows
+	// It's in both of these rows, and in Best of a Decade on the days that shows the 2000s.
+	switch got := h.handlers.Items.HomeContext(context.Background(), uid, good); got {
+	case "home:top-rated", "home:hidden-gems", "home:decades":
+	default:
+		t.Errorf("a play now counts for: %q", got)
 	}
 	h.db.Exec(`INSERT INTO play_history(user_id, item_id, item_title, started_at, context) VALUES (?, ?, 'Good', ?, 'home:top-rated')`,
 		uid, good, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
