@@ -57,8 +57,36 @@ func TestKeyframeIndexes(t *testing.T) {
 // identical to the same segment from an uninterrupted run (AVPlayer needs this).
 func TestCopySegmentsMatchAcrossRestarts(t *testing.T) {
 	ff := ffmpegPath(t)
-	dir := t.TempDir()
-	in := makeGOPSample(t, ff, dir, "mkv")
+	t.Run("usual", func(t *testing.T) {
+		dir := t.TempDir()
+		testCopySegments(t, ff, dir, makeGOPSample(t, ff, dir, "mkv"), true)
+	})
+	// Keyframes decoded well before they're shown, one to a segment (The Designer): placed by
+	// decode time, they went into the segment before and their own was missing. Not compared byte
+	// for byte: starting there, FFmpeg guesses the first two frames' decode times (the times
+	// they're shown are the same).
+	t.Run("decoded early", func(t *testing.T) {
+		dir := t.TempDir()
+		testCopySegments(t, ff, dir, makeReorderedSample(t, ff, dir), false)
+	})
+}
+
+// makeReorderedSample writes a 30 s H.264 file with a keyframe every 7 s, each decoded two
+// frames before it's shown. After 6 s only every fifth frame is kept, so that grows from 0.08 s
+// to 0.42 s: FFmpeg moves the whole stream by the first keyframe's, and the rest stays.
+func makeReorderedSample(t *testing.T, ff, dir string) string {
+	p := filepath.Join(dir, "reordered.mkv")
+	out, err := exec.Command(ff, "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=30",
+		"-f", "lavfi", "-i", "sine=frequency=330:duration=30", "-vf", "select='lt(t,6)+not(mod(n,5))'", "-fps_mode", "vfr",
+		"-c:v", "libx264", "-preset", "ultrafast", "-g", "1000", "-force_key_frames", "expr:gte(t,n_forced*7)",
+		"-sc_threshold", "0", "-bf", "3", "-b_strategy", "0", "-b-pyramid", "normal", "-c:a", "aac", "-shortest", p).CombinedOutput()
+	if err != nil {
+		t.Skipf("can't build sample: %v %s", err, out)
+	}
+	return p
+}
+
+func testCopySegments(t *testing.T, ff, dir, in string, identical bool) {
 	kf, err := matroskaKeyframes(in)
 	if err != nil {
 		t.Fatal(err)
@@ -90,11 +118,14 @@ func TestCopySegmentsMatchAcrossRestarts(t *testing.T) {
 	}
 	full := run("full", 0)
 	restarted := run("restart", 3)
+	if len(plan) < 5 {
+		t.Fatalf("plan %v", plan)
+	}
 	if len(full) != len(plan)+1 {
 		t.Fatalf("segments %d, plan %d", len(full), len(plan))
 	}
 	for k := 3; k < len(plan); k++ {
-		if !bytes.Equal(full[k], restarted[k]) {
+		if len(full[k]) != len(restarted[k]) || identical && !bytes.Equal(full[k], restarted[k]) {
 			t.Errorf("segment %d differs after restart (%d vs %d bytes)", k, len(full[k]), len(restarted[k]))
 		}
 	}
@@ -111,13 +142,18 @@ func TestCopySegmentsMatchAcrossRestarts(t *testing.T) {
 				trackID, timescale, _ = videoTrack(b.data)
 			}
 		}
-		b, err := readBox(bytes.NewReader(full[k]))
-		if err != nil || b.typ != "moof" {
-			t.Fatalf("segment %d starts with %q: %v", k, b.typ, err)
-		}
-		at, _ := fragmentTime(b.data, trackID, timescale)
-		if math.Abs(at-plan[k]) > 0.2 {
-			t.Errorf("segment %d starts at %.3f, plan %.3f", k, at, plan[k])
+		for name, got := range map[string]map[int][]byte{"full": full, "restart": restarted} {
+			if name == "restart" && k < 3 {
+				continue
+			}
+			b, err := readBox(bytes.NewReader(got[k]))
+			if err != nil || b.typ != "moof" {
+				t.Fatalf("%s segment %d starts with %q: %v", name, k, b.typ, err)
+			}
+			at, _ := shownTime(b.data, trackID, timescale)
+			if math.Abs(at-plan[k]) > 0.2 {
+				t.Errorf("%s segment %d starts at %.3f, plan %.3f", name, k, at, plan[k])
+			}
 		}
 	}
 }

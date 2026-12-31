@@ -15,7 +15,7 @@ import (
 //
 // FFmpeg writes one fragmented MP4 stream (a fragment per video keyframe) to a pipe;
 // splitFragments groups the fragments into the HLS segments of the session's plan. A
-// fragment's timestamp decides its segment, so the same segment always gets the same
+// fragment's shown time decides its segment, so the same segment always gets the same
 // fragments, whether it was produced in one run or after a seek restarted FFmpeg.
 
 type box struct {
@@ -154,11 +154,59 @@ func fragmentTime(moof []byte, id, timescale uint32) (float64, bool) {
 	return t, found
 }
 
-// boundaryTolerance absorbs the gap between a keyframe's presentation time (the plan) and
-// its fragment's decode time (B-frame reordering delay).
+// shownTime returns when the first frame of track id in a moof box is shown, in seconds: its
+// decode time plus its composition offset. That frame is the fragment's keyframe, so this is
+// the time the plan lists it under.
+func shownTime(moof []byte, id, timescale uint32) (float64, bool) {
+	t, ok := fragmentTime(moof, id, timescale)
+	if !ok {
+		return 0, false
+	}
+	children(moof[8:], func(typ string, traf []byte) bool {
+		if typ != "traf" {
+			return true
+		}
+		tfhd := find(traf, "tfhd")
+		if len(tfhd) < 8 || binary.BigEndian.Uint32(tfhd[4:8]) != id {
+			return true
+		}
+		if offset, ok := firstCompositionOffset(find(traf, "trun")); ok {
+			t += float64(offset) / float64(timescale)
+		}
+		return false
+	})
+	return t, true
+}
+
+// firstCompositionOffset reads the first sample's composition time offset from a trun box's
+// body; false when it has none (no reordered frames).
+func firstCompositionOffset(trun []byte) (int32, bool) {
+	if len(trun) < 8 || binary.BigEndian.Uint32(trun[4:8]) == 0 {
+		return 0, false
+	}
+	flags := binary.BigEndian.Uint32(trun[:4]) & 0xFFFFFF
+	if flags&0x800 == 0 {
+		return 0, false
+	}
+	at := 8
+	// Before it: data offset, first sample's flags, then that sample's duration, size, flags.
+	for _, field := range []uint32{0x1, 0x4, 0x100, 0x200, 0x400} {
+		if flags&field != 0 {
+			at += 4
+		}
+	}
+	if len(trun) < at+4 {
+		return 0, false
+	}
+	return int32(binary.BigEndian.Uint32(trun[at : at+4])), true
+}
+
+// boundaryTolerance absorbs small differences between a keyframe's time in the plan (the
+// file's index) and in the fragment FFmpeg wrote. B-frame reordering isn't among them: it can
+// be longer than this, so fragments are placed by shownTime.
 const boundaryTolerance = 0.3
 
-// segmentFor returns the plan segment that a fragment starting at t belongs to.
+// segmentFor returns the plan segment that a fragment first shown at t belongs to.
 func segmentFor(plan []float64, t float64) int {
 	k := 0
 	for k+1 < len(plan) && t >= plan[k+1]-boundaryTolerance {
@@ -242,7 +290,10 @@ func splitFragments(r io.Reader, dir string, plan []float64, first int, complete
 			if initPending && firstMoof == nil {
 				firstMoof = append([]byte(nil), b.data...)
 			}
-			t, ok := fragmentTime(b.data, trackID, timescale)
+			// By when its keyframe is shown, as in the plan. By decode time, a keyframe decoded
+			// well ahead (The Designer: 0.42 s) went into the segment before, and its own was
+			// never made: playback stuck there.
+			t, ok := shownTime(b.data, trackID, timescale)
 			if ok {
 				k := segmentFor(plan, t)
 				if k < first {

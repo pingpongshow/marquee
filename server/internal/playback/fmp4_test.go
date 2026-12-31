@@ -53,3 +53,42 @@ func TestClampNegativeDecodeTimes(t *testing.T) {
 		t.Fatalf("other %v", o)
 	}
 }
+
+// The Designer's keyframe at 5:25.617 is decoded 0.417 s before it's shown: it belongs to the
+// segment planned at its shown time, not to the one before.
+func TestShownTimePlacesEarlyDecodedKeyframe(t *testing.T) {
+	be := binary.BigEndian
+	tfhd := mkbox("tfhd", []byte{0, 0, 0, 0}, be.AppendUint32(nil, 1))
+	tfdt := mkbox("tfdt", []byte{1, 0, 0, 0}, be.AppendUint64(nil, 325_200))
+	trun := func(flags uint32, fields ...int32) []byte {
+		b := be.AppendUint32(be.AppendUint32(nil, 1<<24|flags), 1)
+		for _, f := range fields {
+			b = be.AppendUint32(b, uint32(f))
+		}
+		return mkbox("trun", b)
+	}
+	plan := []float64{304.763, 315.19, 325.617, 332.332}
+	for name, c := range map[string]struct {
+		trun []byte
+		want float64
+	}{
+		"every field":     {trun(0xF05, 1, 2, 3, 4, 5, 417), 325.617},
+		"offset only":     {trun(0x800, 417), 325.617},
+		"negative offset": {trun(0x800, -100), 325.1},
+		"no offsets":      {trun(0x200, 9), 325.2},
+		"cut short":       {trun(0xF05, 1, 2), 325.2},
+		"no trun":         {nil, 325.2},
+	} {
+		moof := mkbox("moof", mkbox("traf", tfhd, tfdt, c.trun))
+		got, ok := shownTime(moof, 1, 1000)
+		if !ok || got < c.want-0.0005 || got > c.want+0.0005 {
+			t.Errorf("%s: %v %v, want %v", name, got, ok, c.want)
+		}
+		if k := segmentFor(plan, got); c.want == 325.617 && k != 2 {
+			t.Errorf("%s: segment %d", name, k)
+		}
+	}
+	if _, ok := shownTime(mkbox("moof", mkbox("traf", tfhd, tfdt)), 2, 1000); ok {
+		t.Error("found a track that isn't there")
+	}
+}
