@@ -3,6 +3,7 @@ when torch is installed, the check itself is tried on the CPU."""
 
 import types
 import unittest
+from unittest import mock
 
 import device
 
@@ -47,6 +48,23 @@ class PickTest(unittest.TestCase):
             self.assertEqual(device.pick(t, broken), ("cpu", "CPU"))
 
 
+class FasterTest(unittest.TestCase):
+    def test_only_a_gpu_that_beats_the_cpu(self):
+        seconds = {"xpu:0": 0.0004, "cpu": 0.0025}
+        device.faster(None, "xpu:0", lambda torch, d: seconds[d])
+        seconds["xpu:0"] = 0.4087  # a UHD 770 with oneDNN 3.14, beside a Core i7-13700K
+        with self.assertRaisesRegex(RuntimeError, r"slower than the CPU \(408\.7 ms .* 2\.5 ms\)"):
+            device.faster(None, "xpu:0", lambda torch, d: seconds[d])
+
+    def test_slow_gpu_leaves_the_cpu(self):
+        t = fake(xpus=[("UHD Graphics 770", 32)])
+        with mock.patch.object(device, "works"), \
+                mock.patch.object(device, "matmul_seconds", lambda torch, d: 0.0025 if d == "cpu" else 0.4087), \
+                self.assertLogs("soundprint", "WARNING") as logs:
+            self.assertEqual(device.pick(t), ("cpu", "CPU"))
+        self.assertIn("not using UHD Graphics 770: it's slower than the CPU", logs.output[0])
+
+
 class WorksTest(unittest.TestCase):
     def setUp(self):
         try:
@@ -54,6 +72,9 @@ class WorksTest(unittest.TestCase):
         except ImportError:
             self.skipTest("torch isn't installed")
         self.torch = torch
+
+    def test_times_a_matrix_product(self):
+        self.assertTrue(0 < device.matmul_seconds(self.torch, "cpu") < 10)
 
     def test_right_and_wrong_answers(self):
         device.works(self.torch, "cpu")

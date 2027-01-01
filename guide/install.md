@@ -173,7 +173,7 @@ services:
       - "${RENDER_GID:-109}"
 ```
 
-The Intel image is for Arc A and B cards and Core Ultra processors with Arc graphics. The host needs only its kernel driver (`i915` or `xe`), recent enough for the GPU: Linux 6.12 or newer for Arc B cards. Older Intel graphics (UHD, Iris Xe) do well at Quick Sync but aren't supported for analysis: use `compose.intel.yaml` with them, and Soundprint runs on the CPU.
+The Intel image is for Arc A and B cards and Core Ultra processors with Arc graphics. The host needs only its kernel driver (`i915` or `xe`), recent enough for the GPU: Linux 6.12 or newer for Arc B cards. Older Intel graphics (UHD, Iris Xe) do well at Quick Sync but are slower than the processor at analysis: use `compose.intel.yaml` with them, and Soundprint runs on the CPU.
 
 **4. Start it**
 

@@ -4,6 +4,7 @@ XPU build, Dockerfile.intel), or the CPU.
 """
 
 import logging
+import time
 
 log = logging.getLogger("soundprint")
 
@@ -19,11 +20,16 @@ def pick(torch, check=None):
                        key=lambda d: (-d[0].gpu_eu_count, d[1]))
         for props, i in found:
             try:
-                (check or works)(torch, f"xpu:{i}")
+                (check or usable)(torch, f"xpu:{i}")
                 return f"xpu:{i}", f"GPU (Intel {props.name})"
             except Exception as e:  # noqa: BLE001 — whatever is wrong with it, the CPU still works
                 log.warning("not using %s: %s", props.name, str(e)[:300])
     return "cpu", "CPU"
+
+
+def usable(torch, device):
+    works(torch, device)
+    faster(torch, device)
 
 
 def works(torch, device):
@@ -46,3 +52,28 @@ def works(torch, device):
         off = [float((g.float().cpu() - v).abs().max() / v.abs().max()) for g, v in zip(got, want)]
         if not all(o < 0.02 for o in off):  # NaN fails too
             raise RuntimeError(f"its results are wrong (off by {', '.join(f'{o:.1%}' for o in off)})")
+
+
+def faster(torch, device, timed=None):
+    """Raises unless the device beats the CPU at the models' main work. Intel's math library has no
+    fast code for graphics older than Arc: a UHD 770 is right, but over 100 times slower than the
+    processor it's part of."""
+    timed = timed or matmul_seconds
+    gpu, cpu = timed(torch, device), timed(torch, "cpu")
+    if gpu >= cpu:
+        raise RuntimeError(f"it's slower than the CPU ({gpu * 1000:.1f} ms for what takes the CPU {cpu * 1000:.1f} ms)")
+
+
+def matmul_seconds(torch, device):
+    """The best of three matrix products, in the precision the models use there."""
+    with torch.inference_mode():
+        x = torch.randn(1024, 1024, generator=torch.Generator().manual_seed(1)).to(device)
+        if device != "cpu":
+            x = x.half()
+        best = float("inf")
+        for i in range(4):
+            start = time.perf_counter()
+            (x @ x)[0, 0].item()  # reading a number waits for the GPU to finish
+            if i:  # the first also compiles the GPU's code
+                best = min(best, time.perf_counter() - start)
+        return best

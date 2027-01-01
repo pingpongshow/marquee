@@ -1,15 +1,19 @@
 # Marquee Soundprint analysis sidecar for Intel GPUs, published as marquee-soundprint:intel.
 # The same service as Dockerfile (CUDA), with PyTorch's XPU build; /health reports the device as "xpu".
 #
-# PyTorch supports Intel Arc A and B cards and the Arc graphics in Core Ultra processors. On older
-# ones (UHD, Iris Xe) device.py's check decides, and Soundprint uses the CPU if it fails.
+# PyTorch supports Intel Arc A and B cards and the Arc graphics in Core Ultra processors. Older ones
+# (UHD, Iris Xe) run, but oneDNN, its math library, dropped its fast code for them in 3.14: device.py
+# times the GPU against the CPU, and Soundprint uses the CPU when the GPU is slower or wrong.
 #
 # The GPU's driver has two halves: the kernel's (i915 or xe), on the host, and the compute runtime,
 # in this image. Debian doesn't package the second, so it comes from Intel's releases: the runtime,
-# the compiler (IGC) that release was built with, and the Level Zero loader PyTorch talks to. To
-# update it, take the runtime's newest release and the IGC its notes name.
+# for Level Zero, which PyTorch talks to, and for OpenCL, which oneDNN needs as well (without it
+# every convolution and matrix product fails with "OpenCL device not found"), the compiler (IGC)
+# that release was built with, and the Level Zero loader. To update it, take the runtime's newest
+# release and the IGC its notes name.
 FROM python:3.13-slim-trixie AS driver
 ADD --checksum=sha256:9e0a335ffeee6d38974b275d074ef2a95c48ddddbd507af810418857278e8142 https://github.com/intel/compute-runtime/releases/download/26.44.40734.8/libze-intel-gpu1_26.44.40734.8-0_amd64.deb /driver/
+ADD --checksum=sha256:9d54a23957cb695a9602d389e70d124b3734331a732e7e20074bb6894e221d22 https://github.com/intel/compute-runtime/releases/download/26.44.40734.8/intel-opencl-icd_26.44.40734.8-0_amd64.deb /driver/
 ADD --checksum=sha256:053fceadb84a1d2f9a30a0d1bc9b16424b3f1a90cc49900fcd80aadcf25c8a4d https://github.com/intel/compute-runtime/releases/download/26.44.40734.8/libigdgmm12_22.10.2_amd64.deb /driver/
 ADD --checksum=sha256:552916f771d8ec69a04e88f7c5a760f29c9cb2302dbf721ebde2144eae94817f https://github.com/intel/intel-graphics-compiler/releases/download/v2.43.9/intel-igc-core-2_2.43.9+23453_amd64.deb /driver/
 ADD --checksum=sha256:aec09bf2e1f30f6bfb79597a42b3f7d9935c5835c5cfbf863f28ceff48fc88d6 https://github.com/intel/intel-graphics-compiler/releases/download/v2.43.9/intel-igc-opencl-2_2.43.9+23453_amd64.deb /driver/

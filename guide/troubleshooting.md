@@ -176,7 +176,7 @@ The Soundprint container must be running (`docker compose ps`), with the same mu
 - **AMD:** use the `marquee-soundprint:rocm` image (`compose.amd.yaml`), pass `/dev/kfd` and `/dev/dri`, and add the group that owns them (`stat -c %g /dev/kfd /dev/dri/renderD128`). The regular image has no AMD support and always uses the CPU. `/dev/kfd` must exist on the host; it comes with the `amdgpu` driver.
 - **Older or unlisted AMD cards** (RX 6700 or 6600, say) aren't in the ROCm image. Setting `HSA_OVERRIDE_GFX_VERSION=10.3.0` on the Soundprint container often lets an RDNA 2 card use the RX 6800's code; if analysis then fails, remove it.
 - **Intel Arc:** use the `marquee-soundprint:intel` image (`compose.arc.yaml`), pass `/dev/dri`, and add the group that owns it (`stat -c %g /dev/dri/renderD128`). The regular image has no Intel support.
-- **Older Intel graphics** (UHD, Iris Xe) aren't supported for analysis. The Intel image tests the GPU when it starts, and uses the CPU if the GPU fails or calculates wrongly; its log then says `not using …` and why.
+- **Older Intel graphics** (UHD, Iris Xe) are slower than the processor at analysis. The Intel image tests the GPU when it starts, and uses the CPU if the GPU fails, calculates wrongly or is slower than the CPU; its log then says `not using …` and why. Images up to 1.25.0 lacked part of Intel's driver, which could keep Arc graphics from being used too (`OpenCL device not found` in the log): update to fix it.
 </details>
 
 ## Live TV and DVR
